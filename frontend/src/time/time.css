@@ -1,0 +1,126 @@
+.work-pattern {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0;
+}
+.work-pattern label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--border, #e3e9e5);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.work-pattern input,
+.employee-picker input {
+  width: auto;
+}
+.employee-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+  margin: 12px 0;
+}
+.employee-picker label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+.period-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border, #e3e9e5);
+}
+.period-row form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.metric {
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border, #e3e9e5);
+  border-radius: 12px;
+}
+.metric span,
+.metric small {
+  display: block;
+  color: var(--muted, #65776d);
+}
+.metric strong {
+  display: block;
+  font-size: 27px;
+  margin: 10px 0;
+}
+.check-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 15px 0;
+}
+.check-field input {
+  width: auto;
+}
+.form-hint {
+  font-size: 13px;
+  color: var(--muted, #65776d);
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .work-pattern {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .employee-picker {
+    grid-template-columns: 1fr;
+  }
+  .period-row,
+  .period-row form {
+    display: block;
+  }
+  .period-row button {
+    margin-top: 12px;
+  }
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sidebar nav {
+  min-height: 0;
+  overflow-y: auto;
+}
+.schedule-calendar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.schedule-day {
+  padding: 16px;
+  border: 1px solid #e3e9e5;
+  border-radius: 10px;
+}
+.schedule-day a {
+  display: block;
+  padding: 10px 0;
+  border-bottom: 1px solid #edf1ef;
+}
+.schedule-day small {
+  display: block;
+  color: #65776d;
+  margin-top: 6px;
+}
+@media (max-width: 900px) {
+  .schedule-calendar {
+    grid-template-columns: 1fr;
+  }
+}

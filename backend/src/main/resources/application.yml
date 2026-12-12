@@ -1,0 +1,103 @@
+spring:
+  application:
+    name: hrerp
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${MAIL_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${MAIL_TLS:true}
+      "[mail.smtp.starttls.required]": ${MAIL_TLS:true}
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hrerp}
+    username: ${DB_USER:hrerp_app}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 1
+      auto-commit: false
+      # Short, RLS-protected OLTP queries should not spend time compiling large JIT plans.
+      # Startup options apply before the first transaction and cannot be rolled back.
+      data-source-properties:
+        options: "-c jit=off -c statement_timeout=${DB_STATEMENT_TIMEOUT_MS:30000}"
+  flyway:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hrerp}
+    user: ${DB_MIGRATION_USER:hrerp_migrator}
+    password: ${DB_MIGRATION_PASSWORD}
+    clean-disabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  security:
+    oauth2:
+      client:
+        registration:
+          erp:
+            client-id: ${OIDC_CLIENT_ID:hrerp-web}
+            client-secret: ${OIDC_CLIENT_SECRET}
+            authorization-grant-type: authorization_code
+            scope: openid,profile,email
+            redirect-uri: ${OIDC_REDIRECT_URI:http://localhost:5273/login/oauth2/code/erp}
+        provider:
+          erp:
+            authorization-uri: ${OIDC_ISSUER:http://localhost:8180/realms/hrerp}/protocol/openid-connect/auth
+            token-uri: ${OIDC_BACKCHANNEL:http://localhost:8180/realms/hrerp}/protocol/openid-connect/token
+            jwk-set-uri: ${OIDC_BACKCHANNEL:http://localhost:8180/realms/hrerp}/protocol/openid-connect/certs
+            user-info-uri: ${OIDC_BACKCHANNEL:http://localhost:8180/realms/hrerp}/protocol/openid-connect/userinfo
+            user-name-attribute: sub
+server:
+  port: 8080
+  forward-headers-strategy: none
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:true}
+        same-site: lax
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  health:
+    mail:
+      enabled: ${MAIL_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+erp:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:}
+    allow-insecure-local: ${MAIL_ALLOW_INSECURE_LOCAL:false}
+  security:
+    issuer: ${OIDC_ISSUER:http://localhost:8180/realms/hrerp}
+    jwk-set-uri: ${OIDC_BACKCHANNEL:http://localhost:8180/realms/hrerp}/protocol/openid-connect/certs
+    audience: ${OIDC_AUDIENCE:hrerp-api}
+  deployment:
+    mode: ${DEPLOYMENT_MODE:SHARED}
+    tenant-id: ${DEDICATED_TENANT_ID:}
+logging:
+  pattern:
+    level: '%5p [correlation=%X{correlationId:-}]'

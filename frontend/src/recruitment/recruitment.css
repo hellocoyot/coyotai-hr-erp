@@ -1,0 +1,30 @@
+.recruitment-board {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  align-items: flex-start;
+  padding-bottom: 12px;
+}
+.recruitment-column {
+  flex: 0 0 260px;
+  min-width: 0;
+}
+.recruitment-column h3 {
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+.recruitment-card {
+  border: 1px solid var(--border, #dfe5e5);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.recruitment-card p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+@media (max-width: 600px) {
+  .recruitment-column {
+    flex-basis: 230px;
+  }
+}

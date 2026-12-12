@@ -1,0 +1,41 @@
+{
+  "realm": "hrerp",
+  "enabled": true,
+  "displayName": "HR ERP",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "rememberMe": false,
+  "sslRequired": "external",
+  "users": [{
+    "id": "20000000-0000-0000-0000-000000000001",
+    "username": "dev.admin", "firstName": "Development", "lastName": "Administrator",
+    "email": "admin@example.test", "emailVerified": true, "enabled": true,
+    "credentials": [{ "type": "password", "value": "Development-only-123!", "temporary": false }]
+  }, {
+    "id": "20000000-0000-0000-0000-000000000002",
+    "username": "academy.admin", "firstName": "Academy", "lastName": "Administrator",
+    "email": "academy@example.test", "emailVerified": true, "enabled": true,
+    "credentials": [{ "type": "password", "value": "Development-only-123!", "temporary": false }]
+  }],
+  "clients": [{
+    "clientId": "hrerp-web",
+    "name": "HR ERP workspace",
+    "enabled": true,
+    "protocol": "openid-connect",
+    "publicClient": false,
+    "secret": "${OIDC_CLIENT_SECRET}",
+    "standardFlowEnabled": true,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": false,
+    "redirectUris": ["http://localhost:5273/login/oauth2/code/erp"],
+    "webOrigins": ["http://localhost:5273"],
+    "attributes": { "post.logout.redirect.uris": "http://localhost:5273/*" },
+    "protocolMappers": [{
+      "name": "hrerp-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": { "included.custom.audience": "hrerp-api", "id.token.claim": "false", "access.token.claim": "true" }
+    }]
+  }]
+}

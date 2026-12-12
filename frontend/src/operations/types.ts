@@ -1,0 +1,101 @@
+import type { Employee, PersonalView } from "../people/types";
+export type Member = { id: string; name: string; status: string };
+export type EssProfile = {
+  employee: Employee;
+  personal: PersonalView;
+  policies: Record<string, string>;
+};
+export type Dashboard = {
+  employee: Employee;
+  pendingOnboarding: number;
+  incompleteTasks: number;
+  unreadNotifications: number;
+};
+export type Notice = {
+  id: string;
+  eventType: string;
+  title: string;
+  message: string;
+  targetPath: string;
+  readAt: string | null;
+  createdAt: string;
+};
+export type TaskInput = {
+  title: string;
+  description: string;
+  category: string;
+  ownerType: string;
+  specificMembershipId: string | null;
+  mandatory: boolean;
+  verificationRequired: boolean;
+  acknowledgementRequired: boolean;
+  dueAnchor: string;
+  dueOffsetDays: number;
+};
+export type Template = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  status: string;
+  version: number;
+  versionId: string;
+  legalEntityId: string | null;
+  branchId: string | null;
+  departmentId: string | null;
+  employeeCategoryId: string | null;
+  employmentTypeId: string | null;
+  tasks: TaskInput[];
+};
+export type Onboarding = {
+  id: string;
+  employeeId: string;
+  employeeName: string | null;
+  employeeCode: string | null;
+  branch: string | null;
+  department: string | null;
+  templateVersionId: string;
+  assignedHrId: string;
+  startDate: string;
+  expectedCompletionDate: string;
+  status: string;
+  version: number;
+  totalTasks: number;
+  completedTasks: number;
+  pendingMandatory: number;
+  percentage: number;
+  completedAt: string | null;
+};
+export type Task = {
+  id: string;
+  instanceId: string;
+  employeeId: string;
+  title: string;
+  description: string | null;
+  category: string;
+  ownerType: string;
+  ownerMembershipId: string;
+  mine: boolean;
+  mandatory: boolean;
+  verificationRequired: boolean;
+  acknowledgementRequired: boolean;
+  acknowledgedAt: string | null;
+  dueDate: string;
+  status: string;
+  version: number;
+};
+export type Event = {
+  id: string;
+  taskId: string | null;
+  actorMembershipId: string;
+  action: string;
+  fromStatus: string | null;
+  toStatus: string;
+  comments: string | null;
+  createdAt: string;
+};
+export type OnboardingDetail = {
+  onboarding: Onboarding;
+  tasks: Task[];
+  history: Event[];
+};

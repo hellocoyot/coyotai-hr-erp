@@ -1,0 +1,68 @@
+name: hrerp
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hrerp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Copy .env.example to .env first}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set migration password}
+      DB_PASSWORD: ${DB_PASSWORD:?Set application password}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/01-bootstrap.sh:/docker-entrypoint-initdb.d/01-bootstrap.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hrerp"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  identity:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set identity admin password}
+      KC_HOSTNAME: http://localhost:8180
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?Set OIDC client secret}
+    ports: ["127.0.0.1:8180:8080"]
+    volumes:
+      - identity_data:/opt/keycloak/data
+      - ./infrastructure/keycloak/hrerp-realm.json:/opt/keycloak/data/import/hrerp-realm.json:ro
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:5273:80"]
+    depends_on:
+      - backend
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/hrerp
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-30000}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      OIDC_ISSUER: http://localhost:8180/realms/hrerp
+      OIDC_BACKCHANNEL: http://identity:8080/realms/hrerp
+      SESSION_COOKIE_SECURE: "false"
+      API_DOCS_ENABLED: "true"
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_AUTH: ${MAIL_AUTH:-true}
+      MAIL_TLS: ${MAIL_TLS:-true}
+      MAIL_ALLOW_INSECURE_LOCAL: ${MAIL_ALLOW_INSECURE_LOCAL:-false}
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-SHARED}
+      DEDICATED_TENANT_ID: ${DEDICATED_TENANT_ID:-}
+    ports: ["127.0.0.1:8280:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      identity:
+        condition: service_started
+volumes:
+  postgres_data:
+  identity_data:
