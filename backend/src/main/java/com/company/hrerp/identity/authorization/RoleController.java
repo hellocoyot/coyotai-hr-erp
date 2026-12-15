@@ -9,7 +9,15 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/tenant/{tenantId}/access")
 public class RoleController {
     private final RoleService roles;
-    public RoleController(RoleService roles) { this.roles = roles; }
+    private final MemberRoleService members;
+    public RoleController(RoleService roles, MemberRoleService members) { this.roles = roles; this.members = members; }
+    @GetMapping("/members") public List<MemberRoleService.Member> members(@PathVariable UUID tenantId) {
+        return members.list(tenantId);
+    }
+    @PutMapping("/members/{membershipId}/roles") public MemberRoleService.Member assign(@PathVariable UUID tenantId,
+            @PathVariable UUID membershipId, @Valid @RequestBody MemberRoleService.Input body) {
+        return members.assign(tenantId, membershipId, body);
+    }
     @GetMapping("/permission-catalog") public List<RoleService.Permission> catalog(@PathVariable UUID tenantId) {
         return roles.catalog(tenantId);
     }

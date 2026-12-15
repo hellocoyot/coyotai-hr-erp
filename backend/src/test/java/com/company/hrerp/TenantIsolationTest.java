@@ -1561,6 +1561,110 @@ class TenantIsolationTest {
         }
     }
 
+    // ---- Users and roles (V34)
+    private String members(UUID tenant){return "/api/v1/tenant/"+tenant+"/access/members";}
+    private UUID memberId(int n){return UUID.fromString("40000000-0000-0000-0000-"+String.format("%012d",n));}
+    private com.company.hrerp.identity.authorization.RoleService.Role newRole(String user,UUID tenant,String... permissions) throws Exception {
+        var created=send("POST",roles(tenant),token(user),roleBody(roleCode(),"Assignable role",null,null,permissions));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        return json.readValue(created.body(),com.company.hrerp.identity.authorization.RoleService.Role.class);
+    }
+    private HttpResponse<String> assignRoles(UUID tenant,UUID membership,String user,UUID... roleIds) throws Exception {
+        return send("PUT",members(tenant)+"/"+membership+"/roles",token(user),Map.of("roleIds",List.of(roleIds)));
+    }
+    private com.company.hrerp.identity.authorization.MemberRoleService.Member[] memberList(UUID tenant,String user) throws Exception {
+        return json.readValue(get(members(tenant),token(user)).body(),com.company.hrerp.identity.authorization.MemberRoleService.Member[].class);
+    }
+    @Test void hrCanListPeopleAndGiveAndTakeAwayRoles() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,93,"plain-user","PLAIN_USER_TEST","employee.profile.view");
+        }
+        var role=newRole("alice",A,"workflow.view","notification.view");
+        var before=memberList(A,"alice");
+        assertThat(before).extracting(com.company.hrerp.identity.authorization.MemberRoleService.Member::id).contains(memberId(93));
+        var given=assignRoles(A,memberId(93),"alice",role.id(),UUID.fromString("60000000-0000-0000-0000-000000000093"));
+        assertThat(given.statusCode()).as(given.body()).isEqualTo(200);
+        var member=json.readValue(given.body(),com.company.hrerp.identity.authorization.MemberRoleService.Member.class);
+        assertThat(member.roles()).extracting(com.company.hrerp.identity.authorization.MemberRoleService.RoleRef::id).containsExactlyInAnyOrder(role.id(),UUID.fromString("60000000-0000-0000-0000-000000000093"));
+        // The person now really holds the new role's rights (the role list counts them as a holder).
+        var counted=json.readValue(get(roles(A),token("alice")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class);
+        assertThat(counted).filteredOn(r->r.id().equals(role.id())).singleElement().satisfies(r->assertThat(r.holders()).isEqualTo(1));
+        assertThat(get("/api/v1/tenant/"+A+"/access/permission-catalog",token("plain-user")).statusCode()).isEqualTo(403);
+        var taken=assignRoles(A,memberId(93),"alice",UUID.fromString("60000000-0000-0000-0000-000000000093"));
+        assertThat(taken.statusCode()).as(taken.body()).isEqualTo(200);
+        assertThat(json.readValue(taken.body(),com.company.hrerp.identity.authorization.MemberRoleService.Member.class).roles()).hasSize(1);
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            assertThat(count(c,"SELECT count(*) FROM audit_logs WHERE target_id='"+memberId(93)+"' AND action='member.roles.updated'")).isEqualTo(2);
+        }
+    }
+    @Test void peopleAndRolesScreensRequireAccessPermissions() throws Exception {
+        for(String user:List.of("recruiter","multi")){
+            var read=get(members(A),token(user));
+            assertThat(read.statusCode()).isEqualTo(403);assertThat(read.body()).contains("PERMISSION_DENIED");
+            var write=assignRoles(A,memberId(93),user);
+            assertThat(write.statusCode()).isEqualTo(403);assertThat(write.body()).contains("PERMISSION_DENIED");
+        }
+        assertThat(get(members(A),null).statusCode()).isEqualTo(401);
+    }
+    @Test void roleAssignmentStaysInsideOwnCompany() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,94,"company-a-user","COMPANY_A_USER_TEST","employee.profile.view");
+        }
+        var roleA=newRole("alice",A,"workflow.view");
+        var roleB=newRole("bob",B,"workflow.view");
+        assertThat(memberList(B,"bob")).extracting(com.company.hrerp.identity.authorization.MemberRoleService.Member::id).doesNotContain(memberId(94));
+        var viaB=assignRoles(B,memberId(94),"bob",roleB.id());
+        assertThat(viaB.statusCode()).isEqualTo(404);assertThat(viaB.body()).contains("MEMBER_NOT_FOUND");
+        var crossTenant=assignRoles(A,memberId(94),"bob",roleA.id());
+        assertThat(crossTenant.statusCode()).isEqualTo(403);assertThat(crossTenant.body()).contains("TENANT_ACCESS_DENIED");
+        var foreignRole=assignRoles(A,memberId(94),"alice",roleB.id());
+        assertThat(foreignRole.statusCode()).isEqualTo(400);assertThat(foreignRole.body()).contains("ROLE_NOT_FOUND");
+    }
+    @Test void roleAssignerCannotGiveOrTakeRolesAboveTheirOwnRights() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,95,"limited-manager","LIMITED_MANAGER_TEST","access.view","access.manage");
+            seedRoleUser(c,A,96,"target-user","TARGET_USER_TEST","employee.profile.view");
+        }
+        var strong=newRole("alice",A,"organization.manage");
+        var escalation=assignRoles(A,memberId(96),"limited-manager",strong.id());
+        assertThat(escalation.statusCode()).isEqualTo(403);assertThat(escalation.body()).contains("ROLE_PERMISSION_NOT_HELD");
+        assertThat(assignRoles(A,memberId(96),"alice",strong.id(),UUID.fromString("60000000-0000-0000-0000-000000000096")).statusCode()).isEqualTo(200);
+        var strip=assignRoles(A,memberId(96),"limited-manager",UUID.fromString("60000000-0000-0000-0000-000000000096"));
+        assertThat(strip.statusCode()).isEqualTo(403);assertThat(strip.body()).contains("ROLE_PERMISSION_NOT_HELD");
+        var admin=Arrays.stream(json.readValue(get(roles(A),token("alice")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class)).filter(r->r.code().equals("HR_ADMIN")).findFirst().orElseThrow();
+        assertThat(assignRoles(A,memberId(96),"limited-manager",admin.id()).statusCode()).isEqualTo(403);
+    }
+    @Test void lastAccessManagerCannotBeRemovedFromTheirRole() throws Exception {
+        UUID lockout=UUID.fromString("10000000-0000-0000-0000-000000000097");
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only");Statement s=c.createStatement()){
+            s.executeUpdate("INSERT INTO tenants(id,code,name,status,deployment_type) VALUES('"+lockout+"','LOCKOUT_CO_2','Second lockout company','ACTIVE','SHARED')");
+            seedRoleUser(c,lockout,97,"only-manager","ONLY_MANAGER_TEST","access.view","access.manage");
+        }
+        var removed=assignRoles(lockout,memberId(97),"only-manager");
+        assertThat(removed.statusCode()).isEqualTo(409);assertThat(removed.body()).contains("ROLE_LOCKOUT");
+        assertThat(memberList(lockout,"only-manager")[0].roles()).hasSize(1);
+    }
+    @Test void inactiveRolesAndPeopleCannotReceiveRoles() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,98,"disabled-user","DISABLED_USER_TEST","employee.profile.view");
+            try(Statement s=c.createStatement()){s.executeUpdate("UPDATE tenant_memberships SET status='DISABLED' WHERE id='"+memberId(98)+"'");}
+        }
+        var role=newRole("alice",A,"workflow.view");
+        var inactive=send("PUT",roles(A)+"/"+role.id(),token("alice"),roleBody(role.code(),role.name(),"INACTIVE",role.version(),"workflow.view"));
+        assertThat(inactive.statusCode()).isEqualTo(200);
+        var active=newRole("alice",A,"workflow.view");
+        assertThat(assignRoles(A,memberId(98),"alice",active.id()).body()).contains("MEMBER_INACTIVE");
+        assertThat(assignRoles(A,memberId(91),"alice",role.id()).statusCode()).isIn(404,409);
+    }
+    @Test void databaseRefusesRoleAssignmentWritesWithoutAccessManage() throws Exception {
+        try(Connection c=dataSource.getConnection();Statement s=c.createStatement()){
+            bind(c,"recruiter",A);
+            assertThatThrownBy(()->s.executeUpdate("INSERT INTO user_role_assignments VALUES('"+A+"','"+memberId(93)+"','60000000-0000-0000-0000-000000000093')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("row-level security");
+            c.rollback();
+        }
+    }
+
     private long count(Connection c, String sql) throws SQLException {
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) { rs.next(); return rs.getLong(1); }
     }

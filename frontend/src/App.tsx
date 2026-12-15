@@ -25,6 +25,7 @@ import { EmployeeWizard } from "./people/EmployeeWizard";
 import { EmployeeProfile } from "./people/EmployeeProfile";
 import { OrganizationMasters } from "./people/OrganizationMasters";
 import { RoleManagement } from "./access/RoleManagement";
+import { MemberRoles } from "./access/MemberRoles";
 import type { ReactNode } from "react";
 import {
   SelfServiceDashboard,
@@ -348,6 +349,12 @@ export function App() {
                 <NavLink to="/access/roles">
                   <ShieldCheck size={19} />
                   Roles and permissions
+                </NavLink>
+              )}
+              {allowed.has("access.view") && (
+                <NavLink to="/access/users">
+                  <ShieldCheck size={19} />
+                  Users and roles
                 </NavLink>
               )}
               {allowed.has("workflow.manage") && (
@@ -689,6 +696,10 @@ export function App() {
               <Route
                 path="/access/roles"
                 element={guard("access.view", <RoleManagement {...peopleProps} />)}
+              />
+              <Route
+                path="/access/users"
+                element={guard("access.view", <MemberRoles {...peopleProps} />)}
               />
               <Route
                 path="/configuration/approval-routes"
