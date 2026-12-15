@@ -17,15 +17,17 @@ export function Loading({
 export function ErrorState({
   error,
   retry,
+  title = "We couldn’t load this information",
 }: {
   error: Error;
   retry?: () => void;
+  title?: string;
 }) {
   return (
     <div className="state error" role="alert">
       <AlertCircle size={24} />
       <div>
-        <strong>We couldn’t load this information</strong>
+        <strong>{title}</strong>
         <p>{error.message}</p>
         {error instanceof ApiError && error.correlationId && (
           <small>Reference: {error.correlationId}</small>
