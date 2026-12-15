@@ -16,6 +16,28 @@ Do not delete development volumes as a routine fix. They contain database and Ke
 
 `/actuator/health` is public and exposes only a summary. Liveness/readiness endpoints are available. A server-generated UUID appears in `X-Correlation-ID`, application errors and log context; client-supplied correlation strings are not trusted. Standard logs go to stdout for collection by the deployment's logging system. SQL binding logging is not enabled. No secrets, token payloads or passwords are logged by application code.
 
+## Creating logins from the employee page
+
+"Give login access" (employee page, Account access) creates the login in Keycloak and the matching company membership. It
+uses a Keycloak service account, `hrerp-provisioner`, whose secret is `KEYCLOAK_PROVISIONER_SECRET`. With the secret blank
+the feature answers "not set up" and nothing else changes.
+
+- The service account may only manage users: realm-management roles `manage-users`, `view-users`, `query-users`, full scope
+  off, client scope `kc-admin-api` only. It must not hold realm-admin, client or role management rights.
+- Keycloak 26.8 also requires two things on its token, otherwise the admin API answers 401: the client scope `kc-admin-api`
+  and the audience `<public Keycloak URL>/admin/realms/<realm>` (audience mapper `admin-api-audience`). In `hrerp-realm.json`
+  this URL is `http://localhost:8180/...`; in production it must be the real public URL of Keycloak.
+- The app reaches Keycloak through `KEYCLOAK_ADMIN_URL` (in Docker `http://identity:8080`); realm and client id through
+  `KEYCLOAK_REALM` and `KEYCLOAK_PROVISIONER_ID`.
+- The realm import only runs on first start. On an existing Keycloak the client must be created or changed by hand with the
+  same settings (the local one was done through the admin REST API).
+- Rotate the secret like any credential: change it in Keycloak and in the application environment together.
+- The temporary password is returned once to the administrator, never stored or logged by the application, and Keycloak forces
+  the person to choose a new one at first sign-in. A lost temporary password has to be reset in Keycloak; there is no reset
+  screen yet. No email is sent (email is a separate production prerequisite).
+- If the database step fails after the login was created, the application deletes the login again. A login left behind
+  (for example if that deletion also fails; it is logged) has no company or roles and can reach nothing.
+
 ## Production prerequisites remaining
 
 - The included Nginx image serves the built frontend and proxies `/api`, `/oauth2` and `/login` through one origin. Adapt and validate its external host/TLS configuration for deployment.

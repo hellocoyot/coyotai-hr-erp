@@ -17,6 +17,10 @@
     "username": "academy.admin", "firstName": "Academy", "lastName": "Administrator",
     "email": "academy@example.test", "emailVerified": true, "enabled": true,
     "credentials": [{ "type": "password", "value": "Development-only-123!", "temporary": false }]
+  }, {
+    "username": "service-account-hrerp-provisioner", "enabled": true,
+    "serviceAccountClientId": "hrerp-provisioner",
+    "clientRoles": { "realm-management": ["manage-users", "view-users", "query-users"] }
   }],
   "clients": [{
     "clientId": "hrerp-web",
@@ -37,5 +41,28 @@
       "protocolMapper": "oidc-audience-mapper",
       "config": { "included.custom.audience": "hrerp-api", "id.token.claim": "false", "access.token.claim": "true" }
     }]
-  }]
+  }, {
+    "clientId": "hrerp-provisioner",
+    "name": "HR ERP login provisioner (service account, manages users only)",
+    "enabled": true,
+    "protocol": "openid-connect",
+    "publicClient": false,
+    "secret": "${KEYCLOAK_PROVISIONER_SECRET}",
+    "standardFlowEnabled": false,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": true,
+    "fullScopeAllowed": false,
+    "defaultClientScopes": ["kc-admin-api"],
+    "optionalClientScopes": [],
+    "protocolMappers": [{
+      "name": "admin-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": { "included.custom.audience": "http://localhost:8180/admin/realms/hrerp", "id.token.claim": "false", "access.token.claim": "true" }
+    }]
+  }],
+  "clientScopeMappings": {
+    "realm-management": [{ "client": "hrerp-provisioner", "roles": ["manage-users", "view-users", "query-users"] }]
+  }
 }

@@ -107,3 +107,50 @@
     text-align: left;
   }
 }
+
+/* Giving an employee a login */
+.login-access-form {
+  border-top: 1px solid #edf1ee;
+  margin-top: 20px;
+  padding-top: 18px;
+}
+.login-access-form h4 {
+  margin: 18px 0 10px;
+}
+.credential-box {
+  background: #f4f9f5;
+  border: 1px solid #b9d3c0;
+  border-radius: 8px;
+  padding: 20px 22px;
+  margin-bottom: 20px;
+}
+.credential-box dl {
+  margin: 16px 0;
+}
+.credential-box dl > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.credential-box dt {
+  width: 160px;
+  color: #6b8672;
+  font-size: 13px;
+}
+.credential-box dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.credential-box code {
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  background: #fff;
+  border: 1px solid #d7e1da;
+  border-radius: 6px;
+  padding: 6px 10px;
+  user-select: all;
+}

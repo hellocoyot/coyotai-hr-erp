@@ -158,7 +158,12 @@ export function EmployeeProfile({ tenantId, permissions }: PeopleProps) {
             ))}
           </nav>
           {tab === "access" && (
-            <EmployeeAccounts tenantId={tenantId} employeeId={e.id} />
+            <EmployeeAccounts
+              tenantId={tenantId}
+              employeeId={e.id}
+              permissions={permissions}
+              defaultEmail={e.workEmail ?? ""}
+            />
           )}
           {tab === "overview" && (
             <dl className="profile-details">

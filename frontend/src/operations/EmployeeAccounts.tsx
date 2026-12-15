@@ -4,6 +4,7 @@ import { api, writeApi } from "../api";
 import { Loading, ErrorState, EmptyState, Status } from "../components";
 import { base, employeeBase } from "../people/api";
 import type { Member } from "./types";
+import { CredentialNotice, GiveLoginAccess, type LoginResult } from "./GiveLoginAccess";
 type AccountLink = {
   id: string;
   membershipId: string;
@@ -13,11 +14,18 @@ type AccountLink = {
 export function EmployeeAccounts({
   tenantId,
   employeeId,
+  permissions,
+  defaultEmail,
 }: {
   tenantId: string;
   employeeId: string;
+  permissions: Set<string>;
+  defaultEmail: string;
 }) {
   const [selected, setSelected] = useState("");
+  const [created, setCreated] = useState<LoginResult | null>(null);
+  const canCreateLogin =
+    permissions.has("employee.account.manage") && permissions.has("access.manage");
   const cache = useQueryClient();
   const path = `${employeeBase(tenantId)}/${employeeId}/account-links`;
   const links = useQuery({
@@ -43,11 +51,10 @@ export function EmployeeAccounts({
   });
   return (
     <div className="form-panel">
-      <h2>Linked application account</h2>
-      <p className="form-hint">
-        Link an existing authorized user in this organization. This does not
-        invite a user, enable an account or grant additional roles.
-      </p>
+      <h2>Login access</h2>
+      {created && (
+        <CredentialNotice result={created} onDone={() => setCreated(null)} />
+      )}
       {links.isPending || members.isPending ? (
         <Loading />
       ) : links.error || members.error ? (
@@ -78,6 +85,22 @@ export function EmployeeAccounts({
                 </li>
               ))}
             </ul>
+          )}
+          {canCreateLogin && !links.data.some((l) => l.status === "ACTIVE") && (
+            <GiveLoginAccess
+              tenantId={tenantId}
+              employeeId={employeeId}
+              defaultEmail={defaultEmail}
+              permissions={permissions}
+              onCreated={setCreated}
+            />
+          )}
+          {!links.data.some((l) => l.status === "ACTIVE") && (
+            <p className="form-hint">
+              {canCreateLogin ? "Or link" : "Link"} an existing authorized user
+              in this organization. This does not create a login, enable an
+              account or grant additional roles.
+            </p>
           )}
           {!links.data.some((l) => l.status === "ACTIVE") && (
             <form

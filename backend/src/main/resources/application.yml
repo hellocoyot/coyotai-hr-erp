@@ -95,6 +95,13 @@ erp:
     issuer: ${OIDC_ISSUER:http://localhost:8180/realms/hrerp}
     jwk-set-uri: ${OIDC_BACKCHANNEL:http://localhost:8180/realms/hrerp}/protocol/openid-connect/certs
     audience: ${OIDC_AUDIENCE:hrerp-api}
+  # Creating logins from the employee page. Off unless a secret is set. The service account behind it may only
+  # manage users in this realm (realm-management roles manage-users, view-users, query-users).
+  provisioning:
+    keycloak-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8180}
+    realm: ${KEYCLOAK_REALM:hrerp}
+    client-id: ${KEYCLOAK_PROVISIONER_ID:hrerp-provisioner}
+    client-secret: ${KEYCLOAK_PROVISIONER_SECRET:}
   deployment:
     mode: ${DEPLOYMENT_MODE:SHARED}
     tenant-id: ${DEDICATED_TENANT_ID:}

@@ -83,6 +83,35 @@ public class MemberRoleService {
         });
     }
 
+    /**
+     * Checks roles about to be given to a brand-new person (used when a login is created from the employee page):
+     * at least one role, all in this company, all active, and every permission in them held by the caller.
+     * Must be called inside a tenant transaction.
+     */
+    public List<RoleRef> grantableRoles(UUID tenant, Collection<UUID> roleIds) {
+        Set<UUID> requested = new LinkedHashSet<>(roleIds);
+        if (requested.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "ROLE_REQUIRED", "Choose at least one role.");
+        Map<UUID, RoleRef> known = new HashMap<>();
+        jdbc.query("SELECT id,code,name,status FROM roles WHERE tenant_id=?",
+                r -> { known.put(r.getObject(1, UUID.class), new RoleRef(r.getObject(1, UUID.class),
+                        r.getString(2), r.getString(3), r.getString(4))); }, tenant);
+        if (!known.keySet().containsAll(requested))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ROLE_NOT_FOUND", "Choose roles from the list.");
+        Set<String> own = access.permissions(tenant);
+        List<RoleRef> chosen = new ArrayList<>();
+        for (UUID id : requested) {
+            RoleRef role = known.get(id);
+            if (!"ACTIVE".equals(role.status()))
+                throw new ApiException(HttpStatus.CONFLICT, "ROLE_INACTIVE", "Only active roles can be given to people.");
+            List<String> rights = jdbc.queryForList(
+                    "SELECT permission_code FROM role_permissions WHERE tenant_id=? AND role_id=?", String.class, tenant, id);
+            if (!own.containsAll(rights)) throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_PERMISSION_NOT_HELD",
+                    "You can only give roles whose permissions you hold yourself.");
+            chosen.add(role);
+        }
+        return chosen;
+    }
+
     private List<Member> load(UUID tenant, UUID only) {
         Map<UUID, List<RoleRef>> roles = new HashMap<>();
         jdbc.query("SELECT a.membership_id,r.id,r.code,r.name,r.status FROM user_role_assignments a "

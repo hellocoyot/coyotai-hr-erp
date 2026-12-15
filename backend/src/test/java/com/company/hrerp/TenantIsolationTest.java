@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@org.springframework.context.annotation.Import(TenantIsolationTest.OfferClockFixture.class)
+@org.springframework.context.annotation.Import({TenantIsolationTest.OfferClockFixture.class,TenantIsolationTest.LoginProviderFixture.class})
 class TenantIsolationTest {
     private static final OfferTestClock OFFER_CLOCK=new OfferTestClock();
     static final class OfferTestClock extends java.time.Clock {
@@ -64,6 +64,23 @@ class TenantIsolationTest {
     }
     @org.springframework.boot.test.context.TestConfiguration static class OfferClockFixture {
         @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary java.time.Clock offerTestClock(){return OFFER_CLOCK;}
+    }
+    static final class FakeLoginProvider implements com.company.hrerp.identity.provisioning.LoginProvider {
+        volatile boolean enabled=true;volatile String forcedSubject=null;
+        final java.util.List<NewLogin> created=new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.util.List<String> deleted=new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.util.Set<String> existing=java.util.concurrent.ConcurrentHashMap.newKeySet();
+        final java.util.Map<String,String> subjects=new java.util.concurrent.ConcurrentHashMap<>();
+        public boolean enabled(){return enabled;}
+        public String create(NewLogin login){
+            if(!existing.add(login.username()))throw new LoginExistsException();
+            String subject=forcedSubject!=null?forcedSubject:UUID.randomUUID().toString();created.add(login);subjects.put(login.username(),subject);return subject;
+        }
+        public void delete(String subject){deleted.add(subject);}
+    }
+    private static final FakeLoginProvider LOGINS=new FakeLoginProvider();
+    @org.springframework.boot.test.context.TestConfiguration static class LoginProviderFixture {
+        @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary com.company.hrerp.identity.provisioning.LoginProvider fakeLoginProvider(){return LOGINS;}
     }
     private static final String ISSUER = "https://identity.example.test/realms/hrerp";
     private static final CaptureSmtp SMTP = new CaptureSmtp();
@@ -1662,6 +1679,144 @@ class TenantIsolationTest {
             assertThatThrownBy(()->s.executeUpdate("INSERT INTO user_role_assignments VALUES('"+A+"','"+memberId(93)+"','60000000-0000-0000-0000-000000000093')"))
                 .isInstanceOf(SQLException.class).hasMessageContaining("row-level security");
             c.rollback();
+        }
+    }
+
+    // ---- Login access from the employee page (V35)
+    private String loginAccess(UUID tenant,UUID employee){return people(tenant)+"/"+employee+"/login-access";}
+    private Map<String,Object> loginBody(String email,String scope,UUID... roleIds){
+        Map<String,Object> body=new LinkedHashMap<>();body.put("email",email);body.put("roleIds",List.of(roleIds));body.put("accessScope",scope);return body;
+    }
+    private String loginEmail(){return "Person."+UUID.randomUUID().toString().substring(0,8)+"@Example.test";}
+    @Test void adminCanGiveAnEmployeeALoginWithRolesInOneStep() throws Exception {
+        var employee=createEmployee(A,"alice",1,1,"Login Person");
+        var role=newRole("alice",A,"ess.dashboard.view","notification.view");
+        String email=loginEmail();int before=LOGINS.created.size();
+        var response=send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(email,"OWN",role.id()));
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        var result=json.readValue(response.body(),com.company.hrerp.employee.EmployeeLoginService.Result.class);
+        assertThat(result.loginName()).isEqualTo(email.toLowerCase(Locale.ROOT));
+        assertThat(result.temporaryPassword()).matches("[A-Za-z0-9]{4}(-[A-Za-z0-9]{4}){3}");
+        assertThat(LOGINS.created).hasSize(before+1);
+        var sent=LOGINS.created.get(LOGINS.created.size()-1);
+        assertThat(sent.username()).isEqualTo(result.loginName());assertThat(sent.temporaryPassword()).isEqualTo(result.temporaryPassword());
+        assertThat(sent.firstName()).isEqualTo("Login Person");
+        String subject=LOGINS.subjects.get(result.loginName());
+        // The new person really exists in the company with exactly the chosen role and rights.
+        var member=Arrays.stream(memberList(A,"alice")).filter(m->m.id().equals(result.membershipId())).findFirst().orElseThrow();
+        assertThat(member.accessScope()).isEqualTo("OWN");assertThat(member.name()).isEqualTo(employee.displayName());
+        assertThat(member.roles()).extracting(com.company.hrerp.identity.authorization.MemberRoleService.RoleRef::id).containsExactly(role.id());
+        var rights=get("/api/v1/tenant/"+A+"/access/permissions",token(subject));
+        assertThat(rights.statusCode()).as(rights.body()).isEqualTo(200);
+        assertThat(rights.body()).contains("ess.dashboard.view","notification.view").doesNotContain("access.manage","organization.manage");
+        assertThat(get(people(A)+"/"+employee.id()+"/account-links",token("alice")).body()).contains(employee.displayName(),"ACTIVE");
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            assertThat(count(c,"SELECT count(*) FROM audit_logs WHERE target_id='"+employee.id()+"' AND action='employee.login.created'")).isEqualTo(1);
+            assertThat(count(c,"SELECT count(*) FROM user_accounts WHERE issuer='"+ISSUER+"' AND subject='"+subject+"' AND status='ACTIVE'")).isEqualTo(1);
+        }
+        // The same employee cannot get a second login.
+        var again=send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN",role.id()));
+        assertThat(again.statusCode()).isEqualTo(409);assertThat(again.body()).contains("EMPLOYEE_HAS_LOGIN");
+        assertThat(LOGINS.created).hasSize(before+1);
+    }
+    @Test void loginAccessNeedsBothAccessRightsAndASignedInUser() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,201,"accounts-only","ACCOUNTS_ONLY_TEST","employee.profile.view","employee.account.manage");
+            seedRoleUser(c,A,202,"access-manager-only","ACCESS_MGR_ONLY_TEST","employee.profile.view","access.manage","access.view");
+        }
+        var employee=createEmployee(A,"alice",1,1,"Needs Rights");var role=newRole("alice",A,"employee.profile.view");int before=LOGINS.created.size();
+        for(String user:List.of("accounts-only","access-manager-only","recruiter","multi")){
+            var denied=send("POST",loginAccess(A,employee.id()),token(user),loginBody(loginEmail(),"OWN",role.id()));
+            assertThat(denied.statusCode()).as(user+": "+denied.body()).isIn(403,404);
+        }
+        assertThat(send("POST",loginAccess(A,employee.id()),null,loginBody(loginEmail(),"OWN",role.id())).statusCode()).isEqualTo(401);
+        assertThat(LOGINS.created).hasSize(before);
+    }
+    @Test void loginAccessRefusesDraftsDuplicateEmailsBadRolesAndUnavailableProvider() throws Exception {
+        var role=newRole("alice",A,"employee.profile.view");int before=LOGINS.created.size();
+        var draft=json.readValue(send("POST",people(A),token("alice"),registration(1,1,"Draft Person",true,null)).body(),Employee.class);
+        var refusedDraft=send("POST",loginAccess(A,draft.id()),token("alice"),loginBody(loginEmail(),"OWN",role.id()));
+        assertThat(refusedDraft.statusCode()).isEqualTo(400);assertThat(refusedDraft.body()).contains("DRAFT_ACCOUNT_LINK");
+        var employee=createEmployee(A,"alice",1,1,"Edge Cases");
+        LOGINS.existing.add("taken@example.test");
+        var taken=send("POST",loginAccess(A,employee.id()),token("alice"),loginBody("Taken@Example.test","OWN",role.id()));
+        assertThat(taken.statusCode()).isEqualTo(409);assertThat(taken.body()).contains("LOGIN_EXISTS");
+        assertThat(send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN")).statusCode()).isEqualTo(400);
+        assertThat(send("POST",loginAccess(A,employee.id()),token("alice"),loginBody("not-an-email","OWN",role.id())).statusCode()).isEqualTo(400);
+        assertThat(send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"EVERYTHING",role.id())).statusCode()).isEqualTo(400);
+        assertThat(send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN",UUID.randomUUID())).body()).contains("ROLE_NOT_FOUND");
+        var inactive=json.readValue(send("PUT",roles(A)+"/"+role.id(),token("alice"),roleBody(role.code(),role.name(),"INACTIVE",role.version(),"employee.profile.view")).body(),com.company.hrerp.identity.authorization.RoleService.Role.class);
+        assertThat(send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN",inactive.id())).body()).contains("ROLE_INACTIVE");
+        var active=newRole("alice",A,"employee.profile.view");
+        LOGINS.enabled=false;
+        try{
+            var off=send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN",active.id()));
+            assertThat(off.statusCode()).isEqualTo(503);assertThat(off.body()).contains("LOGIN_PROVIDER_NOT_CONFIGURED");
+        }finally{LOGINS.enabled=true;}
+        assertThat(LOGINS.created).hasSize(before);
+        assertThat(get(people(A)+"/"+employee.id()+"/account-links",token("alice")).body()).doesNotContain("ACTIVE");
+    }
+    @Test void failedDatabaseStepRemovesTheLoginAgainAndLeavesNoLink() throws Exception {
+        var employee=createEmployee(A,"alice",1,1,"Undo Person");var role=newRole("alice",A,"employee.profile.view");
+        int deletedBefore=LOGINS.deleted.size();
+        // The sign-in system hands back a user id that already exists in the application, so the database step must fail.
+        LOGINS.forcedSubject="alice";
+        try{
+            var failed=send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN",role.id()));
+            assertThat(failed.statusCode()).isEqualTo(409);assertThat(failed.body()).contains("LOGIN_CONFLICT").doesNotContain("temporaryPassword");
+        }finally{LOGINS.forcedSubject=null;}
+        assertThat(LOGINS.deleted).hasSize(deletedBefore+1);assertThat(LOGINS.deleted.get(LOGINS.deleted.size()-1)).isEqualTo("alice");
+        assertThat(get(people(A)+"/"+employee.id()+"/account-links",token("alice")).body()).doesNotContain("ACTIVE");
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            assertThat(count(c,"SELECT count(*) FROM audit_logs WHERE target_id='"+employee.id()+"' AND action='employee.login.created'")).isZero();
+        }
+    }
+    @Test void loginAccessCannotHandOutMoreThanTheAdminHolds() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,203,"limited-provisioner","LIMITED_PROV_TEST","employee.profile.view","employee.account.manage","access.manage","access.view");
+        }
+        var employee=createEmployee(A,"alice",1,1,"Escalation Person");var strong=newRole("alice",A,"organization.manage");var weak=newRole("alice",A,"employee.profile.view");int before=LOGINS.created.size();
+        var escalation=send("POST",loginAccess(A,employee.id()),token("limited-provisioner"),loginBody(loginEmail(),"OWN",strong.id()));
+        assertThat(escalation.statusCode()).isEqualTo(403);assertThat(escalation.body()).contains("ROLE_PERMISSION_NOT_HELD");
+        // A person limited to one legal entity cannot give whole-company access.
+        var scope=send("POST",loginAccess(A,employee.id()),token("entity"),loginBody(loginEmail(),"TENANT",weak.id()));
+        assertThat(scope.statusCode()).isEqualTo(403);assertThat(scope.body()).contains("SCOPE_NOT_HELD");
+        assertThat(LOGINS.created).hasSize(before);
+    }
+    @Test void loginAccessStaysInsideOwnCompany() throws Exception {
+        var employee=createEmployee(A,"alice",1,1,"Company A Person");var roleA=newRole("alice",A,"employee.profile.view");var roleB=newRole("bob",B,"employee.profile.view");int before=LOGINS.created.size();
+        var crossTenant=send("POST",loginAccess(A,employee.id()),token("bob"),loginBody(loginEmail(),"OWN",roleA.id()));
+        assertThat(crossTenant.statusCode()).isEqualTo(403);assertThat(crossTenant.body()).contains("TENANT_ACCESS_DENIED");
+        var foreignEmployee=send("POST",loginAccess(B,employee.id()),token("bob"),loginBody(loginEmail(),"OWN",roleB.id()));
+        assertThat(foreignEmployee.statusCode()).isEqualTo(404);assertThat(foreignEmployee.body()).contains("EMPLOYEE_NOT_FOUND");
+        var foreignRole=send("POST",loginAccess(A,employee.id()),token("alice"),loginBody(loginEmail(),"OWN",roleB.id()));
+        assertThat(foreignRole.statusCode()).isEqualTo(400);assertThat(foreignRole.body()).contains("ROLE_NOT_FOUND");
+        assertThat(LOGINS.created).hasSize(before);
+    }
+    @Test void databaseOnlyLetsAuthorizedAdminsCreateLoginRows() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,204,"half-rights-db","HALF_RIGHTS_DB_TEST","access.manage","access.view");
+        }
+        try(Connection c=dataSource.getConnection();Statement s=c.createStatement()){
+            bind(c,"half-rights-db",A);
+            assertThatThrownBy(()->s.executeQuery("SELECT provision_member_login('"+A+"','half-rights-attempt','Half','OWN')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("Login provisioning denied");
+            c.rollback();
+            bind(c,"alice",A);
+            assertThatThrownBy(()->s.executeUpdate("INSERT INTO user_accounts(id,issuer,subject,display_name,status) VALUES(gen_random_uuid(),'"+ISSUER+"','direct-insert','Direct','ACTIVE')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
+            c.rollback();
+            bind(c,"alice",A);
+            assertThatThrownBy(()->s.executeUpdate("INSERT INTO tenant_memberships(id,tenant_id,user_id,status,access_scope) VALUES(gen_random_uuid(),'"+A+"','20000000-0000-0000-0000-000000000001','ACTIVE','TENANT')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
+            c.rollback();
+            for(Object[] attempt:new Object[][]{{"recruiter",A,"OWN"},{"entity",A,"TENANT"},{"alice",B,"OWN"},{"alice",A,"EVERYTHING"}}){
+                bind(c,(String)attempt[0],A);
+                assertThatThrownBy(()->s.executeQuery("SELECT provision_member_login('"+attempt[1]+"','db-attempt-"+UUID.randomUUID()+"','Attempt','"+attempt[2]+"')"))
+                    .as(Arrays.toString(attempt)).isInstanceOf(SQLException.class).hasMessageContaining("Login provisioning denied");
+                c.rollback();
+            }
         }
     }
 
