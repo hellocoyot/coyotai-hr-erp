@@ -107,12 +107,21 @@ export function App() {
     setLoggingOut(true);
     setLogoutError(null);
     try {
-      await api<void>("/api/v1/auth/logout", {
-        method: "POST",
-        headers: { [session.data.csrfHeader]: session.data.csrfToken },
-      });
+      const result = await api<{ redirectUrl?: string } | undefined>(
+        "/api/v1/auth/logout",
+        {
+          method: "POST",
+          headers: { [session.data.csrfHeader]: session.data.csrfToken },
+        },
+      );
       cache.clear();
       setSelected("");
+      // The sign-in system must forget the person too, so the browser visits its sign-out address,
+      // which sends it back here afterwards. Otherwise the next "Sign in" would be accepted silently.
+      if (result?.redirectUrl) {
+        window.location.assign(result.redirectUrl);
+        return;
+      }
       navigate("/");
       await session.refetch();
     } catch (error) {

@@ -42,7 +42,14 @@ public class SecurityConfiguration {
         return decoder;
     }
 
-    @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
+    @Bean SingleLogoutSuccessHandler singleLogout(
+            @Value("${erp.security.end-session-uri}") String endSessionUri,
+            @Value("${spring.security.oauth2.client.registration.erp.client-id}") String clientId,
+            @Value("${erp.security.post-logout-redirect-uri}") String postLogoutRedirectUri) {
+        return new SingleLogoutSuccessHandler(endSessionUri, clientId, postLogoutRedirectUri);
+    }
+
+    @Bean SecurityFilterChain security(HttpSecurity http, SingleLogoutSuccessHandler singleLogout) throws Exception {
         return http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/auth/session", "/error").permitAll()
@@ -64,7 +71,7 @@ public class SecurityConfiguration {
                 .accessDeniedHandler((req, res, ex) -> SecurityProblem.write(res, 403, "ACCESS_DENIED")))
             .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
                 .invalidateHttpSession(true).deleteCookies("JSESSIONID")
-                .logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))
+                .logoutSuccessHandler(singleLogout))
             .build();
     }
 }

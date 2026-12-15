@@ -95,6 +95,10 @@ erp:
     issuer: ${OIDC_ISSUER:http://localhost:8180/realms/hrerp}
     jwk-set-uri: ${OIDC_BACKCHANNEL:http://localhost:8180/realms/hrerp}/protocol/openid-connect/certs
     audience: ${OIDC_AUDIENCE:hrerp-api}
+    # Where the browser goes to end the Keycloak session at sign-out, and where it returns afterwards.
+    # The return address must be listed in the client's "post.logout.redirect.uris" in Keycloak.
+    end-session-uri: ${OIDC_END_SESSION_URI:${erp.security.issuer}/protocol/openid-connect/logout}
+    post-logout-redirect-uri: ${OIDC_POST_LOGOUT_URI:http://localhost:5273/}
   # Creating logins from the employee page. Off unless a secret is set. The service account behind it may only
   # manage users in this realm (realm-management roles manage-users, view-users, query-users).
   provisioning:

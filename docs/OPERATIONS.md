@@ -38,6 +38,18 @@ the feature answers "not set up" and nothing else changes.
 - If the database step fails after the login was created, the application deletes the login again. A login left behind
   (for example if that deletion also fails; it is logged) has no company or roles and can reach nothing.
 
+## Sign-out
+
+"Sign out" ends both the application session and the Keycloak session (single sign-out). The backend answers the sign-out
+request with a JSON address (`redirectUrl`) that the browser then visits: Keycloak's end-session endpoint with the ID token
+hint, and a return address. Without this, the next "Sign in" was accepted silently because Keycloak still knew the person.
+
+- `OIDC_END_SESSION_URI` (default: the issuer plus `/protocol/openid-connect/logout`) must be an address the browser can reach.
+- `OIDC_POST_LOGOUT_URI` (default `http://localhost:5273/`) is where the browser returns afterwards. It must be listed in the
+  Keycloak client `hrerp-web` under `post.logout.redirect.uris`, otherwise Keycloak refuses the sign-out. Set both to the real
+  public address in production.
+- Signing out in one browser tab ends the Keycloak session for every tab and application that uses that realm.
+
 ## Production prerequisites remaining
 
 - The included Nginx image serves the built frontend and proxies `/api`, `/oauth2` and `/login` through one origin. Adapt and validate its external host/TLS configuration for deployment.
