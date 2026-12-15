@@ -12,6 +12,7 @@ type Member = {
   accessScope: string;
   roles: RoleRef[];
 };
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 type Role = RoleRef & { permissions: string[]; system: boolean };
 
 export function MemberRoles({ tenantId, permissions }: PeopleProps) {
@@ -118,7 +119,7 @@ export function MemberRoles({ tenantId, permissions }: PeopleProps) {
                     {role.name}
                     {role.system && <span className="role-badge">Built-in</span>}
                     <small>
-                      {role.code} · {role.permissions.length} permissions
+                      {role.code} · {count(role.permissions.length, "permission")}
                       {role.status !== "ACTIVE" ? " · inactive" : ""}
                     </small>
                   </span>
@@ -156,7 +157,7 @@ export function MemberRoles({ tenantId, permissions }: PeopleProps) {
           </EmptyState>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="stack-table">
               <thead>
                 <tr>
                   <th>Person</th>
@@ -168,16 +169,16 @@ export function MemberRoles({ tenantId, permissions }: PeopleProps) {
               <tbody>
                 {members.data.map((member) => (
                   <tr key={member.id}>
-                    <td>{member.name}</td>
-                    <td>
+                    <td data-label="Person">{member.name}</td>
+                    <td data-label="Status">
                       <Status value={member.status} />
                     </td>
-                    <td>
+                    <td data-label="Roles">
                       {member.roles.length
                         ? member.roles.map((r) => r.name).join(", ")
                         : "No role"}
                     </td>
-                    <td>
+                    <td data-label="Action">
                       <button
                         className="text-button"
                         onClick={() => open(member)}

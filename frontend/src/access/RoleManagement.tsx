@@ -278,7 +278,7 @@ export function RoleManagement({ tenantId, permissions }: PeopleProps) {
           </EmptyState>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="stack-table">
               <thead>
                 <tr>
                   <th>Role</th>
@@ -292,17 +292,17 @@ export function RoleManagement({ tenantId, permissions }: PeopleProps) {
               <tbody>
                 {roles.data.map((role) => (
                   <tr key={role.id}>
-                    <td>
+                    <td data-label="Role">
                       {role.name}
                       {role.system && <span className="role-badge">Built-in</span>}
                     </td>
-                    <td>{role.code}</td>
-                    <td>
+                    <td data-label="Code">{role.code}</td>
+                    <td data-label="Status">
                       <Status value={role.status} />
                     </td>
-                    <td>{role.holders}</td>
-                    <td>{role.permissions.length}</td>
-                    <td>
+                    <td data-label="Users">{role.holders}</td>
+                    <td data-label="Permissions">{role.permissions.length}</td>
+                    <td data-label="Action">
                       <button
                         className="text-button"
                         onClick={() => open(role)}

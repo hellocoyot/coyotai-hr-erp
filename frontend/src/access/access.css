@@ -69,3 +69,41 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* On narrow screens the access tables show each row as a small card, so no column is hidden off-screen. */
+@media (max-width: 1280px) {
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .stack-table tr {
+    padding: 8px 0;
+    border-top: 1px solid #edf1ee;
+  }
+  .stack-table tr:first-child {
+    border-top: 0;
+  }
+  .stack-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 9px 20px;
+    border-top: 0;
+    white-space: normal;
+    text-align: right;
+  }
+  .stack-table td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 11px;
+    color: #86958a;
+    text-align: left;
+  }
+}
