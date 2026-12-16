@@ -2,6 +2,7 @@ package ai.coyot.hr.tenancy.application;
 
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.springframework.security.access.AccessDeniedException;
 
 /**
  * Who the current thread is working for. Read when a transaction starts, so set it
@@ -21,6 +22,15 @@ public final class TenantContext {
     public static Scope current() {
         var scope = CURRENT.get();
         return scope == null ? Scope.NONE : scope;
+    }
+
+    /** Until roles arrive in 0.5, company settings are for company admins. */
+    public static Scope requireCompanyAdmin() {
+        var scope = current();
+        if (scope.tenantId() == null || !scope.companyAdmin()) {
+            throw new AccessDeniedException("Company admin only");
+        }
+        return scope;
     }
 
     public static void set(Scope scope) {

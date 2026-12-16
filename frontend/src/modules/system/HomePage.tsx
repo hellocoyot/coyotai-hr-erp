@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { Page } from '../../components/Page'
+import { SetupLink } from '../organization/SetupLink'
 import { CompanySwitcher } from '../tenancy/CompanySwitcher'
 
 export function HomePage({ product, name, email }: { product: string; name: string; email: string }) {
@@ -27,6 +28,7 @@ export function HomePage({ product, name, email }: { product: string; name: stri
     <Page product={product} title={t('home.welcome', { name })}>
       <p className="text-center break-all text-gray-600">{email}</p>
       <CompanySwitcher />
+      <SetupLink />
       <h2 className="font-semibold">{t('home.recent')}</h2>
       <ul className="divide-y divide-gray-200 text-sm">
         {signIns.data?.map((entry) => (

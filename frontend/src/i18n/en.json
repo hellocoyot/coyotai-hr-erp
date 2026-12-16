@@ -53,9 +53,107 @@
       "too_long": "Use 128 characters or fewer.",
       "common": "This password is too common. Please choose another.",
       "contains_personal_word": "Do not include your email name or the product name."
+    },
+    "check": "Please check the values and try again.",
+    "name": {
+      "taken": "That name is already used."
+    },
+    "record": {
+      "changed": "Someone else changed this. Cancel and open it again."
+    },
+    "department": {
+      "loop": "A department cannot be part of its own sub-department."
+    },
+    "gps": {
+      "incomplete": "Enter both latitude and longitude, or neither."
+    },
+    "currency": {
+      "unknown": "Unknown currency code."
+    },
+    "registration": {
+      "invalid": "A registration number is not valid."
+    },
+    "timezone": {
+      "unknown": "Unknown time zone."
+    },
+    "weeklyoff": {
+      "duplicate": "A day is listed twice."
     }
   },
   "company": {
     "label": "Company"
+  },
+  "setup": {
+    "title": "Company setup",
+    "back": "Back to home",
+    "add": "Add",
+    "empty": "Nothing here yet.",
+    "edit": "Change",
+    "switchOff": "Switch off",
+    "switchOn": "Switch on",
+    "off": "Switched off",
+    "save": "Save",
+    "cancel": "Cancel",
+    "name": "Name",
+    "address": "Address",
+    "order": "Order (smaller numbers come first)",
+    "tabs": {
+      "legal-companies": "Legal companies",
+      "branches": "Branches",
+      "departments": "Departments",
+      "job-titles": "Job titles",
+      "grades": "Grades",
+      "categories": "Categories",
+      "employment-types": "Employment types"
+    },
+    "legal": {
+      "country": "Country",
+      "currency": "Currency (3 letters)",
+      "yearStart": "Financial year starts in",
+      "letterhead": "Letterhead lines",
+      "useDefaults": "Use this country's currency and financial year"
+    },
+    "branch": {
+      "needCompany": "Add a legal company first.",
+      "legalCompany": "Legal company",
+      "timeZone": "Time zone",
+      "latitude": "Latitude (map position, optional)",
+      "longitude": "Longitude (optional)",
+      "radius": "Attendance radius in metres",
+      "weeklyOffs": "Weekly offs",
+      "working": "Working day",
+      "fullOff": "Full day off",
+      "halfOff": "Half day off",
+      "inWeeks": "Weeks of the month:",
+      "weekOfDay": "Week {{week}} of {{day}}"
+    },
+    "department": {
+      "parent": "Part of",
+      "none": "Not part of another",
+      "under": "Part of {{name}}"
+    },
+    "day": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "month": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    }
   }
 }

@@ -4,6 +4,7 @@ import { ForgotPasswordPage } from './modules/identity/ForgotPasswordPage'
 import { LoginPage } from './modules/identity/LoginPage'
 import { SetPasswordPage } from './modules/identity/SetPasswordPage'
 import { useMe } from './modules/identity/useMe'
+import { SetupPage } from './modules/organization/SetupPage'
 import { HomePage } from './modules/system/HomePage'
 import { useProductName } from './modules/system/useProductName'
 
@@ -24,6 +25,7 @@ export default function App() {
     <Routes>
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
+      {me.data && <Route path="/setup/:section?" element={<SetupPage product={product} />} />}
       <Route
         path="*"
         element={

@@ -36,7 +36,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.1 | Project setup: git, backend + frontend skeletons, Docker, first tests | ✅ | Skeleton runs; 5 backend + 2 frontend tests pass |
 | 0.2 | Login and account security | ✅ | Two-step login moved to later (see decisions) |
 | 0.3 | Multi-tenancy and data isolation | ✅ | Forced row security + Hibernate filter; 9 isolation tests |
-| 0.4 | Organization structure | ⏳ | |
+| 0.4 | Organization structure | 🔄 | Spec written; waiting for answers (docs/specs/0.4-organization.md) |
 | 0.5 | Roles and permissions | ⏳ | |
 | 0.6 | Platform admin console v1 | ⏳ | |
 | 0.7 | Company setup | ⏳ | |

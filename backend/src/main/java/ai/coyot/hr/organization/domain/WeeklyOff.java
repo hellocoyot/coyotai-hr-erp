@@ -1,0 +1,53 @@
+package ai.coyot.hr.organization.domain;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.hibernate.annotations.TenantId;
+import org.hibernate.annotations.UuidGenerator;
+
+/** One weekly off of a branch: a day, in some or all weeks of the month, whole or half. */
+@Entity
+@Table(name = "location_weekly_offs")
+public class WeeklyOff {
+
+    @Id
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+    private UUID id;
+    @TenantId
+    private UUID tenantId;
+    private UUID locationId;
+    private short dayOfWeek;
+    private String weeks;
+    private boolean halfDay;
+
+    protected WeeklyOff() {
+    }
+
+    public WeeklyOff(UUID locationId, int dayOfWeek, List<Integer> weeks, boolean halfDay) {
+        this.locationId = locationId;
+        this.dayOfWeek = (short) dayOfWeek;
+        this.weeks = weeks.stream().distinct().sorted().map(String::valueOf).collect(Collectors.joining(","));
+        this.halfDay = halfDay;
+    }
+
+    public UUID getLocationId() {
+        return locationId;
+    }
+
+    public int getDayOfWeek() {
+        return dayOfWeek;
+    }
+
+    public List<Integer> getWeeks() {
+        return Arrays.stream(weeks.split(",")).map(Integer::valueOf).toList();
+    }
+
+    public boolean isHalfDay() {
+        return halfDay;
+    }
+}

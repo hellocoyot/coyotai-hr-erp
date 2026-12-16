@@ -10,9 +10,9 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -44,14 +44,16 @@ public class CompanyService {
     private final UserDirectory users;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     CompanyService(TenantRepository tenants, MembershipRepository memberships, UserDirectory users,
-            TransactionTemplate transaction, Clock clock) {
+            TransactionTemplate transaction, Clock clock, ApplicationEventPublisher events) {
         this.tenants = tenants;
         this.memberships = memberships;
         this.users = users;
         this.transaction = transaction;
         this.clock = clock;
+        this.events = events;
     }
 
     /** The companies this person can work in. */
@@ -65,8 +67,11 @@ public class CompanyService {
     /** For the platform module only: creates a company and returns its id. */
     public UUID createCompany(String name, UUID by) {
         var id = UuidVersion7Strategy.INSTANCE.generateUuid(null);
-        return TenantContext.runAs(new TenantContext.Scope(by, id, false), () -> transaction.execute(tx ->
-                tenants.save(new Tenant(id, name.strip(), by, clock.instant())).getId()));
+        return TenantContext.runAs(new TenantContext.Scope(by, id, false), () -> transaction.execute(tx -> {
+            tenants.saveAndFlush(new Tenant(id, name.strip(), by, clock.instant()));
+            events.publishEvent(new CompanyCreated(id));
+            return id;
+        }));
     }
 
     /** For the platform module only: adds a person to any company. */
@@ -110,10 +115,6 @@ public class CompanyService {
     }
 
     private static TenantContext.Scope requireCompanyAdmin() {
-        var scope = TenantContext.current();
-        if (scope.tenantId() == null || !scope.companyAdmin()) {
-            throw new AccessDeniedException("Company admin only");
-        }
-        return scope;
+        return TenantContext.requireCompanyAdmin();
     }
 }
