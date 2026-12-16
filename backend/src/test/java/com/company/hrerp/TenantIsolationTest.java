@@ -1446,6 +1446,121 @@ class TenantIsolationTest {
         return http.send(request,HttpResponse.BodyHandlers.ofString());
     }
 
+    // ---- Role screens (Phase 0 role management, V33)
+    private String roles(UUID tenant){return "/api/v1/tenant/"+tenant+"/access/roles";}
+    private String roleCode(){return "ROLE_"+UUID.randomUUID().toString().substring(0,8).toUpperCase(Locale.ROOT);}
+    private Map<String,Object> roleBody(String code,String name,String status,Long version,String... permissions){
+        Map<String,Object> body=new LinkedHashMap<>();body.put("code",code);body.put("name",name);body.put("description","Synthetic role");
+        body.put("status",status);body.put("version",version);body.put("permissions",List.of(permissions));return body;
+    }
+    private void seedRoleUser(Connection c,UUID tenant,int n,String subject,String roleCode,String... permissions) throws SQLException {
+        String suffix=String.format("%012d",n);
+        try(Statement s=c.createStatement()){
+            s.executeUpdate("INSERT INTO user_accounts(id,issuer,subject,display_name,status) VALUES('20000000-0000-0000-0000-"+suffix+"','"+ISSUER+"','"+subject+"','Synthetic "+subject+"','ACTIVE')");
+            s.executeUpdate("INSERT INTO tenant_memberships(id,tenant_id,user_id,status,access_scope) VALUES('40000000-0000-0000-0000-"+suffix+"','"+tenant+"','20000000-0000-0000-0000-"+suffix+"','ACTIVE','TENANT')");
+            s.executeUpdate("INSERT INTO roles(id,tenant_id,code,name) VALUES('60000000-0000-0000-0000-"+suffix+"','"+tenant+"','"+roleCode+"','Synthetic "+roleCode+"')");
+            for(String permission:permissions)s.executeUpdate("INSERT INTO role_permissions VALUES('"+tenant+"','60000000-0000-0000-0000-"+suffix+"','"+permission+"')");
+            s.executeUpdate("INSERT INTO user_role_assignments VALUES('"+tenant+"','40000000-0000-0000-0000-"+suffix+"','60000000-0000-0000-0000-"+suffix+"')");
+        }
+    }
+    @Test void hrCanCreateEditAndListRolesWithChosenPermissions() throws Exception {
+        String code=roleCode();
+        var created=send("POST",roles(A),token("alice"),roleBody(code,"Team lead",null,null,"employee.profile.view","workflow.view"));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        var role=json.readValue(created.body(),com.company.hrerp.identity.authorization.RoleService.Role.class);
+        assertThat(role.permissions()).containsExactly("employee.profile.view","workflow.view");
+        assertThat(role.status()).isEqualTo("ACTIVE");assertThat(role.system()).isFalse();
+        var updated=send("PUT",roles(A)+"/"+role.id(),token("alice"),roleBody(code,"Team lead renamed","ACTIVE",role.version(),"employee.profile.view","notification.view"));
+        assertThat(updated.statusCode()).as(updated.body()).isEqualTo(200);
+        var after=json.readValue(updated.body(),com.company.hrerp.identity.authorization.RoleService.Role.class);
+        assertThat(after.name()).isEqualTo("Team lead renamed");assertThat(after.version()).isEqualTo(role.version()+1);
+        assertThat(after.permissions()).containsExactly("employee.profile.view","notification.view");
+        var stale=send("PUT",roles(A)+"/"+role.id(),token("alice"),roleBody(code,"Stale","ACTIVE",role.version(),"employee.profile.view"));
+        assertThat(stale.statusCode()).isEqualTo(409);assertThat(stale.body()).contains("STALE_RECORD");
+        assertThat(send("POST",roles(A),token("alice"),roleBody(code,"Duplicate",null,null,"employee.profile.view")).statusCode()).isEqualTo(409);
+        assertThat(send("POST",roles(A),token("alice"),roleBody(roleCode(),"Unknown right",null,null,"not.a.permission")).body()).contains("ROLE_UNKNOWN_PERMISSION");
+        var listed=json.readValue(get(roles(A),token("alice")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class);
+        assertThat(listed).extracting(com.company.hrerp.identity.authorization.RoleService.Role::code).contains(code,"HR_ADMIN");
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            assertThat(count(c,"SELECT count(*) FROM audit_logs WHERE target_id='"+role.id()+"' AND action IN ('role.created','role.updated')")).isEqualTo(2);
+        }
+    }
+    @Test void roleScreensRequireAccessPermissions() throws Exception {
+        for(String user:List.of("recruiter","multi")){
+            var read=get(roles(A),token(user));
+            assertThat(read.statusCode()).isEqualTo(403);assertThat(read.body()).contains("PERMISSION_DENIED");
+            assertThat(get("/api/v1/tenant/"+A+"/access/permission-catalog",token(user)).statusCode()).isEqualTo(403);
+            var write=send("POST",roles(A),token(user),roleBody("NOT_ALLOWED","Not allowed",null,null,"employee.profile.view"));
+            assertThat(write.statusCode()).isEqualTo(403);assertThat(write.body()).contains("PERMISSION_DENIED");
+        }
+        assertThat(get(roles(A),null).statusCode()).isEqualTo(401);
+        assertThat(get("/api/v1/tenant/"+A+"/access/permission-catalog",token("alice")).body()).contains("access.manage","organization.manage");
+    }
+    @Test void roleChangesStayInsideOwnCompany() throws Exception {
+        String code=roleCode();
+        var created=send("POST",roles(A),token("alice"),roleBody(code,"Company A only",null,null,"employee.profile.view"));
+        var role=json.readValue(created.body(),com.company.hrerp.identity.authorization.RoleService.Role.class);
+        var cross=get(roles(A),token("bob"));
+        assertThat(cross.statusCode()).isEqualTo(403);assertThat(cross.body()).contains("TENANT_ACCESS_DENIED").doesNotContain(code);
+        assertThat(json.readValue(get(roles(B),token("bob")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class))
+            .extracting(com.company.hrerp.identity.authorization.RoleService.Role::code).doesNotContain(code);
+        var hijack=send("PUT",roles(B)+"/"+role.id(),token("bob"),roleBody(code,"Hijack","ACTIVE",role.version(),"employee.profile.view"));
+        assertThat(hijack.statusCode()).isEqualTo(404);assertThat(hijack.body()).contains("ROLE_NOT_FOUND");
+    }
+    @Test void roleEditorCannotGrantPermissionsTheyDoNotHold() throws Exception {
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only")){
+            seedRoleUser(c,A,91,"access-only","ACCESS_ONLY_TEST","access.view","access.manage");
+        }
+        var escalation=send("POST",roles(A),token("access-only"),roleBody(roleCode(),"Escalation",null,null,"organization.manage"));
+        assertThat(escalation.statusCode()).isEqualTo(403);assertThat(escalation.body()).contains("ROLE_PERMISSION_NOT_HELD");
+        var allowed=send("POST",roles(A),token("access-only"),roleBody(roleCode(),"Viewer",null,null,"access.view"));
+        assertThat(allowed.statusCode()).as(allowed.body()).isEqualTo(201);
+        var listed=json.readValue(get(roles(A),token("access-only")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class);
+        assertThat(listed).filteredOn(r->r.code().equals("ACCESS_ONLY_TEST")).singleElement().satisfies(r->assertThat(r.holders()).isEqualTo(1));
+    }
+    @Test void builtInAdministratorRoleIsProtected() throws Exception {
+        var listed=json.readValue(get(roles(A),token("alice")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class);
+        var admin=Arrays.stream(listed).filter(r->r.code().equals("HR_ADMIN")).findFirst().orElseThrow();
+        assertThat(admin.system()).isTrue();
+        var edit=send("PUT",roles(A)+"/"+admin.id(),token("alice"),roleBody("HR_ADMIN","Renamed","ACTIVE",admin.version(),"employee.profile.view"));
+        assertThat(edit.statusCode()).isEqualTo(409);assertThat(edit.body()).contains("ROLE_PROTECTED");
+        var reserved=send("POST",roles(A),token("alice"),roleBody("HR_ADMIN","Second admin",null,null,"employee.profile.view"));
+        assertThat(reserved.statusCode()).isEqualTo(400);assertThat(reserved.body()).contains("ROLE_CODE_RESERVED");
+    }
+    @Test void lastAccessManagerCannotBeRemovedByARoleChange() throws Exception {
+        UUID lockout=UUID.fromString("10000000-0000-0000-0000-000000000090");
+        try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),"postgres","test-admin-only");Statement s=c.createStatement()){
+            s.executeUpdate("INSERT INTO tenants(id,code,name,status,deployment_type) VALUES('"+lockout+"','LOCKOUT_CO','Lockout company','ACTIVE','SHARED')");
+            seedRoleUser(c,lockout,92,"solo-manager","SOLO_ACCESS","access.view","access.manage");
+        }
+        var listed=json.readValue(get(roles(lockout),token("solo-manager")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class);
+        var role=listed[0];
+        var removeRight=send("PUT",roles(lockout)+"/"+role.id(),token("solo-manager"),roleBody("SOLO_ACCESS","Solo","ACTIVE",role.version(),"access.view"));
+        assertThat(removeRight.statusCode()).isEqualTo(409);assertThat(removeRight.body()).contains("ROLE_LOCKOUT");
+        var deactivate=send("PUT",roles(lockout)+"/"+role.id(),token("solo-manager"),roleBody("SOLO_ACCESS","Solo","INACTIVE",role.version(),"access.view","access.manage"));
+        assertThat(deactivate.statusCode()).isEqualTo(409);assertThat(deactivate.body()).contains("ROLE_LOCKOUT");
+        var unchanged=json.readValue(get(roles(lockout),token("solo-manager")).body(),com.company.hrerp.identity.authorization.RoleService.Role[].class)[0];
+        assertThat(unchanged.permissions()).contains("access.manage");assertThat(unchanged.status()).isEqualTo("ACTIVE");assertThat(unchanged.version()).isEqualTo(role.version());
+        var rename=send("PUT",roles(lockout)+"/"+role.id(),token("solo-manager"),roleBody("SOLO_ACCESS","Solo renamed","ACTIVE",role.version(),"access.view","access.manage"));
+        assertThat(rename.statusCode()).as(rename.body()).isEqualTo(200);
+    }
+    @Test void databaseRefusesRoleWritesWithoutAccessManageOrForAnotherCompany() throws Exception {
+        try(Connection c=dataSource.getConnection();Statement s=c.createStatement()){
+            bind(c,"recruiter",A);
+            assertThatThrownBy(()->s.executeUpdate("INSERT INTO roles(id,tenant_id,code,name) VALUES(gen_random_uuid(),'"+A+"','RLS_TEST','Blocked')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("row-level security");
+            c.rollback();
+            bind(c,"recruiter",A);
+            assertThatThrownBy(()->s.executeUpdate("INSERT INTO role_permissions VALUES('"+A+"','"+masterId(1,9,2)+"','organization.manage')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("row-level security");
+            c.rollback();
+            bind(c,"alice",A);
+            assertThatThrownBy(()->s.executeUpdate("INSERT INTO roles(id,tenant_id,code,name) VALUES(gen_random_uuid(),'"+B+"','RLS_TEST','Other company')"))
+                .isInstanceOf(SQLException.class).hasMessageContaining("row-level security");
+            c.rollback();
+        }
+    }
+
     private long count(Connection c, String sql) throws SQLException {
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) { rs.next(); return rs.getLong(1); }
     }

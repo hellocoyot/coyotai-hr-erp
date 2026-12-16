@@ -8,3 +8,9 @@
 .idea/
 .vscode/
 .local/
+compose.override.yml
+
+# Local project notes
+CLAUDE.md
+STATUS.md
+PLAN.md

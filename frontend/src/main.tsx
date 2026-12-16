@@ -7,6 +7,7 @@ import "./styles.css";
 import "./people/people.css";
 import "./operations/operations.css";
 import "./time/time.css";
+import "./access/access.css";
 
 const client = new QueryClient({
   defaultOptions: {
