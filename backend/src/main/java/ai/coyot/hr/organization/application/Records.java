@@ -1,6 +1,7 @@
 package ai.coyot.hr.organization.application;
 
 import ai.coyot.hr.organization.domain.OrganizationRecord;
+import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import java.time.Clock;
 import java.util.Comparator;
@@ -16,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-/** The rules all structure records share: admins only, one company, no silent overwrites. */
+/** The rules all structure records share: permissions, one company, no silent overwrites. */
 @Component
 class Records {
 
@@ -30,7 +31,7 @@ class Records {
 
     <E extends OrganizationRecord, V> Paged<V> page(JpaRepository<E, UUID> repository, Sort sort, int page, int size,
             Function<List<E>, List<V>> view) {
-        TenantContext.requireCompanyAdmin();
+        TenantContext.require(Permission.ORGANIZATION_VIEW);
         return transaction.execute(tx -> {
             var found = repository.findAll(PageRequest.of(page, size, sort.and(Sort.by("id"))));
             return new Paged<>(view.apply(found.getContent()), found.getTotalElements());
@@ -46,7 +47,7 @@ class Records {
     <E extends OrganizationRecord> UUID save(JpaRepository<E, UUID> repository, UUID id, Long version,
             java.util.function.Supplier<E> create, java.util.function.Consumer<E> fill,
             java.util.function.Consumer<E> afterSave) {
-        var scope = TenantContext.requireCompanyAdmin();
+        var scope = TenantContext.require(Permission.ORGANIZATION_EDIT);
         try {
             return transaction.execute(tx -> {
                 var record = id == null ? create.get() : find(repository, id);
@@ -66,7 +67,7 @@ class Records {
     }
 
     <E extends OrganizationRecord> void setActive(JpaRepository<E, UUID> repository, UUID id, boolean active) {
-        var scope = TenantContext.requireCompanyAdmin();
+        var scope = TenantContext.require(Permission.ORGANIZATION_EDIT);
         transaction.executeWithoutResult(tx -> {
             var record = find(repository, id);
             record.setActive(active);

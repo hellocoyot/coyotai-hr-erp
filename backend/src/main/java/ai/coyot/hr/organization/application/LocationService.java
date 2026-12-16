@@ -5,6 +5,8 @@ import ai.coyot.hr.organization.domain.WeeklyOff;
 import ai.coyot.hr.organization.infrastructure.LegalEntityRepository;
 import ai.coyot.hr.organization.infrastructure.LocationRepository;
 import ai.coyot.hr.organization.infrastructure.WeeklyOffRepository;
+import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -75,6 +77,7 @@ public class LocationService {
     }
 
     public UUID save(UUID id, Long version, Details details) {
+        TenantContext.require(Permission.ORGANIZATION_EDIT);
         if (!ZoneId.getAvailableZoneIds().contains(details.timeZone())) {
             throw new OrganizationException("timezone.unknown");
         }

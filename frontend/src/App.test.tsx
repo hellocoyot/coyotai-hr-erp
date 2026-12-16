@@ -66,9 +66,10 @@ test('someone in two companies can switch between them', async () => {
     '/api/v1/companies/mine': () =>
       Response.json({
         activeId: '1',
+        permissions: [],
         companies: [
-          { id: '1', name: 'Sample Clinic', companyAdmin: true },
-          { id: '2', name: 'Sample Traders', companyAdmin: true },
+          { id: '1', name: 'Sample Clinic' },
+          { id: '2', name: 'Sample Traders' },
         ],
       }),
     '/api/v1/companies/active': () => {

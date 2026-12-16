@@ -8,6 +8,7 @@ import ai.coyot.hr.organization.application.LocationService;
 import ai.coyot.hr.organization.application.OrganizationException;
 import ai.coyot.hr.organization.application.Paged;
 import ai.coyot.hr.organization.application.ReferenceData;
+import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -36,7 +37,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A company's structure. Every action needs a company admin (checked in the services). */
+/** A company's structure. Permissions are checked in the services. */
 @RestController
 @RequestMapping("/api/v1/organization")
 class OrganizationController {
@@ -109,7 +110,7 @@ class OrganizationController {
 
     @GetMapping("/reference")
     Reference reference() {
-        TenantContext.requireCompanyAdmin();
+        TenantContext.require(Permission.ORGANIZATION_VIEW);
         return new Reference(reference.countries(), reference.registrationTypes(),
                 ZoneId.getAvailableZoneIds().stream().filter(z -> z.contains("/") && !z.startsWith("Etc/"))
                         .sorted().toList());

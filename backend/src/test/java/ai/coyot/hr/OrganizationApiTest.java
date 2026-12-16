@@ -215,7 +215,7 @@ class OrganizationApiTest extends IntegrationTest {
     }
 
     private <T> T asCompany(UUID companyId, Supplier<T> work) {
-        return TenantContext.runAs(new TenantContext.Scope(null, companyId, true),
+        return TenantContext.runAs(new TenantContext.Scope(null, companyId),
                 () -> transaction.execute(tx -> work.get()));
     }
 

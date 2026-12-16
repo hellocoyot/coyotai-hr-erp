@@ -2,6 +2,7 @@ package ai.coyot.hr.tenancy.api;
 
 import ai.coyot.hr.identity.application.AppPrincipal;
 import ai.coyot.hr.tenancy.application.CompanyService;
+import ai.coyot.hr.tenancy.application.PermissionLookup;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,8 +20,11 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
 
     private final CompanyService companies;
 
-    ActiveCompanyInterceptor(CompanyService companies) {
+    private final PermissionLookup permissions;
+
+    ActiveCompanyInterceptor(CompanyService companies, PermissionLookup permissions) {
         this.companies = companies;
+        this.permissions = permissions;
     }
 
     @Override
@@ -39,9 +43,13 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
             // The session only says which one is preferred; membership decides.
             var active = mine.stream().filter(c -> c.id().equals(wanted)).findFirst()
                     .or(() -> mine.stream().findFirst());
-            TenantContext.set(new TenantContext.Scope(user.id(),
-                    active.map(CompanyService.MyCompany::id).orElse(null),
-                    active.map(CompanyService.MyCompany::companyAdmin).orElse(false)));
+            var scope = new TenantContext.Scope(user.id(), active.map(CompanyService.MyCompany::id).orElse(null));
+            TenantContext.set(scope);
+            if (scope.tenantId() != null) {
+                var granted = permissions.grantedTo(user.id());
+                TenantContext.set(new TenantContext.Scope(user.id(), scope.tenantId(), granted.permissions(),
+                        granted.companyAdmin()));
+            }
         }
         return true;
     }

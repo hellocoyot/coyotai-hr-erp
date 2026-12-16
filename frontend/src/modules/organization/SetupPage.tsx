@@ -1,23 +1,31 @@
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useParams } from 'react-router'
+import { People } from '../access/People'
+import { Roles } from '../access/Roles'
 import { CompanySwitcher } from '../tenancy/CompanySwitcher'
+import { useCompanies } from '../tenancy/useCompanies'
 import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 
+// Each section with the permission needed to see it.
 const sections = {
-  'legal-companies': <LegalEntities />,
-  branches: <Branches />,
-  departments: <Departments />,
-  'job-titles': <SimpleList kind="designations" />,
-  grades: <SimpleList kind="grades" />,
-  categories: <SimpleList kind="employee_categories" />,
-  'employment-types': <SimpleList kind="employment_types" />,
-}
+  'legal-companies': { permission: 'organization.view', element: <LegalEntities /> },
+  branches: { permission: 'organization.view', element: <Branches /> },
+  departments: { permission: 'organization.view', element: <Departments /> },
+  'job-titles': { permission: 'organization.view', element: <SimpleList kind="designations" /> },
+  grades: { permission: 'organization.view', element: <SimpleList kind="grades" /> },
+  categories: { permission: 'organization.view', element: <SimpleList kind="employee_categories" /> },
+  'employment-types': { permission: 'organization.view', element: <SimpleList kind="employment_types" /> },
+  people: { permission: 'members.view', element: <People /> },
+  roles: { permission: 'roles.manage', element: <Roles /> },
+} as const
 type Section = keyof typeof sections
 
 export function SetupPage({ product }: { product: string }) {
   const { t } = useTranslation()
   const { section = '' } = useParams()
-  const current: Section = section in sections ? (section as Section) : 'legal-companies'
+  const permissions = useCompanies().data?.permissions ?? []
+  const allowed = (Object.keys(sections) as Section[]).filter((key) => permissions.includes(sections[key].permission))
+  const current = allowed.find((key) => key === section) ?? allowed[0]
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-4 p-4">
@@ -30,7 +38,7 @@ export function SetupPage({ product }: { product: string }) {
       <h1 className="text-2xl font-semibold">{t('setup.title')}</h1>
       <CompanySwitcher />
       <nav className="flex flex-wrap gap-2">
-        {Object.keys(sections).map((key) => (
+        {allowed.map((key) => (
           <NavLink
             key={key}
             to={`/setup/${key}`}
@@ -43,7 +51,7 @@ export function SetupPage({ product }: { product: string }) {
         ))}
       </nav>
       {/* A new key drops any half-filled form when the section changes. */}
-      <div key={current}>{sections[current]}</div>
+      <div key={current}>{current && sections[current].element}</div>
     </main>
   )
 }

@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/people/{membershipId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["assign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization/lists/{kind}": {
         parameters: {
             query?: never;
@@ -196,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["members"];
+        put?: never;
+        post: operations["invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/company/members/{id}/deactivate": {
         parameters: {
             query?: never;
@@ -292,6 +340,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["roles"];
+        put?: never;
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/roles/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["active"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/v1/users/invitations": {
         parameters: {
             query?: never;
@@ -301,7 +381,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["invite"];
+        post: operations["invite_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -372,22 +452,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/company/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["members"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/companies/mine": {
         parameters: {
             query?: never;
@@ -428,6 +492,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["signIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["people"];
         put?: never;
         post?: never;
         delete?: never;
@@ -492,8 +572,39 @@ export interface components {
             weeks: number[];
             halfDay: boolean;
         };
+        RoleRequest: {
+            name: string;
+            permissions: string[];
+            /** Format: int64 */
+            version?: number;
+        };
+        RoleSaved: {
+            /** Format: uuid */
+            id: string;
+        };
+        AssignRequest: {
+            roles: components["schemas"]["Assignment"][];
+        };
+        Assignment: {
+            /** @enum {string} */
+            builtin?: "COMPANY_ADMIN" | "HR_MANAGER" | "HR_EXECUTIVE" | "PAYROLL_ADMIN" | "FINANCE";
+            /** Format: uuid */
+            roleId?: string;
+            /** @enum {string} */
+            scopeType: "COMPANY" | "BRANCHES" | "LEGAL_ENTITIES" | "DEPARTMENTS";
+            scopeIds?: string[];
+        };
         SwitchRequest: {
             active?: boolean;
+        };
+        InviteRequest: {
+            /** Format: email */
+            email: string;
+            fullName: string;
+        };
+        Invited: {
+            /** Format: uuid */
+            id: string;
         };
         ActiveRequest: {
             /** Format: uuid */
@@ -515,14 +626,8 @@ export interface components {
             fullName: string;
             platformAdmin: boolean;
         };
-        InviteRequest: {
-            /** Format: email */
-            email: string;
-            fullName: string;
-        };
-        Invited: {
-            /** Format: uuid */
-            id?: string;
+        RoleSwitch: {
+            active?: boolean;
         };
         CompanyRequest: {
             name: string;
@@ -638,7 +743,8 @@ export interface components {
             id: string;
             email: string;
             fullName: string;
-            companyAdmin: boolean;
+            /** Format: uuid */
+            userId: string;
             status: string;
         };
         Members: {
@@ -650,12 +756,12 @@ export interface components {
             companies: components["schemas"]["MyCompany"][];
             /** Format: uuid */
             activeId?: string;
+            permissions: string[];
         };
         MyCompany: {
             /** Format: uuid */
             id: string;
             name: string;
-            companyAdmin: boolean;
         };
         SignIn: {
             /** @enum {string} */
@@ -664,6 +770,31 @@ export interface components {
             at: string;
             ipAddress?: string;
             userAgent?: string;
+        };
+        RoleView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            active: boolean;
+            name: string;
+            permissions: string[];
+        };
+        Roles: {
+            items: components["schemas"]["RoleView"][];
+        };
+        People: {
+            items: components["schemas"]["Person"][];
+            /** Format: int64 */
+            total: number;
+        };
+        Person: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            fullName: string;
+            status: string;
+            roles: components["schemas"]["Assignment"][];
         };
     };
     responses: never;
@@ -776,6 +907,56 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Saved"];
                 };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleSaved"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1068,6 +1249,53 @@ export interface operations {
             };
         };
     };
+    members: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Members"];
+                };
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Invited"];
+                };
+            };
+        };
+    };
     deactivate: {
         parameters: {
             query?: never;
@@ -1196,7 +1424,75 @@ export interface operations {
             };
         };
     };
-    invite: {
+    roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Roles"];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleSaved"];
+                };
+            };
+        };
+    };
+    active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleSwitch"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    invite_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1310,29 +1606,6 @@ export interface operations {
             };
         };
     };
-    members: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["Members"];
-                };
-            };
-        };
-    };
     mine: {
         parameters: {
             query?: never;
@@ -1389,6 +1662,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SignIn"][];
+                };
+            };
+        };
+    };
+    people: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["People"];
                 };
             };
         };

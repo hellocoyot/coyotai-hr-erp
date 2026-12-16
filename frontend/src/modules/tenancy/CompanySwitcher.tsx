@@ -1,21 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
+import { useCompanies } from './useCompanies'
 
 /** Shows the company in use; a list appears only for people who belong to several. */
 export function CompanySwitcher() {
   const { t } = useTranslation()
   const id = useId()
   const queryClient = useQueryClient()
-  const mine = useQuery({
-    queryKey: ['companies'],
-    queryFn: async () => {
-      const { data } = await api.GET('/api/v1/companies/mine')
-      if (!data) throw new Error('companies unavailable')
-      return data
-    },
-  })
+  const mine = useCompanies()
   const choose = useMutation({
     mutationFn: async (companyId: string) => {
       const { response } = await api.POST('/api/v1/companies/active', { body: { companyId } })

@@ -1,0 +1,34 @@
+package ai.coyot.hr.tenancy.application;
+
+import java.util.Arrays;
+import java.util.Optional;
+
+/** Every allowed action, as {@code <module>.<action>}. Each module adds its own here. */
+public enum Permission {
+    ORGANIZATION_VIEW("organization.view", false),
+    ORGANIZATION_EDIT("organization.edit", true),
+    MEMBERS_VIEW("members.view", true),
+    MEMBERS_MANAGE("members.manage", true),
+    ROLES_MANAGE("roles.manage", true);
+
+    private final String code;
+    private final boolean companyWide;
+
+    Permission(String code, boolean companyWide) {
+        this.code = code;
+        this.companyWide = companyWide;
+    }
+
+    public String code() {
+        return code;
+    }
+
+    /** Only counts from a role given for the whole company. */
+    public boolean companyWide() {
+        return companyWide;
+    }
+
+    public static Optional<Permission> of(String code) {
+        return Arrays.stream(values()).filter(p -> p.code.equals(code)).findFirst();
+    }
+}

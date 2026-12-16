@@ -2,10 +2,14 @@ package ai.coyot.hr.tenancy.api;
 
 import ai.coyot.hr.identity.application.AppPrincipal;
 import ai.coyot.hr.tenancy.application.CompanyService;
+import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -27,7 +31,14 @@ class CompanyController {
 
     record Mine(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<CompanyService.MyCompany> companies,
-            UUID activeId) {
+            UUID activeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> permissions) {
+    }
+
+    record InviteRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(max = 200) String fullName) {
+    }
+
+    record Invited(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id) {
     }
 
     record ActiveRequest(@NotNull UUID companyId) {
@@ -41,7 +52,9 @@ class CompanyController {
 
     @GetMapping("/api/v1/companies/mine")
     Mine mine(@AuthenticationPrincipal AppPrincipal user) {
-        return new Mine(companies.companiesOf(user.id()), TenantContext.current().tenantId());
+        var scope = TenantContext.current();
+        return new Mine(companies.companiesOf(user.id()), scope.tenantId(),
+                scope.permissions().stream().map(Permission::code).sorted().toList());
     }
 
     @PostMapping("/api/v1/companies/active")
@@ -58,6 +71,12 @@ class CompanyController {
     CompanyService.Members members(@RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return companies.members(page, size);
+    }
+
+    @PostMapping("/api/v1/company/members")
+    @ResponseStatus(HttpStatus.CREATED)
+    Invited invite(@Valid @RequestBody InviteRequest body) {
+        return new Invited(companies.invite(body.email(), body.fullName()));
     }
 
     @PostMapping("/api/v1/company/members/{id}/deactivate")

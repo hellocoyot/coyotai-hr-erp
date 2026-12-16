@@ -20,7 +20,6 @@ public class Membership {
     @TenantId
     private UUID tenantId;
     private UUID userId;
-    private boolean companyAdmin;
     private String status;
     private Instant createdAt;
     private UUID createdBy;
@@ -32,14 +31,19 @@ public class Membership {
     protected Membership() {
     }
 
-    public Membership(UUID userId, boolean companyAdmin, UUID by, Instant now) {
+    public Membership(UUID userId, UUID by, Instant now) {
         this.userId = userId;
-        this.companyAdmin = companyAdmin;
         this.status = "ACTIVE";
         this.createdAt = now;
         this.createdBy = by;
         this.updatedAt = now;
         this.updatedBy = by;
+    }
+
+    public void reactivate(UUID by, Instant now) {
+        status = "ACTIVE";
+        updatedAt = now;
+        updatedBy = by;
     }
 
     public void deactivate(UUID by, Instant now) {
@@ -54,10 +58,6 @@ public class Membership {
 
     public UUID getUserId() {
         return userId;
-    }
-
-    public boolean isCompanyAdmin() {
-        return companyAdmin;
     }
 
     public String getStatus() {

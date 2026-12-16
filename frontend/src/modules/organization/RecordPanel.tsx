@@ -5,6 +5,7 @@ import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { errorCode } from '../../api/client'
 import { Button, Field } from '../../components/Form'
+import { useCan } from '../tenancy/useCompanies'
 
 export type FieldSpec = {
   name: string
@@ -29,6 +30,8 @@ type Props<T extends Item> = {
   blank: FormValues
   toForm: (item: T) => FormValues
   describe?: (item: T) => string
+  /** Who may add and change; others only see the list. */
+  permission?: string
   /** Extra inputs that are not simple fields, such as weekly offs. */
   extra?: (form: UseFormReturn<FormValues>) => ReactNode
 }
@@ -45,6 +48,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<T | 'new' | null>(null)
+  const canChange = useCan(props.permission ?? 'organization.edit')
   const items = useQuery({
     queryKey: ['organization', props.resource],
     queryFn: async () => {
@@ -65,9 +69,15 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <button type="button" className="rounded-md bg-teal-700 px-4 py-2 font-medium text-white" onClick={() => setEditing('new')}>
-        {t('setup.add')}
-      </button>
+      {canChange && (
+        <button
+          type="button"
+          className="rounded-md bg-teal-700 px-4 py-2 font-medium text-white"
+          onClick={() => setEditing('new')}
+        >
+          {t('setup.add')}
+        </button>
+      )}
       {items.data.length === 0 && <p className="text-center text-gray-600">{t('setup.empty')}</p>}
       {toggle.isError && (
         <p role="alert" className="text-sm text-red-700">
@@ -83,7 +93,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
                 {[props.describe?.(item), item.active ? '' : t('setup.off')].filter(Boolean).join(' · ')}
               </p>
             </div>
-            <div className="flex shrink-0 gap-3 text-sm text-teal-700">
+            <div className={`shrink-0 gap-3 text-sm text-teal-700 ${canChange ? 'flex' : 'hidden'}`}>
               <button type="button" className="underline" onClick={() => setEditing(item)}>
                 {t('setup.edit')}
               </button>

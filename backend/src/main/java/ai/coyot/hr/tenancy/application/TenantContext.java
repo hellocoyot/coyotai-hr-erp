@@ -1,5 +1,6 @@
 package ai.coyot.hr.tenancy.application;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.security.access.AccessDeniedException;
@@ -10,8 +11,13 @@ import org.springframework.security.access.AccessDeniedException;
  */
 public final class TenantContext {
 
-    public record Scope(UUID userId, UUID tenantId, boolean companyAdmin) {
-        static final Scope NONE = new Scope(null, null, false);
+    public record Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin) {
+        static final Scope NONE = new Scope(null, null);
+
+        /** A person and company with no permissions of their own. */
+        public Scope(UUID userId, UUID tenantId) {
+            this(userId, tenantId, Set.of(), false);
+        }
     }
 
     private static final ThreadLocal<Scope> CURRENT = new ThreadLocal<>();
@@ -24,11 +30,10 @@ public final class TenantContext {
         return scope == null ? Scope.NONE : scope;
     }
 
-    /** Until roles arrive in 0.5, company settings are for company admins. */
-    public static Scope requireCompanyAdmin() {
+    public static Scope require(Permission permission) {
         var scope = current();
-        if (scope.tenantId() == null || !scope.companyAdmin()) {
-            throw new AccessDeniedException("Company admin only");
+        if (scope.tenantId() == null || !scope.permissions().contains(permission)) {
+            throw new AccessDeniedException("Missing permission " + permission.code());
         }
         return scope;
     }

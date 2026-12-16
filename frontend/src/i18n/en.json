@@ -78,6 +78,18 @@
     },
     "weeklyoff": {
       "duplicate": "A day is listed twice."
+    },
+    "admin": {
+      "last": "A company needs at least one company admin."
+    },
+    "assignment": {
+      "invalid": "Choose at least one branch, legal company or department for each limited role."
+    },
+    "permission": {
+      "invalid": "That permission cannot be given."
+    },
+    "member": {
+      "exists": "That person is already in this company."
     }
   },
   "company": {
@@ -104,7 +116,9 @@
       "job-titles": "Job titles",
       "grades": "Grades",
       "categories": "Categories",
-      "employment-types": "Employment types"
+      "employment-types": "Employment types",
+      "people": "People",
+      "roles": "Roles"
     },
     "legal": {
       "country": "Country",
@@ -154,6 +168,39 @@
       "10": "October",
       "11": "November",
       "12": "December"
+    }
+  },
+  "access": {
+    "invite": "Invite a person",
+    "fullName": "Full name",
+    "send": "Send invitation",
+    "changeRoles": "Change roles",
+    "remove": "Remove",
+    "removed": "Removed",
+    "noRole": "Employee only",
+    "rolesOf": "Roles of {{name}}",
+    "reach": "Covers",
+    "companyWide": "Whole company",
+    "BRANCHES": "Only some branches",
+    "LEGAL_ENTITIES": "Only some legal companies",
+    "DEPARTMENTS": "Only some departments",
+    "automatic": "Everyone is an Employee. Anyone with a team will be a Manager automatically.",
+    "readyMade": "Ready-made roles",
+    "own": "Your own roles",
+    "allows": "This role can",
+    "limitedNote": "A role limited to part of the company cannot change setup or manage people.",
+    "builtin": {
+      "COMPANY_ADMIN": "Company admin",
+      "HR_MANAGER": "HR manager",
+      "HR_EXECUTIVE": "HR executive",
+      "PAYROLL_ADMIN": "Payroll admin",
+      "FINANCE": "Finance"
+    },
+    "permission": {
+      "organization_view": "See company setup",
+      "organization_edit": "Change company setup",
+      "members_view": "See people",
+      "members_manage": "Invite and remove people"
     }
   }
 }

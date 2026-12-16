@@ -152,8 +152,8 @@ class TenantIsolationTest extends IntegrationTest {
             return null;
         });
         assertThatThrownBy(() -> asCompany(companyA, () -> jdbc.update("""
-                insert into memberships (id, tenant_id, user_id, company_admin, status, created_at, updated_at, version)
-                values (?, ?, ?, true, 'ACTIVE', now(), now(), 0)
+                insert into memberships (id, tenant_id, user_id, status, created_at, updated_at, version)
+                values (?, ?, ?, 'ACTIVE', now(), now(), 0)
                 """, UUID.randomUUID(), companyB, adminA.id())))
                 .hasStackTraceContaining("row-level security");
     }
@@ -178,7 +178,7 @@ class TenantIsolationTest extends IntegrationTest {
     }
 
     private <T> T asCompany(UUID companyId, Supplier<T> work) {
-        return TenantContext.runAs(new TenantContext.Scope(null, companyId, true),
+        return TenantContext.runAs(new TenantContext.Scope(null, companyId),
                 () -> transaction.execute(tx -> work.get()));
     }
 

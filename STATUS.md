@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | 0.5 Roles and permissions |
+| **Next step** | 0.6 Platform admin console |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -37,7 +37,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.2 | Login and account security | ✅ | Two-step login moved to later (see decisions) |
 | 0.3 | Multi-tenancy and data isolation | ✅ | Forced row security + Hibernate filter; 9 isolation tests |
 | 0.4 | Organization structure | ✅ | Logo upload waits for file storage (0.8) |
-| 0.5 | Roles and permissions | ⏳ | |
+| 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
 | 0.6 | Platform admin console v1 | ⏳ | |
 | 0.7 | Company setup | ⏳ | |
 | 0.8 | Shared engines v1 | ⏳ | |
@@ -91,6 +91,10 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-16 | One department list per client company; weekly offs by week of month with half days; India registration numbers optional; ready-made employment types and categories; 100 m attendance radius | Owner's choice |
 | 2026-12-16 | Countries, registration number types and starting lists are database data; small setup lists are paged at 200 | Claude's technical choice |
 | 2026-12-16 | Local git commits allowed after tests pass; no push | Owner's OK |
+| 2026-12-16 | Roles: ready-made Company admin, HR manager, HR executive, Payroll admin, Finance (Manager and Employee automatic); companies can make their own; several roles per person; only a company admin manages roles; a company always keeps one admin. Salaries only for company admin, payroll admin, finance and the person (applied when payroll is built) | Owner's choice |
+| 2026-12-16 | A role limited to branches, legal companies or departments gives no company-wide actions; the limit is stored now and applied to people records from Phase 1 | Owner asked for common practice |
+| 2026-12-16 | Inviting and removing people built in 0.5 (part of 0.7). Removing takes away roles; inviting again brings the person back as a plain employee | Claude's choice |
+| 2026-12-16 | Permissions of ready-made roles live in code; roles replace the temporary `company_admin` flag | Claude's technical choice |
 
 ## Development machine (checked 2026-12-16)
 
@@ -114,6 +118,8 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 - Two-step login not built yet (required before real client data).
 - No limit per internet address on sign-in attempts; add at hosting (2.10). Anyone who knows an email can also lock that account for 15 minutes.
 - Suspending a user has no screen yet (0.6); it must also end that user's sessions.
+- Removing a person has no "are you sure?" step (they can be invited again).
+- The editor's Java helper can leave broken build files; if backend tests fail to start, run `./mvnw clean test`.
 
 ## Session log
 
@@ -125,3 +131,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-16 | Built step 0.2: invitations, sign-in, lock, password reset, 2-day sessions, sign-in history. 15 backend, 4 frontend and 1 browser test pass. |
 | 2026-12-16 | Built step 0.3: companies, memberships, switcher, row-level security. 24 backend, 5 frontend and 1 browser test pass. |
 | 2026-12-16 | Built step 0.4: legal companies, branches, departments and lists, with company setup screens. 33 backend, 7 frontend and 2 browser tests pass. |
+| 2026-12-16 | Built step 0.5: roles, permissions, People and Roles screens. 47 backend, 7 frontend and 3 browser tests pass. |

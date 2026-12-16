@@ -4,6 +4,8 @@ import ai.coyot.hr.organization.domain.LegalEntity;
 import ai.coyot.hr.organization.domain.Registration;
 import ai.coyot.hr.organization.infrastructure.LegalEntityRepository;
 import ai.coyot.hr.organization.infrastructure.RegistrationRepository;
+import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Currency;
 import java.util.LinkedHashMap;
@@ -61,6 +63,7 @@ public class LegalEntityService {
     }
 
     public UUID save(UUID id, Long version, Details details) {
+        TenantContext.require(Permission.ORGANIZATION_EDIT);
         var country = reference.country(details.countryCode())
                 .orElseThrow(() -> new OrganizationException("country.unknown"));
         if (Currency.getAvailableCurrencies().stream()

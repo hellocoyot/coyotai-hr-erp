@@ -8,6 +8,7 @@ import ai.coyot.hr.tenancy.infrastructure.TenantRepository;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.springframework.context.ApplicationEventPublisher;
@@ -22,15 +23,14 @@ public class CompanyService {
 
     public record MyCompany(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean companyAdmin) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name) {
     }
 
     public record Member(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String email,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String fullName,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean companyAdmin,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID userId,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String status) {
     }
 
@@ -58,16 +58,16 @@ public class CompanyService {
 
     /** The companies this person can work in. */
     public List<MyCompany> companiesOf(UUID userId) {
-        return TenantContext.runAs(new TenantContext.Scope(userId, null, false), () -> transaction.execute(tx ->
+        return TenantContext.runAs(new TenantContext.Scope(userId, null), () -> transaction.execute(tx ->
                 tenants.findCompaniesOf(userId).stream()
-                        .map(row -> new MyCompany(row.getId(), row.getName(), row.getCompanyAdmin()))
+                        .map(row -> new MyCompany(row.getId(), row.getName()))
                         .toList()));
     }
 
     /** For the platform module only: creates a company and returns its id. */
     public UUID createCompany(String name, UUID by) {
         var id = UuidVersion7Strategy.INSTANCE.generateUuid(null);
-        return TenantContext.runAs(new TenantContext.Scope(by, id, false), () -> transaction.execute(tx -> {
+        return TenantContext.runAs(new TenantContext.Scope(by, id), () -> transaction.execute(tx -> {
             tenants.saveAndFlush(new Tenant(id, name.strip(), by, clock.instant()));
             events.publishEvent(new CompanyCreated(id));
             return id;
@@ -76,33 +76,48 @@ public class CompanyService {
 
     /** For the platform module only: adds a person to any company. */
     public UUID addMember(UUID companyId, UUID userId, boolean companyAdmin, UUID by) {
-        return TenantContext.runAs(new TenantContext.Scope(by, companyId, false), () -> transaction.execute(tx -> {
+        return TenantContext.runAs(new TenantContext.Scope(by, companyId), () -> transaction.execute(tx -> {
             if (!tenants.existsById(companyId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
-            if (memberships.findByUserId(userId).isPresent()) {
+            // Someone removed earlier keeps the same membership and can be brought back.
+            var membership = memberships.findByUserId(userId).orElse(null);
+            if (membership == null) {
+                membership = memberships.saveAndFlush(new Membership(userId, by, clock.instant()));
+            } else if (membership.getStatus().equals("ACTIVE")) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT);
+            } else {
+                membership.reactivate(by, clock.instant());
             }
-            return memberships.save(new Membership(userId, companyAdmin, by, clock.instant())).getId();
+            var id = membership.getId();
+            events.publishEvent(new MemberAdded(id, companyAdmin, by));
+            return id;
         }));
     }
 
     /** Members of the active company. */
     public Members members(int page, int size) {
-        requireCompanyAdmin();
+        TenantContext.require(Permission.MEMBERS_VIEW);
         return transaction.execute(tx -> {
             var found = memberships.findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(page, size));
             var people = users.byId(found.stream().map(Membership::getUserId).toList());
             var items = found.stream().map(m -> {
                 var person = people.get(m.getUserId());
-                return new Member(m.getId(), person.email(), person.fullName(), m.isCompanyAdmin(), m.getStatus());
+                return new Member(m.getId(), person.email(), person.fullName(), m.getUserId(), m.getStatus());
             }).toList();
             return new Members(items, found.getTotalElements());
         });
     }
 
+    /** Adds a person to the active company, inviting them if they are new. */
+    public UUID invite(String email, String fullName) {
+        var scope = TenantContext.require(Permission.MEMBERS_MANAGE);
+        var userId = users.findOrInvite(email, fullName);
+        return addMember(scope.tenantId(), userId, false, scope.userId());
+    }
+
     public void deactivate(UUID membershipId) {
-        var scope = requireCompanyAdmin();
+        var scope = TenantContext.require(Permission.MEMBERS_MANAGE);
         transaction.executeWithoutResult(tx -> {
             // Another company's id is simply not found.
             var membership = memberships.findById(membershipId)
@@ -110,11 +125,23 @@ public class CompanyService {
             if (membership.getUserId().equals(scope.userId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot remove yourself");
             }
+            // Lets other modules refuse, for example removing an administrator.
+            events.publishEvent(new MemberRemoval(membershipId));
             membership.deactivate(scope.userId(), clock.instant());
         });
     }
 
-    private static TenantContext.Scope requireCompanyAdmin() {
-        return TenantContext.requireCompanyAdmin();
+    /** True if the current company has this member. */
+    public boolean isMember(UUID membershipId) {
+        return transaction.execute(tx -> memberships.findById(membershipId).isPresent());
+    }
+
+    public Optional<UUID> membershipIdOf(UUID userId) {
+        return transaction.execute(tx -> memberships.findByUserId(userId).map(Membership::getId));
+    }
+
+    public List<UUID> activeAmong(List<UUID> membershipIds) {
+        return transaction.execute(tx -> memberships.findAllById(membershipIds).stream()
+                .filter(m -> m.getStatus().equals("ACTIVE")).map(Membership::getId).toList());
     }
 }
