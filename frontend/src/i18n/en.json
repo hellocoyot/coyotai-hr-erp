@@ -1,7 +1,58 @@
 {
-  "home": {
+  "app": {
     "loading": "Loading…",
-    "error": "Cannot reach the server. Check that it is running.",
-    "connected": "Connected to the server. Version {{version}}."
+    "unreachable": "Cannot reach the server. Check that it is running."
+  },
+  "fields": {
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "showPassword": "Show password",
+    "required": "Please fill this in.",
+    "email_invalid": "Enter a valid email address."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "forgot": "Forgot password?",
+    "passwordSaved": "Password saved. You can sign in now."
+  },
+  "forgot": {
+    "title": "Forgot password",
+    "submit": "Email me a link",
+    "sent": "If that address has an account, we have sent it a link.",
+    "back": "Back to sign in"
+  },
+  "setPassword": {
+    "title": "Set your password",
+    "hint": "At least 8 characters. Avoid common passwords and your own name.",
+    "submit": "Save password"
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "signOut": "Sign out",
+    "recent": "Recent sign-ins",
+    "outcome": {
+      "SUCCESS": "Signed in",
+      "WRONG_PASSWORD": "Wrong password",
+      "LOCKED": "Refused: account locked",
+      "NOT_ACTIVE": "Refused: account not active",
+      "UNKNOWN_EMAIL": "Unknown email"
+    }
+  },
+  "error": {
+    "unknown": "Something went wrong. Please try again.",
+    "login": {
+      "failed": "Incorrect email or password. After 5 wrong tries, sign-in is locked for 15 minutes."
+    },
+    "link": {
+      "invalid": "This link has expired or was already used. Use \"Forgot password\" to get a new one."
+    },
+    "password": {
+      "too_short": "Use at least 8 characters.",
+      "too_long": "Use 128 characters or fewer.",
+      "common": "This password is too common. Please choose another.",
+      "contains_personal_word": "Do not include your email name or the product name."
+    }
   }
 }

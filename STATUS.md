@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | 0.2 Login and account security |
+| **Next step** | 0.3 Multi-tenancy and data isolation |
 | **Blocked by** | Nothing. Nothing |
 
 ## Phases
@@ -34,7 +34,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | Step | What | Status | Notes |
 |---|---|---|---|
 | 0.1 | Project setup: git, backend + frontend skeletons, Docker, first tests | ✅ | Skeleton runs; 5 backend + 2 frontend tests pass |
-| 0.2 | Login and account security | ⏳ | |
+| 0.2 | Login and account security | ✅ | Two-step login moved to later (see decisions) |
 | 0.3 | Multi-tenancy and data isolation | ⏳ | |
 | 0.4 | Organization structure | ⏳ | |
 | 0.5 | Roles and permissions | ⏳ | |
@@ -83,6 +83,9 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-16 | Local file storage is SeaweedFS, not MinIO; database on port 5433 | MinIO is AGPL; port 5432 is taken on this Mac |
 | 2026-12-16 | Added when first needed: Spring Session (0.2), TanStack Table / forms / shadcn (first screens that use them), PWA (0.9), Playwright (0.2) | Keep the skeleton small |
 | 2026-12-16 | Licences checked: MPL-2.0 build tool (lightningcss) and GPL-with-classpath-exception Java APIs are acceptable | Neither requires publishing our code |
+| 2026-12-16 | Password at least 8 characters, common ones refused; 5 wrong tries lock for 15 minutes; signed out after 2 days of inactivity | Owner's choice |
+| 2026-12-16 | Two-step login is built later; must exist before any real client data goes in (replaces "two-step login for admins" in 0.2) | Owner's choice |
+| 2026-12-16 | Argon2id password hashes (Bouncy Castle); common-password list from SecLists (MIT); React Hook Form + Zod added; Playwright uses the installed Chrome; shadcn/ui deferred to 0.9 | Claude's technical choice |
 | 2026-12-16 | Local git commits allowed after tests pass; no push | Owner's OK |
 
 ## Development machine (checked 2026-12-16)
@@ -102,7 +105,9 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
-None yet.
+- Two-step login not built yet (required before real client data).
+- No limit per internet address on sign-in attempts; add at hosting (2.10). Anyone who knows an email can also lock that account for 15 minutes.
+- Suspending a user has no screen yet (0.6); it must also end that user's sessions.
 
 ## Session log
 
@@ -111,3 +116,4 @@ None yet.
 | 2026-12-16 | Read the requirements (20 modules). Agreed the key decisions. Wrote PLAN.md, STATUS.md and CLAUDE.md. Next: product name + domain, then step 0.1. |
 | 2026-12-16 | Name discussion. Chose working name PeopleDesk, domain coyot.ai, package `ai.coyot.hr`. Next: step 0.1 on the owner's "go". |
 | 2026-12-16 | Name changed to Jolimate. Built step 0.1: backend, frontend, Docker services, tests, README, first commit. |
+| 2026-12-16 | Built step 0.2: invitations, sign-in, lock, password reset, 2-day sessions, sign-in history. 15 backend, 4 frontend and 1 browser test pass. |

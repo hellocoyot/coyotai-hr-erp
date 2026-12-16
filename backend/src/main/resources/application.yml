@@ -1,6 +1,9 @@
 app:
   name: ${APP_NAME:Jolimate}
   version: 0.0.1
+  base-url: ${APP_BASE_URL:http://localhost:5173}
+  mail-from: ${APP_MAIL_FROM:no-reply@coyot.ai}
+  bootstrap-admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
 
 spring:
   application:
@@ -14,6 +17,13 @@ spring:
     # Schema changes run as a separate owner user.
     user: ${DB_OWNER_USER:hr_owner}
     password: ${DB_OWNER_PASSWORD}
+  session:
+    timeout: 2d # signed out after this long without activity
+    jdbc:
+      initialize-schema: never # Flyway creates the tables
+  mvc:
+    problemdetails:
+      enabled: true
   jpa:
     open-in-view: false
     hibernate:
@@ -21,6 +31,15 @@ spring:
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
+
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:true}
+        same-site: lax
+        max-age: 30d # the server enforces the 2-day inactivity limit
 
 management:
   endpoints:
@@ -43,6 +62,15 @@ spring:
     password: ${DB_APP_PASSWORD:local_app_password}
   flyway:
     password: ${DB_OWNER_PASSWORD:local_owner_password}
+
+app:
+  bootstrap-admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@example.test}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false # plain http on this computer
 
 springdoc:
   api-docs:

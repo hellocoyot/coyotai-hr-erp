@@ -16,7 +16,9 @@ Run from the repository root unless a folder is shown. The app: http://localhost
 | Backend tests (Docker must be running) | `cd backend && ./mvnw test` |
 | Frontend tests, lint, build | `cd frontend && npm test && npm run lint && npm run build` |
 | Regenerate API types (backend running, `local` profile) | `cd frontend && npm run api:generate` |
+| Browser test (app running; resets the sample admin's password) | `cd frontend && npm run e2e` |
 | Test emails | http://localhost:8025 |
+| First sign-in (local) | open the app, "Forgot password", `admin@example.test`, then use the link in the test mailbox |
 | API documentation (`local` profile) | http://localhost:8080/swagger-ui.html |
 | Stop services (data is kept) | `docker compose down` |
 

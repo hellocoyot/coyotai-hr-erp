@@ -27,7 +27,7 @@ class SystemInfoApiTest extends IntegrationTest {
 
     @Test
     void everythingElseIsClosed() throws Exception {
-        mvc.perform(get("/api/v1/anything")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/anything")).andExpect(status().isUnauthorized());
         mvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
     }
 }

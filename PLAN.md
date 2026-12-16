@@ -310,7 +310,7 @@ Before building each step, Claude writes a short spec in `docs/specs/` that incl
 | Step | What we build |
 |---|---|
 | 0.1 | **Project setup:** git repository, backend skeleton (Spring Boot), frontend skeleton (React), Docker for local database / file storage / mail, coding standards, first automated tests, README explaining how to run it |
-| 0.2 | **Login and security:** users, email + password, email verification, forgot password, invitations, lockout, server sessions, two-step login for admins, login history |
+| 0.2 | **Login and security:** users, email + password, email verification, forgot password, invitations, lockout, server sessions, login history (two-step login moved: before real client data) |
 | 0.3 | **Multi-tenancy:** client companies (tenants), memberships, company switcher, row-level security, isolation tests |
 | 0.4 | **Organization structure:** legal entities (country, currency, fiscal year, registration numbers, letterhead), branches (address, time zone, GPS location and radius, weekly-off pattern), departments with sub-departments, designations, grades, employee categories, employment types |
 | 0.5 | **Roles and permissions:** permission list per module, built-in roles, custom roles, data scopes, checks on every screen and API |

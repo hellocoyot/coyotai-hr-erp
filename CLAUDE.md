@@ -67,7 +67,7 @@ PLAN.md  STATUS.md  CLAUDE.md
 - Every endpoint checks a permission `<module>.<action>` (e.g. `leave.approve`) and a data scope (own · team · department · location · legal entity · all). The UI hides what the backend forbids, but the backend is the real check.
 - Sensitive fields (government ID numbers, bank accounts, salary, health, biometric/face data) are encrypted at rest, masked in API responses unless the caller has the permission, and access to them is logged.
 - Audit-log every create/update/delete of business data (actor, tenant, entity, before/after), every login, and every platform "view as".
-- Login: email + password (Argon2id or bcrypt), email verification, reset by email, lockout after failed attempts, server-side sessions in secure httpOnly cookies with CSRF protection. TOTP two-step login is required for platform admins and offered to company admins and payroll users.
+- Login: email + password (Argon2id or bcrypt), email verification, reset by email, lockout after failed attempts, server-side sessions in secure httpOnly cookies with CSRF protection. TOTP two-step login is required for platform admins and offered to company admins and payroll users (not built yet; needed before real client data).
 - No secrets in git: configuration through environment variables; local secret files are git-ignored.
 - Dependencies must allow a closed-source paid SaaS (Apache-2.0, MIT, BSD, EPL, LGPL are fine). **No AGPL/GPL** — e.g. not iText Core (AGPL). Check the licence before adding anything.
 
@@ -105,7 +105,9 @@ Run from the repository root unless a folder is shown. The app: http://localhost
 | Backend tests (Docker must be running) | `cd backend && ./mvnw test` |
 | Frontend tests, lint, build | `cd frontend && npm test && npm run lint && npm run build` |
 | Regenerate API types (backend running, `local` profile) | `cd frontend && npm run api:generate` |
+| Browser test (app running; resets the sample admin's password) | `cd frontend && npm run e2e` |
 | Test emails | http://localhost:8025 |
+| First sign-in (local) | open the app, "Forgot password", `admin@example.test`, then use the link in the test mailbox |
 | API documentation (`local` profile) | http://localhost:8080/swagger-ui.html |
 | Stop services (data is kept) | `docker compose down` |
 
