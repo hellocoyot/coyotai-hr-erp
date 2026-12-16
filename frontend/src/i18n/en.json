@@ -1,7 +1,8 @@
 {
   "app": {
     "loading": "Loading…",
-    "unreachable": "Cannot reach the server. Check that it is running."
+    "unreachable": "Cannot reach the server. Check that it is running.",
+    "close": "Close"
   },
   "fields": {
     "email": "Email",
@@ -201,6 +202,28 @@
       "organization_edit": "Change company setup",
       "members_view": "See people",
       "members_manage": "Invite and remove people"
-    }
+    },
+    "subtitle": "Who can use this company, and what they may do",
+    "search": "Search by name or email",
+    "name": "Name",
+    "roles": "Roles",
+    "actions": "Actions",
+    "active": "Active",
+    "status": "Status",
+    "noMatch": "Nobody matches your search.",
+    "you": "You",
+    "inviteHint": "They get an email with a link to set their password.",
+    "sent": "Invitation sent",
+    "saved": "Roles saved",
+    "removedDone": "Person removed",
+    "confirmTitle": "Remove {{name}}?",
+    "confirmText": "They will lose access to this company and their roles. You can invite them again later.",
+    "inviteAgain": "Invite again"
+  },
+  "nav": {
+    "label": "Main menu",
+    "open": "Open menu",
+    "home": "Home",
+    "people": "People and access"
   }
 }

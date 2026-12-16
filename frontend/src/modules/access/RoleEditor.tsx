@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
 import { BUILTIN_ROLES, SCOPES, type Scope } from './roleOptions'
@@ -25,7 +27,7 @@ function Parts({ scope, chosen, change }: { scope: keyof typeof paths; chosen: s
     },
   })
   return (
-    <div className="flex flex-col gap-1 ps-4 text-sm">
+    <div className="flex flex-col gap-1 ps-6 text-sm">
       {parts.data?.map((part) => (
         <label key={part.id} className="flex items-center gap-2">
           <input
@@ -73,6 +75,7 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['companies'] })
       await queryClient.invalidateQueries({ queryKey: ['organization', 'people'] })
+      toast.success(t('access.saved'))
       close()
     },
   })
@@ -89,9 +92,7 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="font-semibold">{t('access.rolesOf', { name: person.fullName })}</h2>
-      <p className="text-sm text-gray-600">{t('access.limitedNote')}</p>
+    <div className="flex flex-col gap-3 px-4 pb-4">
       {options.map((option) => {
         const choice = chosen[option.id]
         return (
@@ -103,7 +104,7 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
             {choice && option.id !== 'COMPANY_ADMIN' && (
               <select
                 aria-label={`${t('access.reach')}: ${option.name}`}
-                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
+                className="ms-6 rounded-md border border-input bg-background px-2 py-1.5 text-sm"
                 value={choice.scopeType}
                 onChange={(e) =>
                   setChosen({ ...chosen, [option.id]: { scopeType: e.target.value as Scope, scopeIds: [] } })
@@ -127,21 +128,18 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
         )
       })}
       {save.isError && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {t(`error.${save.error.message}`, t('error.unknown'))}
         </p>
       )}
-      <button
-        type="button"
-        disabled={save.isPending}
-        onClick={() => save.mutate()}
-        className="rounded-md bg-teal-700 px-4 py-2 font-medium text-white disabled:opacity-60"
-      >
-        {t('setup.save')}
-      </button>
-      <button type="button" className="text-teal-700 underline" onClick={close}>
-        {t('setup.cancel')}
-      </button>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button variant="outline" onClick={close}>
+          {t('setup.cancel')}
+        </Button>
+        <Button disabled={save.isPending} onClick={() => save.mutate()}>
+          {t('setup.save')}
+        </Button>
+      </div>
     </div>
   )
 }

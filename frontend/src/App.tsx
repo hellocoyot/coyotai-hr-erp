@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Route, Routes } from 'react-router'
+import { AppShell } from './app/AppShell'
 import { ForgotPasswordPage } from './modules/identity/ForgotPasswordPage'
 import { LoginPage } from './modules/identity/LoginPage'
 import { SetPasswordPage } from './modules/identity/SetPasswordPage'
@@ -21,16 +23,22 @@ export default function App() {
       </p>
     )
   }
+  const signedIn = me.data
+  const inShell = (page: ReactNode) => (
+    <AppShell product={product} name={signedIn!.fullName}>
+      {page}
+    </AppShell>
+  )
   return (
     <Routes>
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
-      {me.data && <Route path="/setup/:section?" element={<SetupPage product={product} />} />}
+      {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}
       <Route
         path="*"
         element={
-          me.data ? (
-            <HomePage product={product} name={me.data.fullName} email={me.data.email} />
+          signedIn ? (
+            inShell(<HomePage name={signedIn.fullName} email={signedIn.email} />)
           ) : (
             <LoginPage product={product} />
           )

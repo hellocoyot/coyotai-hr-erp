@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | 0.6 Platform admin console |
+| **Next step** | 0.9 App design: owner to approve the new layout and People screen, then restyle the other screens. 0.6 follows |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -41,7 +41,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.6 | Platform admin console v1 | ⏳ | |
 | 0.7 | Company setup | ⏳ | |
 | 0.8 | Shared engines v1 | ⏳ | |
-| 0.9 | App shell | ⏳ | |
+| 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and People screen done; other screens to restyle. Bell, approvals inbox and PWA still to come |
 | 0.10 | Review with you; new estimate | ⏳ | |
 
 ## Waiting on you
@@ -95,6 +95,9 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-16 | A role limited to branches, legal companies or departments gives no company-wide actions; the limit is stored now and applied to people records from Phase 1 | Owner asked for common practice |
 | 2026-12-16 | Inviting and removing people built in 0.5 (part of 0.7). Removing takes away roles; inviting again brings the person back as a plain employee | Claude's choice |
 | 2026-12-16 | Permissions of ready-made roles live in code; roles replace the temporary `company_admin` flag | Claude's technical choice |
+| 2026-12-16 | Do the production-quality design (0.9) before 0.6, so later screens copy it: teal, text logo, dark mode later | Owner's choice, on Claude's suggestions |
+| 2026-12-16 | Browser tests keep using `admin@example.test` and its test password; no second test account | Owner's choice |
+| 2026-12-16 | shadcn/ui added (with radix-ui, cn, lucide-react, sonner, tw-animate-css; MIT, Apache-2.0 or ISC) | Planned kit; licences checked |
 
 ## Development machine (checked 2026-12-16)
 
@@ -132,3 +135,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-16 | Built step 0.3: companies, memberships, switcher, row-level security. 24 backend, 5 frontend and 1 browser test pass. |
 | 2026-12-16 | Built step 0.4: legal companies, branches, departments and lists, with company setup screens. 33 backend, 7 frontend and 2 browser tests pass. |
 | 2026-12-16 | Built step 0.5: roles, permissions, People and Roles screens. 47 backend, 7 frontend and 3 browser tests pass. |
+| 2026-12-16 | New app layout, sign-in pages and People screen. 47 backend (unchanged), 7 frontend and 3 browser tests pass. Waiting for the owner to approve the look. |

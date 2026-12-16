@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react'
+import { Card } from '@/components/ui/card'
+import { Logo } from './Logo'
 
-/** Centred, phone-first page with the product name. */
+/** Centred card for the pages used before signing in. */
 export function Page({ product, title, children }: { product: string; title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-4 p-6">
-      <p className="text-center text-lg font-semibold text-teal-700">{product}</p>
-      <h1 className="text-center text-2xl font-semibold">{title}</h1>
-      {children}
+    <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-4">
+      <Logo name={product} />
+      <Card className="w-full max-w-sm gap-4 p-6">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        {children}
+      </Card>
     </main>
   )
 }

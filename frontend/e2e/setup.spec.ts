@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { goTo } from './menu'
 
 // Runs after login.spec.ts, which sets the sample admin's password.
 const shots = process.env.SCREENSHOT_DIR
@@ -15,7 +16,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await page.getByLabel('Email').fill('admin@example.test')
   await page.getByLabel('Password').fill('quiet-river-stone-58')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('link', { name: 'Company setup' }).click()
+  await goTo(page, 'Legal companies')
 
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Sunrise ${stamp} Pvt Ltd`)
@@ -23,7 +24,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await save()
   await expect(page.getByText(`Sunrise ${stamp} Pvt Ltd`)).toBeVisible()
 
-  await page.getByRole('link', { name: 'Branches' }).click()
+  await goTo(page, 'Branches')
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Kochi ${stamp}`)
   await page.getByLabel('Legal company').selectOption({ label: `Sunrise ${stamp} Pvt Ltd` })
@@ -41,7 +42,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await expect(page.getByLabel('Week 1 of Saturday')).not.toBeChecked()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.getByRole('link', { name: 'Departments' }).click()
+  await goTo(page, 'Departments')
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Nursing ${stamp}`)
   await save()
@@ -52,7 +53,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('already used')
   await page.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.getByRole('link', { name: 'Employment types' }).click()
+  await goTo(page, 'Employment types')
   await expect(page.getByText('Permanent')).toBeVisible()
   await shot('5-employment-types')
 })

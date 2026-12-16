@@ -317,7 +317,7 @@ Before building each step, Claude writes a short spec in `docs/specs/` that incl
 | 0.6 | **Platform admin console v1:** client companies (create / edit / suspend / reactivate / close), invite first admin, plans and module switches, employee limits, "view as" support access, platform users, global settings (countries, currencies, time zones, languages), announcements, usage overview, platform audit log |
 | 0.7 | **Company setup:** company profile and logo, setup checklist for new companies, users and role assignment (basic version built in 0.5), company settings (date format, language, employee ID format) |
 | 0.8 | **Shared engines v1:** audit log, file storage, notifications (email + in-app), scheduled jobs, approval workflow engine, Excel import/export framework, report framework |
-| 0.9 | **App shell:** sign-in screens, main layout with a menu that shows only enabled modules and permitted screens, company switcher, notification bell, "My approvals" inbox, phone-friendly layout, translations set up, installable as a PWA |
+| 0.9 | **App shell** (moved before 0.6): sign-in screens, main layout with a menu that shows only enabled modules and permitted screens, company switcher, notification bell, "My approvals" inbox, phone-friendly layout, translations set up, installable as a PWA |
 | 0.10 | **Review with you:** walk-through on your Mac, fixes, and a new estimate for the remaining phases |
 
 **Questions for you:** product name; your company's web domain; default employee ID format (e.g. ABC-0001); names you prefer for the built-in roles.

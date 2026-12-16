@@ -1,58 +1,50 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Button, Field } from '../../components/Form'
+import { PageHeader } from '../../components/PageHeader'
+import { useMe } from '../identity/useMe'
 import { useCan } from '../tenancy/useCompanies'
+import { InviteForm } from './InvitePanel'
 import { RoleEditor } from './RoleEditor'
 import { BUILTIN_ROLES } from './roleOptions'
+import { useInvite } from './useInvite'
 
-function InviteForm() {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const invite = useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.POST('/api/v1/company/members', { body: { email, fullName } })
-      if (response.status === 409) throw new Error('name.taken')
-      if (!response.ok) throw new Error(errorCode(error))
-    },
-    onSuccess: async () => {
-      setFullName('')
-      setEmail('')
-      await queryClient.invalidateQueries({ queryKey: ['organization', 'people'] })
-    },
-  })
-  return (
-    <form
-      noValidate
-      className="flex flex-col gap-3 rounded-md border border-gray-200 p-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        invite.mutate()
-      }}
-    >
-      <h2 className="font-semibold">{t('access.invite')}</h2>
-      <Field label={t('access.fullName')} value={fullName} onChange={(e) => setFullName(e.target.value)} />
-      <Field label={t('fields.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      {invite.isError && (
-        <p role="alert" className="text-sm text-red-700">
-          {invite.error.message === 'name.taken' ? t('error.member.exists') : t('error.check')}
-        </p>
-      )}
-      <Button busy={invite.isPending}>{t('access.send')}</Button>
-    </form>
-  )
-}
+type Person = components['schemas']['Person']
+
+// One row on a computer, a stacked card on a phone.
+const columns = 'flex flex-col gap-2 px-4 py-3 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] md:items-center md:gap-4'
 
 export function People() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const canManage = useCan('members.manage')
   const canAssign = useCan('roles.manage')
-  const [editing, setEditing] = useState<components['schemas']['Person'] | null>(null)
+  const me = useMe().data
+  const [search, setSearch] = useState('')
+  const [inviting, setInviting] = useState(false)
+  const [editing, setEditing] = useState<Person | null>(null)
+  const [removing, setRemoving] = useState<Person | null>(null)
+  const inviteAgain = useInvite()
   const people = useQuery({
     queryKey: ['organization', 'people'],
     queryFn: async () => {
@@ -76,56 +68,153 @@ export function People() {
       })
       if (!response.ok) throw new Error(errorCode(error))
     },
+    onSuccess: () => toast.success(t('access.removedDone')),
+    onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['organization', 'people'] }),
   })
-
-  if (people.isPending) return <p>{t('app.loading')}</p>
-  if (people.isError) return <p role="alert">{t('error.unknown')}</p>
-  if (editing) return <RoleEditor person={editing} close={() => setEditing(null)} />
 
   // Ready-made roles first, in their usual order, then the company's own.
   const rank = (builtin?: string) => {
     const index = BUILTIN_ROLES.findIndex((role) => role === builtin)
     return index < 0 ? BUILTIN_ROLES.length : index
   }
-  const roleNames = (person: components['schemas']['Person']) =>
+  const roleNames = (person: Person) =>
     [...person.roles]
       .sort((a, b) => rank(a.builtin) - rank(b.builtin))
       .map((r) => (r.builtin ? t(`access.builtin.${r.builtin}`) : roles.data?.find((c) => c.id === r.roleId)?.name))
-      .filter(Boolean)
-      .join(', ') || t('access.noRole')
+      .filter((name): name is string => !!name)
+
+  const wanted = search.trim().toLowerCase()
+  const shown = people.data?.filter((p) => `${p.fullName} ${p.email}`.toLowerCase().includes(wanted)) ?? []
 
   return (
-    <div className="flex flex-col gap-3">
-      {canManage && <InviteForm />}
-      {remove.isError && (
-        <p role="alert" className="text-sm text-red-700">
-          {t(`error.${remove.error.message}`, t('error.unknown'))}
-        </p>
+    <>
+      <PageHeader
+        title={t('setup.tabs.people')}
+        description={t('access.subtitle')}
+        action={
+          canManage && (
+            <Button onClick={() => setInviting(true)}>
+              <UserPlus />
+              {t('access.invite')}
+            </Button>
+          )
+        }
+      />
+      <Input
+        type="search"
+        className="max-w-sm bg-background"
+        aria-label={t('access.search')}
+        placeholder={t('access.search')}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+
+      {people.isPending && (
+        <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-2">
+          {[1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-14 w-full" />
+          ))}
+        </div>
       )}
-      <ul className="divide-y divide-gray-200">
-        {people.data.map((person) => (
-          <li key={person.id} className={`flex flex-col gap-1 py-3 ${person.status === 'ACTIVE' ? '' : 'text-gray-400'}`}>
-            <p className="font-medium">{person.fullName}</p>
-            <p className="text-sm break-all">{person.email}</p>
-            <p className="text-sm">{person.status === 'ACTIVE' ? roleNames(person) : t('access.removed')}</p>
-            {person.status === 'ACTIVE' && (
-              <div className="flex gap-3 text-sm text-teal-700">
-                {canAssign && (
-                  <button type="button" className="underline" onClick={() => setEditing(person)}>
-                    {t('access.changeRoles')}
-                  </button>
-                )}
-                {canManage && (
-                  <button type="button" className="underline" onClick={() => remove.mutate(person.id)}>
-                    {t('access.remove')}
-                  </button>
-                )}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+      {people.isError && <p role="alert">{t('error.unknown')}</p>}
+      {people.isSuccess && (
+        <Card className="gap-0 overflow-hidden py-0">
+          <div aria-hidden className={`${columns} hidden border-b bg-secondary text-xs font-semibold text-muted-foreground md:grid`}>
+            <span>{t('access.name')}</span>
+            <span>{t('access.roles')}</span>
+            <span>{t('access.status')}</span>
+            <span className="text-end">{t('access.actions')}</span>
+          </div>
+          {shown.length === 0 && <p className="p-6 text-center text-muted-foreground">{t('access.noMatch')}</p>}
+          <ul className="divide-y">
+            {shown.map((person) => {
+              const active = person.status === 'ACTIVE'
+              const self = person.email === me?.email
+              const names = roleNames(person)
+              return (
+                <li key={person.id} className={columns}>
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {person.fullName}
+                      {self && <span className="ms-2 text-xs text-muted-foreground">{t('access.you')}</span>}
+                    </p>
+                    <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {active && names.map((name) => <Badge key={name} variant="secondary">{name}</Badge>)}
+                    {active && names.length === 0 && (
+                      <span className="text-sm text-muted-foreground">{t('access.noRole')}</span>
+                    )}
+                  </div>
+                  <div>
+                    <Badge variant="outline" className={active ? 'border-primary/30 text-primary' : 'text-muted-foreground'}>
+                      {t(active ? 'access.active' : 'access.removed')}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap gap-1 md:justify-end">
+                    {active && canAssign && (
+                      <Button variant="ghost" size="sm" onClick={() => setEditing(person)}>
+                        {t('access.changeRoles')}
+                      </Button>
+                    )}
+                    {active && canManage && !self && (
+                      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setRemoving(person)}>
+                        {t('access.remove')}
+                      </Button>
+                    )}
+                    {!active && canManage && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={inviteAgain.isPending}
+                        onClick={() => inviteAgain.mutate({ email: person.email, fullName: person.fullName })}
+                      >
+                        {t('access.inviteAgain')}
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <Sheet open={inviting} onOpenChange={setInviting}>
+        <SheetContent className="w-full overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>{t('access.invite')}</SheetTitle>
+            <SheetDescription>{t('access.inviteHint')}</SheetDescription>
+          </SheetHeader>
+          <InviteForm done={() => setInviting(false)} />
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <SheetContent className="w-full overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>{t('access.rolesOf', { name: editing?.fullName })}</SheetTitle>
+            <SheetDescription>{t('access.limitedNote')}</SheetDescription>
+          </SheetHeader>
+          {editing && <RoleEditor person={editing} close={() => setEditing(null)} />}
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('access.confirmTitle', { name: removing?.fullName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('access.confirmText')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('setup.cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => removing && remove.mutate(removing.id)}>
+              {t('access.remove')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

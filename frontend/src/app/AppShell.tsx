@@ -1,0 +1,110 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { LogOut, Menu } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { NavLink } from 'react-router'
+import { toast, Toaster } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { api } from '../api/client'
+import { Logo } from '../components/Logo'
+import { CompanySwitcher } from '../modules/tenancy/CompanySwitcher'
+import { useCompanies } from '../modules/tenancy/useCompanies'
+import { navGroups } from './nav'
+
+function Menu_({ close }: { close?: () => void }) {
+  const { t } = useTranslation()
+  const permissions = useCompanies().data?.permissions ?? []
+  return (
+    <nav aria-label={t('nav.label')} className="flex flex-col gap-4 overflow-y-auto p-3">
+      {navGroups.map((group, index) => {
+        const items = group.items.filter((item) => !item.permission || permissions.includes(item.permission))
+        if (items.length === 0) return null
+        return (
+          <div key={index} className="flex flex-col gap-0.5">
+            {group.label && (
+              <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                {t(group.label)}
+              </p>
+            )}
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                onClick={close}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
+                    isActive ? 'bg-accent text-accent-foreground' : 'text-foreground/80 hover:bg-secondary'
+                  }`
+                }
+              >
+                <item.icon aria-hidden className="size-4" />
+                {t(item.label)}
+              </NavLink>
+            ))}
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** The frame around every signed-in screen: menu, company in use and sign out. */
+export function AppShell({ product, name, children }: { product: string; name: string; children: ReactNode }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const signOut = useMutation({
+    mutationFn: async () => {
+      const { response } = await api.POST('/api/v1/auth/logout')
+      if (!response.ok) throw new Error('sign out failed')
+    },
+    onSuccess: async () => {
+      queryClient.removeQueries({ predicate: (query) => !['me', 'system-info'].includes(String(query.queryKey[0])) })
+      await queryClient.resetQueries({ queryKey: ['me'] })
+    },
+    onError: () => toast.error(t('error.unknown')),
+  })
+
+  return (
+    <div className="flex min-h-svh bg-muted">
+      <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-e bg-background md:flex">
+        <div className="flex h-14 items-center border-b px-4">
+          <Logo name={product} />
+        </div>
+        <Menu_ />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background px-4">
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden" aria-label={t('nav.open')}>
+                <Menu />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-64 gap-0">
+              <div className="flex h-14 items-center border-b px-4">
+                <SheetTitle>
+                  <Logo name={product} />
+                </SheetTitle>
+                <SheetDescription className="sr-only">{t('nav.label')}</SheetDescription>
+              </div>
+              <Menu_ close={() => setOpen(false)} />
+            </SheetContent>
+          </Sheet>
+          <div className="min-w-0 flex-1">
+            <CompanySwitcher />
+          </div>
+          <span className="hidden text-sm font-medium sm:block">{name}</span>
+          <Button variant="outline" size="sm" onClick={() => signOut.mutate()} aria-label={t('home.signOut')}>
+            <LogOut />
+            <span className="hidden sm:inline">{t('home.signOut')}</span>
+          </Button>
+        </header>
+        <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 md:p-8">{children}</main>
+      </div>
+      <Toaster position="top-center" richColors />
+    </div>
+  )
+}
