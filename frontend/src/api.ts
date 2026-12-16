@@ -68,6 +68,15 @@ export type Profile = {
   currency: string;
   timeZone: string;
   version: number;
+  industry: string | null;
+  state: string | null;
+  address: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  defaultLanguage: string;
+  logoType: string | null;
+  logoBase64: string | null;
 };
 
 export async function writeApi<T>(

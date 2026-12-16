@@ -106,3 +106,9 @@ hint, and a return address. Without this, the next "Sign in" was accepted silent
 - Configure trusted reverse proxies explicitly before enabling forwarded-header processing.
 - Separate dedicated-deployment infrastructure and restrict tenant ID as documented.
 - Implement and validate the remaining Phase 0 services and permissions before production use.
+
+## Company administration (V39)
+
+- New permissions: `audit.view`, `document.view`, `document.manage`, `ess.document.view`. HR_ADMIN roles of platform-made companies receive them automatically; add them to other roles under "Roles and permissions". Employees need `ess.document.view` to read shared documents.
+- Company documents are stored in PostgreSQL (`private_generated_documents`), so database backups contain them. Limit 2 MB per file; no virus scanning; files are archived, never deleted.
+- A reverse proxy in front of the application must accept request bodies of at least 4 MB (see `frontend/nginx.conf`).

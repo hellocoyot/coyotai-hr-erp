@@ -6,6 +6,7 @@ import { ErrorState, Loading, Status } from "../components";
 import { employeeBase, useMasters, formatDate } from "./api";
 import { EmployeeIdentityHeader } from "./EmployeePresentation";
 import { EmployeeAccounts } from "../operations/EmployeeAccounts";
+import { EmployeeCustomFields } from "../admin/EmployeeCustomFields";
 import {
   BasicFields,
   PersonalFields,
@@ -60,6 +61,7 @@ export function EmployeeProfile({ tenantId, permissions }: PeopleProps) {
   });
   const tabs = [
     ["overview", "Overview"],
+    ["custom", "Additional fields"],
     ...(permissions.has("employee.personal.view")
       ? [["personal", "Personal details"]]
       : []),
@@ -157,6 +159,13 @@ export function EmployeeProfile({ tenantId, permissions }: PeopleProps) {
               </button>
             ))}
           </nav>
+          {tab === "custom" && (
+            <EmployeeCustomFields
+              tenantId={tenantId}
+              employeeId={e.id}
+              canEdit={permissions.has("employee.profile.update")}
+            />
+          )}
           {tab === "access" && (
             <EmployeeAccounts
               tenantId={tenantId}

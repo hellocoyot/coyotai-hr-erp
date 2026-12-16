@@ -73,3 +73,7 @@ User uniqueness is the pair `(issuer, subject)`. Membership uniqueness is `(tena
 - [PostgreSQL RLS semantics](https://www.postgresql.org/docs/17/ddl-rowsecurity.html)
 - [Vite requirements](https://vite.dev/guide/)
 - [Keycloak releases](https://www.keycloak.org/downloads)
+
+## Company administration (V39)
+
+The company profile is written only with `organization.manage` (row-level security). `audit_logs` is read only with `audit.view`; names come from the narrow `audit_actor_names` function. Settings are defined in `SettingsService` and only chosen values are stored per company. Company documents reuse `private_generated_documents` with purpose `COMPANY_DOCUMENT`; a file is readable exactly when its `company_documents` row is. Custom field values are tied to the company's own employees and fields by composite foreign keys, and employee scope is checked in the service.

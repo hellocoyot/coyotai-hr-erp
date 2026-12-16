@@ -18,7 +18,7 @@ import {
   LogOut,
   ShieldCheck,
 } from "lucide-react";
-import { api, type Profile, type Session, type Tenant } from "./api";
+import { api, type Session, type Tenant } from "./api";
 import { EmptyState, ErrorState, Loading, Status } from "./components";
 import { EmployeeDirectory } from "./people/EmployeeDirectory";
 import { EmployeeWizard } from "./people/EmployeeWizard";
@@ -27,6 +27,11 @@ import { OrganizationMasters } from "./people/OrganizationMasters";
 import { RoleManagement } from "./access/RoleManagement";
 import { MemberRoles } from "./access/MemberRoles";
 import { PlatformTenants } from "./platform/PlatformTenants";
+import { CompanyProfile } from "./admin/CompanyProfile";
+import { AuditLog } from "./admin/AuditLog";
+import { CompanySettings } from "./admin/CompanySettings";
+import { CustomFields } from "./admin/CustomFields";
+import { Documents } from "./admin/Documents";
 import type { ReactNode } from "react";
 import {
   SelfServiceDashboard,
@@ -190,6 +195,12 @@ export function App() {
                 <NavLink to="/self-service/profile">
                   <Building2 size={19} />
                   My profile
+                </NavLink>
+              )}
+              {allowed.has("ess.document.view") && (
+                <NavLink to="/self-service/documents">
+                  <Layers3 size={19} />
+                  Company documents
                 </NavLink>
               )}
               {allowed.has("ess.payroll.salary.view") && (
@@ -393,6 +404,31 @@ export function App() {
                 <NavLink to="/approvals">
                   <ShieldCheck size={19} />
                   Approval inbox
+                </NavLink>
+              )}
+              {(allowed.has("document.view") ||
+                allowed.has("document.manage")) && (
+                <NavLink to="/documents">
+                  <Layers3 size={19} />
+                  Company documents
+                </NavLink>
+              )}
+              {allowed.has("configuration.manage") && (
+                <NavLink to="/administration/settings">
+                  <Layers3 size={19} />
+                  Company settings
+                </NavLink>
+              )}
+              {allowed.has("configuration.manage") && (
+                <NavLink to="/administration/custom-fields">
+                  <Layers3 size={19} />
+                  Custom fields
+                </NavLink>
+              )}
+              {allowed.has("audit.view") && (
+                <NavLink to="/administration/audit-log">
+                  <Layers3 size={19} />
+                  Audit log
                 </NavLink>
               )}
               {allowed.has("access.view") && (
@@ -837,6 +873,40 @@ export function App() {
                 )}
               />
               <Route
+                path="/documents"
+                element={guard(
+                  allowed.has("document.manage")
+                    ? "document.manage"
+                    : "document.view",
+                  <Documents {...peopleProps} />,
+                )}
+              />
+              <Route
+                path="/self-service/documents"
+                element={guard(
+                  "ess.document.view",
+                  <Documents {...peopleProps} shared />,
+                )}
+              />
+              <Route
+                path="/administration/settings"
+                element={guard(
+                  "configuration.manage",
+                  <CompanySettings {...peopleProps} />,
+                )}
+              />
+              <Route
+                path="/administration/custom-fields"
+                element={guard(
+                  "configuration.manage",
+                  <CustomFields {...peopleProps} />,
+                )}
+              />
+              <Route
+                path="/administration/audit-log"
+                element={guard("audit.view", <AuditLog {...peopleProps} />)}
+              />
+              <Route
                 path="/self-service/profile"
                 element={guard(
                   "ess.profile.view",
@@ -948,7 +1018,7 @@ export function App() {
                 path="/organization"
                 element={
                   tenant ? (
-                    <Organization tenant={tenant} />
+                    <CompanyProfile tenant={tenant} permissions={allowed} />
                   ) : (
                     <Navigate to="/" replace />
                   )
@@ -1135,61 +1205,3 @@ function Overview({ tenants, tenant }: { tenants: Tenant[]; tenant?: Tenant }) {
   );
 }
 
-function Organization({ tenant }: { tenant: Tenant }) {
-  const active = ["ACTIVE", "TRIAL"].includes(tenant.status);
-  const profile = useQuery({
-    queryKey: ["profile", tenant.id],
-    queryFn: () =>
-      api<Profile>(`/api/v1/tenant/${tenant.id}/organization/profile`),
-    enabled: active,
-  });
-  return (
-    <>
-      <div className="eyebrow">ORGANIZATION</div>
-      <h1>Company profile</h1>
-      <p className="intro">The core details of your selected organization.</p>
-      <section className="panel">
-        {!active ? (
-          <EmptyState title="Workspace unavailable">
-            This organization is {tenant.status.toLowerCase()}. Contact your
-            administrator.
-          </EmptyState>
-        ) : profile.isPending ? (
-          <Loading />
-        ) : profile.error ? (
-          <ErrorState error={profile.error} retry={() => profile.refetch()} />
-        ) : (
-          <>
-            <div className="profile-heading">
-              <div className="profile-icon">
-                <Building2 size={30} />
-              </div>
-              <div>
-                <h2>{profile.data.name}</h2>
-                <p>{tenant.code}</p>
-              </div>
-              <Status value={tenant.status} />
-            </div>
-            <dl className="profile-details">
-              {Object.entries({
-                Country: profile.data.country,
-                Currency: profile.data.currency,
-                "Time zone": profile.data.timeZone,
-                Deployment: tenant.deploymentType.toLowerCase(),
-              }).map(([key, value]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-      </section>
-      <div className="development-note">
-        Profile editing and organization masters are scheduled for Stage 5 after
-        role permissions are established.
-      </div>
-    </>
-  );
-}

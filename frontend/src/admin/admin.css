@@ -1,0 +1,43 @@
+.admin-form {
+  margin-bottom: 20px;
+}
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+}
+.admin-hint {
+  color: #6b8672;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.admin-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-right: 16px;
+}
+.admin-check input {
+  width: auto;
+}
+.company-logo {
+  max-width: 120px;
+  max-height: 80px;
+  object-fit: contain;
+}
+.setting-row {
+  padding: 14px 0;
+  border-bottom: 1px solid #e3ebe5;
+}
+.form-field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+/* Long details wrap instead of being cut off at the edge of the table. */
+.audit-table td[data-label="Details"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 180px;
+}
