@@ -69,8 +69,20 @@ class OrganizationApiTest extends IntegrationTest {
     void aNewCompanyStartsWithTheAgreedLists() throws Exception {
         mvc.perform(get(BASE + "/lists/employment_types").cookie(adminA))
                 .andExpect(jsonPath("$.total").value(5))
-                .andExpect(jsonPath("$.items[0].name").value("Permanent"));
+                .andExpect(jsonPath("$.items[0].name").value("Contract"));
         mvc.perform(get(BASE + "/lists/employee_categories").cookie(adminA)).andExpect(jsonPath("$.total").value(2));
+    }
+
+    @Test
+    void onlyGradesFollowTheOrderNumber() throws Exception {
+        for (var list : List.of("grades", "designations")) {
+            create(adminA, "/lists/" + list, "{\"name\":\"Senior\",\"sortOrder\":2}");
+            create(adminA, "/lists/" + list, "{\"name\":\"Zonal junior\",\"sortOrder\":1}");
+        }
+        mvc.perform(get(BASE + "/lists/grades").cookie(adminA))
+                .andExpect(jsonPath("$.items[0].name").value("Zonal junior"));
+        mvc.perform(get(BASE + "/lists/designations").cookie(adminA))
+                .andExpect(jsonPath("$.items[0].name").value("Senior"));
     }
 
     @Test

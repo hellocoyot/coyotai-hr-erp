@@ -57,11 +57,13 @@ public class ListService {
     }
 
     public Paged<View> list(ListKind kind, int page, int size) {
-        return list(kind(kind), page, size);
+        // Only grades form a ladder; the other lists are alphabetical.
+        var byName = Sort.by(Sort.Order.asc("name").ignoreCase());
+        var sort = kind == ListKind.grades ? Sort.by(Sort.Order.asc("sortOrder")).and(byName) : byName;
+        return list(kind(kind), sort, page, size);
     }
 
-    private <E extends ListItem> Paged<View> list(Kind<E> kind, int page, int size) {
-        var sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("name").ignoreCase());
+    private <E extends ListItem> Paged<View> list(Kind<E> kind, Sort sort, int page, int size) {
         return records.page(kind.repository(), sort, page, size, found -> found.stream()
                 .map(i -> new View(i.getId(), i.getVersion(), i.isActive(), i.getName(), i.getSortOrder()))
                 .toList());

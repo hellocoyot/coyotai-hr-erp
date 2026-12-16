@@ -242,7 +242,7 @@ export function SimpleList({ kind }: { kind: ListKind }) {
       toForm={(i) => ({ name: i.name, sortOrder: String(i.sortOrder) })}
       fields={() => [
         { name: 'name', label: t('setup.name'), required: true },
-        { name: 'sortOrder', label: t('setup.order'), type: 'number' },
+        ...(kind === 'grades' ? [{ name: 'sortOrder', label: t('setup.order'), type: 'number' } as const] : []),
       ]}
       save={(item, v) => {
         const body = { name: v.name, sortOrder: Number(v.sortOrder) || 0, version: item?.version }
