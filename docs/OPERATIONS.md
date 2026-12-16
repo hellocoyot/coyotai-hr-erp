@@ -38,6 +38,53 @@ the feature answers "not set up" and nothing else changes.
 - If the database step fails after the login was created, the application deletes the login again. A login left behind
   (for example if that deletion also fails; it is logged) has no company or roles and can reach nothing.
 
+## Platform administration and creating companies
+
+The **Companies (platform)** screen (`/platform`) lets a platform administrator list the companies, create one with its first
+administrator, rename it and set it Active, Trial or Suspended. It uses the same Keycloak service account as "Give login access".
+
+- A platform administrator runs the product, not a company. They are not a member of any company and cannot read any company's
+  records; the screen shows only the company list, status and a change history (`platform_audit_logs`, append-only).
+- Platform rights come **only** from the `platform_admins` table. Nothing in the sign-in token grants them, and the application
+  cannot write that table: there is deliberately no screen or endpoint that makes a platform administrator.
+- Add the first platform administrator by hand, as the database administrator (not the application login). The person must
+  already have a Keycloak login. The `user_accounts` row uses the same issuer and subject the application sees (the Keycloak
+  user id):
+
+  ```sql
+  INSERT INTO user_accounts(id,issuer,subject,display_name,status)
+  VALUES (gen_random_uuid(),'<issuer, e.g. https://login.example.com/realms/hrerp>','<Keycloak user id>','<name>','ACTIVE')
+  ON CONFLICT (issuer,subject) DO NOTHING;
+  INSERT INTO platform_admins(user_id)
+  SELECT id FROM user_accounts WHERE issuer='<issuer>' AND subject='<Keycloak user id>';
+  ```
+
+  To remove the right: `UPDATE platform_admins SET status='DISABLED' WHERE user_id=...`.
+- **A platform administrator must have no company access.** Before granting the right, make sure the account has no active
+  company membership: `SELECT t.code,m.status FROM tenant_memberships m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=...`.
+  If it has some, first make sure every one of those companies keeps another administrator, then disable the membership
+  (`UPDATE tenant_memberships SET status='DISABLED' ...`, never delete: audit history points at it) and set any
+  `employee_user_links` row of that membership to `INACTIVE`. The application enforces the other direction (V38): a login that
+  holds the platform right cannot be named as a company's first administrator (`LOGIN_IS_PLATFORM_ADMIN`). The platform
+  administrator then lands on the Companies page on sign-in and has no company picker.
+- Creating a company makes, in one database transaction: the company (always `SHARED`), its profile (country, currency, time
+  zone), the built-in `HR_ADMIN` role holding every permission, and the first administrator as an active whole-company member
+  with that role.
+- **The first administrator** is either a **new login** (created in Keycloak first with a one-time temporary password, shown
+  once, never stored or logged, and removed again if the database step fails) or an **existing login** (the person already signs
+  in, for example because they administer another company). For an existing login nothing is created in Keycloak, no password
+  is shown, and the person's login is never deleted, even if the database step fails. The login is found by its Keycloak
+  username or email; it must be enabled in Keycloak and in the application. One identity can therefore hold several companies.
+- **`HR_ADMIN` follows the permission catalog.** The built-in role of a company made by the platform is flagged
+  `roles.tracks_all_permissions`; a database trigger on `permissions` (V37) gives it every permission added by a later
+  migration, so migration authors need to do nothing for these companies. Roles that are not flagged (the development fixture
+  companies, hand-made roles) are never widened automatically. V37 flagged the `HR_ADMIN` roles that already held every
+  permission.
+- **The company code can be changed** (platform screen, Code field). It is only a label: nothing refers to it as a key. It must
+  stay unique and well formed, and each change is recorded in the history.
+- Dedicated deployments are not part of this product plan (owner decision, 15 December 2026). The platform routes answer 403
+  `PLATFORM_UNAVAILABLE` if `DEPLOYMENT_MODE=DEDICATED` is ever set.
+
 ## Sign-out
 
 "Sign out" ends both the application session and the Keycloak session (single sign-out). The backend answers the sign-out

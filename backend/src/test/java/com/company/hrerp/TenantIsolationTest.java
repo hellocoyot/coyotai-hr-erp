@@ -77,6 +77,7 @@ class TenantIsolationTest {
             String subject=forcedSubject!=null?forcedSubject:UUID.randomUUID().toString();created.add(login);subjects.put(login.username(),subject);return subject;
         }
         public void delete(String subject){deleted.add(subject);}
+        public java.util.Optional<ExistingLogin> find(String username){return java.util.Optional.empty();}
     }
     private static final FakeLoginProvider LOGINS=new FakeLoginProvider();
     @org.springframework.boot.test.context.TestConfiguration static class LoginProviderFixture {

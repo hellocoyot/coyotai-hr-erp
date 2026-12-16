@@ -54,8 +54,9 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/auth/session", "/error").permitAll()
                 .requestMatchers("/oauth2/**", "/login/**").permitAll()
-                // No platform authority is trusted until Stage 3's server-side assignments exist.
-                .requestMatchers("/api/v1/platform/**").denyAll()
+                // Signed in is enough to reach the platform routes; whether the person is a platform administrator is
+                // decided by the database (platform_admins), never by token claims, and checked again in every function.
+                .requestMatchers("/api/v1/platform/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").authenticated()
                 .requestMatchers("/api/v1/me/**", "/api/v1/tenant/**").authenticated()
                 .anyRequest().denyAll())

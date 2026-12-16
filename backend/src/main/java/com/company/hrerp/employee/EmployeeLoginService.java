@@ -7,7 +7,6 @@ import com.company.hrerp.infrastructure.tenancy.TenantTransactions;
 import com.company.hrerp.shared.audit.AuditService;
 import com.company.hrerp.shared.exception.ApiException;
 import jakarta.validation.constraints.*;
-import java.security.SecureRandom;
 import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,8 +26,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class EmployeeLoginService {
     private static final Logger log = LoggerFactory.getLogger(EmployeeLoginService.class);
-    private static final String LETTERS_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ", LETTERS_LOWER = "abcdefghijkmnopqrstuvwxyz", DIGITS = "23456789";
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     public record Input(@NotBlank @Email @Size(max = 254) String email,
             @NotNull @Size(min = 1, max = 20) List<@NotNull UUID> roleIds,
@@ -121,15 +118,5 @@ public class EmployeeLoginService {
         catch (RuntimeException e) { log.error("Could not remove login {} after a failed provisioning: {}", subject, e.getMessage()); }
     }
 
-    /** Four groups of four characters, always with an upper-case letter, a lower-case letter and a digit. */
-    static String temporaryPassword() {
-        String all = LETTERS_UPPER + LETTERS_LOWER + DIGITS;
-        while (true) {
-            var chars = new StringBuilder();
-            for (int i = 0; i < 16; i++) chars.append(all.charAt(RANDOM.nextInt(all.length())));
-            String s = chars.toString();
-            if (s.chars().anyMatch(Character::isUpperCase) && s.chars().anyMatch(Character::isLowerCase) && s.chars().anyMatch(Character::isDigit))
-                return s.substring(0, 4) + "-" + s.substring(4, 8) + "-" + s.substring(8, 12) + "-" + s.substring(12);
-        }
-    }
+    static String temporaryPassword() { return com.company.hrerp.identity.provisioning.TemporaryPasswords.generate(); }
 }

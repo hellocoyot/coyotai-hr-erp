@@ -73,6 +73,31 @@ public class KeycloakLoginProvider implements LoginProvider {
         }
     }
 
+    @Override public java.util.Optional<ExistingLogin> find(String username) {
+        String bearer = token();
+        try {
+            // Exact match on the username first, then on the email address.
+            for (String field : new String[] {"username", "email"}) {
+                List<?> found = http.get().uri(b -> b.path("/admin/realms/{realm}/users").queryParam(field, "{value}")
+                                .queryParam("exact", "true").build(realm, username))
+                        .header("Authorization", "Bearer " + bearer).retrieve().body(List.class);
+                if (found == null) continue;
+                for (Object item : found) {
+                    if (!(item instanceof Map<?, ?> user) || !(user.get("id") instanceof String id) || id.isBlank()) continue;
+                    return java.util.Optional.of(new ExistingLogin(id, text(user.get("firstName")), text(user.get("lastName")),
+                            Boolean.TRUE.equals(user.get("enabled"))));
+                }
+            }
+            return java.util.Optional.empty();
+        } catch (RestClientResponseException e) {
+            throw new ProviderException("User lookup refused with HTTP " + e.getStatusCode().value());
+        } catch (RuntimeException e) {
+            if (e instanceof ProviderException p) throw p;
+            throw new ProviderException("Sign-in system unreachable: " + e.getClass().getSimpleName());
+        }
+    }
+    private static String text(Object value) { return value instanceof String s ? s : ""; }
+
     @Override public void delete(String subject) {
         String bearer = token();
         try {

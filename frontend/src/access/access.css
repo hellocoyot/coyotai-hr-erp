@@ -154,3 +154,17 @@
   padding: 6px 10px;
   user-select: all;
 }
+
+/* Platform company history: long details wrap instead of pushing the last column out of view. */
+@media (min-width: 1280px) {
+  .history-table {
+    white-space: normal;
+  }
+  .history-table th,
+  .history-table td {
+    padding: 14px 16px;
+  }
+  .history-table td:first-child {
+    white-space: nowrap;
+  }
+}

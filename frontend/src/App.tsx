@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
@@ -26,6 +26,7 @@ import { EmployeeProfile } from "./people/EmployeeProfile";
 import { OrganizationMasters } from "./people/OrganizationMasters";
 import { RoleManagement } from "./access/RoleManagement";
 import { MemberRoles } from "./access/MemberRoles";
+import { PlatformTenants } from "./platform/PlatformTenants";
 import type { ReactNode } from "react";
 import {
   SelfServiceDashboard,
@@ -60,12 +61,37 @@ import {
 
 const Recruitment = lazy(() => import("./recruitment/Recruitment"));
 
+// The chosen company is remembered so that a page refresh does not silently move the person to another one.
+// The tab's own choice wins (two tabs can show two companies); a new tab starts with the last one chosen.
+// Only the company id is stored. It is a selection, not proof of access: an id the person cannot use is ignored.
+const COMPANY_KEY = "hrerp.company";
+
+function rememberedCompany(): string {
+  try {
+    return (
+      window.sessionStorage.getItem(COMPANY_KEY) ??
+      window.localStorage.getItem(COMPANY_KEY) ??
+      ""
+    );
+  } catch {
+    return ""; // storage is switched off in this browser
+  }
+}
+
+function rememberCompany(storage: "sessionStorage" | "localStorage", id: string) {
+  try {
+    window[storage].setItem(COMPANY_KEY, id);
+  } catch {
+    // storage is switched off in this browser: the choice lasts until the page is reloaded
+  }
+}
+
 export function App() {
   const session = useQuery({
     queryKey: ["session"],
     queryFn: () => api<Session>("/api/v1/auth/session"),
   });
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(rememberedCompany);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<Error | null>(null);
   const cache = useQueryClient();
@@ -77,8 +103,17 @@ export function App() {
     queryFn: () => api<Tenant[]>("/api/v1/me/tenants"),
     enabled: session.data?.authenticated === true,
   });
+  const platform = useQuery({
+    queryKey: ["platform-me"],
+    queryFn: () => api<{ platformAdmin: boolean }>("/api/v1/platform/me"),
+    enabled: session.data?.authenticated === true,
+  });
+  const isPlatformAdmin = platform.data?.platformAdmin === true;
   const tenants = memberships.data ?? [];
   const tenant = tenants.find((t) => t.id === selected) ?? tenants[0];
+  useEffect(() => {
+    if (tenant) rememberCompany("sessionStorage", tenant.id);
+  }, [tenant?.id]);
   const permissions = useQuery({
     queryKey: ["permissions", tenant?.id],
     queryFn: () =>
@@ -213,6 +248,12 @@ export function App() {
                 <LayoutDashboard size={19} />
                 Overview
               </NavLink>
+              {isPlatformAdmin && (
+                <NavLink to="/platform">
+                  <ShieldCheck size={19} />
+                  Companies (platform)
+                </NavLink>
+              )}
               {session.data?.authenticated && tenant && (
                 <NavLink to="/organization">
                   <Building2 size={19} />
@@ -457,6 +498,7 @@ export function App() {
                   value={tenant?.id ?? ""}
                   onChange={(event) => {
                     setSelected(event.target.value);
+                    rememberCompany("localStorage", event.target.value);
                     cache.removeQueries({ queryKey: ["profile"] });
                     if (employeeMode) navigate("/self-service");
                     else if (location.pathname.startsWith("/onboarding"))
@@ -703,6 +745,20 @@ export function App() {
                 element={guard("workflow.view", <Approvals {...peopleProps} />)}
               />
               <Route
+                path="/platform"
+                element={
+                  platform.isPending ? (
+                    <Loading>Checking platform access…</Loading>
+                  ) : isPlatformAdmin ? (
+                    <PlatformTenants />
+                  ) : (
+                    <EmptyState title="Access unavailable">
+                      This account is not a platform administrator.
+                    </EmptyState>
+                  )
+                }
+              />
+              <Route
                 path="/access/roles"
                 element={guard("access.view", <RoleManagement {...peopleProps} />)}
               />
@@ -880,6 +936,9 @@ export function App() {
                   !allowed.has("employee.profile.view") &&
                   !allowed.has("onboarding.view") ? (
                     <Navigate to="/self-service" replace />
+                  ) : isPlatformAdmin && !memberships.isPending && !tenants.length ? (
+                    // A platform administrator belongs to no company, so the company list is their home.
+                    <Navigate to="/platform" replace />
                   ) : (
                     <Overview tenants={tenants} tenant={tenant} />
                   )
