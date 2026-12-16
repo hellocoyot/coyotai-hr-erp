@@ -45,6 +45,12 @@ test('set a password from the emailed link, sign in, sign out', async ({ page, r
   await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible()
   await page.reload() // still signed in after a reload
   await expect(page.getByText('Recent sign-ins')).toBeVisible()
+  const company = page.getByLabel('Company')
+  await company.selectOption({ label: 'Sample Traders' })
+  await page.reload()
+  await expect(company.locator('option:checked')).toHaveText('Sample Traders')
+  await company.selectOption({ label: 'Sample Clinic' })
+  await expect(company.locator('option:checked')).toHaveText('Sample Clinic')
   await shot('3-home')
   const cookies = await page.context().cookies()
   expect(cookies.find((c) => c.name === 'SESSION')?.httpOnly).toBe(true)

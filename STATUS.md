@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | 0.3 Multi-tenancy and data isolation |
+| **Next step** | 0.4 Organization structure |
 | **Blocked by** | Nothing. Nothing |
 
 ## Phases
@@ -35,7 +35,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 |---|---|---|---|
 | 0.1 | Project setup: git, backend + frontend skeletons, Docker, first tests | ✅ | Skeleton runs; 5 backend + 2 frontend tests pass |
 | 0.2 | Login and account security | ✅ | Two-step login moved to later (see decisions) |
-| 0.3 | Multi-tenancy and data isolation | ⏳ | |
+| 0.3 | Multi-tenancy and data isolation | ✅ | Forced row security + Hibernate filter; 9 isolation tests |
 | 0.4 | Organization structure | ⏳ | |
 | 0.5 | Roles and permissions | ⏳ | |
 | 0.6 | Platform admin console v1 | ⏳ | |
@@ -86,6 +86,8 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-16 | Password at least 8 characters, common ones refused; 5 wrong tries lock for 15 minutes; signed out after 2 days of inactivity | Owner's choice |
 | 2026-12-16 | Two-step login is built later; must exist before any real client data goes in (replaces "two-step login for admins" in 0.2) | Owner's choice |
 | 2026-12-16 | Argon2id password hashes (Bouncy Castle); common-password list from SecLists (MIT); React Hook Form + Zod added; Playwright uses the installed Chrome; shadcn/ui deferred to 0.9 | Claude's technical choice |
+| 2026-12-16 | `tenants` and `memberships` also let a person read their own rows (read only), so the company switcher works | Claude's technical choice |
+| 2026-12-16 | Temporary `company_admin` flag on memberships until roles (0.5) | Claude's technical choice |
 | 2026-12-16 | Local git commits allowed after tests pass; no push | Owner's OK |
 
 ## Development machine (checked 2026-12-16)
@@ -105,6 +107,7 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
+- Platform actions are only written to the server log until the audit log exists (0.8).
 - Two-step login not built yet (required before real client data).
 - No limit per internet address on sign-in attempts; add at hosting (2.10). Anyone who knows an email can also lock that account for 15 minutes.
 - Suspending a user has no screen yet (0.6); it must also end that user's sessions.
@@ -117,3 +120,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-16 | Name discussion. Chose working name PeopleDesk, domain coyot.ai, package `ai.coyot.hr`. Next: step 0.1 on the owner's "go". |
 | 2026-12-16 | Name changed to Jolimate. Built step 0.1: backend, frontend, Docker services, tests, README, first commit. |
 | 2026-12-16 | Built step 0.2: invitations, sign-in, lock, password reset, 2-day sessions, sign-in history. 15 backend, 4 frontend and 1 browser test pass. |
+| 2026-12-16 | Built step 0.3: companies, memberships, switcher, row-level security. 24 backend, 5 frontend and 1 browser test pass. |

@@ -54,5 +54,8 @@
       "common": "This password is too common. Please choose another.",
       "contains_personal_word": "Do not include your email name or the product name."
     }
+  },
+  "company": {
+    "label": "Company"
   }
 }

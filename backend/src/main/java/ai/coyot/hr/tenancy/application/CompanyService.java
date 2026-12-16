@@ -1,0 +1,119 @@
+package ai.coyot.hr.tenancy.application;
+
+import ai.coyot.hr.identity.application.UserDirectory;
+import ai.coyot.hr.tenancy.domain.Membership;
+import ai.coyot.hr.tenancy.domain.Tenant;
+import ai.coyot.hr.tenancy.infrastructure.MembershipRepository;
+import ai.coyot.hr.tenancy.infrastructure.TenantRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.hibernate.id.uuid.UuidVersion7Strategy;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class CompanyService {
+
+    public record MyCompany(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean companyAdmin) {
+    }
+
+    public record Member(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String email,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String fullName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean companyAdmin,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String status) {
+    }
+
+    public record Members(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Member> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long total) {
+    }
+
+    private final TenantRepository tenants;
+    private final MembershipRepository memberships;
+    private final UserDirectory users;
+    private final TransactionTemplate transaction;
+    private final Clock clock;
+
+    CompanyService(TenantRepository tenants, MembershipRepository memberships, UserDirectory users,
+            TransactionTemplate transaction, Clock clock) {
+        this.tenants = tenants;
+        this.memberships = memberships;
+        this.users = users;
+        this.transaction = transaction;
+        this.clock = clock;
+    }
+
+    /** The companies this person can work in. */
+    public List<MyCompany> companiesOf(UUID userId) {
+        return TenantContext.runAs(new TenantContext.Scope(userId, null, false), () -> transaction.execute(tx ->
+                tenants.findCompaniesOf(userId).stream()
+                        .map(row -> new MyCompany(row.getId(), row.getName(), row.getCompanyAdmin()))
+                        .toList()));
+    }
+
+    /** For the platform module only: creates a company and returns its id. */
+    public UUID createCompany(String name, UUID by) {
+        var id = UuidVersion7Strategy.INSTANCE.generateUuid(null);
+        return TenantContext.runAs(new TenantContext.Scope(by, id, false), () -> transaction.execute(tx ->
+                tenants.save(new Tenant(id, name.strip(), by, clock.instant())).getId()));
+    }
+
+    /** For the platform module only: adds a person to any company. */
+    public UUID addMember(UUID companyId, UUID userId, boolean companyAdmin, UUID by) {
+        return TenantContext.runAs(new TenantContext.Scope(by, companyId, false), () -> transaction.execute(tx -> {
+            if (!tenants.existsById(companyId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            if (memberships.findByUserId(userId).isPresent()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+            }
+            return memberships.save(new Membership(userId, companyAdmin, by, clock.instant())).getId();
+        }));
+    }
+
+    /** Members of the active company. */
+    public Members members(int page, int size) {
+        requireCompanyAdmin();
+        return transaction.execute(tx -> {
+            var found = memberships.findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(page, size));
+            var people = users.byId(found.stream().map(Membership::getUserId).toList());
+            var items = found.stream().map(m -> {
+                var person = people.get(m.getUserId());
+                return new Member(m.getId(), person.email(), person.fullName(), m.isCompanyAdmin(), m.getStatus());
+            }).toList();
+            return new Members(items, found.getTotalElements());
+        });
+    }
+
+    public void deactivate(UUID membershipId) {
+        var scope = requireCompanyAdmin();
+        transaction.executeWithoutResult(tx -> {
+            // Another company's id is simply not found.
+            var membership = memberships.findById(membershipId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (membership.getUserId().equals(scope.userId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot remove yourself");
+            }
+            membership.deactivate(scope.userId(), clock.instant());
+        });
+    }
+
+    private static TenantContext.Scope requireCompanyAdmin() {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null || !scope.companyAdmin()) {
+            throw new AccessDeniedException("Company admin only");
+        }
+        return scope;
+    }
+}

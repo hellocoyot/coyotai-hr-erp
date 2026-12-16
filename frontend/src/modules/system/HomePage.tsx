@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { Page } from '../../components/Page'
+import { CompanySwitcher } from '../tenancy/CompanySwitcher'
 
 export function HomePage({ product, name, email }: { product: string; name: string; email: string }) {
   const { t, i18n } = useTranslation()
@@ -16,7 +17,7 @@ export function HomePage({ product, name, email }: { product: string; name: stri
       if (!response.ok) throw new Error('sign out failed')
     },
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ['sign-ins'] })
+      queryClient.removeQueries({ predicate: (query) => !['me', 'system-info'].includes(String(query.queryKey[0])) })
       await queryClient.resetQueries({ queryKey: ['me'] })
     },
   })
@@ -25,6 +26,7 @@ export function HomePage({ product, name, email }: { product: string; name: stri
   return (
     <Page product={product} title={t('home.welcome', { name })}>
       <p className="text-center break-all text-gray-600">{email}</p>
+      <CompanySwitcher />
       <h2 className="font-semibold">{t('home.recent')}</h2>
       <ul className="divide-y divide-gray-200 text-sm">
         {signIns.data?.map((entry) => (

@@ -58,6 +58,28 @@ test('a common password is explained', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('too common')
 })
 
+test('someone in two companies can switch between them', async () => {
+  const chosen = vi.fn()
+  renderApp('/', {
+    '/api/v1/auth/me': () => Response.json({ email: 'a@example.test', fullName: 'A', platformAdmin: false }),
+    '/api/v1/auth/me/sign-ins': () => Response.json([]),
+    '/api/v1/companies/mine': () =>
+      Response.json({
+        activeId: '1',
+        companies: [
+          { id: '1', name: 'Sample Clinic', companyAdmin: true },
+          { id: '2', name: 'Sample Traders', companyAdmin: true },
+        ],
+      }),
+    '/api/v1/companies/active': () => {
+      chosen()
+      return new Response(null, { status: 204 })
+    },
+  })
+  fireEvent.change(await screen.findByLabelText('Company'), { target: { value: '2' } })
+  await vi.waitFor(() => expect(chosen).toHaveBeenCalled())
+})
+
 test('tells the user when the server cannot be reached', async () => {
   renderApp('/', { '/api/v1/auth/me': () => new Response(null, { status: 500 }) })
   expect((await screen.findByRole('alert')).textContent).toContain('Cannot reach the server')
