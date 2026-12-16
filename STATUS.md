@@ -1,0 +1,113 @@
+# Project Status
+
+> **Claude: read this first in every session, and update it before the session ends.**
+> Full plan: `PLAN.md` · Rules: `CLAUDE.md`
+
+**Last updated:** 16 Dec 2026
+
+## Right now
+
+| | |
+|---|---|
+| **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
+| **Next step** | 0.2 Login and account security |
+| **Blocked by** | Nothing. Nothing |
+
+## Phases
+
+| Phase | Name | Status | Started | Finished |
+|---|---|---|---|---|
+| — | Planning | ✅ Done | 2026-12-16 | 2026-12-16 |
+| 0 | Foundation | 🔄 In progress | 2026-12-16 | |
+| 1 | Core HR + Self-Service | ⏳ Not started | | |
+| 2 | Attendance + Leave → pilot go-live | ⏳ Not started | | |
+| 3 | Payroll engine + India rule pack | ⏳ Not started | | |
+| 4 | SaaS business layer | ⏳ Not started | | |
+| 5 | Employee lifecycle | ⏳ Not started | | |
+| 6 | People and compliance | ⏳ Not started | | |
+| 7 | Reports, analytics, Android app | ⏳ Not started | | |
+
+Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
+
+## Current phase: Phase 0 — Foundation
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 0.1 | Project setup: git, backend + frontend skeletons, Docker, first tests | ✅ | Skeleton runs; 5 backend + 2 frontend tests pass |
+| 0.2 | Login and account security | ⏳ | |
+| 0.3 | Multi-tenancy and data isolation | ⏳ | |
+| 0.4 | Organization structure | ⏳ | |
+| 0.5 | Roles and permissions | ⏳ | |
+| 0.6 | Platform admin console v1 | ⏳ | |
+| 0.7 | Company setup | ⏳ | |
+| 0.8 | Shared engines v1 | ⏳ | |
+| 0.9 | App shell | ⏳ | |
+| 0.10 | Review with you; new estimate | ⏳ | |
+
+## Waiting on you
+
+| # | What | Needed by | Status |
+|---|---|---|---|
+| 1 | Product name | Step 0.1 | ✅ Jolimate |
+| 2 | Your company's web domain | Step 0.1 | ✅ coyot.ai |
+| 3 | Sample employee list (Excel) with real names and numbers changed | Phase 1 | ⏳ |
+| 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
+| 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
+| 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
+| 7 | Biometric machine brands/models | Phase 2 | ⏳ |
+| 8 | Hosting provider and region | Step 2.10 | ⏳ |
+
+Later decisions (payroll details, pricing, second payroll country): PLAN.md §9.
+
+## Decisions log
+Newest at the bottom. Never delete a row — when something changes, add a new row that replaces it.
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-16 | Sell as SaaS to outside client companies, with a platform admin console | Owner's choice |
+| 2026-12-16 | Stack: React + TypeScript, Java 21 + Spring Boot, PostgreSQL | Owner's choice |
+| 2026-12-16 | One modular Spring Boot app (modular monolith), not microservices | Payroll needs data from many modules; far simpler to run for a two-person team |
+| 2026-12-16 | Shared database: `tenant_id` on every tenant table + PostgreSQL row-level security | Standard SaaS approach; two locks against data leaks |
+| 2026-12-16 | Hierarchy: client company → legal entity → branch → department | Needed for clients with companies in several countries |
+| 2026-12-16 | Phones: installable mobile web app (PWA) first; Android app in Phase 7 | Owner's choice; fastest |
+| 2026-12-16 | First release: Core HR + self-service + attendance + leave; payroll next | Owner's choice |
+| 2026-12-16 | Login: email + password; two-step login for admins | Owner's choice; 2FA added on Claude's recommendation |
+| 2026-12-16 | Many countries: country-neutral design; payroll by country rule packs, India first | Owner's choice; requirements doc is India-based |
+| 2026-12-16 | Hosting chosen before the pilot go-live | Owner's choice |
+| 2026-12-16 | Team: owner + Claude only | Owner's choice |
+| 2026-12-16 | Project docs: PLAN.md (plan), STATUS.md (progress), CLAUDE.md (rules for Claude) | Owner's request |
+| 2026-12-16 | Working product name: PeopleDesk; to be changed later. Another HR product (iBOS) already uses it, so pick a final name before any client sees it | Owner's choice |
+| 2026-12-16 | Base package `ai.coyot.hr`; product name kept out of package names and shown from configuration | Renaming the product stays easy |
+| 2026-12-16 | Product name: **Jolimate** (replaces PeopleDesk). Trademark and web address not yet checked | Owner's choice |
+| 2026-12-16 | Spring Boot pinned to 4.1.3 (4.2.0 is brand new); TypeScript 5.9 (the API type generator does not support 7 yet) | Claude's technical choice |
+| 2026-12-16 | Local file storage is SeaweedFS, not MinIO; database on port 5433 | MinIO is AGPL; port 5432 is taken on this Mac |
+| 2026-12-16 | Added when first needed: Spring Session (0.2), TanStack Table / forms / shadcn (first screens that use them), PWA (0.9), Playwright (0.2) | Keep the skeleton small |
+| 2026-12-16 | Licences checked: MPL-2.0 build tool (lightningcss) and GPL-with-classpath-exception Java APIs are acceptable | Neither requires publishing our code |
+| 2026-12-16 | Local git commits allowed after tests pass; no push | Owner's OK |
+
+## Development machine (checked 2026-12-16)
+
+| Tool | Version |
+|---|---|
+| macOS | 15.7.3, Apple Silicon (arm64) |
+| Java | OpenJDK 21.0.13 (Homebrew) |
+| Maven | 3.10.3 |
+| Node.js / npm | 26.12.0 / 11.20.0 |
+| Docker | 29.10.1 (running) |
+| PostgreSQL client | 18.6 |
+| Git | 2.39.5 |
+
+Git repository: local only, created in step 0.1.
+
+Run commands: see `CLAUDE.md` → Commands or `README.md`.
+
+## Known issues
+None yet.
+
+## Session log
+
+| Date | What happened |
+|---|---|
+| 2026-12-16 | Read the requirements (20 modules). Agreed the key decisions. Wrote PLAN.md, STATUS.md and CLAUDE.md. Next: product name + domain, then step 0.1. |
+| 2026-12-16 | Name discussion. Chose working name PeopleDesk, domain coyot.ai, package `ai.coyot.hr`. Next: step 0.1 on the owner's "go". |
+| 2026-12-16 | Name changed to Jolimate. Built step 0.1: backend, frontend, Docker services, tests, README, first commit. |

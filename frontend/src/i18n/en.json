@@ -1,0 +1,7 @@
+{
+  "home": {
+    "loading": "Loading…",
+    "error": "Cannot reach the server. Check that it is running.",
+    "connected": "Connected to the server. Version {{version}}."
+  }
+}
