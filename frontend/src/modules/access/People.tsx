@@ -34,7 +34,7 @@ type Person = components['schemas']['Person']
 // One row on a computer, a stacked card on a phone.
 // On a phone the status sits top right beside the name, so nothing is stacked needlessly.
 const columns =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] md:items-center md:gap-4'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] @2xl:items-center @2xl:gap-4'
 
 export function People() {
   const { t } = useTranslation()
@@ -121,8 +121,8 @@ export function People() {
       )}
       {people.isError && <p role="alert">{t('error.unknown')}</p>}
       {people.isSuccess && (
-        <Card className="gap-0 overflow-hidden py-0">
-          <div aria-hidden className={`${columns} hidden border-b bg-secondary text-xs font-semibold text-muted-foreground md:grid`}>
+        <Card className="@container gap-0 overflow-hidden py-0">
+          <div aria-hidden className={`${columns} hidden border-b bg-secondary text-xs font-semibold text-muted-foreground @2xl:grid`}>
             <span>{t('access.name')}</span>
             <span>{t('access.roles')}</span>
             <span>{t('access.status')}</span>
@@ -143,18 +143,18 @@ export function People() {
                     </p>
                     <p className="truncate text-sm text-muted-foreground">{person.email}</p>
                   </div>
-                  <div className="order-3 col-span-2 flex flex-wrap gap-1 md:order-2 md:col-span-1">
+                  <div className="order-3 col-span-2 flex min-w-0 flex-wrap gap-1 @2xl:order-2 @2xl:col-span-1">
                     {active && names.map((name) => <Badge key={name} variant="secondary">{name}</Badge>)}
                     {active && names.length === 0 && (
                       <span className="text-sm text-muted-foreground">{t('access.noRole')}</span>
                     )}
                   </div>
-                  <div className="order-2 md:order-3">
+                  <div className="order-2 @2xl:order-3">
                     <Badge variant="outline" className={active ? 'border-primary/30 text-primary' : 'text-muted-foreground'}>
                       {t(active ? 'access.active' : 'access.removed')}
                     </Badge>
                   </div>
-                  <div className="order-4 col-span-2 -ms-3 flex flex-wrap gap-1 md:order-4 md:col-span-1 md:ms-0 md:justify-end">
+                  <div className="order-4 col-span-2 -ms-3 flex flex-wrap gap-1 @2xl:order-4 @2xl:col-span-1 @2xl:ms-0 @2xl:justify-end">
                     {active && canAssign && (
                       <Button variant="ghost" size="sm" onClick={() => setEditing(person)}>
                         {t('access.changeRoles')}
