@@ -10,8 +10,8 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | 0.6 Platform admin console (0.9 still needs the bell, approvals inbox and installable app, which wait for their engines) |
-| **Blocked by** | Nothing |
+| **Next step** | 0.6 Platform admin console: owner to answer the 8 questions in the spec (0.9 still needs the bell, approvals inbox and installable app, which wait for their engines) |
+| **Blocked by** | 8 questions in the 0.6 spec |
 
 ## Phases
 
@@ -38,7 +38,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.3 | Multi-tenancy and data isolation | ✅ | Forced row security + Hibernate filter; 9 isolation tests |
 | 0.4 | Organization structure | ✅ | Logo upload waits for file storage (0.8) |
 | 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
-| 0.6 | Platform admin console v1 | ⏳ | |
+| 0.6 | Platform admin console v1 | 🔄 | Waiting for answers (docs/specs/0.6-platform-console.md) |
 | 0.7 | Company setup | ⏳ | |
 | 0.8 | Shared engines v1 | ⏳ | |
 | 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
