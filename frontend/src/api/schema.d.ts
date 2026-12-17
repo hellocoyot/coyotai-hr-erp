@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change_1"];
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/v1/plans/{id}": {
         parameters: {
             query?: never;
@@ -404,16 +420,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/platform/v1/users/invitations": {
+    "/api/platform/v1/users": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["list_1"];
         put?: never;
-        post: operations["invite_1"];
+        post: operations["add_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -475,7 +491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post: operations["create"];
         delete?: never;
@@ -507,7 +523,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post: operations["create_1"];
         delete?: never;
@@ -786,6 +802,10 @@ export interface components {
             scopeType: "COMPANY" | "BRANCHES" | "LEGAL_ENTITIES" | "DEPARTMENTS";
             scopeIds?: string[];
         };
+        ChangePlatformRoleRequest: {
+            /** @enum {string} */
+            role: "ADMIN" | "SUPPORT";
+        };
         ChangePlanRequest: {
             name: string;
             /** Format: int32 */
@@ -835,9 +855,21 @@ export interface components {
             email: string;
             fullName: string;
             platformAdmin: boolean;
+            platformSupport: boolean;
         };
         RoleSwitch: {
             active?: boolean;
+        };
+        AddPlatformUserRequest: {
+            /** Format: email */
+            email: string;
+            fullName: string;
+            /** @enum {string} */
+            role: "ADMIN" | "SUPPORT";
+        };
+        CreatedPlatformUser: {
+            /** Format: uuid */
+            id: string;
         };
         StartViewingRequest: {
             /** Format: uuid */
@@ -1049,6 +1081,15 @@ export interface components {
             fullName: string;
             status: string;
             roles: components["schemas"]["Assignment"][];
+        };
+        PlatformPerson: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            fullName: string;
+            /** @enum {string} */
+            role: "ADMIN" | "SUPPORT";
+            status: string;
         };
         Usage: {
             /** Format: int64 */
@@ -1268,6 +1309,50 @@ export interface operations {
                 "application/json": components["schemas"]["AssignRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePlatformRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -1880,7 +1965,27 @@ export interface operations {
             };
         };
     };
-    invite_1: {
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformPerson"][];
+                };
+            };
+        };
+    };
+    add_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1889,7 +1994,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InviteRequest"];
+                "application/json": components["schemas"]["AddPlatformUserRequest"];
             };
         };
         responses: {
@@ -1899,7 +2004,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Invited"];
+                    "*/*": components["schemas"]["CreatedPlatformUser"];
                 };
             };
         };
@@ -1966,7 +2071,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2034,7 +2139,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 search?: string;

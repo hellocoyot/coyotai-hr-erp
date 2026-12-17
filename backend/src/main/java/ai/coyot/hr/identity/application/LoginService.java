@@ -88,6 +88,7 @@ public class LoginService {
     }
 
     private static AppPrincipal principal(User user) {
-        return new AppPrincipal(user.getId(), user.getEmail(), user.getFullName(), user.isPlatformAdmin());
+        return new AppPrincipal(user.getId(), user.getEmail(), user.getFullName(), user.isPlatformAdmin(),
+                user.isPlatformSupport());
     }
 }

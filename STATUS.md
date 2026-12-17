@@ -38,7 +38,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.3 | Multi-tenancy and data isolation | ✅ | Forced row security + Hibernate filter; 9 isolation tests |
 | 0.4 | Organization structure | ✅ | Logo upload waits for file storage (0.8) |
 | 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
-| 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, employee limit (stored), "view as", usage, support log. Spec: docs/specs/0.6-platform-console.md |
+| 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), "view as", usage, support log. Spec: docs/specs/0.6-platform-console.md |
 | 0.7 | Company setup | ⏳ | |
 | 0.8 | Shared engines v1 | ⏳ | |
 | 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
@@ -100,7 +100,8 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-17 | 0.6: one plan to start ("Pilot (all modules)"), more later; employee limit blocks adding more with a clear message (stored now, enforced once employees exist in Phase 1) | Owner's choice |
 | 2026-12-17 | 0.6: Suspended = nobody can sign in, data kept, can be reactivated; Closed = final, data kept until a deletion request (Phase 4) | Owner's choice |
 | 2026-12-17 | 0.6: "View as" is read-only, needs a written reason (10+ characters), lasts 1 hour (extend to 4 hours at most), is recorded, the company can see it, and a banner shows while inside | Owner's choice |
-| 2026-12-17 | 0.6: no support staff, no Support role and no platform-users screen for now (only the owner); announcements and editing countries/currencies left out for now; Platform is a separate menu section visible only to the platform admin | Owner's choice |
+| 2026-12-17 | 0.6 (revised the same day): platform users screen added at the owner's request, with two roles: Platform admin (everything) and Support (look at companies, usage and log, and use "view as"; cannot change anything). Nobody can change or remove their own access, so a platform admin always remains | Owner's choice (Support role as suggested) |
+| 2026-12-17 | 0.6: earlier answer was no support staff for now; announcements and editing countries/currencies left out for now; Platform is a separate menu section visible only to the platform admin | Owner's choice |
 | 2026-12-17 | 0.6: new company needs name, plan, employee limit and first admin's name and email; country and currency are set by the company later | Owner's choice |
 | 2026-12-17 | 0.6: platform actions are kept in a platform-only `platform_events` table until the audit log (0.8) takes over; a `platform` database setting lets the platform read across companies | Claude's technical choice |
 | 2026-12-16 | shadcn/ui added (with radix-ui, cn, lucide-react, sonner, tw-animate-css; MIT, Apache-2.0 or ISC) | Planned kit; licences checked |
@@ -127,7 +128,7 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 - Two-step login not built yet (required before real client data).
 - No limit per internet address on sign-in attempts; add at hosting (2.10). Anyone who knows an email can also lock that account for 15 minutes.
 - Suspending a single user has no screen yet (dropped from 0.6 with platform users); it must also end that user's sessions.
-- The employee limit is stored but cannot be enforced until employees exist (Phase 1). Announcements and editing countries/currencies are not built.
+- The employee limit is stored but cannot be enforced until employees exist (Phase 1). Announcements and editing countries/currencies are not built. Platform admins and support should use two-step login (see above) before real client data.
 - Removing a person has no "are you sure?" step (they can be invited again).
 - The editor's Java helper can leave broken build files; if backend tests fail to start, run `./mvnw clean test`.
 
@@ -149,3 +150,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-17 | Correction: the admin lost Company admin because the owner had made Meera a second admin and a test step then removed the admin's role (allowed, since another admin existed). Not an app fault. The test step is removed; Meera is a Company admin again, as the owner set. |
 | 2026-12-17 | Loaded the made-up Sunrise Clinic example into Sample Clinic through the API: 1 legal company, 2 branches, 6 departments (ICU under Nursing), 4 more job titles. The test clean-up only removes names ending in a random number, so this stays. |
 | 2026-12-17 | Step 0.6 built: Platform menu (Companies, Plans, Usage, Support log), create company with first admin, edit, suspend/reactivate/close, plans and module switches, read-only "view as" with reason, banner and 1-4 hour limit. Tests: 54 backend (7 new), frontend and browser tests. |
+| 2026-12-17 | Added the Platform users screen (add by email, change role, remove), a Support role, and hid change buttons from Support. 57 backend tests (3 new). |

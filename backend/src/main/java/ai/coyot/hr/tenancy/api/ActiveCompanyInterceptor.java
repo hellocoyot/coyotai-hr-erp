@@ -43,7 +43,7 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
         TenantContext.clear();
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AppPrincipal user) {
-            var viewing = user.platformAdmin() ? support.activeFor(user.id()) : java.util.Optional.<SupportAccess.ViewAs>empty();
+            var viewing = user.platformUser() ? support.activeFor(user.id()) : java.util.Optional.<SupportAccess.ViewAs>empty();
             if (viewing.isPresent()) {
                 return viewAs(user, viewing.get(), request, response);
             }

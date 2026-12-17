@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { type FormValues, RecordPanel } from '../organization/RecordPanel'
+import { useMe } from '../identity/useMe'
 import { ModuleChecklist } from './ModuleChecklist'
 import { useModuleCodes } from './usePlatform'
 
@@ -24,6 +25,7 @@ function Modules({ form, codes }: { form: UseFormReturn<FormValues>; codes: stri
 export function PlansPage() {
   const { t } = useTranslation()
   const codes = useModuleCodes().data
+  const admin = useMe().data?.platformAdmin === true
   if (!codes) return null
   const chosen = (values: FormValues) => codes.filter((code) => values[`mod_${code}`] === 'yes')
 
@@ -32,7 +34,7 @@ export function PlansPage() {
       resource="platform-plans"
       title={t('platform.plans')}
       description={t('platform.plansAbout')}
-      allow
+      allow={admin}
       addLabel={t('platform.newPlan')}
       list={async () => {
         const result = await api.GET('/api/platform/v1/plans')

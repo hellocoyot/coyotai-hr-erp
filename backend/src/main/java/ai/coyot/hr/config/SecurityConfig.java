@@ -32,6 +32,11 @@ class SecurityConfig {
                                 "/api/v1/auth/password/forgot", "/api/v1/auth/password/set").permitAll()
                         // Only served when springdoc is switched on (local profile).
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Support may look and use "view as"; everything else is for platform admins.
+                        .requestMatchers(HttpMethod.GET, "/api/platform/v1/companies/**", "/api/platform/v1/plans",
+                                "/api/platform/v1/usage", "/api/platform/v1/log", "/api/platform/v1/modules")
+                        .hasAnyRole("PLATFORM_ADMIN", "PLATFORM_SUPPORT")
+                        .requestMatchers("/api/platform/v1/support/**").hasAnyRole("PLATFORM_ADMIN", "PLATFORM_SUPPORT")
                         .requestMatchers("/api/platform/**").hasRole("PLATFORM_ADMIN")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))

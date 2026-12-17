@@ -110,9 +110,9 @@ class LoginApiTest extends IntegrationTest {
     @Test
     void onlyPlatformAdminsCanInvite() throws Exception {
         var session = signIn(activeUser());
-        mvc.perform(post("/api/platform/v1/users/invitations").cookie(session).with(csrf())
+        mvc.perform(post("/api/platform/v1/users").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"x@example.test\",\"fullName\":\"X\"}"))
+                        .content("{\"email\":\"x@example.test\",\"fullName\":\"X\",\"role\":\"SUPPORT\"}"))
                 .andExpect(status().isForbidden());
         verify(mail, never()).send(eq("x@example.test"), any(), any());
     }

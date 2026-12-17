@@ -24,6 +24,7 @@ import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Button, Field, SelectField, TextareaField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { useMe } from '../identity/useMe'
 import { StatusBadge } from './CompaniesPage'
 import { ModuleChecklist } from './ModuleChecklist'
 import { failure, useModuleCodes, usePlans } from './usePlatform'
@@ -118,6 +119,7 @@ export function CompanyPage() {
   const { t, i18n } = useTranslation()
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const admin = useMe().data?.platformAdmin === true
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -155,6 +157,7 @@ export function CompanyPage() {
   if (detail.isError) return <p role="alert">{t('error.unknown')}</p>
   const { company } = detail.data
   const closed = company.status === 'CLOSED'
+  const canChange = admin && !closed
   const created = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(company.createdAt))
 
   return (
@@ -173,22 +176,22 @@ export function CompanyPage() {
           <Eye />
           {t('platform.viewAs')}
         </PlainButton>
-        {!closed && (
+        {canChange && (
           <PlainButton variant="outline" onClick={() => setEditing(true)}>
             {t('platform.edit')}
           </PlainButton>
         )}
-        {company.status === 'ACTIVE' && (
+        {admin && company.status === 'ACTIVE' && (
           <PlainButton variant="outline" disabled={suspend.isPending} onClick={() => suspend.mutate()}>
             {t('platform.suspend')}
           </PlainButton>
         )}
-        {company.status === 'SUSPENDED' && (
+        {admin && company.status === 'SUSPENDED' && (
           <PlainButton variant="outline" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
             {t('platform.reactivate')}
           </PlainButton>
         )}
-        {!closed && (
+        {canChange && (
           <PlainButton variant="outline" className="text-destructive" onClick={() => setClosing(true)}>
             {t('platform.close')}
           </PlainButton>

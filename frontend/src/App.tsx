@@ -10,6 +10,7 @@ import { CompaniesPage } from './modules/platform/CompaniesPage'
 import { CompanyPage } from './modules/platform/CompanyPage'
 import { LogPage } from './modules/platform/LogPage'
 import { PlansPage } from './modules/platform/PlansPage'
+import { TeamPage } from './modules/platform/TeamPage'
 import { UsagePage } from './modules/platform/UsagePage'
 import { SetupPage } from './modules/organization/SetupPage'
 import { HomePage } from './modules/system/HomePage'
@@ -39,13 +40,14 @@ export default function App() {
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
       {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}
-      {signedIn?.platformAdmin && (
+      {(signedIn?.platformAdmin || signedIn?.platformSupport) && (
         <>
           <Route path="/platform/companies" element={inShell(<CompaniesPage />)} />
           <Route path="/platform/companies/:id" element={inShell(<CompanyPage />)} />
           <Route path="/platform/plans" element={inShell(<PlansPage />)} />
           <Route path="/platform/usage" element={inShell(<UsagePage />)} />
           <Route path="/platform/log" element={inShell(<LogPage />)} />
+          {signedIn.platformAdmin && <Route path="/platform/team" element={inShell(<TeamPage />)} />}
         </>
       )}
       <Route

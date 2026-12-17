@@ -27,6 +27,7 @@ public class User {
     @Enumerated(EnumType.STRING)
     private UserStatus status;
     private boolean platformAdmin;
+    private boolean platformSupport;
     private int failedAttempts;
     private Instant lockedUntil;
     private Instant createdAt;
@@ -46,6 +47,23 @@ public class User {
         user.createdAt = now;
         user.updatedAt = now;
         return user;
+    }
+
+    public static User invited(String email, String fullName, PlatformRole role, Instant now) {
+        var user = invited(email, fullName, role == PlatformRole.ADMIN, now);
+        user.platformSupport = role == PlatformRole.SUPPORT;
+        return user;
+    }
+
+    /** Gives, changes or (with null) takes away platform access. */
+    public void setPlatformRole(PlatformRole role, Instant now) {
+        platformAdmin = role == PlatformRole.ADMIN;
+        platformSupport = role == PlatformRole.SUPPORT;
+        updatedAt = now;
+    }
+
+    public PlatformRole getPlatformRole() {
+        return platformAdmin ? PlatformRole.ADMIN : platformSupport ? PlatformRole.SUPPORT : null;
     }
 
     public boolean isLocked(Instant now) {
@@ -104,5 +122,9 @@ public class User {
 
     public boolean isPlatformAdmin() {
         return platformAdmin;
+    }
+
+    public boolean isPlatformSupport() {
+        return platformSupport;
     }
 }

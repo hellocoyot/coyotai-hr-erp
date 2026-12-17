@@ -67,7 +67,8 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
   // The form stays mounted while the panel slides away, so it never flashes empty.
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<{ item: T | null; opened: number }>({ item: null, opened: 0 })
-  const canChange = useCan(props.permission ?? 'organization.edit') || props.allow === true
+  const permitted = useCan(props.permission ?? 'organization.edit')
+  const canChange = props.allow ?? permitted
   const items = useQuery({
     queryKey: ['organization', props.resource],
     queryFn: async () => {

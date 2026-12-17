@@ -2,6 +2,7 @@ package ai.coyot.hr.identity.application;
 
 import ai.coyot.hr.config.AppProperties;
 import ai.coyot.hr.identity.domain.PasswordPolicy;
+import ai.coyot.hr.identity.domain.PlatformRole;
 import ai.coyot.hr.identity.domain.TokenPurpose;
 import ai.coyot.hr.identity.domain.User;
 import ai.coyot.hr.identity.domain.UserStatus;
@@ -62,6 +63,41 @@ public class AccountService {
         }
         sendLink(user, TokenPurpose.INVITE, AccountMail.Kind.INVITE);
         return user.getId();
+    }
+
+    /**
+     * Gives someone platform access. A new person is invited by email; an existing person simply gains the
+     * role (and is signed out, so the new role applies when they sign in again).
+     */
+    public UUID grantPlatformRole(String email, String fullName, PlatformRole role) {
+        var address = normalise(email);
+        var existing = users.findByEmail(address);
+        if (existing.isPresent() && existing.get().getPlatformRole() != null) {
+            throw new AccountException("user.exists");
+        }
+        var user = existing.orElseGet(() ->
+                users.saveAndFlush(User.invited(address, fullName.strip(), role, clock.instant())));
+        user.setPlatformRole(role, clock.instant());
+        if (user.getStatus() == UserStatus.INVITED) {
+            sendLink(user, TokenPurpose.INVITE, AccountMail.Kind.INVITE);
+        }
+        endSessions(user.getId());
+        return user.getId();
+    }
+
+    /** Changes someone's platform role; null takes platform access away. People cannot change their own. */
+    public void changePlatformRole(UUID actor, UUID id, PlatformRole role) {
+        if (actor.equals(id)) {
+            throw new AccountException("platform.self");
+        }
+        var user = users.findById(id).filter(found -> found.getPlatformRole() != null)
+                .orElseThrow(() -> new AccountException("user.missing"));
+        user.setPlatformRole(role, clock.instant());
+        endSessions(id);
+    }
+
+    private void endSessions(UUID userId) {
+        sessions.findByPrincipalName(userId.toString()).keySet().forEach(sessions::deleteById);
     }
 
     /** Does nothing, silently, for unknown or suspended addresses. */

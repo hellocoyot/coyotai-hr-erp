@@ -11,7 +11,11 @@ class AccountErrorHandler {
 
     @ExceptionHandler
     ProblemDetail handle(AccountException error) {
-        var status = error.code().equals("user.exists") ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+        var status = switch (error.code()) {
+            case "user.exists", "platform.self" -> HttpStatus.CONFLICT;
+            case "user.missing" -> HttpStatus.NOT_FOUND;
+            default -> HttpStatus.BAD_REQUEST;
+        };
         var problem = ProblemDetail.forStatus(status);
         problem.setProperty("code", error.code());
         return problem;

@@ -1,5 +1,6 @@
 package ai.coyot.hr.identity.application;
 
+import ai.coyot.hr.identity.domain.PlatformRole;
 import ai.coyot.hr.identity.domain.User;
 import ai.coyot.hr.identity.infrastructure.UserRepository;
 import java.util.Collection;
@@ -30,6 +31,17 @@ public class UserDirectory {
     public Map<UUID, Person> byId(Collection<UUID> ids) {
         return users.findAllById(ids).stream().collect(Collectors.toMap(
                 User::getId, user -> new Person(user.getEmail(), user.getFullName())));
+    }
+
+    public record PlatformPerson(UUID id, String email, String fullName, PlatformRole role, String status) {
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<PlatformPerson> platformPeople() {
+        return users.findByPlatformAdminTrueOrPlatformSupportTrueOrderByEmail().stream()
+                .map(user -> new PlatformPerson(user.getId(), user.getEmail(), user.getFullName(),
+                        user.getPlatformRole(), user.getStatus().name()))
+                .toList();
     }
 
     /** The existing person with this email, or a new invitation. */

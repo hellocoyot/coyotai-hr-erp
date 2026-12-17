@@ -1,7 +1,7 @@
-import { Activity, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
+import { Activity, UserCog, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platform?: boolean }
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean }
 
 export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
   { items: [{ to: '/', label: 'nav.home', icon: House }] },
@@ -32,6 +32,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/platform/plans', label: 'nav.plans', icon: Package },
       { to: '/platform/usage', label: 'nav.usage', icon: Activity },
       { to: '/platform/log', label: 'nav.log', icon: ScrollText },
+      { to: '/platform/team', label: 'nav.team', icon: UserCog, platformAdminOnly: true },
     ],
   },
 ]

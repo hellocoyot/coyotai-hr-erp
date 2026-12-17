@@ -42,3 +42,10 @@ delete from tenants where id in (select id from test_tenants);
 delete from login_events where user_id in (select id from test_owners);
 delete from user_tokens where user_id in (select id from test_owners);
 delete from users where id in (select id from test_owners);
+
+-- Platform users made by the platform browser test ("support123456@example.test").
+create temp table test_support as select id from users where email ~ '^support[0-9]+@example\.test$';
+delete from platform_events where detail ~ 'support[0-9]+@example\.test' or actor_user_id in (select id from test_support);
+delete from login_events where user_id in (select id from test_support);
+delete from user_tokens where user_id in (select id from test_support);
+delete from users where id in (select id from test_support);

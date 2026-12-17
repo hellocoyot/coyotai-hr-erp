@@ -69,7 +69,7 @@ class CompanyController {
     @GetMapping("/api/v1/companies/mine")
     Mine mine(@AuthenticationPrincipal AppPrincipal user) {
         var scope = TenantContext.current();
-        var viewing = user.platformAdmin() ? support.activeFor(user.id()) : java.util.Optional.<SupportAccess.ViewAs>empty();
+        var viewing = user.platformUser() ? support.activeFor(user.id()) : java.util.Optional.<SupportAccess.ViewAs>empty();
         return new Mine(companies.companiesOf(user.id()), scope.tenantId(),
                 scope.permissions().stream().map(Permission::code).sorted().toList(),
                 scope.tenantId() == null ? List.of() : modules.enabledFor(scope.tenantId()).stream().toList(),

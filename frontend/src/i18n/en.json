@@ -116,6 +116,13 @@
     },
     "view-as": {
       "read-only": "You are only viewing this company, so nothing can be changed."
+    },
+    "platform": {
+      "self": "You cannot change or remove your own access."
+    },
+    "user": {
+      "exists": "That person already has platform access.",
+      "missing": "That person was not found."
     }
   },
   "company": {
@@ -278,7 +285,8 @@
     "companies": "Companies",
     "plans": "Plans",
     "usage": "Usage",
-    "log": "Support log"
+    "log": "Support log",
+    "team": "Platform users"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -335,7 +343,10 @@
       "plan.off": "Plan switched off",
       "support.started": "Started viewing a company",
       "support.extended": "Viewing extended",
-      "support.stopped": "Stopped viewing a company"
+      "support.stopped": "Stopped viewing a company",
+      "team.added": "Platform user added",
+      "team.changed": "Platform role changed",
+      "team.removed": "Platform access removed"
     },
     "newCompany": "New company",
     "newCompanyAbout": "Add a client company and invite its first administrator.",
@@ -386,6 +397,29 @@
     "viewingBanner": "Viewing {{name}}.",
     "viewingDetail": "Read only. Ends at {{time}}.",
     "addHour": "Add an hour",
-    "stopViewing": "Stop viewing"
+    "stopViewing": "Stop viewing",
+    "team": {
+      "title": "Platform users",
+      "add": "Add a person",
+      "addAbout": "They get an email to set a password. If they already have an account, they can use the new access the next time they sign in.",
+      "role": "Role",
+      "roleOf": "Role of {{name}}",
+      "you": "(you)",
+      "invited": "Invitation sent",
+      "roles": {
+        "ADMIN": "Platform admin",
+        "SUPPORT": "Support"
+      },
+      "about": {
+        "page": "People who work above the client companies. Only platform admins see this page.",
+        "ADMIN": "Can do everything: companies, plans, and this list of people.",
+        "SUPPORT": "Can look at companies and use \"View as company\" with a reason. Cannot change anything."
+      },
+      "added": "Person added",
+      "changed": "Role changed",
+      "removed": "Access removed",
+      "removeTitle": "Remove {{name}} from the platform?",
+      "removeText": "They lose platform access and are signed out. Their account stays, and any company access they have is not touched."
+    }
   }
 }

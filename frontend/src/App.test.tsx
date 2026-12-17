@@ -61,7 +61,7 @@ test('a common password is explained', async () => {
 test('someone in two companies can switch between them', async () => {
   const chosen = vi.fn()
   renderApp('/', {
-    '/api/v1/auth/me': () => Response.json({ email: 'a@example.test', fullName: 'A', platformAdmin: false }),
+    '/api/v1/auth/me': () => Response.json({ email: 'a@example.test', fullName: 'A', platformAdmin: false, platformSupport: false }),
     '/api/v1/auth/me/sign-ins': () => Response.json([]),
     '/api/v1/companies/mine': () =>
       Response.json({

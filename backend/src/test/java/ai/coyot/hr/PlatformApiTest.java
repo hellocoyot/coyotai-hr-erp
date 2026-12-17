@@ -3,12 +3,14 @@ package ai.coyot.hr;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.coyot.hr.identity.domain.PlatformRole;
 import ai.coyot.hr.identity.domain.User;
 import ai.coyot.hr.identity.infrastructure.UserRepository;
 import ai.coyot.hr.tenancy.application.CompanyService;
@@ -269,6 +271,96 @@ class PlatformApiTest extends IntegrationTest {
         return JsonPath.read(response.getResponse().getContentAsString(), "$.id");
     }
 
+    @Test
+    void supportCanLookAndUseViewAsButChangeNothing() throws Exception {
+        var support = signIn(newSupportUser());
+        for (var path : new String[] {"/api/platform/v1/companies", "/api/platform/v1/companies/" + company,
+                "/api/platform/v1/plans", "/api/platform/v1/usage", "/api/platform/v1/log",
+                "/api/platform/v1/support/current"}) {
+            mvc.perform(get(path).cookie(support)).andExpect(status().is2xxSuccessful());
+        }
+        mvc.perform(get("/api/v1/auth/me").cookie(support)).andExpect(jsonPath("$.platformSupport").value(true))
+                .andExpect(jsonPath("$.platformAdmin").value(false));
+
+        send(support, post("/api/platform/v1/companies"),
+                "{\"name\":\"X\",\"planId\":\"%s\",\"adminName\":\"A\",\"adminEmail\":\"%s\"}"
+                        .formatted(PILOT, email())).andExpect(status().isForbidden());
+        send(support, post("/api/platform/v1/companies/" + company + "/status"), "{\"status\":\"SUSPENDED\"}")
+                .andExpect(status().isForbidden());
+        send(support, post("/api/platform/v1/plans"), "{\"name\":\"P\",\"modules\":[]}")
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/v1/users").cookie(support)).andExpect(status().isForbidden());
+        send(support, post("/api/platform/v1/users"),
+                "{\"email\":\"%s\",\"fullName\":\"Y\",\"role\":\"ADMIN\"}".formatted(email()))
+                .andExpect(status().isForbidden());
+
+        send(support, post("/api/platform/v1/support/sessions"),
+                "{\"companyId\":\"%s\",\"reason\":\"Looking into a support ticket\"}".formatted(company))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/organization/departments").cookie(support)).andExpect(status().isOk());
+        send(support, post("/api/v1/organization/departments"), "{\"name\":\"Nope\"}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("view-as.read-only"));
+    }
+
+    @Test
+    void platformAdminsManageThePlatformTeam() throws Exception {
+        var address = email();
+        var created = send(platform, post("/api/platform/v1/users"),
+                "{\"email\":\"%s\",\"fullName\":\"New Support\",\"role\":\"SUPPORT\"}".formatted(address))
+                .andExpect(status().isCreated()).andReturn();
+        String id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        mvc.perform(get("/api/platform/v1/users").cookie(platform)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.email=='%s')].role".formatted(address)).value("SUPPORT"))
+                .andExpect(jsonPath("$[?(@.email=='%s')].status".formatted(address)).value("INVITED"));
+
+        send(platform, post("/api/platform/v1/users"),
+                "{\"email\":\"%s\",\"fullName\":\"Again\",\"role\":\"ADMIN\"}".formatted(address))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("user.exists"));
+
+        send(platform, put("/api/platform/v1/users/" + id), "{\"role\":\"ADMIN\"}")
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/platform/v1/users").cookie(platform))
+                .andExpect(jsonPath("$[?(@.email=='%s')].role".formatted(address)).value("ADMIN"));
+
+        // Nobody can change or remove their own access, so the team can never be left without an admin.
+        var myEmail = newUser(true);
+        var me = signIn(myEmail);
+        var myId = users.findByEmail(myEmail).orElseThrow().getId();
+        send(me, put("/api/platform/v1/users/" + myId), "{\"role\":\"SUPPORT\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("platform.self"));
+        mvc.perform(delete("/api/platform/v1/users/" + myId).cookie(me).with(csrf()))
+                .andExpect(status().isConflict());
+
+        mvc.perform(delete("/api/platform/v1/users/" + id).cookie(platform).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/platform/v1/users").cookie(platform))
+                .andExpect(jsonPath("$[?(@.email=='%s')]".formatted(address)).isEmpty());
+        mvc.perform(delete("/api/platform/v1/users/" + id).cookie(platform).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/platform/v1/log").cookie(platform)).andExpect(jsonPath("$.items[?(@.action=='team.added')]").isNotEmpty())
+                .andExpect(jsonPath("$.items[?(@.action=='team.removed')]").isNotEmpty());
+    }
+
+    @Test
+    void givingAnExistingPersonPlatformAccessSignsThemOutAndRemovingEndsIt() throws Exception {
+        var supportEmail = addToCompany(company, false);
+        var session = signIn(supportEmail);
+        mvc.perform(get("/api/v1/auth/me").cookie(session)).andExpect(status().isOk());
+        send(platform, post("/api/platform/v1/users"),
+                "{\"email\":\"%s\",\"fullName\":\"Ignored\",\"role\":\"SUPPORT\"}".formatted(supportEmail))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+
+        var again = signIn(supportEmail);
+        mvc.perform(get("/api/platform/v1/companies").cookie(again)).andExpect(status().isOk());
+        String id = users.findByEmail(supportEmail).orElseThrow().getId().toString();
+        mvc.perform(delete("/api/platform/v1/users/" + id).cookie(platform).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/platform/v1/companies").cookie(again)).andExpect(status().isUnauthorized());
+        var third = signIn(supportEmail);
+        mvc.perform(get("/api/platform/v1/companies").cookie(third)).andExpect(status().isForbidden());
+    }
+
     private ResultActions send(Cookie as, MockHttpServletRequestBuilder request, String body) throws Exception {
         request.cookie(as);
         if (body != null) {
@@ -279,6 +371,14 @@ class PlatformApiTest extends IntegrationTest {
 
     private static String email() {
         return "n" + UUID.randomUUID() + "@example.test";
+    }
+
+    private String newSupportUser() {
+        var email = email();
+        var user = User.invited(email, "Support Person", PlatformRole.SUPPORT, Instant.now());
+        user.setPassword(encoder.encode(PASSWORD), Instant.now());
+        users.save(user);
+        return email;
     }
 
     private String newUser(boolean platformAdmin) {

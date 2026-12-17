@@ -48,10 +48,11 @@ class AuthController {
     record Me(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String email,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String fullName,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean platformAdmin) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean platformAdmin,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean platformSupport) {
 
         static Me of(AppPrincipal principal) {
-            return new Me(principal.email(), principal.fullName(), principal.platformAdmin());
+            return new Me(principal.email(), principal.fullName(), principal.platformAdmin(), principal.platformSupport());
         }
     }
 
@@ -83,7 +84,9 @@ class AuthController {
         var authentication = UsernamePasswordAuthenticationToken.authenticated(user, null,
                 user.platformAdmin()
                         ? AuthorityUtils.createAuthorityList("ROLE_PLATFORM_ADMIN")
-                        : new ArrayList<>());
+                        : user.platformSupport()
+                                ? AuthorityUtils.createAuthorityList("ROLE_PLATFORM_SUPPORT")
+                                : new ArrayList<>());
         // A new session id on sign-in, so an id planted beforehand is useless.
         if (request.getSession(false) != null) {
             request.changeSessionId();

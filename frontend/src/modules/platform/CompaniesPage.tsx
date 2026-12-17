@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { Button, Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { useMe } from '../identity/useMe'
 import { failure, usePlans } from './usePlatform'
 
 export function StatusBadge({ status }: { status: string }) {
@@ -104,6 +105,7 @@ function NewCompany({ done }: { done: () => void }) {
 
 export function CompaniesPage() {
   const { t } = useTranslation()
+  const admin = useMe().data?.platformAdmin === true
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [creating, setCreating] = useState(false)
@@ -123,10 +125,12 @@ export function CompaniesPage() {
         title={t('platform.companies')}
         description={t('platform.companiesAbout')}
         action={
+          admin && (
           <PlainButton onClick={() => setCreating(true)}>
             <Plus />
             {t('platform.newCompany')}
           </PlainButton>
+          )
         }
       />
       <div className="flex flex-wrap gap-2">
