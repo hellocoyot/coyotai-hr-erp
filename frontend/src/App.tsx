@@ -13,6 +13,7 @@ import { LogPage } from './modules/platform/LogPage'
 import { PlansPage } from './modules/platform/PlansPage'
 import { TeamPage } from './modules/platform/TeamPage'
 import { UsagePage } from './modules/platform/UsagePage'
+import { ReportsPage } from './modules/reports/ReportsPage'
 import { ApprovalsPage } from './modules/workflow/ApprovalsPage'
 import { PreferencesPage } from './modules/notification/PreferencesPage'
 import { SetupPage } from './modules/organization/SetupPage'
@@ -42,6 +43,7 @@ export default function App() {
     <Routes>
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
+      {signedIn && <Route path="/reports/:code?" element={inShell(<ReportsPage />)} />}
       {signedIn && <Route path="/approvals/:id?" element={inShell(<ApprovalsPage />)} />}
       {signedIn && <Route path="/notifications/settings" element={inShell(<PreferencesPage />)} />}
       {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}

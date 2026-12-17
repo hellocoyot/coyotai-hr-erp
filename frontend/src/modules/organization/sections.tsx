@@ -5,6 +5,7 @@ import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ExportButton } from '../dataio/ExportButton'
 import { ImportButton } from '../dataio/ImportButton'
 import { PageHeader } from '../../components/PageHeader'
 import { type FieldSpec, RecordPanel } from './RecordPanel'
@@ -49,6 +50,7 @@ export function LegalEntities() {
       resource="legal-entities"
       title={t('setup.tabs.legal-companies')}
       description={t('setup.about.legal-companies')}
+      tools={<ExportButton report="legal-companies" permission="organization.view" />}
       list={() => api.GET('/api/v1/organization/legal-entities')}
       describe={(e) => `${e.countryCode} · ${e.currency}`}
       blank={{ name: '', countryCode: 'IN', currency: 'INR', fiscalYearStartMonth: '4', address: '', letterhead: '' }}
@@ -145,6 +147,7 @@ export function Branches() {
       resource="branches"
       title={t('setup.tabs.branches')}
       description={t('setup.about.branches')}
+      tools={<ExportButton report="branches" permission="organization.view" />}
       list={() => api.GET('/api/v1/organization/branches')}
       describe={(b) => b.timeZone}
       blank={{
@@ -230,7 +233,12 @@ export function Departments() {
       resource="departments"
       title={t('setup.tabs.departments')}
       description={t('setup.about.departments')}
-      tools={<ImportButton kind="departments" label={t('setup.tabs.departments')} />}
+      tools={
+        <>
+          <ExportButton report="departments" permission="organization.view" />
+          <ImportButton kind="departments" label={t('setup.tabs.departments')} />
+        </>
+      }
       list={() => api.GET('/api/v1/organization/departments')}
       describe={(d) => (d.parentId ? t('setup.department.under', { name: nameOf(d.parentId) }) : '')}
       blank={{ name: '', parentId: '' }}
@@ -279,7 +287,10 @@ export function SimpleList({ kind }: { kind: ListKind }) {
       description={t(`setup.about.${tabOf[kind]}`)}
       tools={
         kind === 'designations' || kind === 'grades' ? (
-          <ImportButton kind={kind === 'grades' ? 'grades' : 'job-titles'} label={t(`setup.tabs.${tabOf[kind]}`)} />
+          <>
+            <ExportButton report={kind === 'grades' ? 'grades' : 'job-titles'} permission="organization.view" />
+            <ImportButton kind={kind === 'grades' ? 'grades' : 'job-titles'} label={t(`setup.tabs.${tabOf[kind]}`)} />
+          </>
         ) : undefined
       }
       list={() => api.GET('/api/v1/organization/lists/{kind}', { params: { path: { kind } } })}

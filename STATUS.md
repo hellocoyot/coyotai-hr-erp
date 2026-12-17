@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | Owner to try Platform (0.6) and Profile and settings (0.7), then choose: 0.8 shared engines (audit log, files, notifications...) or the rest of 0.9 (bell, approvals inbox, installable app). Phase 0 is not finished until 0.8 and 0.9 are done |
+| **Next step** | Owner to try the 0.8 shared engines (Approvals, Reports, imports, company logo, bell) and read the defaults chosen (decisions log, 2026-12-17). Then agree 0.8 is done and choose: the installable app (rest of 0.9), or the review (0.10) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -40,7 +40,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
 | 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), "view as", usage, support log. Spec: docs/specs/0.6-platform-console.md |
 | 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
-| 0.8 | Shared engines v1 | ⏳ | |
+| 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Waiting for owner review. Spec: docs/specs/0.8-shared-engines.md |
 | 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
 | 0.10 | Review with you; new estimate | ⏳ | |
 
@@ -105,6 +105,9 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-17 | 0.6: earlier answer was no support staff for now; announcements and editing countries/currencies left out for now; Platform is a separate menu section visible only to the platform admin | Owner's choice |
 | 2026-12-17 | 0.6: new company needs name, plan, employee limit and first admin's name and email; country and currency are set by the company later | Owner's choice |
 | 2026-12-17 | 0.6: platform actions are kept in a platform-only `platform_events` table until the audit log (0.8) takes over; a `platform` database setting lets the platform read across companies | Claude's technical choice |
+| 2026-12-17 | 0.8 (owner delegated; all changeable): audit entries kept until a deletion request; approval reminder after 2 days and escalation to Company admins after 4 days; logo PNG/JPEG/WebP up to 2 MB, no SVG; files up to 10 MB, type checked by content; steps with no findable approver go to Company admins; no self-approval; sent-back requests restart from step 1; stand-in dates in UTC | Claude's choice, owner to review |
+| 2026-12-17 | 0.8: Excel import takes .xlsx only, up to 5 MB and 5,000 rows, formulas are rejected, names that already exist are skipped, and the whole file is applied or nothing; exports and reports cap at 50,000 rows and protect against spreadsheet formula tricks | Claude's choice, owner to review |
+| 2026-12-17 | 0.8: virus scanning of uploads, PDF export, scheduled report emails and dashboard widgets are deferred (Phase 1 and Phase 7) | Claude's choice, owner to review |
 | 2026-12-16 | shadcn/ui added (with radix-ui, cn, lucide-react, sonner, tw-animate-css; MIT, Apache-2.0 or ISC) | Planned kit; licences checked |
 
 ## Development machine (checked 2026-12-16)
@@ -124,7 +127,8 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
-- Platform actions are only written to the server log until the audit log exists (0.8).
+- Platform actions are still kept in `platform_events`, not yet in the shared audit log.
+- Uploaded files are not virus-scanned yet (Phase 1).
 - Registration numbers are not format-checked. Weekly off changes keep no history (needed before attendance, phase 2).
 - Two-step login not built yet (required before real client data).
 - No limit per internet address on sign-in attempts; add at hosting (2.10). Anyone who knows an email can also lock that account for 15 minutes.
@@ -153,3 +157,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-17 | Step 0.6 built: Platform menu (Companies, Plans, Usage, Support log), create company with first admin, edit, suspend/reactivate/close, plans and module switches, read-only "view as" with reason, banner and 1-4 hour limit. Tests: 54 backend (7 new), frontend and browser tests. |
 | 2026-12-17 | Added the Platform users screen (add by email, change role, remove), a Support role, and hid change buttons from Support. 57 backend tests (3 new). |
 | 2026-12-17 | Step 0.7 built: Profile and settings screen, get-started checklist on Home, `company_settings` table with row-level security and isolation tests, date/time format helper. Found and fixed a clash between hiding the checklist and saving settings. 66 backend tests (9 new), 10 frontend tests, 5 browser tests. |
+| 2026-12-17 | Step 0.8 built: audit log, file storage and company logo, notifications and bell, scheduled jobs, approval workflow (chains, stand-ins, reminders) with Approvals screens, Excel import for departments, job titles and grades, report framework with Reports screen, Excel/CSV export buttons and saved views. 138 backend, 10 frontend and 9 browser tests pass. |

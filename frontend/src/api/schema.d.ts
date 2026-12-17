@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/{code}/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["saved"];
+        put?: never;
+        post: operations["save_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization/lists/{kind}": {
         parameters: {
             query?: never;
@@ -884,6 +900,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["info_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{code}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["run_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{code}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization/reference": {
         parameters: {
             query?: never;
@@ -1067,7 +1147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1323,7 +1403,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1343,6 +1423,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/saved/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeSaved"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1506,6 +1602,17 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        SaveRequest: {
+            name: string;
+            filters?: {
+                [key: string]: string;
+            };
+            columns?: string[];
+        };
+        Created: {
+            /** Format: uuid */
+            id?: string;
+        };
         SwitchRequest: {
             active?: boolean;
         };
@@ -1582,10 +1689,6 @@ export interface components {
             startsOn: string;
             /** Format: date */
             endsOn: string;
-        };
-        Created: {
-            /** Format: uuid */
-            id: string;
         };
         NewRequest: {
             type: string;
@@ -1665,6 +1768,46 @@ export interface components {
         SystemInfo: {
             name: string;
             version: string;
+        };
+        Option: {
+            value?: string;
+            label?: string;
+        };
+        ReportColumn: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "TEXT" | "NUMBER" | "DATE" | "DATETIME" | "YES_NO";
+            byDefault: boolean;
+        };
+        ReportFilter: {
+            name: string;
+            label: string;
+            /** @enum {string} */
+            type: "TEXT" | "SELECT" | "DATE";
+            options: components["schemas"]["Option"][];
+        };
+        ReportInfo: {
+            code: string;
+            label: string;
+            columns: components["schemas"]["ReportColumn"][];
+            filters: components["schemas"]["ReportFilter"][];
+        };
+        SavedReport: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            filters: {
+                [key: string]: string;
+            };
+            columns: string[];
+        };
+        ReportResult: {
+            columns: components["schemas"]["ReportColumn"][];
+            rows: unknown[][];
+            /** Format: int64 */
+            total: number;
+            cutOff: boolean;
         };
         Country: {
             code: string;
@@ -2550,6 +2693,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    saved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SavedReport"][];
+                };
+            };
+        };
+    };
+    save_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Created"];
+                };
             };
         };
     };
@@ -3782,6 +3973,109 @@ export interface operations {
             };
         };
     };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportInfo"][];
+                };
+            };
+        };
+    };
+    info_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportInfo"];
+                };
+            };
+        };
+    };
+    run_1: {
+        parameters: {
+            query: {
+                columns?: string;
+                sort?: string;
+                dir?: string;
+                page?: number;
+                size?: number;
+                all: {
+                    [key: string]: string;
+                };
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResult"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query: {
+                format?: string;
+                columns?: string;
+                sort?: string;
+                dir?: string;
+                all: {
+                    [key: string]: string;
+                };
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     reference: {
         parameters: {
             query?: never;
@@ -4008,7 +4302,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 entityType?: string;
@@ -4352,7 +4646,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -4391,6 +4685,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["JobRun"][];
                 };
+            };
+        };
+    };
+    removeSaved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

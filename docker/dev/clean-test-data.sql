@@ -69,6 +69,7 @@ delete from audit_events
 where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
    or actor_email ~ '^(person|owner|support)[0-9]+@example\.test$'
    or summary like '%Browser test request%'
+   or (entity_type = 'Report' and at > now() - interval '30 minutes')
    or summary like 'Imported departments from departments.xlsx%'
    or (entity_type = 'File' and changes::text like '%departments.xlsx%')
    or (entity_type = 'Department' and changes::text ~ 'Nursing 90000[12]')

@@ -171,6 +171,14 @@
       "unknown": "That cannot be imported.",
       "changed": "The data changed since the check. Upload the file again.",
       "already-applied": "This file was already imported."
+    },
+    "report": {
+      "missing": "That report was not found.",
+      "filter": "Check the filters you chose.",
+      "column": "Check the columns you chose.",
+      "format": "That file type is not available.",
+      "name": "Give the view a short name.",
+      "name-taken": "You already have a saved view with that name."
     }
   },
   "company": {
@@ -406,7 +414,8 @@
     "log": "Support log",
     "team": "Platform users",
     "jobs": "Scheduled jobs",
-    "approvals": "Approvals"
+    "approvals": "Approvals",
+    "reports": "Reports"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -772,6 +781,43 @@
       "parent-missing": "the parent department is not in your list or higher up in this file",
       "parent-ambiguous": "more than one department has this name, so the parent is unclear",
       "number": "use a whole number from 0 to 100000"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "about": "Look at your data, choose the columns, and download it as an Excel or CSV file.",
+    "choose": "Report",
+    "noneAllowed": "No reports are available to you.",
+    "def": {
+      "people": "People",
+      "branches": "Branches",
+      "departments": "Departments",
+      "job-titles": "Job titles",
+      "grades": "Grades",
+      "legal-companies": "Legal companies",
+      "audit-log": "Audit log"
+    },
+    "filters": "Filters",
+    "any": "Any",
+    "columns": "Choose and order the columns",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "exportExcel": "Export to Excel",
+    "exportCsv": "Download CSV",
+    "saveAs": "Save this view as",
+    "save": "Save",
+    "savedOk": "Saved",
+    "mySaved": "My saved views",
+    "removeSaved": "Remove {{name}}",
+    "count_one": "{{count}} row",
+    "count_other": "{{count}} rows",
+    "cutOff": "The report is cut off at 50,000 rows; use filters to see the rest.",
+    "none": "Nothing matches these filters.",
+    "yes": "Yes",
+    "no": "No",
+    "option": {
+      "active": "Active",
+      "inactive": "Inactive"
     }
   }
 }

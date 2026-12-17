@@ -21,6 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
+import { ExportButton } from '../dataio/ExportButton'
 import { PageHeader } from '../../components/PageHeader'
 import { useMe } from '../identity/useMe'
 import { useCan } from '../tenancy/useCompanies'
@@ -95,12 +96,15 @@ export function People() {
         title={t('setup.tabs.people')}
         description={t('access.subtitle')}
         action={
-          canManage && (
-            <Button onClick={() => setInviting(true)}>
-              <UserPlus />
-              {t('access.invite')}
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            <ExportButton report="people" permission="members.view" />
+            {canManage && (
+              <Button onClick={() => setInviting(true)}>
+                <UserPlus />
+                {t('access.invite')}
+              </Button>
+            )}
+          </div>
         }
       />
       <Input
