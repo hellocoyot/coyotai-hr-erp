@@ -1,5 +1,6 @@
 package ai.coyot.hr.access.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -14,6 +15,7 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UuidGenerator;
 
 /** One role held by one member, with how far it reaches. */
+@Audited("Role assignment")
 @Entity
 @Table(name = "membership_roles")
 public class MembershipRole {

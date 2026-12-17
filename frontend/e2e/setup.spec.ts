@@ -56,4 +56,11 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await goTo(page, 'Employment types')
   await expect(page.getByText('Permanent')).toBeVisible()
   await shot('5-employment-types')
+
+  // The audit log recorded what was just done, with who did it.
+  await goTo(page, 'Audit log')
+  const entry = page.getByRole('listitem').filter({ hasText: `Department \u201cNursing ${stamp}\u201d` })
+  await expect(entry).toContainText('Added')
+  await expect(entry).toContainText('admin@example.test')
+  await shot('15-audit-log')
 })

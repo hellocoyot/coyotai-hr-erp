@@ -1,5 +1,6 @@
 package ai.coyot.hr.organization.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -12,6 +13,7 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UuidGenerator;
 
 /** A company's profile and its everyday settings. */
+@Audited("Company settings")
 @Entity
 @Table(name = "company_settings")
 public class CompanySettings {

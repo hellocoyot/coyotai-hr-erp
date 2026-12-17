@@ -1,5 +1,6 @@
 package ai.coyot.hr.organization.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -11,6 +12,7 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UuidGenerator;
 
 /** One weekly off of a branch: a day, in some or all weeks of the month, whole or half. */
+@Audited("Weekly off")
 @Entity
 @Table(name = "location_weekly_offs")
 public class WeeklyOff {

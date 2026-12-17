@@ -207,7 +207,8 @@
       "employment-types": "Employment types",
       "people": "People",
       "roles": "Roles",
-      "settings": "Profile and settings"
+      "settings": "Profile and settings",
+      "audit": "Audit log"
     },
     "legal": {
       "country": "Country",
@@ -303,7 +304,10 @@
       "organization_view": "See company setup",
       "organization_edit": "Change company setup",
       "members_view": "See people",
-      "members_manage": "Invite and remove people"
+      "members_manage": "Invite and remove people",
+      "audit_view": "See the audit log",
+      "notifications_manage": "Change notification messages",
+      "workflow_manage": "Change approval chains"
     },
     "subtitle": "Who can use this company, and what they may do",
     "search": "Search by name or email",
@@ -476,6 +480,25 @@
       "removed": "Access removed",
       "removeTitle": "Remove {{name}} from the platform?",
       "removeText": "They lose platform access and are signed out. Their account stays, and any company access they have is not touched."
+    }
+  },
+  "audit": {
+    "title": "Audit log",
+    "about": "Every change to your company's data: who made it, when, and what it was before and after. Entries cannot be changed or removed.",
+    "type": "Type of record",
+    "allTypes": "All records",
+    "person": "Person (email)",
+    "from": "From date",
+    "to": "To date",
+    "none": "Nothing has been recorded for these choices.",
+    "system": "The system",
+    "hidden": "Changed (value not shown)",
+    "empty": "(empty)",
+    "action": {
+      "CREATE": "Added",
+      "UPDATE": "Changed",
+      "DELETE": "Deleted",
+      "ACCESS": "Viewed"
     }
   }
 }

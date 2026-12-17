@@ -1,12 +1,14 @@
 package ai.coyot.hr.organization.domain;
 
 import jakarta.persistence.Column;
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.UUID;
 
 /** A branch. */
+@Audited("Branch")
 @Entity
 @Table(name = "locations")
 public class Location extends OrganizationRecord {

@@ -1,5 +1,6 @@
 package ai.coyot.hr.tenancy.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -10,6 +11,7 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UuidGenerator;
 
 /** A person's place in one company. */
+@Audited("Person in company")
 @Entity
 @Table(name = "memberships")
 public class Membership {

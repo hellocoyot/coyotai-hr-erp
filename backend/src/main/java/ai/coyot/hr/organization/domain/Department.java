@@ -1,11 +1,13 @@
 package ai.coyot.hr.organization.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
 
+@Audited("Department")
 @Entity
 @Table(name = "departments")
 public class Department extends OrganizationRecord {

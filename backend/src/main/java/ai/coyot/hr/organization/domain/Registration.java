@@ -1,5 +1,6 @@
 package ai.coyot.hr.organization.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -8,6 +9,7 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UuidGenerator;
 
 /** A government registration number of a legal entity. */
+@Audited("Registration number")
 @Entity
 @Table(name = "legal_entity_registrations")
 public class Registration {

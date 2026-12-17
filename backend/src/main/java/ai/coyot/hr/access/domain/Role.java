@@ -1,5 +1,6 @@
 package ai.coyot.hr.access.domain;
 
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -10,6 +11,7 @@ import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UuidGenerator;
 
 /** A company's own role. */
+@Audited("Role")
 @Entity
 @Table(name = "roles")
 public class Role {

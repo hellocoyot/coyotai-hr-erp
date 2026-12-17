@@ -2,11 +2,13 @@ import { useParams } from 'react-router'
 import { People } from '../access/People'
 import { Roles } from '../access/Roles'
 import { useCompanies } from '../tenancy/useCompanies'
+import { AuditPage } from '../audit/AuditPage'
 import { SettingsPage } from '../company/SettingsPage'
 import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 
 // Each section with the permission needed to see it.
 const sections = {
+  audit: { permission: 'audit.view', element: <AuditPage /> },
   settings: { permission: 'organization.view', element: <SettingsPage /> },
   'legal-companies': { permission: 'organization.view', element: <LegalEntities /> },
   branches: { permission: 'organization.view', element: <Branches /> },

@@ -8,7 +8,7 @@ import { type FormValues, RecordPanel } from '../organization/RecordPanel'
 import { BUILTIN_ROLES } from './roleOptions'
 
 /** Permissions a company's own role may include. Managing roles is never one of them. */
-const PERMISSIONS = ['organization.view', 'organization.edit', 'members.view', 'members.manage']
+const PERMISSIONS = ['organization.view', 'organization.edit', 'members.view', 'members.manage', 'audit.view', 'notifications.manage', 'workflow.manage']
 const key = (permission: string) => permission.replace('.', '_')
 
 function PermissionBoxes({ form }: { form: UseFormReturn<FormValues> }) {

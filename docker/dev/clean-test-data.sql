@@ -49,3 +49,9 @@ delete from platform_events where detail ~ 'support[0-9]+@example\.test' or acto
 delete from login_events where user_id in (select id from test_support);
 delete from user_tokens where user_id in (select id from test_support);
 delete from users where id in (select id from test_support);
+
+-- Audit entries about the test records above (the log is added-only for the app, but this is a local clean-up).
+delete from audit_events
+where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
+   or actor_email ~ '^(person|owner|support)[0-9]+@example\.test$'
+   or (entity_type = 'Company settings' and changes::text like '%TST%');

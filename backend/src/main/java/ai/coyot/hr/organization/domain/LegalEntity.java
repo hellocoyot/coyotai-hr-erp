@@ -2,9 +2,11 @@ package ai.coyot.hr.organization.domain;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import ai.coyot.hr.audit.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
+@Audited("Legal company")
 @Entity
 @Table(name = "legal_entities")
 public class LegalEntity extends OrganizationRecord {

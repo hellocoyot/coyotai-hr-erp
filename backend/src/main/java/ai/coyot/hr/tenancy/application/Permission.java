@@ -9,7 +9,10 @@ public enum Permission {
     ORGANIZATION_EDIT("organization.edit", true),
     MEMBERS_VIEW("members.view", true),
     MEMBERS_MANAGE("members.manage", true),
-    ROLES_MANAGE("roles.manage", true);
+    ROLES_MANAGE("roles.manage", true),
+    AUDIT_VIEW("audit.view", true),
+    NOTIFICATIONS_MANAGE("notifications.manage", true),
+    WORKFLOW_MANAGE("workflow.manage", true);
 
     private final String code;
     private final boolean companyWide;
