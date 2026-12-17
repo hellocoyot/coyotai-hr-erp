@@ -126,6 +126,9 @@
     },
     "language": {
       "unknown": "That language is not available yet."
+    },
+    "placeholder": {
+      "unknown": "The wording uses a {name} that this message does not have."
     }
   },
   "company": {
@@ -208,7 +211,8 @@
       "people": "People",
       "roles": "Roles",
       "settings": "Profile and settings",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "notification-messages": "Notification messages"
     },
     "legal": {
       "country": "Country",
@@ -521,5 +525,26 @@
       "DELETE": "Deleted",
       "ACCESS": "Viewed"
     }
+  },
+  "notifications": {
+    "open": "Notifications ({{count}} unread)",
+    "title": "Notifications",
+    "about": "Your latest messages",
+    "readAll": "Mark all as read",
+    "settings": "Notification settings",
+    "none": "No notifications yet.",
+    "unread": "Unread",
+    "settingsTitle": "Notification settings",
+    "settingsAbout": "Choose how you hear about each kind of message.",
+    "byEmail": "By email",
+    "inApp": "In the app",
+    "wordingTitle": "Notification messages",
+    "wordingAbout": "The wording of the messages your company sends. Change it to suit your company, or go back to the original.",
+    "canUse": "You can use:",
+    "subject": "Title or email subject",
+    "message": "Message",
+    "wordingSaved": "Wording saved",
+    "wordingReset": "Original wording restored",
+    "useOriginal": "Use the original wording"
   }
 }

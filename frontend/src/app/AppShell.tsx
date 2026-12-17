@@ -12,6 +12,7 @@ import { CompanySwitcher } from '../modules/tenancy/CompanySwitcher'
 import { useCompanies } from '../modules/tenancy/useCompanies'
 import { useMe } from '../modules/identity/useMe'
 import { ViewAsBanner } from '../modules/platform/ViewAsBanner'
+import { Bell } from '../modules/notification/Bell'
 import { navGroups } from './nav'
 
 function Menu_({ close }: { close?: () => void }) {
@@ -102,6 +103,7 @@ export function AppShell({ product, name, children }: { product: string; name: s
           <div className="min-w-0 flex-1">
             <CompanySwitcher />
           </div>
+          <Bell />
           <span className="hidden text-sm font-medium sm:block">{name}</span>
           <Button variant="outline" size="sm" onClick={() => signOut.mutate()} aria-label={t('home.signOut')}>
             <LogOut />

@@ -1,4 +1,4 @@
-import { Activity, History, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
+import { Activity, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean }
@@ -17,6 +17,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     label: 'setup.title',
     items: [
       { to: '/setup/settings', label: 'setup.tabs.settings', icon: Settings2, permission: 'organization.view' },
+      { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
       { to: '/setup/legal-companies', label: 'setup.tabs.legal-companies', icon: Building2, permission: 'organization.view' },
       { to: '/setup/branches', label: 'setup.tabs.branches', icon: MapPin, permission: 'organization.view' },
       { to: '/setup/departments', label: 'setup.tabs.departments', icon: Network, permission: 'organization.view' },
