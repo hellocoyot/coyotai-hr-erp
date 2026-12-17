@@ -46,6 +46,8 @@ type Props<T extends Item> = {
   allow?: boolean
   /** Shown between the heading and the list. */
   intro?: ReactNode
+  /** Extra buttons next to the add button, such as import and export. */
+  tools?: ReactNode
   /** Text of the add button, and the message for an empty list. */
   addLabel?: string
   /** A heading above the list, shown only when there is something to list. */
@@ -94,12 +96,15 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
         title={props.title}
         description={props.description}
         action={
-          canChange && (
-            <PlainButton onClick={() => show(null)}>
-              <Plus />
-              {props.addLabel ?? t('setup.add')}
-            </PlainButton>
-          )
+          <div className="flex flex-wrap gap-2">
+            {props.tools}
+            {canChange && (
+              <PlainButton onClick={() => show(null)}>
+                <Plus />
+                {props.addLabel ?? t('setup.add')}
+              </PlainButton>
+            )}
+          </div>
         }
       />
       {props.intro}

@@ -5,6 +5,7 @@ import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ImportButton } from '../dataio/ImportButton'
 import { PageHeader } from '../../components/PageHeader'
 import { type FieldSpec, RecordPanel } from './RecordPanel'
 import { WeeklyOffFields } from './WeeklyOffFields'
@@ -229,6 +230,7 @@ export function Departments() {
       resource="departments"
       title={t('setup.tabs.departments')}
       description={t('setup.about.departments')}
+      tools={<ImportButton kind="departments" label={t('setup.tabs.departments')} />}
       list={() => api.GET('/api/v1/organization/departments')}
       describe={(d) => (d.parentId ? t('setup.department.under', { name: nameOf(d.parentId) }) : '')}
       blank={{ name: '', parentId: '' }}
@@ -275,6 +277,11 @@ export function SimpleList({ kind }: { kind: ListKind }) {
       resource={kind}
       title={t(`setup.tabs.${tabOf[kind]}`)}
       description={t(`setup.about.${tabOf[kind]}`)}
+      tools={
+        kind === 'designations' || kind === 'grades' ? (
+          <ImportButton kind={kind === 'grades' ? 'grades' : 'job-titles'} label={t(`setup.tabs.${tabOf[kind]}`)} />
+        ) : undefined
+      }
       list={() => api.GET('/api/v1/organization/lists/{kind}', { params: { path: { kind } } })}
       blank={{ name: '', sortOrder: '0' }}
       toForm={(i) => ({ name: i.name, sortOrder: String(i.sortOrder) })}

@@ -56,6 +56,10 @@ delete from approval_events where request_id in (select id from approval_request
 delete from approval_steps where request_id in (select id from approval_requests where title like 'Browser test request %');
 delete from approval_requests where title like 'Browser test request %';
 
+-- The file the import browser test uploads.
+delete from import_batches where file_name = 'departments.xlsx';
+delete from stored_files where file_name = 'departments.xlsx' and purpose = 'import';
+
 -- The logo the browser test uploads (already removed by the test; this clears the leftover list entry and its audit rows).
 delete from stored_files where file_name = 'e2e-logo.png' and deleted_at is not null
   and id not in (select logo_file_id from company_settings where logo_file_id is not null);
@@ -65,5 +69,8 @@ delete from audit_events
 where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
    or actor_email ~ '^(person|owner|support)[0-9]+@example\.test$'
    or summary like '%Browser test request%'
+   or summary like 'Imported departments from departments.xlsx%'
+   or (entity_type = 'File' and changes::text like '%departments.xlsx%')
+   or (entity_type = 'Department' and changes::text ~ 'Nursing 90000[12]')
    or (entity_type = 'File' and changes::text like '%e2e-logo.png%')
    or (entity_type = 'Company settings' and changes::text like '%TST%');

@@ -161,6 +161,16 @@
       "role": "Choose a role for each role step.",
       "person": "Choose a person from this company for each person step.",
       "condition": "Check the condition: choose the field, how to compare, and a number."
+    },
+    "import": {
+      "empty": "The file has no rows to import.",
+      "unreadable": "This file cannot be read. Use the template and save it as an Excel (.xlsx) file.",
+      "headers": "The first row must have these columns: {{columns}}.",
+      "too-many-rows": "The file has more than 5,000 rows. Split it into smaller files.",
+      "missing": "That import was not found.",
+      "unknown": "That cannot be imported.",
+      "changed": "The data changed since the check. Upload the file again.",
+      "already-applied": "This file was already imported."
     }
   },
   "company": {
@@ -726,6 +736,42 @@
       "saved": "Chain saved",
       "reset": "Back to the standard chain",
       "note": "Requests already under way keep the steps they started with."
+    }
+  },
+  "import": {
+    "button": "Import from Excel",
+    "title": "Import {{what}} from Excel",
+    "about": "Nothing is saved until the whole file has been checked and you confirm.",
+    "step1": "Download the template and fill it in. Keep the column names in the first row.",
+    "template": "Download template",
+    "needed": "needed",
+    "step2": "Upload the filled-in file to check it.",
+    "choose": "Choose a file",
+    "checking": "Checking…",
+    "file": "Excel file",
+    "limits": ".xlsx files only, up to 5 MB and 5,000 rows. Formulas are not allowed: paste values only.",
+    "result": "Result of the check",
+    "summary": "{{file}}: {{rows}} rows",
+    "errors_one": "{{count}} problem",
+    "errors_other": "{{count}} problems",
+    "skipped_one": "{{count}} already there (skipped)",
+    "skipped_other": "{{count}} already there (skipped)",
+    "problems": "Problems",
+    "row": "Row {{row}}",
+    "firstOnly": "Only the first {{count}} are shown. Fix these and check again to see the rest.",
+    "apply_one": "Import {{count}} row",
+    "apply_other": "Import {{count}} rows",
+    "fixAndRetry": "Nothing was imported. Fix the file and upload it again.",
+    "done": "Imported {{added}}, skipped {{skipped}} that were already there",
+    "problem": {
+      "required": "this is needed",
+      "too-long": "this is too long",
+      "formula": "formulas are not allowed, paste the value",
+      "duplicate-in-file": "this is listed more than once",
+      "exists": "already exists, so it is skipped",
+      "parent-missing": "the parent department is not in your list or higher up in this file",
+      "parent-ambiguous": "more than one department has this name, so the parent is unclear",
+      "number": "use a whole number from 0 to 100000"
     }
   }
 }
