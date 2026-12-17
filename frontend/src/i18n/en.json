@@ -193,7 +193,7 @@
     "changeRoles": "Change roles",
     "remove": "Remove",
     "removed": "Removed",
-    "noRole": "Basic access",
+    "noRole": "Employee only",
     "rolesOf": "Roles of {{name}}",
     "reach": "Covers",
     "companyWide": "Whole company",
