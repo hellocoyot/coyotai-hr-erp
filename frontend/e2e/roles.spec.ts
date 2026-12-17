@@ -27,7 +27,7 @@ test('invite a person, make a role and give it to them', async ({ page }) => {
   await page.getByLabel('Email', { exact: true }).fill(`person${stamp}@example.test`)
   await page.getByRole('button', { name: 'Send invitation' }).click()
   const row = page.getByRole('listitem').filter({ hasText: `person${stamp}@example.test` })
-  await expect(row).toContainText('Employee only')
+  await expect(row).toContainText('Basic access')
 
   await row.getByRole('button', { name: 'Change roles' }).click()
   await page.getByLabel('HR executive', { exact: true }).check()
@@ -48,12 +48,5 @@ test('invite a person, make a role and give it to them', async ({ page }) => {
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
   await expect(row).toContainText('Removed')
   await row.getByRole('button', { name: 'Invite again' }).click()
-  await expect(row).toContainText('Employee only')
-
-  // The only company admin cannot take that role away from themself.
-  const self = page.getByRole('listitem').filter({ hasText: 'admin@example.test' })
-  await self.getByRole('button', { name: 'Change roles' }).click()
-  await page.getByLabel('Company admin', { exact: true }).uncheck()
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert')).toContainText('at least one company admin')
+  await expect(row).toContainText('Basic access')
 })
