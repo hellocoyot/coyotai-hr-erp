@@ -29,6 +29,7 @@ abstract class IntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", () -> "hr_app");
         registry.add("spring.datasource.password", () -> "test_app");
+        registry.add("app.storage.type", () -> "memory"); // no file service needed
         registry.add("app.jobs.enabled", () -> "false"); // tests run jobs by hand
         registry.add("spring.flyway.user", () -> "hr_owner");
         registry.add("spring.flyway.password", () -> "test_owner");

@@ -38,6 +38,21 @@ test('company settings and the get-started list', async ({ page }) => {
   await expect(page.getByLabel('Starts with')).toHaveValue('TST')
   await expect(page.getByLabel('Number of digits')).toHaveValue('5')
 
+  // A logo: upload, see it in the top bar, then take it away again.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  await page.getByLabel('Logo file').setInputFiles({ name: 'e2e-logo.png', mimeType: 'image/png', buffer: png })
+  await expect(page.getByText('Logo saved')).toBeVisible()
+  await expect(page.locator('header img[alt="Company logo"]')).toBeVisible()
+  await shot('15-logo')
+  await page.getByLabel('Logo file').setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') })
+  await expect(page.getByText('That kind of file is not allowed here')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove logo' }).click()
+  await expect(page.getByText('Logo removed')).toBeVisible()
+  await expect(page.locator('header img[alt="Company logo"]')).toHaveCount(0)
+
   // Put the sample company's settings back.
   await page.getByLabel('Starts with').fill(before.prefix)
   await page.getByLabel('Number of digits').selectOption(before.digits)

@@ -5,6 +5,8 @@ import ai.coyot.hr.organization.application.OrganizationException;
 import ai.coyot.hr.organization.domain.CompanySettings.DateFormat;
 import ai.coyot.hr.organization.domain.CompanySettings.TimeFormat;
 import ai.coyot.hr.organization.domain.CompanySettings.WeekStart;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -13,7 +15,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -74,6 +82,29 @@ class CompanySettingsController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void hide(@RequestBody HideRequest body) {
         settings.hideChecklist(body.hidden());
+    }
+
+    @PostMapping(value = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void uploadLogo(@RequestParam("file") MultipartFile file) throws IOException {
+        settings.saveLogo(file.getOriginalFilename(), file.getBytes());
+    }
+
+    @DeleteMapping("/logo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeLogo() {
+        settings.removeLogo();
+    }
+
+    @GetMapping("/logo")
+    ResponseEntity<byte[]> logo() {
+        return settings.logo()
+                .map(file -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(file.contentType()))
+                        .header("X-Content-Type-Options", "nosniff")
+                        .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+                        .body(file.bytes()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @ExceptionHandler

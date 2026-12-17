@@ -1,5 +1,8 @@
 package ai.coyot.hr.organization.application;
 
+import ai.coyot.hr.files.FileException;
+import ai.coyot.hr.files.FileKind;
+import ai.coyot.hr.files.FileStorage;
 import ai.coyot.hr.organization.domain.CompanySettings;
 import ai.coyot.hr.organization.domain.CompanySettings.DateFormat;
 import ai.coyot.hr.organization.domain.CompanySettings.TimeFormat;
@@ -15,6 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Clock;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -46,6 +50,8 @@ public class CompanySettingsService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int employeeIdDigits,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeIdExample,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> languages,
+            /** The logo's file id, or null when the company has none. */
+            UUID logoId,
             /** Null until the company saves its settings for the first time. */
             Long version) {
     }
@@ -68,17 +74,19 @@ public class CompanySettingsService {
     private final DepartmentRepository departments;
     private final CompanyService company;
     private final TransactionTemplate transaction;
+    private final FileStorage files;
     private final Clock clock;
 
     CompanySettingsService(CompanySettingsRepository settings, LegalEntityRepository legalEntities,
             LocationRepository locations, DepartmentRepository departments, CompanyService company,
-            TransactionTemplate transaction, Clock clock) {
+            TransactionTemplate transaction, FileStorage files, Clock clock) {
         this.settings = settings;
         this.legalEntities = legalEntities;
         this.locations = locations;
         this.departments = departments;
         this.company = company;
         this.transaction = transaction;
+        this.files = files;
         this.clock = clock;
     }
 
@@ -151,6 +159,57 @@ public class CompanySettingsService {
         }
     }
 
+    /** Largest logo accepted. */
+    public static final long LOGO_MAX_BYTES = 2L * 1024 * 1024;
+
+    /** Replaces the company logo. PNG, JPEG or WebP up to 2 MB (never SVG: it can carry scripts). */
+    public UUID saveLogo(String fileName, byte[] bytes) {
+        var scope = TenantContext.require(Permission.ORGANIZATION_EDIT);
+        var saved = files.save("company-logo", fileName, bytes,
+                Set.of(FileKind.PNG, FileKind.JPEG, FileKind.WEBP), LOGO_MAX_BYTES);
+        var old = new UUID[1];
+        try {
+            transaction.executeWithoutResult(tx -> {
+                old[0] = settings.findAll().stream().findFirst().map(CompanySettings::getLogoFileId).orElse(null);
+                if (settings.setLogo(saved.id()) == 0) {
+                    var row = new CompanySettings();
+                    row.setLogoFileId(saved.id());
+                    row.touch(scope.userId(), clock.instant());
+                    settings.saveAndFlush(row);
+                }
+            });
+        } catch (DataIntegrityViolationException e) {
+            files.delete(saved.id());
+            throw new OrganizationException("record.changed");
+        }
+        if (old[0] != null) {
+            files.delete(old[0]);
+        }
+        return saved.id();
+    }
+
+    public void removeLogo() {
+        TenantContext.require(Permission.ORGANIZATION_EDIT);
+        var old = transaction.execute(tx -> {
+            var id = settings.findAll().stream().findFirst().map(CompanySettings::getLogoFileId).orElse(null);
+            if (id != null) {
+                settings.setLogo(null);
+            }
+            return id;
+        });
+        if (old != null) {
+            files.delete(old);
+        }
+    }
+
+    /** The logo for any member of the company (it appears in everyone's top bar). */
+    public java.util.Optional<FileStorage.Content> logo() {
+        requireCompany();
+        var id = transaction.execute(tx ->
+                settings.findAll().stream().findFirst().map(CompanySettings::getLogoFileId).orElse(null));
+        return id == null ? java.util.Optional.empty() : files.read(id);
+    }
+
     private CompanySettings current() {
         return settings.findAll().stream().findFirst().orElseGet(CompanySettings::new);
     }
@@ -171,6 +230,7 @@ public class CompanySettingsService {
                 shown.getDateFormat(), shown.getTimeFormat(), shown.getLanguage(), shown.getWeekStartsOn(),
                 shown.getEmployeeIdPrefix(), shown.getEmployeeIdDigits(),
                 CompanySettings.employeeId(shown.getEmployeeIdPrefix(), shown.getEmployeeIdDigits(), 1),
-                List.copyOf(new java.util.TreeSet<>(LANGUAGES)), row == null ? null : row.getVersion());
+                List.copyOf(new java.util.TreeSet<>(LANGUAGES)), shown.getLogoFileId(),
+                row == null ? null : row.getVersion());
     }
 }

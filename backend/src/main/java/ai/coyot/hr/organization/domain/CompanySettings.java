@@ -45,6 +45,7 @@ public class CompanySettings {
     private int nextEmployeeNumber = 1;
     private boolean settingsSaved;
     private boolean checklistHidden;
+    private UUID logoFileId;
     private Instant createdAt;
     private UUID createdBy;
     private Instant updatedAt;
@@ -93,5 +94,7 @@ public class CompanySettings {
     public void setSettingsSaved(boolean value) { settingsSaved = value; }
     public boolean isChecklistHidden() { return checklistHidden; }
     public void setChecklistHidden(boolean value) { checklistHidden = value; }
+    public UUID getLogoFileId() { return logoFileId; }
+    public void setLogoFileId(UUID value) { logoFileId = value; }
     public Long getVersion() { return version; }
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
@@ -189,6 +189,84 @@ function Form({ settings, canEdit }: { settings: Settings; canEdit: boolean }) {
   )
 }
 
+const LOGO_TYPES = 'image/png,image/jpeg,image/webp'
+
+function LogoCard({ logoId, canEdit }: { logoId?: string; canEdit: boolean }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const input = useRef<HTMLInputElement>(null)
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['company-settings'] })
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const data = new FormData()
+      data.append('file', file)
+      const { error, response } = await api.POST('/api/v1/company/logo', {
+        body: { file: '' },
+        bodySerializer: () => data,
+      })
+      if (!response.ok) throw new Error((error as { code?: string } | undefined)?.code ?? 'unknown')
+    },
+    onSuccess: async () => {
+      toast.success(t('company.logoSaved'))
+      await refresh()
+    },
+    onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
+  })
+  const remove = useMutation({
+    mutationFn: async () => {
+      const { response } = await api.DELETE('/api/v1/company/logo')
+      if (!response.ok) throw new Error('unknown')
+    },
+    onSuccess: async () => {
+      toast.success(t('company.logoRemoved'))
+      await refresh()
+    },
+    onError: () => toast.error(t('error.unknown')),
+  })
+  return (
+    <Card className="gap-4 p-5">
+      <div>
+        <h2 className="font-semibold">{t('company.logo')}</h2>
+        <p className="text-sm text-muted-foreground">{t('company.logoAbout')}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="grid h-16 w-40 place-items-center rounded-md border bg-background p-2">
+          {logoId ? (
+            <img src={`/api/v1/company/logo?v=${logoId}`} alt={t('company.logoAlt')} className="max-h-full max-w-full object-contain" />
+          ) : (
+            <span className="text-xs text-muted-foreground">{t('company.noLogo')}</span>
+          )}
+        </div>
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={input}
+              type="file"
+              accept={LOGO_TYPES}
+              className="sr-only"
+              aria-label={t('company.logoFile')}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) upload.mutate(file)
+              }}
+            />
+            <PlainButton type="button" variant="outline" disabled={upload.isPending} onClick={() => input.current?.click()}>
+              {logoId ? t('company.logoChange') : t('company.logoUpload')}
+            </PlainButton>
+            {logoId && (
+              <PlainButton type="button" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                {t('company.logoRemove')}
+              </PlainButton>
+            )}
+          </div>
+        )}
+      </div>
+      {canEdit && <p className="text-xs text-muted-foreground">{t('company.logoRules')}</p>}
+    </Card>
+  )
+}
+
 function ShowChecklistAgain() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -221,6 +299,7 @@ export function SettingsPage() {
       {settings.isPending && <Skeleton className="h-64 w-full" />}
       {settings.isError && <p role="alert">{t('error.unknown')}</p>}
       {/* A new key after a save loads the fresh version number into the form. */}
+      {settings.isSuccess && <LogoCard logoId={settings.data.logoId} canEdit={canEdit} />}
       {settings.isSuccess && <Form key={settings.data.version ?? 'new'} settings={settings.data} canEdit={canEdit} />}
       {canEdit && <ShowChecklistAgain />}
     </>

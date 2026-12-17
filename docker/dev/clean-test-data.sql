@@ -50,8 +50,13 @@ delete from login_events where user_id in (select id from test_support);
 delete from user_tokens where user_id in (select id from test_support);
 delete from users where id in (select id from test_support);
 
+-- The logo the browser test uploads (already removed by the test; this clears the leftover list entry and its audit rows).
+delete from stored_files where file_name = 'e2e-logo.png' and deleted_at is not null
+  and id not in (select logo_file_id from company_settings where logo_file_id is not null);
+
 -- Audit entries about the test records above (the log is added-only for the app, but this is a local clean-up).
 delete from audit_events
 where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
    or actor_email ~ '^(person|owner|support)[0-9]+@example\.test$'
+   or (entity_type = 'File' and changes::text like '%e2e-logo.png%')
    or (entity_type = 'Company settings' and changes::text like '%TST%');

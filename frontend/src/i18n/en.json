@@ -44,6 +44,11 @@
   },
   "error": {
     "unknown": "Something went wrong. Please try again.",
+    "file": {
+      "type": "That kind of file is not allowed here. Use a PNG, JPEG or WebP picture.",
+      "empty": "That file is empty.",
+      "too-large": "That file is too big. The logo can be up to 2 MB."
+    },
     "login": {
       "failed": "Incorrect email or password. After 5 wrong tries, sign-in is locked for 15 minutes."
     },
@@ -166,6 +171,17 @@
     "digits": "Number of digits",
     "example": "The first employees will be",
     "readOnly": "You can see these settings but not change them.",
+    "logo": "Company logo",
+    "logoAbout": "Shown at the top of every page for everyone in your company, and on letters and payslips later.",
+    "logoAlt": "Company logo",
+    "noLogo": "No logo yet",
+    "logoFile": "Logo file",
+    "logoUpload": "Upload a logo",
+    "logoChange": "Change logo",
+    "logoRemove": "Remove logo",
+    "logoSaved": "Logo saved",
+    "logoRemoved": "Logo removed",
+    "logoRules": "A PNG, JPEG or WebP picture, up to 2 MB. A square or wide picture on a plain background works best.",
     "showChecklist": "Show the get-started list on the home page",
     "checklistShown": "The list is back on the home page",
     "checklist": {

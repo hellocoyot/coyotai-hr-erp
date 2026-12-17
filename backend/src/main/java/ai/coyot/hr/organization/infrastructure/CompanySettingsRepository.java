@@ -12,4 +12,9 @@ public interface CompanySettingsRepository extends JpaRepository<CompanySettings
     @Modifying
     @Query("update CompanySettings s set s.checklistHidden = :hidden")
     int setChecklistHidden(boolean hidden);
+
+    /** Also keeps the version, so changing the logo never clashes with someone saving settings. */
+    @Modifying
+    @Query("update CompanySettings s set s.logoFileId = :fileId")
+    int setLogo(UUID fileId);
 }

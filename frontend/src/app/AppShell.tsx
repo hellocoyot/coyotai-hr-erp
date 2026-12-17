@@ -7,6 +7,7 @@ import { toast, Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { api } from '../api/client'
+import { useCompanySettings } from '../modules/company/useCompanySettings'
 import { Logo } from '../components/Logo'
 import { CompanySwitcher } from '../modules/tenancy/CompanySwitcher'
 import { useCompanies } from '../modules/tenancy/useCompanies'
@@ -57,6 +58,14 @@ function Menu_({ close }: { close?: () => void }) {
 }
 
 /** The frame around every signed-in screen: menu, company in use and sign out. */
+/** The company's own logo, when it has uploaded one. */
+function CompanyLogo() {
+  const { t } = useTranslation()
+  const logoId = useCompanySettings().data?.logoId
+  if (!logoId) return null
+  return <img src={`/api/v1/company/logo?v=${logoId}`} alt={t('company.logoAlt')} className="h-8 max-w-28 object-contain" />
+}
+
 export function AppShell({ product, name, children }: { product: string; name: string; children: ReactNode }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -100,6 +109,7 @@ export function AppShell({ product, name, children }: { product: string; name: s
               <Menu_ close={() => setOpen(false)} />
             </SheetContent>
           </Sheet>
+          <CompanyLogo />
           <div className="min-w-0 flex-1">
             <CompanySwitcher />
           </div>
