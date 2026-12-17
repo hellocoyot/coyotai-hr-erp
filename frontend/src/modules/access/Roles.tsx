@@ -1,7 +1,6 @@
 import { useWatch } from 'react-hook-form'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
@@ -42,18 +41,22 @@ export function Roles() {
       title={t('setup.tabs.roles')}
       description={t('setup.about.roles')}
       permission="roles.manage"
+      addLabel={t('access.addRole')}
+      listTitle={t('access.own')}
+      emptyText={t('access.noOwnRoles')}
       intro={
-        <Card className="gap-3 p-4">
-          <p className="text-sm text-muted-foreground">{t('access.automatic')}</p>
-          <h2 className="text-sm font-semibold">{t('access.readyMade')}</h2>
-          <div className="flex flex-wrap gap-1.5">
+        <Card className="gap-0 overflow-hidden py-0">
+          <h2 className="border-b bg-secondary px-4 py-2 text-xs font-semibold text-muted-foreground">
+            {t('access.readyMade')}
+          </h2>
+          <ul className="divide-y">
             {BUILTIN_ROLES.map((role) => (
-              <Badge key={role} variant="secondary">
-                {t(`access.builtin.${role}`)}
-              </Badge>
+              <li key={role} className="px-4 py-3">
+                <p className="font-medium">{t(`access.builtin.${role}`)}</p>
+                <p className="text-sm text-muted-foreground">{t(`access.builtinAbout.${role}`)}</p>
+              </li>
             ))}
-          </div>
-          <h2 className="text-sm font-semibold">{t('access.own')}</h2>
+          </ul>
         </Card>
       }
       list={() => api.GET('/api/v1/access/roles')}

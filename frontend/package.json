@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "api:generate": "openapi-typescript http://localhost:8080/v3/api-docs -o src/api/schema.d.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test && npm run e2e:clean",
+    "e2e:clean": "docker compose exec -T postgres psql -U postgres -d hr -v ON_ERROR_STOP=1 -1 -q < ../docker/dev/clean-test-data.sql"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.21",

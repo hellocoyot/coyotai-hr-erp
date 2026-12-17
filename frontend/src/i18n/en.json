@@ -183,7 +183,7 @@
       "grades": "Levels used for pay and seniority",
       "categories": "Groups of staff, such as Staff and Worker",
       "employment-types": "Permanent, contract and similar",
-      "roles": "Roles you make for your company, on top of the ready-made ones"
+      "roles": "Choose what each person may do. Ready-made roles are enough for most companies."
     }
   },
   "access": {
@@ -200,7 +200,6 @@
     "BRANCHES": "Only some branches",
     "LEGAL_ENTITIES": "Only some legal companies",
     "DEPARTMENTS": "Only some departments",
-    "automatic": "Everyone is an Employee. Anyone with a team will be a Manager automatically.",
     "readyMade": "Ready-made roles",
     "own": "Your own roles",
     "allows": "This role can",
@@ -233,7 +232,17 @@
     "removedDone": "Person removed",
     "confirmTitle": "Remove {{name}}?",
     "confirmText": "They will lose access to this company and their roles. You can invite them again later.",
-    "inviteAgain": "Invite again"
+    "inviteAgain": "Invite again",
+    "addRole": "Make your own role",
+    "noOwnRoles": "You have not made any roles of your own. The ready-made roles are enough for most companies.",
+    "everyoneNote": "Everyone in the company already has basic access to their own information. Choose only the extra roles this person needs.",
+    "builtinAbout": {
+      "COMPANY_ADMIN": "Can do everything in the company, including roles and people.",
+      "HR_MANAGER": "Sees the company setup and the people in it.",
+      "HR_EXECUTIVE": "Sees the company setup.",
+      "PAYROLL_ADMIN": "Sees the company setup. Will run salaries once payroll is added.",
+      "FINANCE": "Sees the company setup. Will see salary reports once payroll is added."
+    }
   },
   "nav": {
     "label": "Main menu",

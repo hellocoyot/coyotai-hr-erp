@@ -93,6 +93,7 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
 
   return (
     <div className="flex flex-col gap-3 px-4 pb-4">
+      <p className="text-sm text-muted-foreground">{t('access.everyoneNote')}</p>
       {options.map((option) => {
         const choice = chosen[option.id]
         return (

@@ -137,3 +137,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-16 | Built step 0.5: roles, permissions, People and Roles screens. 47 backend, 7 frontend and 3 browser tests pass. |
 | 2026-12-16 | New app layout, sign-in pages and People screen. 47 backend (unchanged), 7 frontend and 3 browser tests pass. Waiting for the owner to approve the look. |
 | 2026-12-17 | Services were stopped after the Mac restarted; restarted them. People list fixed for tablet widths (layout follows its own width). Roles and all setup screens redesigned with a side panel for forms. All tests pass. |
+| 2026-12-17 | Roles screen made clearer (plain line for each ready-made role, own roles only when needed). Removed test records from Sample Clinic; browser tests now delete what they create (`npm run e2e` runs `docker/dev/clean-test-data.sql` after passing). |

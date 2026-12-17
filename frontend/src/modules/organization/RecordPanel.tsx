@@ -44,6 +44,11 @@ type Props<T extends Item> = {
   permission?: string
   /** Shown between the heading and the list. */
   intro?: ReactNode
+  /** Text of the add button, and the message for an empty list. */
+  addLabel?: string
+  /** A heading above the list, shown only when there is something to list. */
+  listTitle?: string
+  emptyText?: string
   /** Extra inputs that are not simple fields, such as weekly offs. */
   extra?: (form: UseFormReturn<FormValues>) => ReactNode
 }
@@ -89,7 +94,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
           canChange && (
             <PlainButton onClick={() => show(null)}>
               <Plus />
-              {t('setup.add')}
+              {props.addLabel ?? t('setup.add')}
             </PlainButton>
           )
         }
@@ -103,7 +108,13 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
         </div>
       )}
       {items.isError && <p role="alert">{t('error.unknown')}</p>}
-      {items.isSuccess && (
+      {items.isSuccess && items.data.length === 0 && props.emptyText && (
+        <p className="text-sm text-muted-foreground">{props.emptyText}</p>
+      )}
+      {items.isSuccess && items.data.length > 0 && props.listTitle && (
+        <h2 className="-mb-2 text-sm font-semibold">{props.listTitle}</h2>
+      )}
+      {items.isSuccess && (items.data.length > 0 || !props.emptyText) && (
         <Card className="gap-0 overflow-hidden py-0">
           {items.data.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('setup.empty')}</p>}
           <ul className="divide-y">

@@ -15,7 +15,7 @@ test('invite a person, make a role and give it to them', async ({ page }) => {
   await page.getByLabel('Password').fill('quiet-river-stone-58')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await goTo(page, 'Roles')
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Make your own role' }).click()
   await page.getByLabel('Name', { exact: true }).fill(`Coordinator ${stamp}`)
   await page.getByLabel('See company setup').check()
   await page.getByRole('button', { name: 'Save' }).click()
