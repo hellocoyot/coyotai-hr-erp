@@ -25,6 +25,8 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
 
     Optional<Membership> findByUserId(UUID userId);
 
+    long countByStatus(String status);
+
     /** Platform scope only; native because it names the company itself. */
     @Query(value = """
             select m.id as id, u.email as email, u.full_name as fullName, m.status as status

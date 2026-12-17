@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import { PageHeader } from '../../components/PageHeader'
+import { SetupChecklist } from '../company/SetupChecklist'
 
 export function HomePage({ name, email }: { name: string; email: string }) {
   const { t, i18n } = useTranslation()
@@ -15,6 +16,7 @@ export function HomePage({ name, email }: { name: string; email: string }) {
   return (
     <>
       <PageHeader title={t('home.welcome', { name })} description={email} />
+      <SetupChecklist />
       <Card className="max-w-xl gap-2 p-5">
         <h2 className="font-semibold">{t('home.recent')}</h2>
         <ul className="divide-y text-sm">

@@ -123,10 +123,65 @@
     "user": {
       "exists": "That person already has platform access.",
       "missing": "That person was not found."
+    },
+    "language": {
+      "unknown": "That language is not available yet."
     }
   },
   "company": {
-    "label": "Company"
+    "label": "Company",
+    "title": "Company profile and settings",
+    "about": "Details about your company and how dates, times and employee numbers look.",
+    "saved": "Settings saved",
+    "profile": "Company profile",
+    "profileAbout": "These details appear on letters and payslips later.",
+    "displayName": "Name shown on letters",
+    "contactEmail": "Contact email",
+    "phone": "Phone",
+    "website": "Website",
+    "display": "Dates, times and language",
+    "displayAbout": "How dates and times are shown to everyone in your company.",
+    "dateFormat": "Date format",
+    "timeFormat": "Time format",
+    "language": "Language",
+    "weekStart": "Week starts on",
+    "timeFormats": {
+      "H12": "12-hour",
+      "H24": "24-hour"
+    },
+    "languages": {
+      "en": "English"
+    },
+    "days": {
+      "MONDAY": "Monday",
+      "SUNDAY": "Sunday",
+      "SATURDAY": "Saturday"
+    },
+    "employeeNumbers": "Employee numbers",
+    "employeeNumbersAbout": "Each new employee gets the next number automatically. Numbers already given never change.",
+    "prefix": "Starts with (letters or digits, can be empty)",
+    "digits": "Number of digits",
+    "example": "The first employees will be",
+    "readOnly": "You can see these settings but not change them.",
+    "showChecklist": "Show the get-started list on the home page",
+    "checklistShown": "The list is back on the home page",
+    "checklist": {
+      "title": "Get your company ready",
+      "about": "{{done}} of {{total}} steps done",
+      "complete": "Your company is ready",
+      "completeAbout": "All steps are done. You can hide this list.",
+      "hide": "Hide",
+      "done": "Done",
+      "todo": "Not done yet",
+      "items": {
+        "legalCompany": "Add your legal company",
+        "branch": "Add a branch",
+        "department": "Add your departments",
+        "settings": "Check your profile and settings",
+        "people": "Invite your HR team"
+      },
+      "progress": "Setup progress"
+    }
   },
   "setup": {
     "title": "Company setup",
@@ -151,7 +206,8 @@
       "categories": "Categories",
       "employment-types": "Employment types",
       "people": "People",
-      "roles": "Roles"
+      "roles": "Roles",
+      "settings": "Profile and settings"
     },
     "legal": {
       "country": "Country",

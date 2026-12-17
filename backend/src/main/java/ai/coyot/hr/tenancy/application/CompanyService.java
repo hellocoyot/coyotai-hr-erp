@@ -148,6 +148,14 @@ public class CompanyService {
         });
     }
 
+    /** How many people can sign in to the active company. */
+    public long activeMemberCount() {
+        if (TenantContext.current().tenantId() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("No active company");
+        }
+        return transaction.execute(tx -> memberships.countByStatus("ACTIVE"));
+    }
+
     /** True if the current company has this member. */
     public boolean isMember(UUID membershipId) {
         return transaction.execute(tx -> memberships.findById(membershipId).isPresent());

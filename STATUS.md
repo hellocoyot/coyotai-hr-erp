@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | Owner to try the Platform section (0.6), then choose: 0.7 company setup, 0.8 shared engines (audit log, files, notifications...) or the rest of 0.9 (bell, approvals inbox, installable app) |
+| **Next step** | Owner to try Platform (0.6) and Profile and settings (0.7), then choose: 0.8 shared engines (audit log, files, notifications...) or the rest of 0.9 (bell, approvals inbox, installable app). Phase 0 is not finished until 0.8 and 0.9 are done |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -39,7 +39,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.4 | Organization structure | ✅ | Logo upload waits for file storage (0.8) |
 | 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
 | 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), "view as", usage, support log. Spec: docs/specs/0.6-platform-console.md |
-| 0.7 | Company setup | ⏳ | |
+| 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
 | 0.8 | Shared engines v1 | ⏳ | |
 | 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
 | 0.10 | Review with you; new estimate | ⏳ | |
@@ -97,6 +97,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-16 | Permissions of ready-made roles live in code; roles replace the temporary `company_admin` flag | Claude's technical choice |
 | 2026-12-16 | Do the production-quality design (0.9) before 0.6, so later screens copy it: teal, text logo, dark mode later | Owner's choice, on Claude's suggestions |
 | 2026-12-16 | Browser tests keep using `admin@example.test` and its test password; no second test account | Owner's choice |
+| 2026-12-17 | 0.7 (owner said "do it correctly", so Claude chose; all changeable): four date formats, 12/24-hour, English only for now, week starts Monday/Sunday/Saturday, employee number = prefix + 3 to 8 digits with one counter per company, checklist of 5 steps shown to company admins, logo waits for file storage (0.8) | Claude's choice, owner to review |
 | 2026-12-17 | 0.6: one plan to start ("Pilot (all modules)"), more later; employee limit blocks adding more with a clear message (stored now, enforced once employees exist in Phase 1) | Owner's choice |
 | 2026-12-17 | 0.6: Suspended = nobody can sign in, data kept, can be reactivated; Closed = final, data kept until a deletion request (Phase 4) | Owner's choice |
 | 2026-12-17 | 0.6: "View as" is read-only, needs a written reason (10+ characters), lasts 1 hour (extend to 4 hours at most), is recorded, the company can see it, and a banner shows while inside | Owner's choice |
@@ -151,3 +152,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-17 | Loaded the made-up Sunrise Clinic example into Sample Clinic through the API: 1 legal company, 2 branches, 6 departments (ICU under Nursing), 4 more job titles. The test clean-up only removes names ending in a random number, so this stays. |
 | 2026-12-17 | Step 0.6 built: Platform menu (Companies, Plans, Usage, Support log), create company with first admin, edit, suspend/reactivate/close, plans and module switches, read-only "view as" with reason, banner and 1-4 hour limit. Tests: 54 backend (7 new), frontend and browser tests. |
 | 2026-12-17 | Added the Platform users screen (add by email, change role, remove), a Support role, and hid change buttons from Support. 57 backend tests (3 new). |
+| 2026-12-17 | Step 0.7 built: Profile and settings screen, get-started checklist on Home, `company_settings` table with row-level security and isolation tests, date/time format helper. Found and fixed a clash between hiding the checklist and saving settings. 66 backend tests (9 new), 10 frontend tests, 5 browser tests. |

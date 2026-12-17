@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/roles/{id}": {
         parameters: {
             query?: never;
@@ -302,6 +318,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["deactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/checklist/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -596,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/mine": {
         parameters: {
             query?: never;
@@ -780,6 +828,25 @@ export interface components {
             weeks: number[];
             halfDay: boolean;
         };
+        SettingsRequest: {
+            displayName?: string;
+            /** Format: email */
+            contactEmail?: string;
+            phone?: string;
+            website?: string;
+            /** @enum {string} */
+            dateFormat: "DAY_MONTH_YEAR" | "MONTH_DAY_YEAR" | "YEAR_MONTH_DAY" | "DAY_MONTH_NAME_YEAR";
+            /** @enum {string} */
+            timeFormat: "H12" | "H24";
+            language: string;
+            /** @enum {string} */
+            weekStartsOn: "MONDAY" | "SUNDAY" | "SATURDAY";
+            employeeIdPrefix: string;
+            /** Format: int32 */
+            employeeIdDigits?: number;
+            /** Format: int64 */
+            version?: number;
+        };
         RoleRequest: {
             name: string;
             permissions: string[];
@@ -835,6 +902,9 @@ export interface components {
         Invited: {
             /** Format: uuid */
             id: string;
+        };
+        HideRequest: {
+            hidden?: boolean;
         };
         ActiveRequest: {
             /** Format: uuid */
@@ -1014,6 +1084,26 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        CompanySettingsView: {
+            displayName?: string;
+            contactEmail?: string;
+            phone?: string;
+            website?: string;
+            /** @enum {string} */
+            dateFormat: "DAY_MONTH_YEAR" | "MONTH_DAY_YEAR" | "YEAR_MONTH_DAY" | "DAY_MONTH_NAME_YEAR";
+            /** @enum {string} */
+            timeFormat: "H12" | "H24";
+            language: string;
+            /** @enum {string} */
+            weekStartsOn: "MONDAY" | "SUNDAY" | "SATURDAY";
+            employeeIdPrefix: string;
+            /** Format: int32 */
+            employeeIdDigits: number;
+            employeeIdExample: string;
+            languages: string[];
+            /** Format: int64 */
+            version?: number;
+        };
         Member: {
             /** Format: uuid */
             id: string;
@@ -1027,6 +1117,14 @@ export interface components {
             items: components["schemas"]["Member"][];
             /** Format: int64 */
             total: number;
+        };
+        ChecklistItem: {
+            code: string;
+            done: boolean;
+        };
+        SetupChecklist: {
+            items: components["schemas"]["ChecklistItem"][];
+            hidden: boolean;
         };
         Mine: {
             companies: components["schemas"]["MyCompany"][];
@@ -1266,6 +1364,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Saved"];
                 };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanySettingsView"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1789,6 +1929,28 @@ export interface operations {
             };
         };
     };
+    hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     choose: {
         parameters: {
             query?: never;
@@ -2274,6 +2436,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Reference"];
+                };
+            };
+        };
+    };
+    checklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetupChecklist"];
                 };
             };
         };
