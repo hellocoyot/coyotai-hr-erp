@@ -32,7 +32,9 @@ import { useInvite } from './useInvite'
 type Person = components['schemas']['Person']
 
 // One row on a computer, a stacked card on a phone.
-const columns = 'flex flex-col gap-2 px-4 py-3 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] md:items-center md:gap-4'
+// On a phone the status sits top right beside the name, so nothing is stacked needlessly.
+const columns =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] md:items-center md:gap-4'
 
 export function People() {
   const { t } = useTranslation()
@@ -134,25 +136,25 @@ export function People() {
               const names = roleNames(person)
               return (
                 <li key={person.id} className={columns}>
-                  <div className="min-w-0">
+                  <div className="order-1 min-w-0">
                     <p className="font-medium">
                       {person.fullName}
                       {self && <span className="ms-2 text-xs text-muted-foreground">{t('access.you')}</span>}
                     </p>
                     <p className="truncate text-sm text-muted-foreground">{person.email}</p>
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="order-3 col-span-2 flex flex-wrap gap-1 md:order-2 md:col-span-1">
                     {active && names.map((name) => <Badge key={name} variant="secondary">{name}</Badge>)}
                     {active && names.length === 0 && (
                       <span className="text-sm text-muted-foreground">{t('access.noRole')}</span>
                     )}
                   </div>
-                  <div>
+                  <div className="order-2 md:order-3">
                     <Badge variant="outline" className={active ? 'border-primary/30 text-primary' : 'text-muted-foreground'}>
                       {t(active ? 'access.active' : 'access.removed')}
                     </Badge>
                   </div>
-                  <div className="flex flex-wrap gap-1 md:justify-end">
+                  <div className="order-4 col-span-2 -ms-3 flex flex-wrap gap-1 md:order-4 md:col-span-1 md:ms-0 md:justify-end">
                     {active && canAssign && (
                       <Button variant="ghost" size="sm" onClick={() => setEditing(person)}>
                         {t('access.changeRoles')}
