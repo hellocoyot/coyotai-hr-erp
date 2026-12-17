@@ -346,7 +346,8 @@
     "plans": "Plans",
     "usage": "Usage",
     "log": "Support log",
-    "team": "Platform users"
+    "team": "Platform users",
+    "jobs": "Scheduled jobs"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -406,7 +407,8 @@
       "support.stopped": "Stopped viewing a company",
       "team.added": "Platform user added",
       "team.changed": "Platform role changed",
-      "team.removed": "Platform access removed"
+      "team.removed": "Platform access removed",
+      "job.run": "Job run by hand"
     },
     "newCompany": "New company",
     "newCompanyAbout": "Add a client company and invite its first administrator.",
@@ -480,6 +482,25 @@
       "removed": "Access removed",
       "removeTitle": "Remove {{name}} from the platform?",
       "removeText": "They lose platform access and are signed out. Their account stays, and any company access they have is not touched."
+    },
+    "jobs": {
+      "title": "Scheduled jobs",
+      "about": "Tasks the system does by itself. Only one server runs each job at a time.",
+      "runNow": "Run now",
+      "never": "Has not run yet",
+      "daily": "Every day at {{time}} (UTC)",
+      "status": {
+        "OK": "Worked",
+        "FAILED": "Failed",
+        "SKIPPED": "Skipped",
+        "RUNNING": "Running"
+      },
+      "result": {
+        "OK": "The job worked",
+        "FAILED": "The job failed",
+        "SKIPPED": "Skipped: it is already running",
+        "RUNNING": "Running"
+      }
     }
   },
   "audit": {

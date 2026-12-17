@@ -19,6 +19,10 @@ public interface UserTokenRepository extends JpaRepository<UserToken, UUID> {
 
     boolean existsByUserIdAndPurposeAndCreatedAtAfter(UUID userId, TokenPurpose purpose, Instant after);
 
+    @Modifying
+    @Query("delete from UserToken t where t.expiresAt < :before")
+    int deleteExpiredBefore(Instant before);
+
     @Modifying(flushAutomatically = true)
     @Query("update UserToken t set t.usedAt = :now where t.userId = :userId and t.usedAt is null")
     void retireAll(UUID userId, Instant now);

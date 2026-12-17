@@ -11,6 +11,9 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
+    @Query("select t.id from Tenant t where t.status = 'ACTIVE' order by t.id")
+    List<UUID> findActiveIds();
+
     interface MyCompanyRow {
         UUID getId();
 

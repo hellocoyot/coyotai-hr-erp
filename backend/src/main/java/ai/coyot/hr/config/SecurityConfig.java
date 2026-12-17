@@ -34,7 +34,8 @@ class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Support may look and use "view as"; everything else is for platform admins.
                         .requestMatchers(HttpMethod.GET, "/api/platform/v1/companies/**", "/api/platform/v1/plans",
-                                "/api/platform/v1/usage", "/api/platform/v1/log", "/api/platform/v1/modules")
+                                "/api/platform/v1/usage", "/api/platform/v1/log", "/api/platform/v1/modules",
+                                "/api/platform/v1/jobs/**", "/api/platform/v1/jobs")
                         .hasAnyRole("PLATFORM_ADMIN", "PLATFORM_SUPPORT")
                         .requestMatchers("/api/platform/v1/support/**").hasAnyRole("PLATFORM_ADMIN", "PLATFORM_SUPPORT")
                         .requestMatchers("/api/platform/**").hasRole("PLATFORM_ADMIN")

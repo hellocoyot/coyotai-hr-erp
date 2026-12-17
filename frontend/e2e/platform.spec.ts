@@ -43,6 +43,11 @@ test('platform admin adds a company, suspends it and looks inside', async ({ pag
   await expect(page.getByRole('status')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible()
 
+  // The scheduled jobs are listed for the platform.
+  await goTo(page, 'Scheduled jobs')
+  await expect(page.getByRole('heading', { name: 'identity.token-cleanup' })).toBeVisible()
+  await shot('16-jobs')
+
   // The platform team: add a support person, make them an admin, then remove them.
   await goTo(page, 'Platform users')
   await page.getByRole('button', { name: 'Add a person' }).click()

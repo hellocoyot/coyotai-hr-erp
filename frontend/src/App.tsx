@@ -8,6 +8,7 @@ import { SetPasswordPage } from './modules/identity/SetPasswordPage'
 import { useMe } from './modules/identity/useMe'
 import { CompaniesPage } from './modules/platform/CompaniesPage'
 import { CompanyPage } from './modules/platform/CompanyPage'
+import { JobsPage } from './modules/platform/JobsPage'
 import { LogPage } from './modules/platform/LogPage'
 import { PlansPage } from './modules/platform/PlansPage'
 import { TeamPage } from './modules/platform/TeamPage'
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/platform/plans" element={inShell(<PlansPage />)} />
           <Route path="/platform/usage" element={inShell(<UsagePage />)} />
           <Route path="/platform/log" element={inShell(<LogPage />)} />
+          <Route path="/platform/jobs" element={inShell(<JobsPage />)} />
           {signedIn.platformAdmin && <Route path="/platform/team" element={inShell(<TeamPage />)} />}
         </>
       )}

@@ -14,10 +14,15 @@ class PlatformErrorHandler {
 
     private static final List<String> CONFLICT = List.of("name.taken", "record.changed", "company.closed",
             "plan.off", "support.longest");
-    private static final List<String> MISSING = List.of("company.missing", "plan.missing", "support.none");
+    private static final List<String> MISSING = List.of("company.missing", "plan.missing", "support.none", "job.missing");
 
     @ExceptionHandler
     ProblemDetail platform(PlatformException error) {
+        return problem(error.code());
+    }
+
+    @ExceptionHandler
+    ProblemDetail job(ai.coyot.hr.jobs.JobException error) {
         return problem(error.code());
     }
 

@@ -148,6 +148,12 @@ public class CompanyService {
         });
     }
 
+    /** The companies that are in use (not suspended or closed), for jobs that work through every company. */
+    public List<UUID> activeCompanyIds() {
+        return TenantContext.runAs(TenantContext.Scope.forPlatform(null),
+                () -> transaction.execute(tx -> tenants.findActiveIds()));
+    }
+
     /** How many people can sign in to the active company. */
     public long activeMemberCount() {
         if (TenantContext.current().tenantId() == null) {
