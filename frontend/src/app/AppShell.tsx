@@ -13,6 +13,7 @@ import { CompanySwitcher } from '../modules/tenancy/CompanySwitcher'
 import { useCompanies } from '../modules/tenancy/useCompanies'
 import { useMe } from '../modules/identity/useMe'
 import { ViewAsBanner } from '../modules/platform/ViewAsBanner'
+import { useInboxCount } from '../modules/workflow/useInboxCount'
 import { Bell } from '../modules/notification/Bell'
 import { navGroups } from './nav'
 
@@ -21,11 +22,13 @@ function Menu_({ close }: { close?: () => void }) {
   const permissions = useCompanies().data?.permissions ?? []
   const me = useMe().data
   const platformUser = me?.platformAdmin === true || me?.platformSupport === true
+  const hasCompany = !!useCompanies().data?.activeId
+  const waiting = useInboxCount().data ?? 0
   return (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4 overflow-y-auto p-3">
       {navGroups.map((group, index) => {
         if (group.platform && !platformUser) return null
-        const items = group.items.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.platformAdminOnly || me?.platformAdmin))
+        const items = group.items.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.needsCompany || hasCompany) && (!item.platformAdminOnly || me?.platformAdmin))
         if (items.length === 0) return null
         return (
           <div key={index} className="flex flex-col gap-0.5">
@@ -48,6 +51,11 @@ function Menu_({ close }: { close?: () => void }) {
               >
                 <item.icon aria-hidden className="size-4" />
                 {t(item.label)}
+                {item.badge === 'approvals' && waiting > 0 && (
+                  <span className="ms-auto rounded-full bg-primary px-1.5 text-xs text-primary-foreground" aria-label={t('approvals.waitingCount', { count: waiting })}>
+                    {waiting}
+                  </span>
+                )}
               </NavLink>
             ))}
           </div>

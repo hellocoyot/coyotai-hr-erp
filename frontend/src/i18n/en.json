@@ -134,6 +134,33 @@
     },
     "placeholder": {
       "unknown": "The wording uses a {name} that this message does not have."
+    },
+    "approval": {
+      "missing": "That request was not found.",
+      "not-allowed": "You cannot do that with this request.",
+      "closed": "This request is already finished or no longer waiting for a decision.",
+      "no-approver": "No one else can approve this. Ask your Company admin to set up who approves it.",
+      "text": "Check the title and details: the title is needed and both must be short enough.",
+      "note": {
+        "required": "Please write a reason."
+      },
+      "type": {
+        "unknown": "That kind of request is not available."
+      }
+    },
+    "standin": {
+      "self": "You cannot name yourself.",
+      "dates": "Check the dates: the last day cannot be before the first day or in the past.",
+      "person": "That person is not in this company.",
+      "missing": "That stand-in was not found."
+    },
+    "chain": {
+      "empty": "A chain needs at least one step.",
+      "too-long": "A chain can have at most 10 steps.",
+      "step": "Check the steps.",
+      "role": "Choose a role for each role step.",
+      "person": "Choose a person from this company for each person step.",
+      "condition": "Check the condition: choose the field, how to compare, and a number."
     }
   },
   "company": {
@@ -228,7 +255,8 @@
       "roles": "Roles",
       "settings": "Profile and settings",
       "audit": "Audit log",
-      "notification-messages": "Notification messages"
+      "notification-messages": "Notification messages",
+      "approval-chains": "Approval chains"
     },
     "legal": {
       "country": "Country",
@@ -367,7 +395,8 @@
     "usage": "Usage",
     "log": "Support log",
     "team": "Platform users",
-    "jobs": "Scheduled jobs"
+    "jobs": "Scheduled jobs",
+    "approvals": "Approvals"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -562,5 +591,141 @@
     "wordingSaved": "Wording saved",
     "wordingReset": "Original wording restored",
     "useOriginal": "Use the original wording"
+  },
+  "approvals": {
+    "title": "Approvals",
+    "about": "Requests waiting for your decision, and the requests you sent.",
+    "new": "New request",
+    "newAbout": "Send a request to be approved. The people who decide will be told.",
+    "kind": "Kind of request",
+    "titleField": "Title",
+    "details": "Details",
+    "send": "Send request",
+    "sent": "Request sent",
+    "request": "Request",
+    "waitingCount": "{{count}} waiting for you",
+    "waitingOn": "Waiting for {{who}}",
+    "tab": {
+      "inbox": "Waiting for me",
+      "mine": "My requests",
+      "decided": "Decided by me"
+    },
+    "empty": {
+      "inbox": "Nothing is waiting for your decision.",
+      "mine": "You have not sent any requests yet.",
+      "decided": "You have not decided any requests yet."
+    },
+    "status": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "SENT_BACK": "Sent back",
+      "CANCELLED": "Cancelled"
+    },
+    "stepStatus": {
+      "WAITING": "Later",
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "SKIPPED": "Skipped"
+    },
+    "steps": "Steps",
+    "history": "History",
+    "escalated": "Moved up to Company admins",
+    "anyAdmin": "Any Company admin",
+    "nobody": "No one yet",
+    "resolve": {
+      "manager.missing": "no reporting manager found",
+      "head.missing": "no department head found",
+      "org.unavailable": "reporting lines are not set up yet",
+      "person.unavailable": "the chosen person is not available",
+      "role.empty": "nobody holds that role"
+    },
+    "yourDecision": "Your decision",
+    "note": "Note (needed to reject or send back)",
+    "noteRule": "A reason is needed to reject a request or send it back.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "sendBack": "Send back",
+    "cancel": "Cancel this request",
+    "commentLabel": "Comment",
+    "addComment": "Add comment",
+    "change": "Change and send again",
+    "sendAgain": "Send again",
+    "done": {
+      "approve": "Approved",
+      "reject": "Rejected",
+      "send-back": "Sent back",
+      "cancel": "Request cancelled",
+      "comment": "Comment added",
+      "resubmit": "Sent again"
+    },
+    "event": {
+      "SUBMITTED": "{{name}} sent the request",
+      "RESUBMITTED": "{{name}} sent the request again",
+      "APPROVED": "{{name}} approved",
+      "REJECTED": "{{name}} rejected",
+      "SENT_BACK": "{{name}} sent it back",
+      "CANCELLED": "{{name}} cancelled the request",
+      "COMMENT": "{{name}} commented",
+      "STAND_IN": "Decided as stand-in for {{note}}",
+      "REMINDED": "Reminder sent",
+      "ESCALATED": "Moved up to the Company admins after waiting too long",
+      "AUTO_APPROVED": "No step applied, so it was approved automatically",
+      "TO_ADMINS": "Sent to the Company admins",
+      "NO_APPROVER": "No one is available to decide this step"
+    },
+    "kind_": {
+      "REPORTING_MANAGER": "The requester's reporting manager",
+      "MANAGERS_MANAGER": "The reporting manager's manager",
+      "DEPARTMENT_HEAD": "The department head",
+      "ROLE": "Anyone with a role",
+      "PERSON": "A named person",
+      "COMPANY_ADMINS": "Any Company admin"
+    },
+    "standIn": {
+      "title": "Stand-in while you are away",
+      "about": "Name someone to decide what waits for you for a period. They will see your requests in their list.",
+      "given": "Your stand-ins",
+      "received": "You stand in for",
+      "person": "Stand-in",
+      "choose": "Choose a person",
+      "from": "First day",
+      "until": "Last day",
+      "add": "Add stand-in",
+      "added": "Stand-in added",
+      "remove": "Remove"
+    },
+    "chain": {
+      "title": "Approval chains",
+      "about": "Choose who approves each kind of request, step by step. A step can apply only to some requests.",
+      "default": "Using the standard chain.",
+      "custom": "Using your own chain.",
+      "who": "Who decides",
+      "role": "Role",
+      "person": "Person",
+      "choose": "Choose…",
+      "needsEmployees": "This needs reporting lines from the employee records (coming later). Until then the step goes to the Company admins and the history says so.",
+      "onlyIf": "This step applies",
+      "always": "To every request",
+      "is": "when it is",
+      "value": "Number",
+      "op": {
+        "GT": "more than",
+        "GTE": "at least",
+        "LT": "less than",
+        "LTE": "at most",
+        "EQ": "equal to",
+        "NE": "not equal to"
+      },
+      "up": "Move up",
+      "down": "Move down",
+      "removeStep": "Remove step",
+      "addStep": "Add step",
+      "useDefault": "Use the standard chain",
+      "saved": "Chain saved",
+      "reset": "Back to the standard chain",
+      "note": "Requests already under way keep the steps they started with."
+    }
   }
 }

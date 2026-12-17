@@ -3,12 +3,14 @@ import { People } from '../access/People'
 import { Roles } from '../access/Roles'
 import { useCompanies } from '../tenancy/useCompanies'
 import { AuditPage } from '../audit/AuditPage'
+import { ChainsPage } from '../workflow/ChainsPage'
 import { WordingPage } from '../notification/WordingPage'
 import { SettingsPage } from '../company/SettingsPage'
 import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 
 // Each section with the permission needed to see it.
 const sections = {
+  'approval-chains': { permission: 'workflow.manage', element: <ChainsPage /> },
   'notification-messages': { permission: 'notifications.manage', element: <WordingPage /> },
   audit: { permission: 'audit.view', element: <AuditPage /> },
   settings: { permission: 'organization.view', element: <SettingsPage /> },

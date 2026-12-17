@@ -162,6 +162,15 @@ public class CompanyService {
         return transaction.execute(tx -> memberships.countByStatus("ACTIVE"));
     }
 
+    /** The people who can sign in to the active company (their user ids). */
+    public List<UUID> activeUserIds() {
+        if (TenantContext.current().tenantId() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("No active company");
+        }
+        return transaction.execute(tx -> memberships.findAll().stream()
+                .filter(m -> m.getStatus().equals("ACTIVE")).map(Membership::getUserId).toList());
+    }
+
     /** True if the current company has this member. */
     public boolean isMember(UUID membershipId) {
         return transaction.execute(tx -> memberships.findById(membershipId).isPresent());

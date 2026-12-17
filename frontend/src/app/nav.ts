@@ -1,10 +1,15 @@
-import { Activity, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
+import { Activity, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean }
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; badge?: 'approvals' }
 
 export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
-  { items: [{ to: '/', label: 'nav.home', icon: House }] },
+  {
+    items: [
+      { to: '/', label: 'nav.home', icon: House },
+      { to: '/approvals', label: 'nav.approvals', icon: CircleCheckBig, needsCompany: true, badge: 'approvals' },
+    ],
+  },
   {
     label: 'nav.people',
     items: [
@@ -17,6 +22,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     label: 'setup.title',
     items: [
       { to: '/setup/settings', label: 'setup.tabs.settings', icon: Settings2, permission: 'organization.view' },
+      { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
       { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
       { to: '/setup/legal-companies', label: 'setup.tabs.legal-companies', icon: Building2, permission: 'organization.view' },
       { to: '/setup/branches', label: 'setup.tabs.branches', icon: MapPin, permission: 'organization.view' },

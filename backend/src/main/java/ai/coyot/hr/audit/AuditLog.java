@@ -116,4 +116,21 @@ public class AuditLog {
                 """, scope.tenantId(), java.sql.Timestamp.from(clock.instant()), scope.userId(), scope.userId(),
                 entityType, entityId, "Viewed " + what);
     }
+
+    /**
+     * Records a change the engines make with plain SQL, so it still shows in the log. {@code action} is CREATE,
+     * UPDATE or DELETE. Call inside the transaction that made the change.
+     */
+    public void record(String action, String entityType, UUID entityId, String summary) {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null) {
+            throw new IllegalStateException("No active company");
+        }
+        jdbc.update("""
+                insert into audit_events (id, tenant_id, at, actor_user_id, actor_email, action, entity_type, entity_id,
+                                          summary)
+                values (uuidv7(), ?, ?, ?, (select email from users where id = ?), ?, ?, ?, ?)
+                """, scope.tenantId(), java.sql.Timestamp.from(clock.instant()), scope.userId(), scope.userId(),
+                action, entityType, entityId, summary.length() > 300 ? summary.substring(0, 300) : summary);
+    }
 }
