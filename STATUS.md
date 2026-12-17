@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | 0.9 App design: owner to approve the new layout and People screen, then restyle the other screens. 0.6 follows |
+| **Next step** | 0.6 Platform admin console (0.9 still needs the bell, approvals inbox and installable app, which wait for their engines) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -41,7 +41,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.6 | Platform admin console v1 | ⏳ | |
 | 0.7 | Company setup | ⏳ | |
 | 0.8 | Shared engines v1 | ⏳ | |
-| 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and People screen done; other screens to restyle. Bell, approvals inbox and PWA still to come |
+| 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
 | 0.10 | Review with you; new estimate | ⏳ | |
 
 ## Waiting on you
@@ -136,3 +136,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-16 | Built step 0.4: legal companies, branches, departments and lists, with company setup screens. 33 backend, 7 frontend and 2 browser tests pass. |
 | 2026-12-16 | Built step 0.5: roles, permissions, People and Roles screens. 47 backend, 7 frontend and 3 browser tests pass. |
 | 2026-12-16 | New app layout, sign-in pages and People screen. 47 backend (unchanged), 7 frontend and 3 browser tests pass. Waiting for the owner to approve the look. |
+| 2026-12-17 | Services were stopped after the Mac restarted; restarted them. People list fixed for tablet widths (layout follows its own width). Roles and all setup screens redesigned with a side panel for forms. All tests pass. |

@@ -22,7 +22,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await page.getByLabel('Name', { exact: true }).fill(`Sunrise ${stamp} Pvt Ltd`)
   await page.getByLabel('PAN (income tax)').fill('AAAAA0000A')
   await save()
-  await expect(page.getByText(`Sunrise ${stamp} Pvt Ltd`)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: `Sunrise ${stamp} Pvt Ltd` })).toBeVisible()
 
   await goTo(page, 'Branches')
   await add()
@@ -32,7 +32,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   for (const week of [1, 3, 5]) await page.getByLabel(`Week ${week} of Saturday`).uncheck()
   await shot('4-branch-form')
   await save()
-  await expect(page.getByText(`Kochi ${stamp}`)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: `Kochi ${stamp}` })).toBeVisible()
 
   // What was saved comes back when the branch is opened again.
   const row = page.getByRole('listitem').filter({ hasText: `Kochi ${stamp}` })
@@ -46,7 +46,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Nursing ${stamp}`)
   await save()
-  await expect(page.getByText(`Nursing ${stamp}`)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: `Nursing ${stamp}` })).toBeVisible()
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Nursing ${stamp}`)
   await save()

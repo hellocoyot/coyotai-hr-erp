@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { controlClass } from '../../components/Form'
 import type { FormValues } from './RecordPanel'
 import { DAYS, WEEKS } from './weeklyOffs'
 
@@ -9,17 +10,19 @@ export function WeeklyOffFields({ form }: { form: UseFormReturn<FormValues> }) {
   const id = useId()
   const values = useWatch({ control: form.control }) as FormValues
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-semibold">{t('setup.branch.weeklyOffs')}</legend>
+    <fieldset className="flex flex-col gap-3 rounded-md border p-3">
+      <legend className="px-1 text-sm font-semibold">{t('setup.branch.weeklyOffs')}</legend>
       {DAYS.map((day) => {
         const weeks = values[`weeks${day}`] ?? ''
         return (
           <div key={day} className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3">
-              <label htmlFor={`${id}-${day}`}>{t(`setup.day.${day}`)}</label>
+              <label htmlFor={`${id}-${day}`} className="text-sm">
+                {t(`setup.day.${day}`)}
+              </label>
               <select
                 id={`${id}-${day}`}
-                className="rounded-md border border-gray-300 bg-white px-2 py-1"
+                className={`${controlClass} w-auto py-1.5`}
                 {...form.register(`off${day}`)}
               >
                 <option value="">{t('setup.branch.working')}</option>
@@ -28,7 +31,7 @@ export function WeeklyOffFields({ form }: { form: UseFormReturn<FormValues> }) {
               </select>
             </div>
             {values[`off${day}`] && (
-              <div className="flex flex-wrap items-center justify-end gap-3 text-sm">
+              <div className="flex flex-wrap items-center justify-end gap-3 text-sm text-muted-foreground">
                 <span>{t('setup.branch.inWeeks')}</span>
                 {WEEKS.map((week) => (
                   <label key={week} className="flex items-center gap-1">

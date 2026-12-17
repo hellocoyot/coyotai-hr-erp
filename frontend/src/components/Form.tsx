@@ -1,21 +1,57 @@
-import type { InputHTMLAttributes, ReactNode } from 'react'
-import { useId } from 'react'
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { forwardRef, useId } from 'react'
 import { Button as BaseButton } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }
+/** Same look as the text boxes, for lists and long text. */
+export const controlClass =
+  'w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm'
 
-export function Field({ label, error, ...input }: FieldProps) {
-  const id = useId()
+type Common = { label: string; error?: string }
+
+function Wrapper({ id, label, error, children }: Common & { id: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} aria-invalid={error ? true : undefined} {...input} />
+      {children}
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   )
 }
+
+export function Field({ label, error, ...input }: InputHTMLAttributes<HTMLInputElement> & Common) {
+  const id = useId()
+  return (
+    <Wrapper id={id} label={label} error={error}>
+      <Input id={id} aria-invalid={error ? true : undefined} {...input} />
+    </Wrapper>
+  )
+}
+
+export const SelectField = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & Common>(
+  function SelectField({ label, error, children, ...select }, ref) {
+    const id = useId()
+    return (
+      <Wrapper id={id} label={label} error={error}>
+        <select id={id} ref={ref} aria-invalid={error ? true : undefined} className={controlClass} {...select}>
+          {children}
+        </select>
+      </Wrapper>
+    )
+  },
+)
+
+export const TextareaField = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & Common>(
+  function TextareaField({ label, error, ...area }, ref) {
+    const id = useId()
+    return (
+      <Wrapper id={id} label={label} error={error}>
+        <textarea id={id} ref={ref} rows={3} aria-invalid={error ? true : undefined} className={controlClass} {...area} />
+      </Wrapper>
+    )
+  },
+)
 
 /** The submit button of a form. */
 export function Button({ busy, children }: { busy?: boolean; children: ReactNode }) {

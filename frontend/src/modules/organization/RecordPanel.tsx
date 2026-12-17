@@ -1,10 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button as PlainButton } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
 import { errorCode } from '../../api/client'
-import { Button, Field } from '../../components/Form'
+import { Button, Field, SelectField, TextareaField } from '../../components/Form'
+import { PageHeader } from '../../components/PageHeader'
 import { useCan } from '../tenancy/useCompanies'
 
 export type FieldSpec = {
@@ -23,6 +31,8 @@ type Result = { error?: unknown; response: Response }
 
 type Props<T extends Item> = {
   resource: string
+  title: string
+  description?: string
   list: () => Promise<{ data?: { items: T[] } }>
   save: (item: T | null, values: FormValues) => Promise<Result>
   setActive: (id: string, active: boolean) => Promise<Result>
@@ -32,22 +42,24 @@ type Props<T extends Item> = {
   describe?: (item: T) => string
   /** Who may add and change; others only see the list. */
   permission?: string
+  /** Shown between the heading and the list. */
+  intro?: ReactNode
   /** Extra inputs that are not simple fields, such as weekly offs. */
   extra?: (form: UseFormReturn<FormValues>) => ReactNode
 }
-
-const box = 'rounded-md border border-gray-300 bg-white px-3 py-2 text-base focus:outline-2 focus:outline-teal-600'
 
 async function ensureOk(result: Promise<Result>) {
   const { error, response } = await result
   if (!response.ok) throw new Error(errorCode(error))
 }
 
-/** A list with add, change and switch off, shared by every part of the company structure. */
+/** A page with a list, add, change and switch off, shared by every part of the company structure. */
 export function RecordPanel<T extends Item>(props: Props<T>) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [editing, setEditing] = useState<T | 'new' | null>(null)
+  // The form stays mounted while the panel slides away, so it never flashes empty.
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<{ item: T | null; opened: number }>({ item: null, opened: 0 })
   const canChange = useCan(props.permission ?? 'organization.edit')
   const items = useQuery({
     queryKey: ['organization', props.resource],
@@ -59,64 +71,92 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
   })
   const toggle = useMutation({
     mutationFn: (item: T) => ensureOk(props.setActive(item.id, !item.active)),
+    onSuccess: (_, item) => toast.success(t(item.active ? 'setup.switchedOff' : 'setup.switchedOn', { name: item.name })),
+    onError: () => toast.error(t('error.unknown')),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['organization', props.resource] }),
   })
-
-  if (items.isPending) return <p>{t('app.loading')}</p>
-  if (items.isError) return <p role="alert">{t('error.unknown')}</p>
-  if (editing) {
-    return <RecordForm {...props} item={editing === 'new' ? null : editing} close={() => setEditing(null)} />
+  const show = (item: T | null) => {
+    setEditing((previous) => ({ item, opened: previous.opened + 1 }))
+    setOpen(true)
   }
+
   return (
-    <div className="flex flex-col gap-3">
-      {canChange && (
-        <button
-          type="button"
-          className="rounded-md bg-teal-700 px-4 py-2 font-medium text-white"
-          onClick={() => setEditing('new')}
-        >
-          {t('setup.add')}
-        </button>
+    <>
+      <PageHeader
+        title={props.title}
+        description={props.description}
+        action={
+          canChange && (
+            <PlainButton onClick={() => show(null)}>
+              <Plus />
+              {t('setup.add')}
+            </PlainButton>
+          )
+        }
+      />
+      {props.intro}
+      {items.isPending && (
+        <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-2">
+          {[1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-14 w-full" />
+          ))}
+        </div>
       )}
-      {items.data.length === 0 && <p className="text-center text-gray-600">{t('setup.empty')}</p>}
-      {toggle.isError && (
-        <p role="alert" className="text-sm text-red-700">
-          {t('error.unknown')}
-        </p>
+      {items.isError && <p role="alert">{t('error.unknown')}</p>}
+      {items.isSuccess && (
+        <Card className="gap-0 overflow-hidden py-0">
+          {items.data.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('setup.empty')}</p>}
+          <ul className="divide-y">
+            {items.data.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className={`min-w-0 ${item.active ? '' : 'text-muted-foreground'}`}>
+                  <p className="font-medium break-words">
+                    {item.name}
+                    {!item.active && (
+                      <Badge variant="outline" className="ms-2 align-middle">
+                        {t('setup.off')}
+                      </Badge>
+                    )}
+                  </p>
+                  {props.describe?.(item) && <p className="text-sm text-muted-foreground">{props.describe(item)}</p>}
+                </div>
+                {canChange && (
+                  <div className="flex shrink-0 gap-1">
+                    <PlainButton variant="ghost" size="sm" onClick={() => show(item)}>
+                      {t('setup.edit')}
+                    </PlainButton>
+                    <PlainButton variant="ghost" size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>
+                      {t(item.active ? 'setup.switchOff' : 'setup.switchOn')}
+                    </PlainButton>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
-      <ul className="divide-y divide-gray-200">
-        {items.data.map((item) => (
-          <li key={item.id} className="flex items-center justify-between gap-3 py-3">
-            <div className={item.active ? '' : 'text-gray-400'}>
-              <p className="font-medium break-words">{item.name}</p>
-              <p className="text-sm">
-                {[props.describe?.(item), item.active ? '' : t('setup.off')].filter(Boolean).join(' · ')}
-              </p>
-            </div>
-            <div className={`shrink-0 gap-3 text-sm text-teal-700 ${canChange ? 'flex' : 'hidden'}`}>
-              <button type="button" className="underline" onClick={() => setEditing(item)}>
-                {t('setup.edit')}
-              </button>
-              <button type="button" className="underline" onClick={() => toggle.mutate(item)}>
-                {t(item.active ? 'setup.switchOff' : 'setup.switchOn')}
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>{editing.item ? t('setup.changeTitle', { name: editing.item.name }) : t('setup.new')}</SheetTitle>
+          </SheetHeader>
+          <RecordForm key={editing.opened} {...props} item={editing.item} close={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+    </>
   )
 }
 
 function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const id = useId()
   const form = useForm<FormValues>({ defaultValues: props.item ? props.toForm(props.item) : props.blank })
   const save = useMutation({
     mutationFn: (values: FormValues) => ensureOk(props.save(props.item, values)),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['organization', props.resource] })
+      toast.success(t('setup.saved'))
       props.close()
     },
   })
@@ -124,29 +164,26 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
   const fields = props.fields(values, props.item)
 
   return (
-    <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <form
+      noValidate
+      className="flex flex-col gap-4 px-4 pb-6"
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+    >
       {fields.map((field) => {
         const error = form.formState.errors[field.name] ? t('fields.required') : undefined
         const registered = form.register(field.name, { required: field.required })
-        if (field.type === 'select' || field.type === 'textarea') {
+        if (field.type === 'textarea') {
+          return <TextareaField key={field.name} label={field.label} error={error} maxLength={500} {...registered} />
+        }
+        if (field.type === 'select') {
           return (
-            <div key={field.name} className="flex flex-col gap-1">
-              <label htmlFor={`${id}-${field.name}`} className="text-sm font-medium">
-                {field.label}
-              </label>
-              {field.type === 'textarea' ? (
-                <textarea id={`${id}-${field.name}`} rows={3} maxLength={500} className={box} {...registered} />
-              ) : (
-                <select id={`${id}-${field.name}`} className={box} {...registered}>
-                  {field.options?.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {error && <span className="text-sm text-red-700">{error}</span>}
-            </div>
+            <SelectField key={field.name} label={field.label} error={error} {...registered}>
+              {field.options?.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </SelectField>
           )
         }
         return (
@@ -161,14 +198,16 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
       })}
       {props.extra?.(form)}
       {save.isError && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-destructive">
           {t(`error.${save.error.message}`, t('error.check'))}
         </p>
       )}
-      <Button busy={save.isPending}>{t('setup.save')}</Button>
-      <button type="button" className="text-teal-700 underline" onClick={props.close}>
-        {t('setup.cancel')}
-      </button>
+      <div className="flex flex-col gap-2">
+        <Button busy={save.isPending}>{t('setup.save')}</Button>
+        <PlainButton type="button" variant="outline" size="lg" onClick={props.close}>
+          {t('setup.cancel')}
+        </PlainButton>
+      </div>
     </form>
   )
 }

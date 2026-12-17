@@ -1,10 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '../../components/PageHeader'
 import { type FieldSpec, RecordPanel } from './RecordPanel'
 import { WeeklyOffFields } from './WeeklyOffFields'
 import { formToOffs, offsToForm } from './weeklyOffs'
+
+function Loading() {
+  const { t } = useTranslation()
+  return (
+    <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-2">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-14 w-full" />
+      <Skeleton className="h-14 w-full" />
+    </div>
+  )
+}
 
 const optional = (value?: string) => (value?.trim() ? value.trim() : undefined)
 const number = (value?: string) => (value?.trim() ? Number(value) : undefined)
@@ -24,13 +39,15 @@ function useReference() {
 export function LegalEntities() {
   const { t } = useTranslation()
   const reference = useReference()
-  if (!reference.data) return <p>{t('app.loading')}</p>
+  if (!reference.data) return <Loading />
   const { countries, registrationTypes } = reference.data
   const months = [...Array(12).keys()].map((i) => ({ value: String(i + 1), label: t(`setup.month.${i + 1}`) }))
 
   return (
     <RecordPanel<components['schemas']['LegalEntityView']>
       resource="legal-entities"
+      title={t('setup.tabs.legal-companies')}
+      description={t('setup.about.legal-companies')}
       list={() => api.GET('/api/v1/organization/legal-entities')}
       describe={(e) => `${e.countryCode} · ${e.currency}`}
       blank={{ name: '', countryCode: 'IN', currency: 'INR', fiscalYearStartMonth: '4', address: '', letterhead: '' }}
@@ -60,9 +77,10 @@ export function LegalEntities() {
           .map((type): FieldSpec => ({ name: `reg_${type.code}`, label: type.label })),
       ]}
       extra={(form) => (
-        <button
+        <Button
           type="button"
-          className="self-start text-sm text-teal-700 underline"
+          variant="link"
+          className="h-auto self-start px-0"
           onClick={() => {
             const country = countries.find((c) => c.code === form.getValues('countryCode'))
             if (!country) return
@@ -71,7 +89,7 @@ export function LegalEntities() {
           }}
         >
           {t('setup.legal.useDefaults')}
-        </button>
+        </Button>
       )}
       save={(item, v) => {
         const body = {
@@ -110,13 +128,22 @@ export function Branches() {
       return data.items
     },
   })
-  if (!reference.data || !entities.data) return <p>{t('app.loading')}</p>
+  if (!reference.data || !entities.data) return <Loading />
   const usable = entities.data.filter((e) => e.active)
-  if (entities.data.length === 0) return <p className="text-center">{t('setup.branch.needCompany')}</p>
+  if (entities.data.length === 0) {
+    return (
+      <>
+        <PageHeader title={t('setup.tabs.branches')} description={t('setup.about.branches')} />
+        <Card className="p-8 text-center text-muted-foreground">{t('setup.branch.needCompany')}</Card>
+      </>
+    )
+  }
 
   return (
     <RecordPanel<components['schemas']['BranchView']>
       resource="branches"
+      title={t('setup.tabs.branches')}
+      description={t('setup.about.branches')}
       list={() => api.GET('/api/v1/organization/branches')}
       describe={(b) => b.timeZone}
       blank={{
@@ -200,6 +227,8 @@ export function Departments() {
   return (
     <RecordPanel<components['schemas']['DepartmentView']>
       resource="departments"
+      title={t('setup.tabs.departments')}
+      description={t('setup.about.departments')}
       list={() => api.GET('/api/v1/organization/departments')}
       describe={(d) => (d.parentId ? t('setup.department.under', { name: nameOf(d.parentId) }) : '')}
       blank={{ name: '', parentId: '' }}
@@ -231,12 +260,21 @@ export function Departments() {
 
 export type ListKind = 'designations' | 'grades' | 'employee_categories' | 'employment_types'
 
+const tabOf: Record<ListKind, string> = {
+  designations: 'job-titles',
+  grades: 'grades',
+  employee_categories: 'categories',
+  employment_types: 'employment-types',
+}
+
 export function SimpleList({ kind }: { kind: ListKind }) {
   const { t } = useTranslation()
   return (
     <RecordPanel<components['schemas']['ListItemView']>
       key={kind}
       resource={kind}
+      title={t(`setup.tabs.${tabOf[kind]}`)}
+      description={t(`setup.about.${tabOf[kind]}`)}
       list={() => api.GET('/api/v1/organization/lists/{kind}', { params: { path: { kind } } })}
       blank={{ name: '', sortOrder: '0' }}
       toForm={(i) => ({ name: i.name, sortOrder: String(i.sortOrder) })}

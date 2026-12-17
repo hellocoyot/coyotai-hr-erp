@@ -169,6 +169,21 @@
       "10": "October",
       "11": "November",
       "12": "December"
+    },
+    "new": "New",
+    "changeTitle": "Change {{name}}",
+    "saved": "Saved",
+    "switchedOff": "{{name}} switched off",
+    "switchedOn": "{{name}} switched on",
+    "about": {
+      "legal-companies": "The companies that employ your people, one for each country or registration",
+      "branches": "Offices or sites, with time zone, weekly offs and attendance radius",
+      "departments": "The teams your company is divided into",
+      "job-titles": "Names of jobs, such as Accountant",
+      "grades": "Levels used for pay and seniority",
+      "categories": "Groups of staff, such as Staff and Worker",
+      "employment-types": "Permanent, contract and similar",
+      "roles": "Roles you make for your company, on top of the ready-made ones"
     }
   },
   "access": {
