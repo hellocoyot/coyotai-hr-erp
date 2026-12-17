@@ -1,9 +1,9 @@
-import { Briefcase, Building2, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
+import { Activity, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string }
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platform?: boolean }
 
-export const navGroups: { label?: string; items: NavItem[] }[] = [
+export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
   { items: [{ to: '/', label: 'nav.home', icon: House }] },
   {
     label: 'nav.people',
@@ -22,6 +22,16 @@ export const navGroups: { label?: string; items: NavItem[] }[] = [
       { to: '/setup/grades', label: 'setup.tabs.grades', icon: Layers, permission: 'organization.view' },
       { to: '/setup/categories', label: 'setup.tabs.categories', icon: Tags, permission: 'organization.view' },
       { to: '/setup/employment-types', label: 'setup.tabs.employment-types', icon: UserCheck, permission: 'organization.view' },
+    ],
+  },
+  {
+    label: 'nav.platform',
+    platform: true,
+    items: [
+      { to: '/platform/companies', label: 'nav.companies', icon: Building2 },
+      { to: '/platform/plans', label: 'nav.plans', icon: Package },
+      { to: '/platform/usage', label: 'nav.usage', icon: Activity },
+      { to: '/platform/log', label: 'nav.log', icon: ScrollText },
     ],
   },
 ]

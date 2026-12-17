@@ -19,6 +19,7 @@ export function CompanySwitcher() {
     onSettled: () => queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'me' }),
   })
 
+  if (mine.data?.viewAs) return <p className="truncate font-medium">{mine.data.viewAs.companyName}</p>
   if (!mine.data || mine.data.companies.length === 0) return null
   if (mine.data.companies.length === 1) {
     return <p className="truncate font-medium">{mine.data.companies[0].name}</p>

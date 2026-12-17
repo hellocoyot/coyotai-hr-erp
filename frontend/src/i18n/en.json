@@ -39,7 +39,8 @@
       "LOCKED": "Refused: account locked",
       "NOT_ACTIVE": "Refused: account not active",
       "UNKNOWN_EMAIL": "Unknown email"
-    }
+    },
+    "noCompany": "Your company is not available right now. It may be suspended. Please contact your administrator."
   },
   "error": {
     "unknown": "Something went wrong. Please try again.",
@@ -91,6 +92,30 @@
     },
     "member": {
       "exists": "That person is already in this company."
+    },
+    "company": {
+      "closed": "This company is closed and can no longer be changed.",
+      "missing": "That company was not found."
+    },
+    "plan": {
+      "off": "That plan is switched off. Choose another plan.",
+      "missing": "That plan was not found."
+    },
+    "module": {
+      "unknown": "One of the chosen modules does not exist."
+    },
+    "reason": {
+      "short": "Please write a reason of at least 10 characters."
+    },
+    "support": {
+      "longest": "Viewing cannot be extended beyond 4 hours.",
+      "none": "You are not viewing a company right now."
+    },
+    "status": {
+      "invalid": "That change is not allowed for this company."
+    },
+    "view-as": {
+      "read-only": "You are only viewing this company, so nothing can be changed."
     }
   },
   "company": {
@@ -248,6 +273,119 @@
     "label": "Main menu",
     "open": "Open menu",
     "home": "Home",
-    "people": "People and access"
+    "people": "People and access",
+    "platform": "Platform",
+    "companies": "Companies",
+    "plans": "Plans",
+    "usage": "Usage",
+    "log": "Support log"
+  },
+  "modules": {
+    "dashboard": "HR dashboard",
+    "employees": "Employees",
+    "recruitment": "Recruitment",
+    "onboarding": "Onboarding",
+    "attendance": "Attendance",
+    "leave": "Leave",
+    "payroll": "Payroll",
+    "performance": "Performance",
+    "discipline": "Discipline",
+    "training": "Training",
+    "engagement": "Engagement and welfare",
+    "assets": "Assets",
+    "documents": "Documents",
+    "transfers": "Transfers and promotions",
+    "grievances": "Grievances",
+    "exit": "Resignation and exit",
+    "policies": "Policies and compliance",
+    "letters": "HR letters",
+    "reports": "Reports and analytics",
+    "self_service": "Self-service"
+  },
+  "platform": {
+    "companies": "Companies",
+    "companiesAbout": "Every client company using the product.",
+    "plans": "Plans",
+    "plansAbout": "A plan decides which modules a company gets.",
+    "usage": "Usage",
+    "usageAbout": "A quick look at how the product is being used.",
+    "usageLabel": {
+      "active": "Active companies",
+      "suspended": "Suspended companies",
+      "closed": "Closed companies",
+      "people": "People with access",
+      "signedIn": "Signed in during the last 30 days"
+    },
+    "log": "Support log",
+    "logAbout": "Everything done from this area: companies, plans and every time someone looked inside a company.",
+    "reasonIs": "Reason: {{reason}}",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "action": {
+      "company.created": "Company created",
+      "company.updated": "Company changed",
+      "company.active": "Company reactivated",
+      "company.suspended": "Company suspended",
+      "company.closed": "Company closed",
+      "company.member_added": "Person added to a company",
+      "plan.created": "Plan created",
+      "plan.updated": "Plan changed",
+      "plan.on": "Plan switched on",
+      "plan.off": "Plan switched off",
+      "support.started": "Started viewing a company",
+      "support.extended": "Viewing extended",
+      "support.stopped": "Stopped viewing a company"
+    },
+    "newCompany": "New company",
+    "newCompanyAbout": "Add a client company and invite its first administrator.",
+    "newPlan": "New plan",
+    "companyName": "Company name",
+    "plan": "Plan",
+    "limitLabel": "Employee limit (leave empty for no limit)",
+    "employeeLimit": "Employee limit",
+    "firstAdmin": "First administrator's name",
+    "firstAdminHint": "They receive an email to set a password.",
+    "createCompany": "Create company",
+    "created": "Company created",
+    "createdOn": "Created on {{date}}",
+    "backToCompanies": "Back to companies",
+    "people": "{{count}} people",
+    "peopleLabel": "People",
+    "moduleCount": "{{count}} modules",
+    "upTo": "Up to {{count}} employees",
+    "noLimit": "No limit",
+    "modules": "Modules",
+    "noModules": "No modules",
+    "search": "Search companies",
+    "statusFilter": "Status",
+    "allStatuses": "All",
+    "noCompanies": "No companies found.",
+    "status": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "CLOSED": "Closed"
+    },
+    "edit": "Edit",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "close": "Close company",
+    "suspended": "Company suspended",
+    "reactivated": "Company reactivated",
+    "closed": "Company closed",
+    "suspendedNote": "Nobody can sign in to this company. Its data is kept.",
+    "closedNote": "This company is closed. Its data is kept until a deletion request.",
+    "closeTitle": "Close {{name}}?",
+    "closeText": "Closing is final. Nobody can sign in, and the company cannot be reopened. Type the company name to confirm.",
+    "typeName": "Company name",
+    "viewAs": "View as company",
+    "viewAsTitle": "View {{name}}",
+    "viewAsAbout": "You will see the company as its administrator does, but you cannot change anything. This is recorded and the company can see it. It ends after 1 hour.",
+    "reason": "Reason for looking (at least 10 characters)",
+    "startViewing": "Start viewing",
+    "viewingBanner": "Viewing {{name}}.",
+    "viewingDetail": "Read only. Ends at {{time}}.",
+    "addHour": "Add an hour",
+    "stopViewing": "Stop viewing"
   }
 }

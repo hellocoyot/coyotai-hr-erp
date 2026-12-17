@@ -20,3 +20,25 @@ create temp table test_entities as select id from legal_entities where name ~ '^
 delete from legal_entity_registrations where legal_entity_id in (select id from test_entities);
 delete from legal_entities where id in (select id from test_entities);
 delete from departments where name ~ '^Nursing [0-9]+$';
+
+-- Companies made by the platform browser test ("Test Co 123456") and their first admins.
+create temp table test_tenants as select id from tenants where name ~ '^Test Co [0-9]+$';
+create temp table test_owners as select id from users where email ~ '^owner[0-9]+@example\.test$';
+do $$
+declare t record;
+begin
+  -- Every table that holds a company's rows, except the company list itself and the people tables handled below.
+  for t in select table_name from information_schema.columns
+           where column_name = 'tenant_id' and table_schema = 'public'
+             and table_name not in ('memberships', 'membership_roles', 'role_permissions', 'roles', 'tenants') loop
+    execute format('delete from %I where tenant_id in (select id from test_tenants)', t.table_name);
+  end loop;
+end $$;
+delete from membership_roles where tenant_id in (select id from test_tenants);
+delete from role_permissions where tenant_id in (select id from test_tenants);
+delete from roles where tenant_id in (select id from test_tenants);
+delete from memberships where tenant_id in (select id from test_tenants);
+delete from tenants where id in (select id from test_tenants);
+delete from login_events where user_id in (select id from test_owners);
+delete from user_tokens where user_id in (select id from test_owners);
+delete from users where id in (select id from test_owners);

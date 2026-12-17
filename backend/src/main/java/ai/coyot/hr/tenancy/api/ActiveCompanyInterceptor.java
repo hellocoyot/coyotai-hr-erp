@@ -2,10 +2,13 @@ package ai.coyot.hr.tenancy.api;
 
 import ai.coyot.hr.identity.application.AppPrincipal;
 import ai.coyot.hr.tenancy.application.CompanyService;
+import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.PermissionLookup;
+import ai.coyot.hr.tenancy.application.SupportAccess;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -22,9 +25,12 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
 
     private final PermissionLookup permissions;
 
-    ActiveCompanyInterceptor(CompanyService companies, PermissionLookup permissions) {
+    private final SupportAccess support;
+
+    ActiveCompanyInterceptor(CompanyService companies, PermissionLookup permissions, SupportAccess support) {
         this.companies = companies;
         this.permissions = permissions;
+        this.support = support;
     }
 
     @Override
@@ -37,6 +43,10 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
         TenantContext.clear();
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AppPrincipal user) {
+            var viewing = user.platformAdmin() ? support.activeFor(user.id()) : java.util.Optional.<SupportAccess.ViewAs>empty();
+            if (viewing.isPresent()) {
+                return viewAs(user, viewing.get(), request, response);
+            }
             var mine = companies.companiesOf(user.id());
             var wanted = request.getSession(false) == null ? null
                     : request.getSession(false).getAttribute(SESSION_KEY);
@@ -51,6 +61,26 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
                         granted.companyAdmin()));
             }
         }
+        return true;
+    }
+
+    /** Support looks inside a company, with every view permission and no way to change anything. */
+    private boolean viewAs(AppPrincipal user, SupportAccess.ViewAs viewing, HttpServletRequest request,
+            HttpServletResponse response) {
+        var path = request.getRequestURI();
+        var safe = List.of("GET", "HEAD", "OPTIONS").contains(request.getMethod());
+        if (!safe && !path.startsWith("/api/platform/") && !path.equals("/api/v1/auth/logout")) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/problem+json");
+            try {
+                response.getWriter().write("{\"status\":403,\"code\":\"view-as.read-only\"}");
+            } catch (java.io.IOException error) {
+                throw new java.io.UncheckedIOException(error);
+            }
+            return false;
+        }
+        TenantContext.set(new TenantContext.Scope(user.id(), viewing.companyId(),
+                java.util.EnumSet.allOf(Permission.class), false));
         return true;
     }
 

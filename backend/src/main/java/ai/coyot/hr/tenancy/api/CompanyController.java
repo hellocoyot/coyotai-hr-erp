@@ -2,7 +2,9 @@ package ai.coyot.hr.tenancy.api;
 
 import ai.coyot.hr.identity.application.AppPrincipal;
 import ai.coyot.hr.tenancy.application.CompanyService;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
 import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.SupportAccess;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,10 +31,20 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class CompanyController {
 
+    @Schema(name = "ViewingAs")
+    record ViewingAs(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID companyId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String companyName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String reason,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) java.time.Instant expiresAt) {
+    }
+
     record Mine(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<CompanyService.MyCompany> companies,
             UUID activeId,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> permissions) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> permissions,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> modules,
+            ViewingAs viewAs) {
     }
 
     record InviteRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(max = 200) String fullName) {
@@ -45,16 +57,24 @@ class CompanyController {
     }
 
     private final CompanyService companies;
+    private final ModuleLookup modules;
+    private final SupportAccess support;
 
-    CompanyController(CompanyService companies) {
+    CompanyController(CompanyService companies, ModuleLookup modules, SupportAccess support) {
         this.companies = companies;
+        this.modules = modules;
+        this.support = support;
     }
 
     @GetMapping("/api/v1/companies/mine")
     Mine mine(@AuthenticationPrincipal AppPrincipal user) {
         var scope = TenantContext.current();
+        var viewing = user.platformAdmin() ? support.activeFor(user.id()) : java.util.Optional.<SupportAccess.ViewAs>empty();
         return new Mine(companies.companiesOf(user.id()), scope.tenantId(),
-                scope.permissions().stream().map(Permission::code).sorted().toList());
+                scope.permissions().stream().map(Permission::code).sorted().toList(),
+                scope.tenantId() == null ? List.of() : modules.enabledFor(scope.tenantId()).stream().toList(),
+                viewing.map(v -> new ViewingAs(v.companyId(), v.companyName(), v.reason(), v.expiresAt()))
+                        .orElse(null));
     }
 
     @PostMapping("/api/v1/companies/active")

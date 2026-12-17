@@ -21,7 +21,9 @@ class TenantTransactionManager extends JpaTransactionManager {
         super.doBegin(transaction, definition);
         var scope = TenantContext.current();
         new JdbcTemplate(Objects.requireNonNull(getDataSource())).queryForList(
-                "select set_config('app.tenant_id', ?, true), set_config('app.user_id', ?, true)",
-                Objects.toString(scope.tenantId(), ""), Objects.toString(scope.userId(), ""));
+                "select set_config('app.tenant_id', ?, true), set_config('app.user_id', ?, true),"
+                        + " set_config('app.platform', ?, true)",
+                Objects.toString(scope.tenantId(), ""), Objects.toString(scope.userId(), ""),
+                scope.platform() ? "on" : "");
     }
 }

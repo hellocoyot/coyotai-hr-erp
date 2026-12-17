@@ -13,14 +13,12 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 class LocalSampleCompanies {
 
-    private final PlatformCompanyService platform;
     private final CompanyService companies;
     private final UserDirectory users;
     private final AppProperties app;
 
-    LocalSampleCompanies(PlatformCompanyService platform, CompanyService companies, UserDirectory users,
+    LocalSampleCompanies(CompanyService companies, UserDirectory users,
             AppProperties app) {
-        this.platform = platform;
         this.companies = companies;
         this.users = users;
         this.app = app;
@@ -32,7 +30,7 @@ class LocalSampleCompanies {
                 .filter(adminId -> companies.companiesOf(adminId).isEmpty())
                 .ifPresent(adminId -> {
                     for (var name : new String[] {"Sample Clinic", "Sample Traders"}) {
-                        var id = platform.createCompany(name, adminId);
+                        var id = companies.createCompany(name, adminId);
                         companies.addMember(id, adminId, true, adminId);
                     }
                 });

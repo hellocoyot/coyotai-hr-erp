@@ -42,6 +42,8 @@ type Props<T extends Item> = {
   describe?: (item: T) => string
   /** Who may add and change; others only see the list. */
   permission?: string
+  /** Allows changes regardless of company permissions (the platform area). */
+  allow?: boolean
   /** Shown between the heading and the list. */
   intro?: ReactNode
   /** Text of the add button, and the message for an empty list. */
@@ -65,7 +67,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
   // The form stays mounted while the panel slides away, so it never flashes empty.
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<{ item: T | null; opened: number }>({ item: null, opened: 0 })
-  const canChange = useCan(props.permission ?? 'organization.edit')
+  const canChange = useCan(props.permission ?? 'organization.edit') || props.allow === true
   const items = useQuery({
     queryKey: ['organization', props.resource],
     queryFn: async () => {

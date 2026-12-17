@@ -39,6 +39,9 @@ public class CompanyService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long total) {
     }
 
+    /** The plan every company started on, before plans could be chosen. */
+    public static final UUID PILOT_PLAN = UUID.fromString("00000000-0000-7000-8000-000000000001");
+
     private final TenantRepository tenants;
     private final MembershipRepository memberships;
     private final UserDirectory users;
@@ -66,12 +69,26 @@ public class CompanyService {
 
     /** For the platform module only: creates a company and returns its id. */
     public UUID createCompany(String name, UUID by) {
+        return createCompany(name, PILOT_PLAN, null, by);
+    }
+
+    /** For the platform module only: creates a company on a plan and returns its id. */
+    public UUID createCompany(String name, UUID planId, Integer employeeLimit, UUID by) {
         var id = UuidVersion7Strategy.INSTANCE.generateUuid(null);
-        return TenantContext.runAs(new TenantContext.Scope(by, id), () -> transaction.execute(tx -> {
-            tenants.saveAndFlush(new Tenant(id, name.strip(), by, clock.instant()));
-            events.publishEvent(new CompanyCreated(id));
-            return id;
-        }));
+        // The platform flag lets the name check see every company.
+        return TenantContext.runAs(new TenantContext.Scope(by, id, java.util.Set.of(), false, true),
+                () -> transaction.execute(tx -> {
+                    if (tenants.countByName(name.strip(), id) > 0) {
+                        throw new CompanyException("name.taken");
+                    }
+                    try {
+                        tenants.saveAndFlush(new Tenant(id, name.strip(), planId, employeeLimit, by, clock.instant()));
+                    } catch (org.springframework.dao.DataIntegrityViolationException error) {
+                        throw new CompanyException("name.taken");
+                    }
+                    events.publishEvent(new CompanyCreated(id));
+                    return id;
+                }));
     }
 
     /** For the platform module only: adds a person to any company. */

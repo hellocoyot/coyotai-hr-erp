@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test'
+import { goTo } from './menu'
+
+// Runs after login.spec.ts, which sets the sample admin's password.
+const shots = process.env.SCREENSHOT_DIR
+
+test('platform admin adds a company, suspends it and looks inside', async ({ page }) => {
+  const stamp = Date.now().toString().slice(-6)
+  const name = `Test Co ${stamp}`
+  const shot = async (file: string) => {
+    if (shots) await page.screenshot({ path: `${shots}/${file}.png`, fullPage: true })
+  }
+
+  await page.goto('/')
+  await page.getByLabel('Email').fill('admin@example.test')
+  await page.getByLabel('Password').fill('quiet-river-stone-58')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await goTo(page, 'Companies')
+  await page.getByRole('button', { name: 'New company' }).click()
+  await page.getByLabel('Company name').fill(name)
+  await page.getByLabel('Full name').fill('Test Owner')
+  await page.getByLabel('Email', { exact: true }).last().fill(`owner${stamp}@example.test`)
+  await shot('8-new-company')
+  await page.getByRole('button', { name: 'Create company' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByLabel('Search companies').fill(name)
+  await page.getByRole('link', { name: new RegExp(name) }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+  await shot('9-company')
+
+  await page.getByRole('button', { name: 'Suspend' }).click()
+  await expect(page.getByRole('button', { name: 'Reactivate' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reactivate' }).click()
+  await expect(page.getByRole('button', { name: 'Suspend' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'View as company' }).click()
+  await page.getByLabel('Reason for looking').fill('Checking the setup for a support call')
+  await page.getByRole('button', { name: 'Start viewing' }).click()
+  await expect(page.getByRole('status')).toContainText(`Viewing ${name}.`)
+  await shot('10-viewing')
+  await page.getByRole('button', { name: 'Stop viewing' }).click()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible()
+})

@@ -10,14 +10,18 @@ import { api } from '../api/client'
 import { Logo } from '../components/Logo'
 import { CompanySwitcher } from '../modules/tenancy/CompanySwitcher'
 import { useCompanies } from '../modules/tenancy/useCompanies'
+import { useMe } from '../modules/identity/useMe'
+import { ViewAsBanner } from '../modules/platform/ViewAsBanner'
 import { navGroups } from './nav'
 
 function Menu_({ close }: { close?: () => void }) {
   const { t } = useTranslation()
   const permissions = useCompanies().data?.permissions ?? []
+  const platformAdmin = useMe().data?.platformAdmin === true
   return (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4 overflow-y-auto p-3">
       {navGroups.map((group, index) => {
+        if (group.platform && !platformAdmin) return null
         const items = group.items.filter((item) => !item.permission || permissions.includes(item.permission))
         if (items.length === 0) return null
         return (
@@ -76,6 +80,7 @@ export function AppShell({ product, name, children }: { product: string; name: s
         <Menu_ />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        <ViewAsBanner />
         <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background px-4">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>

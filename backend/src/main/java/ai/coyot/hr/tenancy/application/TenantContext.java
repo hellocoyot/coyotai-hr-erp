@@ -11,12 +11,26 @@ import org.springframework.security.access.AccessDeniedException;
  */
 public final class TenantContext {
 
-    public record Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin) {
+    /**
+     * {@code platform} lets the transaction cross company lines. Only the platform module
+     * creates such a scope, for platform admins.
+     */
+    public record Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin,
+            boolean platform) {
         static final Scope NONE = new Scope(null, null);
+
+        public Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin) {
+            this(userId, tenantId, permissions, companyAdmin, false);
+        }
 
         /** A person and company with no permissions of their own. */
         public Scope(UUID userId, UUID tenantId) {
-            this(userId, tenantId, Set.of(), false);
+            this(userId, tenantId, Set.of(), false, false);
+        }
+
+        /** Work across all companies, for a platform admin. */
+        public static Scope forPlatform(UUID userId) {
+            return new Scope(userId, null, Set.of(), false, true);
         }
     }
 

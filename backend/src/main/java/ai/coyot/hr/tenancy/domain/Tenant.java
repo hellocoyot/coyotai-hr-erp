@@ -16,6 +16,8 @@ public class Tenant {
     private UUID id;
     private String name;
     private String status;
+    private UUID planId;
+    private Integer employeeLimit;
     private Instant createdAt;
     private UUID createdBy;
     private Instant updatedAt;
@@ -26,9 +28,11 @@ public class Tenant {
     protected Tenant() {
     }
 
-    public Tenant(UUID id, String name, UUID by, Instant now) {
+    public Tenant(UUID id, String name, UUID planId, Integer employeeLimit, UUID by, Instant now) {
         this.id = id;
         this.name = name;
+        this.planId = planId;
+        this.employeeLimit = employeeLimit;
         this.status = "ACTIVE";
         this.createdAt = now;
         this.createdBy = by;
@@ -36,8 +40,41 @@ public class Tenant {
         this.updatedBy = by;
     }
 
+    public void update(String name, UUID planId, Integer employeeLimit, UUID by, Instant now) {
+        this.name = name;
+        this.planId = planId;
+        this.employeeLimit = employeeLimit;
+        touch(by, now);
+    }
+
+    public void setStatus(String status, UUID by, Instant now) {
+        this.status = status;
+        touch(by, now);
+    }
+
+    private void touch(UUID by, Instant now) {
+        this.updatedAt = now;
+        this.updatedBy = by;
+    }
+
     public UUID getId() {
         return id;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public UUID getPlanId() {
+        return planId;
+    }
+
+    public Integer getEmployeeLimit() {
+        return employeeLimit;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 
     public String getName() {
