@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | Owner to try the 0.8 shared engines (Approvals, Reports, imports, company logo, bell) and read the defaults chosen (decisions log, 2026-12-17). Then agree 0.8 is done and choose: the installable app (rest of 0.9), or the review (0.10) |
+| **Next step** | Finish 0.9 (approvals inbox, installable phone app / PWA; check the bell, which is built), then the 0.10 review |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -40,7 +40,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
 | 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), usage, support log. "View as" built, then switched off 2026-12-18. Spec: docs/specs/0.6-platform-console.md |
 | 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
-| 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Waiting for owner review. Spec: docs/specs/0.8-shared-engines.md |
+| 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Owner reviewed and agreed it is done (2026-12-18). Spec: docs/specs/0.8-shared-engines.md |
 | 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
 | 0.10 | Review with you; new estimate | ⏳ | |
 
@@ -165,3 +165,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Decided to keep platform actions in `platform_events`, separate from the company audit logs; removed it from known issues. No code change. |
 | 2026-12-18 | Jobs page now shows hourly schedules in words ("Every hour, 20 minutes past the hour") instead of the raw code. Frontend only; 10 frontend tests pass; not checked in the browser. Also confirmed in code: the approval-reminder and notification clean-up jobs run one company at a time inside that company's data. |
 | 2026-12-18 | Ran the browser tests for the first time since "view as" was switched off: the platform test passes. The approvals test failed only because Sample Clinic has its own General request chain; the test now accepts either "standard" or "own" chain line. All 9 browser tests pass; test records cleaned up. |
+| 2026-12-18 | Owner reviewed step 0.8 and agreed it is done as it is. Next session: the rest of 0.9. |
