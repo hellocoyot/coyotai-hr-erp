@@ -9,8 +9,8 @@
 
 | | |
 |---|---|
-| **Current phase** | **Phase 0: Foundation** finished; waiting for the owner to agree before Phase 1 starts |
-| **Next step** | Phase 1 (Core HR + Self-Service): start with the spec and questions for step 1.1, after the owner says go |
+| **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
+| **Next step** | Step 1.1: owner answers the 11 questions in `docs/specs/1.1-employee-personal-details.md`, then build |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | — | Planning | ✅ Done | 2026-12-16 | 2026-12-16 |
 | 0 | Foundation | ✅ Done | 2026-12-16 | 2026-12-18 |
-| 1 | Core HR + Self-Service | ⏳ Not started | | |
+| 1 | Core HR + Self-Service | 🔄 In progress | 2026-12-18 | |
 | 2 | Attendance + Leave → pilot go-live | ⏳ Not started | | |
 | 3 | Payroll engine + India rule pack | ⏳ Not started | | |
 | 4 | SaaS business layer | ⏳ Not started | | |
@@ -51,6 +51,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 1 | Product name | Step 0.1 | ✅ Jolimate |
 | 2 | Your company's web domain | Step 0.1 | ✅ coyot.ai |
 | 3 | Sample employee list (Excel) with real names and numbers changed | Phase 1 | ⏳ |
+| 9 | Answers to the 11 questions in the 1.1 spec | Step 1.1 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -171,3 +172,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Owner agreed step 0.9 is done. Real-phone install test waits for hosting (2.10); no tunnel service used. Next: step 0.10 review. |
 | 2026-12-18 | 0.10 walk-through: owner did not like the boxed Sign out button. Replaced by a profile menu (round initials badge in the top bar; opens name, email and Sign out). Frontend only; 17 frontend tests and all 9 browser tests pass. Walk-through continues. |
 | 2026-12-18 | Step 0.10 done: walk-through finished (owner will change the design later, no other fixes asked). New estimate written in PLAN.md §11: pilot go-live about 1–2 months, everything about 4–6 months, excluding the payroll parallel run. Phase 0 is finished; Phase 1 starts only when the owner says go. |
+| 2026-12-18 | Owner said go for Phase 1. Wrote the step 1.1 spec (`docs/specs/1.1-employee-personal-details.md`) with 11 questions. No code yet; waiting for answers. |
