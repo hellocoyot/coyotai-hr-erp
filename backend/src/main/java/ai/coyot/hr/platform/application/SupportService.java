@@ -10,11 +10,16 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** "View as": a platform admin looks inside a company, read-only, with a reason and a time limit. */
+/**
+ * "View as": a platform admin looks inside a company, read-only, with a reason and a time limit.
+ * Switched off by default ({@code app.platform.view-as-enabled}): nobody can start it, and sessions
+ * left open from before are ignored.
+ */
 @Service
 public class SupportService implements SupportAccess {
 
@@ -34,8 +39,11 @@ public class SupportService implements SupportAccess {
     private final TransactionTemplate transaction;
     private final PlatformLog log;
     private final Clock clock;
+    private final boolean enabled;
 
-    SupportService(JdbcTemplate jdbc, TransactionTemplate transaction, PlatformLog log, Clock clock) {
+    SupportService(JdbcTemplate jdbc, TransactionTemplate transaction, PlatformLog log, Clock clock,
+            @Value("${app.platform.view-as-enabled:false}") boolean enabled) {
+        this.enabled = enabled;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.log = log;
@@ -45,15 +53,24 @@ public class SupportService implements SupportAccess {
     /** Asked on every request of a platform admin, from the company interceptor. */
     @Override
     public Optional<ViewAs> activeFor(UUID userId) {
+        if (!enabled) {
+            return Optional.empty();
+        }
         return TenantContext.runAs(TenantContext.Scope.forPlatform(userId), () -> transaction.execute(tx ->
                 open(userId).map(s -> new ViewAs(s.companyId(), s.companyName(), s.reason(), s.expiresAt()))));
     }
 
     public Optional<Session> current(UUID admin) {
+        if (!enabled) {
+            return Optional.empty();
+        }
         return TenantContext.runAs(TenantContext.Scope.forPlatform(admin), () -> transaction.execute(tx -> open(admin)));
     }
 
     public Session start(UUID admin, UUID companyId, String reason) {
+        if (!enabled) {
+            throw new PlatformException("support.off");
+        }
         if (reason == null || reason.strip().length() < MIN_REASON) {
             throw new PlatformException("reason.short");
         }
@@ -72,6 +89,9 @@ public class SupportService implements SupportAccess {
 
     /** Adds an hour, never beyond four hours from the start. */
     public Session extend(UUID admin) {
+        if (!enabled) {
+            throw new PlatformException("support.off");
+        }
         return TenantContext.runAs(TenantContext.Scope.forPlatform(admin), () -> transaction.execute(tx -> {
             var session = open(admin).orElseThrow(() -> new PlatformException("support.none"));
             var latest = session.startedAt().plus(LONGEST);

@@ -14,6 +14,7 @@ class PlatformErrorHandler {
 
     private static final List<String> CONFLICT = List.of("name.taken", "record.changed", "company.closed",
             "plan.off", "support.longest");
+    private static final List<String> FORBIDDEN = List.of("support.off");
     private static final List<String> MISSING = List.of("company.missing", "plan.missing", "support.none", "job.missing");
 
     @ExceptionHandler
@@ -33,6 +34,7 @@ class PlatformErrorHandler {
 
     private static ProblemDetail problem(String code) {
         var status = CONFLICT.contains(code) ? HttpStatus.CONFLICT
+                : FORBIDDEN.contains(code) ? HttpStatus.FORBIDDEN
                 : MISSING.contains(code) ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
         var problem = ProblemDetail.forStatus(status);
         problem.setProperty("code", code);

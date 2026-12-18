@@ -4,6 +4,8 @@ app:
   base-url: ${APP_BASE_URL:http://localhost:5173}
   mail-from: ${APP_MAIL_FROM:no-reply@coyot.ai}
   bootstrap-admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
+  platform:
+    view-as-enabled: ${VIEW_AS_ENABLED:false} # platform "view as" is switched off (owner's decision, 2026-12-18)
 
   storage:
     type: ${STORAGE_TYPE:s3} # "s3" (any S3-compatible service) or "memory" (tests)

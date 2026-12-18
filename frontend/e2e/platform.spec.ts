@@ -34,14 +34,8 @@ test('platform admin adds a company, suspends it and looks inside', async ({ pag
   await page.getByRole('button', { name: 'Reactivate' }).click()
   await expect(page.getByRole('button', { name: 'Suspend' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'View as company' }).click()
-  await page.getByLabel('Reason for looking').fill('Checking the setup for a support call')
-  await page.getByRole('button', { name: 'Start viewing' }).click()
-  await expect(page.getByRole('status')).toContainText(`Viewing ${name}.`)
-  await shot('10-viewing')
-  await page.getByRole('button', { name: 'Stop viewing' }).click()
-  await expect(page.getByRole('status')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible()
+  // "View as" is switched off, so the company page has no such button.
+  await expect(page.getByRole('button', { name: 'View as company' })).toHaveCount(0)
 
   // The scheduled jobs are listed for the platform.
   await goTo(page, 'Scheduled jobs')

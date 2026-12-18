@@ -29,6 +29,9 @@ import { StatusBadge } from './CompaniesPage'
 import { ModuleChecklist } from './ModuleChecklist'
 import { failure, useModuleCodes, usePlans } from './usePlatform'
 
+/** "View as" is switched off (owner's decision, 2026-12-18); the server refuses it too. */
+const VIEW_AS_AVAILABLE = false
+
 type Detail = components['schemas']['Detail']
 
 function useAction(id: string, run: () => Promise<{ error?: unknown; response: Response }>, message: string) {
@@ -172,10 +175,12 @@ export function CompanyPage() {
       </Link>
 
       <div className="flex flex-wrap gap-2">
-        <PlainButton variant="outline" onClick={() => setViewing(true)}>
-          <Eye />
-          {t('platform.viewAs')}
-        </PlainButton>
+        {VIEW_AS_AVAILABLE && (
+          <PlainButton variant="outline" onClick={() => setViewing(true)}>
+            <Eye />
+            {t('platform.viewAs')}
+          </PlainButton>
+        )}
         {canChange && (
           <PlainButton variant="outline" onClick={() => setEditing(true)}>
             {t('platform.edit')}

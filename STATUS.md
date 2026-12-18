@@ -3,7 +3,7 @@
 > **Claude: read this first in every session, and update it before the session ends.**
 > Full plan: `PLAN.md` · Rules: `CLAUDE.md`
 
-**Last updated:** 16 Dec 2026
+**Last updated:** 18 Dec 2026
 
 ## Right now
 
@@ -38,7 +38,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.3 | Multi-tenancy and data isolation | ✅ | Forced row security + Hibernate filter; 9 isolation tests |
 | 0.4 | Organization structure | ✅ | Logo upload waits for file storage (0.8) |
 | 0.5 | Roles and permissions | ✅ | Ready-made and own roles, People and Roles screens; 10 access tests |
-| 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), "view as", usage, support log. Spec: docs/specs/0.6-platform-console.md |
+| 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), usage, support log. "View as" built, then switched off 2026-12-18. Spec: docs/specs/0.6-platform-console.md |
 | 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
 | 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Waiting for owner review. Spec: docs/specs/0.8-shared-engines.md |
 | 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
@@ -109,7 +109,9 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-17 | 0.8 (owner delegated; all changeable): audit entries kept until a deletion request; approval reminder after 2 days and escalation to Company admins after 4 days; logo PNG/JPEG/WebP up to 2 MB, no SVG; files up to 10 MB, type checked by content; steps with no findable approver go to Company admins; no self-approval; sent-back requests restart from step 1; stand-in dates in UTC | Claude's choice, owner to review |
 | 2026-12-17 | 0.8: Excel import takes .xlsx only, up to 5 MB and 5,000 rows, formulas are rejected, names that already exist are skipped, and the whole file is applied or nothing; exports and reports cap at 50,000 rows and protect against spreadsheet formula tricks | Claude's choice, owner to review |
 | 2026-12-17 | 0.8: virus scanning of uploads, PDF export, scheduled report emails and dashboard widgets are deferred (Phase 1 and Phase 7) | Claude's choice, owner to review |
+| 2026-12-18 | "View as" is switched off: no button, the server refuses it, old sessions do nothing. Code and table kept; the `VIEW_AS_ENABLED` setting (default false) is the only way to turn it back on. Replaces the 2026-12-17 "view as" rows. If it returns: company admin approves each visit, private values hidden, visit shown in the company's own log. Help clients by screen share or by inviting a support person as a normal user | Owner's choice: company data is confidential |
 | 2026-12-16 | shadcn/ui added (with radix-ui, cn, lucide-react, sonner, tw-animate-css; MIT, Apache-2.0 or ISC) | Planned kit; licences checked |
+| 2026-12-18 | Platform actions stay in their own `platform_events` record, separate from each company's audit log (replaces "until the audit log (0.8) takes over" in the 2026-12-17 row) | Owner's choice: only the platform can see it, and some platform actions (plans, platform users) belong to no company |
 
 ## Development machine (checked 2026-12-16)
 
@@ -128,7 +130,6 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
-- Platform actions are still kept in `platform_events`, not yet in the shared audit log.
 - Uploaded files are not virus-scanned yet (Phase 1).
 - Registration numbers are not format-checked. Weekly off changes keep no history (needed before attendance, phase 2).
 - Two-step login not built yet (required before real client data).
@@ -159,3 +160,5 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-17 | Added the Platform users screen (add by email, change role, remove), a Support role, and hid change buttons from Support. 57 backend tests (3 new). |
 | 2026-12-17 | Step 0.7 built: Profile and settings screen, get-started checklist on Home, `company_settings` table with row-level security and isolation tests, date/time format helper. Found and fixed a clash between hiding the checklist and saving settings. 66 backend tests (9 new), 10 frontend tests, 5 browser tests. |
 | 2026-12-17 | Step 0.8 built: audit log, file storage and company logo, notifications and bell, scheduled jobs, approval workflow (chains, stand-ins, reminders) with Approvals screens, Excel import for departments, job titles and grades, report framework with Reports screen, Excel/CSV export buttons and saved views. 138 backend, 10 frontend and 9 browser tests pass. |
+| 2026-12-18 | Switched off platform "view as" (setting `VIEW_AS_ENABLED`, default false; button hidden; server returns 403 `support.off`; leftover sessions ignored). New test file ViewAsOffTest; PlatformApiTest keeps proving the old rules with the setting on. 140 backend (2 new), 10 frontend tests pass; browser test updated (not re-run). |
+| 2026-12-18 | Decided to keep platform actions in `platform_events`, separate from the company audit logs; removed it from known issues. No code change. |

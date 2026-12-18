@@ -104,7 +104,7 @@ Each employee belongs to one legal entity and one branch at a time, and reports 
 |---|---|
 | Create, edit, suspend, reactivate, close client companies; invite each company's first admin | 0 |
 | Plans: which modules are included, employee limits; module on/off per company | 0 |
-| "View as" a company for support — needs a reason, time-limited, logged, visible to the company | 0 |
+| "View as" a company for support — **switched off (owner's decision, 2026-12-18)**; may return later with company approval and hidden private values | Later |
 | Platform users and roles (two-step login required) | 0 |
 | Global settings: countries, currencies, time zones, languages, document types | 0 |
 | Platform announcements to all companies | 0 |
@@ -314,7 +314,7 @@ Before building each step, Claude writes a short spec in `docs/specs/` that incl
 | 0.3 | **Multi-tenancy:** client companies (tenants), memberships, company switcher, row-level security, isolation tests |
 | 0.4 | **Organization structure:** legal entities (country, currency, fiscal year, registration numbers, letterhead), branches (address, time zone, GPS location and radius, weekly-off pattern), departments with sub-departments, designations, grades, employee categories, employment types |
 | 0.5 | **Roles and permissions:** permission list per module, built-in roles, custom roles, data scopes, checks on every screen and API |
-| 0.6 | **Platform admin console v1:** client companies (create / edit / suspend / reactivate / close), invite first admin, plans and module switches, employee limits, "view as" support access, usage overview, support log (**done**). Platform users (admin and support roles) are also done. Editing global settings and announcements are left for later (owner's choice, 2026-12-17) |
+| 0.6 | **Platform admin console v1:** client companies (create / edit / suspend / reactivate / close), invite first admin, plans and module switches, employee limits, usage overview, support log (**done**). Platform users (admin and support roles) are also done. "View as" was built, then switched off on 2026-12-18 (code kept; turned on only by the `VIEW_AS_ENABLED` setting). Editing global settings and announcements are left for later (owner's choice, 2026-12-17) |
 | 0.7 | **Company setup (done, logo moved to 0.8 with file storage):** company profile and logo, setup checklist for new companies, users and role assignment (basic version built in 0.5), company settings (date format, language, employee ID format) |
 | 0.8 | **Shared engines v1:** audit log, file storage (and the company logo upload), notifications (email + in-app), scheduled jobs, approval workflow engine, Excel import/export framework, report framework |
 | 0.9 | **App shell** (moved before 0.6): sign-in screens, main layout with a menu that shows only enabled modules and permitted screens, company switcher, notification bell, "My approvals" inbox, phone-friendly layout, translations set up, installable as a PWA |

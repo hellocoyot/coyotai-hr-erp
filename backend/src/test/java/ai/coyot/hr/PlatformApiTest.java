@@ -27,11 +27,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
+// "View as" is off by default; these tests keep its rules proven for the day it is switched back on.
+@TestPropertySource(properties = "app.platform.view-as-enabled=true")
 class PlatformApiTest extends IntegrationTest {
 
     static final String PASSWORD = "violet-harbour-42";
