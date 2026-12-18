@@ -35,7 +35,7 @@ export default function App() {
   }
   const signedIn = me.data
   const inShell = (page: ReactNode) => (
-    <AppShell product={product} name={signedIn!.fullName}>
+    <AppShell product={product} name={signedIn!.fullName} email={signedIn!.email}>
       {page}
     </AppShell>
   )

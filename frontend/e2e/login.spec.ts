@@ -54,6 +54,7 @@ test('set a password from the emailed link, sign in, sign out', async ({ page, r
   await shot('3-home')
   const cookies = await page.context().cookies()
   expect(cookies.find((c) => c.name === 'SESSION')?.httpOnly).toBe(true)
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: /^Account menu for/ }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })

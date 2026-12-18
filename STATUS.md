@@ -169,3 +169,5 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Owner reviewed step 0.8 and agreed it is done as it is. Next session: the rest of 0.9. |
 | 2026-12-18 | Step 0.9 finished. Checked the bell and approvals inbox (already built in 0.8, working inside the new layout). Added the installable app: `manifest.webmanifest`, 4 icons (J on teal, with a maskable one), `sw.js`, tags in `index.html`, registered only in the production build. New test `pwa.test.ts`. 14 frontend tests, lint, build and all 9 browser tests (phone width) pass. Not tried on a real phone yet. |
 | 2026-12-18 | Owner agreed step 0.9 is done. Real-phone install test waits for hosting (2.10); no tunnel service used. Next: step 0.10 review. |
+| 2026-12-18 | 0.10 walk-through: owner did not like the boxed Sign out button. Replaced by a profile menu (round initials badge in the top bar; opens name, email and Sign out). Frontend only; 17 frontend tests and all 9 browser tests pass. Walk-through continues. |
+

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Menu } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
@@ -16,6 +16,7 @@ import { ViewAsBanner } from '../modules/platform/ViewAsBanner'
 import { useInboxCount } from '../modules/workflow/useInboxCount'
 import { Bell } from '../modules/notification/Bell'
 import { navGroups } from './nav'
+import { ProfileMenu } from './ProfileMenu'
 
 function Menu_({ close }: { close?: () => void }) {
   const { t } = useTranslation()
@@ -65,7 +66,6 @@ function Menu_({ close }: { close?: () => void }) {
   )
 }
 
-/** The frame around every signed-in screen: menu, company in use and sign out. */
 /** The company's own logo, when it has uploaded one. */
 function CompanyLogo() {
   const { t } = useTranslation()
@@ -74,7 +74,8 @@ function CompanyLogo() {
   return <img src={`/api/v1/company/logo?v=${logoId}`} alt={t('company.logoAlt')} className="h-8 max-w-28 object-contain" />
 }
 
-export function AppShell({ product, name, children }: { product: string; name: string; children: ReactNode }) {
+/** The frame around every signed-in screen: menu, company in use, bell and the profile menu (with sign out). */
+export function AppShell({ product, name, email, children }: { product: string; name: string; email: string; children: ReactNode }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -122,11 +123,7 @@ export function AppShell({ product, name, children }: { product: string; name: s
             <CompanySwitcher />
           </div>
           <Bell />
-          <span className="hidden text-sm font-medium sm:block">{name}</span>
-          <Button variant="outline" size="sm" onClick={() => signOut.mutate()} aria-label={t('home.signOut')}>
-            <LogOut />
-            <span className="hidden sm:inline">{t('home.signOut')}</span>
-          </Button>
+          <ProfileMenu name={name} email={email} onSignOut={() => signOut.mutate()} busy={signOut.isPending} />
         </header>
         <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 md:p-8">{children}</main>
       </div>

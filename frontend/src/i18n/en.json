@@ -406,6 +406,7 @@
     "label": "Main menu",
     "open": "Open menu",
     "home": "Home",
+    "account": "Account menu for {{name}}",
     "people": "People and access",
     "platform": "Platform",
     "companies": "Companies",
