@@ -9,8 +9,8 @@
 
 | | |
 |---|---|
-| **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | Step 0.10: review with you on your Mac, fixes, and a new estimate for the remaining phases |
+| **Current phase** | **Phase 0: Foundation** finished; waiting for the owner to agree before Phase 1 starts |
+| **Next step** | Phase 1 (Core HR + Self-Service): start with the spec and questions for step 1.1, after the owner says go |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -18,7 +18,7 @@
 | Phase | Name | Status | Started | Finished |
 |---|---|---|---|---|
 | — | Planning | ✅ Done | 2026-12-16 | 2026-12-16 |
-| 0 | Foundation | 🔄 In progress | 2026-12-16 | |
+| 0 | Foundation | ✅ Done | 2026-12-16 | 2026-12-18 |
 | 1 | Core HR + Self-Service | ⏳ Not started | | |
 | 2 | Attendance + Leave → pilot go-live | ⏳ Not started | | |
 | 3 | Payroll engine + India rule pack | ⏳ Not started | | |
@@ -42,7 +42,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
 | 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Owner reviewed and agreed it is done (2026-12-18). Spec: docs/specs/0.8-shared-engines.md |
 | 0.9 | App shell | ✅ | Moved before 0.6. Side menu, sign-in pages, company switcher, bell, approvals inbox (Inbox / My requests / Decided) and every screen redesigned for phone width. Installable app (PWA) added 2026-12-18. Owner agreed it is done (2026-12-18); not tried on a real phone yet (needs an https address, see 2.10) |
-| 0.10 | Review with you; new estimate | ⏳ | |
+| 0.10 | Review with you; new estimate | ✅ | Walk-through on the Mac done; sign-out changed to a profile menu. Owner will revisit the overall design later. New estimate in PLAN.md §11 |
 
 ## Waiting on you
 
@@ -170,4 +170,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Step 0.9 finished. Checked the bell and approvals inbox (already built in 0.8, working inside the new layout). Added the installable app: `manifest.webmanifest`, 4 icons (J on teal, with a maskable one), `sw.js`, tags in `index.html`, registered only in the production build. New test `pwa.test.ts`. 14 frontend tests, lint, build and all 9 browser tests (phone width) pass. Not tried on a real phone yet. |
 | 2026-12-18 | Owner agreed step 0.9 is done. Real-phone install test waits for hosting (2.10); no tunnel service used. Next: step 0.10 review. |
 | 2026-12-18 | 0.10 walk-through: owner did not like the boxed Sign out button. Replaced by a profile menu (round initials badge in the top bar; opens name, email and Sign out). Frontend only; 17 frontend tests and all 9 browser tests pass. Walk-through continues. |
-
+| 2026-12-18 | Step 0.10 done: walk-through finished (owner will change the design later, no other fixes asked). New estimate written in PLAN.md §11: pilot go-live about 1–2 months, everything about 4–6 months, excluding the payroll parallel run. Phase 0 is finished; Phase 1 starts only when the owner says go. |

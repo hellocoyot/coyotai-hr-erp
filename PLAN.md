@@ -822,8 +822,22 @@ The live status of each item is in STATUS.md.
 
 ## 11. Rough timeline
 
-| Phase | Rough time |
-|---|---|
+**Re-estimated 2026-12-18, at the end of Phase 0.** Phase 0 took about 3 days (16–18 Dec 2026) against the first guess of 3–4 weeks. Phase 0 was mostly well-known building blocks, so the later phases will not all be that fast. What slows a phase down is not the building but (1) waiting for your decisions on leave, attendance and payroll rules, (2) your testing and feedback, and (3) real-world checks such as the payroll parallel run.
+
+| Phase | First guess | New guess (building time, if your answers arrive quickly) |
+|---|---|---|
+| 0 Foundation | 3–4 weeks | **Done in about 3 days** |
+| 1 Core HR + Self-Service | 3–4 weeks | 1–2 weeks |
+| 2 Attendance + Leave → pilot | 4–5 weeks | 2–3 weeks, plus time to set up the pilot companies' rules |
+| 3 Payroll + India pack | 6–8 weeks, then a 1–2 month parallel run | 3–5 weeks, then the same 1–2 month parallel run (fixed by the calendar, not by building) |
+| 4 SaaS business layer | about 3 weeks | 1–2 weeks |
+| 5 Employee lifecycle | 5–6 weeks | 2–4 weeks |
+| 6 People and compliance | 5–6 weeks | 2–4 weeks |
+| 7 Reports, analytics, Android app | 3–4 weeks | 2–3 weeks |
+
+**Reading it:** the pilot go-live could be about 1–2 months away, and everything else about 4–6 months, not counting the payroll parallel run and hosting and legal set-up. The biggest risks to these dates are late answers to the "Waiting on you" list in STATUS.md, payroll rules that turn out more complex than expected, and fixes after real users try it. These are still guesses built on one finished phase; we re-estimate again after Phase 2 (pilot).
+
+---|---|
 | 0 Foundation | 3–4 weeks |
 | 1 Core HR + Self-Service | 3–4 weeks |
 | 2 Attendance + Leave → pilot | 4–5 weeks |
