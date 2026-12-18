@@ -20,7 +20,7 @@ Product name: **Jolimate** (keep it in configuration and translations, not in co
 - HR, leave, attendance, payroll, approval and letter rules are **their** decisions. Don't guess: write them as questions in the module spec and ask. Choose technical details yourself and log notable choices in STATUS.md.
 - Keep operations simple: prefer managed services and fewer moving parts.
 - **Build only what `H R requirements.docx` and PLAN.md list.** If something extra seems needed (a feature, option or screen not in either), write it as a question to the owner first and build it only after they say yes. Features already built are kept but not extended without asking (owner's decision, 2026-12-18).
-- Ask first before: deleting files or data, changing a logged decision, adding a paid service, committing or pushing to git, deploying or publishing anything.
+- Ask first before: deleting files or data, changing a logged decision, adding a paid service, pushing to git, deploying or publishing anything.
 
 ## Stack (decided — change only with the owner's agreement)
 - **Backend:** Java 21, Spring Boot 4.x (pin the exact version), Maven wrapper, Spring Web, Spring Security, Spring Session (JDBC), Spring Data JPA / Hibernate, Flyway, Bean Validation, springdoc-openapi.
@@ -116,7 +116,9 @@ Local database: port 5433 (a PostgreSQL on this Mac already uses 5432).
 
 ## Git
 - Local git repository; no remote yet.
-- Small commits with clear messages, only after tests pass, and only with the owner's OK. Never push unless asked.
+- Commit locally, without asking, whenever something important is done and its tests pass: a finished step or feature, a bug fix, a rule or decision change, a meaningful update to STATUS.md or PLAN.md (owner's standing OK, 2026-12-18). Small commits with clear messages; STATUS.md updated first, in the same commit.
+- Never commit when tests fail, and never commit just to save half-done work.
+- Never push unless asked.
 - Never commit `.env*` files, credentials, real employee data or uploaded files.
 
 ## Sample and test data
