@@ -56,7 +56,6 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
 | 7 | Biometric machine brands/models | Phase 2 | ⏳ |
 | 8 | Hosting provider and region | Step 2.10 | ⏳ |
-| 9 | In-app notifications: the clean-up job removes everything older than 90 days, read or not. Keep as is, keep unread ones longer, or change the number of days? | Before pilot | ⏳ |
 
 Later decisions (payroll details, pricing, second payroll country): PLAN.md §9.
 
@@ -163,4 +162,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-17 | Step 0.8 built: audit log, file storage and company logo, notifications and bell, scheduled jobs, approval workflow (chains, stand-ins, reminders) with Approvals screens, Excel import for departments, job titles and grades, report framework with Reports screen, Excel/CSV export buttons and saved views. 138 backend, 10 frontend and 9 browser tests pass. |
 | 2026-12-18 | Switched off platform "view as" (setting `VIEW_AS_ENABLED`, default false; button hidden; server returns 403 `support.off`; leftover sessions ignored). New test file ViewAsOffTest; PlatformApiTest keeps proving the old rules with the setting on. 140 backend (2 new), 10 frontend tests pass; browser test updated (not re-run). |
 | 2026-12-18 | Decided to keep platform actions in `platform_events`, separate from the company audit logs; removed it from known issues. No code change. |
-| 2026-12-18 | Jobs page now shows hourly schedules in words ("Every hour, 20 minutes past the hour") instead of the raw code. Frontend only; 10 frontend tests pass; not checked in the browser. Also confirmed in code: the approval-reminder and notification clean-up jobs run one company at a time inside that company's data. New question #9 (how long to keep unread notifications). |
+| 2026-12-18 | Jobs page now shows hourly schedules in words ("Every hour, 20 minutes past the hour") instead of the raw code. Frontend only; 10 frontend tests pass; not checked in the browser. Also confirmed in code: the approval-reminder and notification clean-up jobs run one company at a time inside that company's data. |
