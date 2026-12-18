@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | Planning done → **Phase 0: Foundation** (in progress) |
-| **Next step** | Finish 0.9 (approvals inbox, installable phone app / PWA; check the bell, which is built), then the 0.10 review |
+| **Next step** | Step 0.10: review with you on your Mac, fixes, and a new estimate for the remaining phases |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -41,7 +41,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), usage, support log. "View as" built, then switched off 2026-12-18. Spec: docs/specs/0.6-platform-console.md |
 | 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
 | 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Owner reviewed and agreed it is done (2026-12-18). Spec: docs/specs/0.8-shared-engines.md |
-| 0.9 | App shell | 🔄 | Moved before 0.6. Side menu, sign-in pages and every current screen redesigned (owner approved the style). Bell, approvals inbox and PWA still to come |
+| 0.9 | App shell | ✅ | Moved before 0.6. Side menu, sign-in pages, company switcher, bell, approvals inbox (Inbox / My requests / Decided) and every screen redesigned for phone width. Installable app (PWA) added 2026-12-18. Waiting for the owner to agree it is done |
 | 0.10 | Review with you; new estimate | ⏳ | |
 
 ## Waiting on you
@@ -113,6 +113,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-18 | Claude commits locally on its own whenever something important is done and tests pass (finished step, bug fix, decision change, STATUS/PLAN update). Pushing still needs the owner's ask. Replaces "only with the owner's OK" in the 2026-12-16 git row | Owner's choice |
 | 2026-12-16 | shadcn/ui added (with radix-ui, cn, lucide-react, sonner, tw-animate-css; MIT, Apache-2.0 or ISC) | Planned kit; licences checked |
 | 2026-12-18 | Platform actions stay in their own `platform_events` record, separate from each company's audit log (replaces "until the audit log (0.8) takes over" in the 2026-12-17 row) | Owner's choice: only the platform can see it, and some platform actions (plans, platform users) belong to no company |
+| 2026-12-18 | Installable app (PWA) is hand-written (manifest, icons, a small service worker), no extra library. The service worker keeps only the app's own files and never anything from `/api`, so company data is never stored on the phone. Works offline only as an empty app shell. No "Install" button of our own: the browser's own Add to Home Screen is used | Claude's technical choice; privacy first |
 
 ## Development machine (checked 2026-12-16)
 
@@ -166,3 +167,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Jobs page now shows hourly schedules in words ("Every hour, 20 minutes past the hour") instead of the raw code. Frontend only; 10 frontend tests pass; not checked in the browser. Also confirmed in code: the approval-reminder and notification clean-up jobs run one company at a time inside that company's data. |
 | 2026-12-18 | Ran the browser tests for the first time since "view as" was switched off: the platform test passes. The approvals test failed only because Sample Clinic has its own General request chain; the test now accepts either "standard" or "own" chain line. All 9 browser tests pass; test records cleaned up. |
 | 2026-12-18 | Owner reviewed step 0.8 and agreed it is done as it is. Next session: the rest of 0.9. |
+| 2026-12-18 | Step 0.9 finished. Checked the bell and approvals inbox (already built in 0.8, working inside the new layout). Added the installable app: `manifest.webmanifest`, 4 icons (J on teal, with a maskable one), `sw.js`, tags in `index.html`, registered only in the production build. New test `pwa.test.ts`. 14 frontend tests, lint, build and all 9 browser tests (phone width) pass. Not tried on a real phone yet. |
