@@ -41,7 +41,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 0.6 | Platform admin console v1 | ✅ | Companies (create, edit, suspend, reactivate, close), plans and module switches, platform users (admin / support), employee limit (stored), usage, support log. "View as" built, then switched off 2026-12-18. Spec: docs/specs/0.6-platform-console.md |
 | 0.7 | Company setup | ✅ | Profile, settings (date/time/language/week start/employee numbers), get-started checklist. Logo waits for file storage (0.8). Spec: docs/specs/0.7-company-setup.md |
 | 0.8 | Shared engines v1 | ✅ | All seven built: audit log, file storage + company logo, notifications, scheduled jobs, approval workflow, Excel import/export, report framework. Owner reviewed and agreed it is done (2026-12-18). Spec: docs/specs/0.8-shared-engines.md |
-| 0.9 | App shell | ✅ | Moved before 0.6. Side menu, sign-in pages, company switcher, bell, approvals inbox (Inbox / My requests / Decided) and every screen redesigned for phone width. Installable app (PWA) added 2026-12-18. Waiting for the owner to agree it is done |
+| 0.9 | App shell | ✅ | Moved before 0.6. Side menu, sign-in pages, company switcher, bell, approvals inbox (Inbox / My requests / Decided) and every screen redesigned for phone width. Installable app (PWA) added 2026-12-18. Owner agreed it is done (2026-12-18); not tried on a real phone yet (needs an https address, see 2.10) |
 | 0.10 | Review with you; new estimate | ⏳ | |
 
 ## Waiting on you
@@ -168,3 +168,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Ran the browser tests for the first time since "view as" was switched off: the platform test passes. The approvals test failed only because Sample Clinic has its own General request chain; the test now accepts either "standard" or "own" chain line. All 9 browser tests pass; test records cleaned up. |
 | 2026-12-18 | Owner reviewed step 0.8 and agreed it is done as it is. Next session: the rest of 0.9. |
 | 2026-12-18 | Step 0.9 finished. Checked the bell and approvals inbox (already built in 0.8, working inside the new layout). Added the installable app: `manifest.webmanifest`, 4 icons (J on teal, with a maskable one), `sw.js`, tags in `index.html`, registered only in the production build. New test `pwa.test.ts`. 14 frontend tests, lint, build and all 9 browser tests (phone width) pass. Not tried on a real phone yet. |
+| 2026-12-18 | Owner agreed step 0.9 is done. Real-phone install test waits for hosting (2.10); no tunnel service used. Next: step 0.10 review. |
