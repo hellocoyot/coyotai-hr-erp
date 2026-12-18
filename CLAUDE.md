@@ -19,6 +19,7 @@ Product name: **Jolimate** (keep it in configuration and translations, not in co
 - They build this alone with Claude (no developer team). Explain what you are doing and why in plain, simple English; define technical terms the first time you use them.
 - HR, leave, attendance, payroll, approval and letter rules are **their** decisions. Don't guess: write them as questions in the module spec and ask. Choose technical details yourself and log notable choices in STATUS.md.
 - Keep operations simple: prefer managed services and fewer moving parts.
+- **Build only what `H R requirements.docx` and PLAN.md list.** If something extra seems needed (a feature, option or screen not in either), write it as a question to the owner first and build it only after they say yes. Features already built are kept but not extended without asking (owner's decision, 2026-12-18).
 - Ask first before: deleting files or data, changing a logged decision, adding a paid service, committing or pushing to git, deploying or publishing anything.
 
 ## Stack (decided — change only with the owner's agreement)
