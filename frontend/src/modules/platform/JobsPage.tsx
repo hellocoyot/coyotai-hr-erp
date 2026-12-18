@@ -10,10 +10,15 @@ import { api } from '../../api/client'
 import { PageHeader } from '../../components/PageHeader'
 import { useMe } from '../identity/useMe'
 
-/** "0 10 2 * * *" becomes "Every day at 02:10 (UTC)"; anything else is shown as it is. */
-function schedule(cron: string, every: (time: string) => string) {
-  const match = /^0 (\d+) (\d+) \* \* \*$/.exec(cron)
-  return match ? every(`${match[2].padStart(2, '0')}:${match[1].padStart(2, '0')}`) : cron
+/**
+ * "0 10 2 * * *" becomes "Every day at 02:10 (UTC)" and "0 20 * * * *" becomes "Every hour at 20 minutes past";
+ * anything else is shown as it is.
+ */
+function schedule(cron: string, daily: (time: string) => string, hourly: (minute: string) => string) {
+  const day = /^0 (\d+) (\d+) \* \* \*$/.exec(cron)
+  if (day) return daily(`${day[2].padStart(2, '0')}:${day[1].padStart(2, '0')}`)
+  const hour = /^0 (\d+) \* \* \* \*$/.exec(cron)
+  return hour ? hourly(hour[1]) : cron
 }
 
 export function JobsPage() {
@@ -56,7 +61,11 @@ export function JobsPage() {
                 <h2 className="font-semibold">{job.name}</h2>
                 <p className="text-sm text-muted-foreground">{job.description}</p>
                 <p className="text-xs text-muted-foreground">
-                  {schedule(job.cron, (time) => t('platform.jobs.daily', { time }))}
+                  {schedule(
+                    job.cron,
+                    (time) => t('platform.jobs.daily', { time }),
+                    (minute) => t('platform.jobs.hourly', { minute }),
+                  )}
                 </p>
               </div>
               {admin && (

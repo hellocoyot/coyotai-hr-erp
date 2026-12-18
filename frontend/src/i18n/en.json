@@ -557,6 +557,7 @@
       "runNow": "Run now",
       "never": "Has not run yet",
       "daily": "Every day at {{time}} (UTC)",
+      "hourly": "Every hour, {{minute}} minutes past the hour",
       "status": {
         "OK": "Worked",
         "FAILED": "Failed",
