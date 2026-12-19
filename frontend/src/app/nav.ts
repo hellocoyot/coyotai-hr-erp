@@ -40,6 +40,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
       { to: '/setup/document-types', label: 'setup.tabs.document-types', icon: FileText, permission: 'documents.types_manage' },
       { to: '/setup/policies', label: 'setup.tabs.policies', icon: BookOpen, permission: 'policies.manage' },
+      { to: '/setup/announcements', label: 'setup.tabs.announcements', icon: Megaphone, permission: 'announcements.manage' },
       { to: '/setup/letter-templates', label: 'setup.tabs.letter-templates', icon: Mail, permission: 'letters.templates_manage' },
       { to: '/setup/letter-signing', label: 'setup.tabs.letter-signing', icon: PenLine, permission: 'letters.templates_manage' },
       { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },

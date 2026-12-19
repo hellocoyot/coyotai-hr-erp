@@ -275,6 +275,12 @@
       "no-change": "Change at least one detail before you send.",
       "change-open": "You already have a change waiting for HR. Wait for the answer, or cancel it first."
     },
+    "announcement": {
+      "title": "Enter a title (up to 200 characters).",
+      "body": "Enter the message (up to 4000 characters).",
+      "scope": "Choose who should see this announcement.",
+      "expires": "The end date cannot be in the past."
+    },
     "policy": {
       "title": "Enter a title (up to 200 characters).",
       "note": "The note can be up to 500 characters.",
@@ -379,7 +385,8 @@
       "document-types": "Document types",
       "letter-templates": "Letter templates",
       "letter-signing": "Letter signing",
-      "policies": "Policies"
+      "policies": "Policies",
+      "announcements": "Announcements"
     },
     "legal": {
       "country": "Country",
@@ -1485,7 +1492,37 @@
     "announcements": {
       "title": "Announcements",
       "about": "News from the company.",
-      "none": "No announcements yet."
+      "none": "No announcements yet.",
+      "new": "New",
+      "posted": "Posted {{date}}",
+      "until": "Shown until {{date}}",
+      "setupAbout": "News for your employees. Choose who sees each one; it shows under Me → Announcements.",
+      "setupNone": "No announcements yet. Post the first one.",
+      "add": "Post an announcement",
+      "post": "Post",
+      "off": "Switched off",
+      "saved": "Saved.",
+      "fieldTitle": "Title",
+      "fieldBody": "Message",
+      "fieldWho": "Who should see it",
+      "fieldExpires": "Show until (optional)",
+      "attach": "Attach a file (optional)",
+      "alsoEmail": "Also send everyone an email",
+      "readCount": "{{read}} of {{total}} have read it",
+      "whoRead": "Who has read it",
+      "readBy": "Read ({{count}})",
+      "notReadBy": "Not read yet ({{count}})",
+      "nobody": "Nobody.",
+      "dialog": {
+        "add": "Post an announcement",
+        "edit": "Change the announcement"
+      },
+      "errors": {
+        "title": "Enter a title (up to 200 characters).",
+        "body": "Enter the message (up to 4000 characters).",
+        "scope": "Choose who should see this announcement.",
+        "expires": "The end date cannot be in the past."
+      }
     },
     "summary": {
       "title": "For you",
@@ -1495,6 +1532,8 @@
       "waiting_other": "{{count}} documents are waiting for HR to check",
       "rejected_one": "HR did not accept {{count}} document: send a new one",
       "rejected_other": "HR did not accept {{count}} documents: send new ones",
+      "announcements_one": "{{count}} new announcement: read it",
+      "announcements_other": "{{count}} new announcements: read them",
       "expiring": "{{name}} expires on {{date}}",
       "expired": "{{name}} expired on {{date}}",
       "letter": "{{kind}} {{reference}}: download"

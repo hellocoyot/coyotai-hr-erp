@@ -322,11 +322,119 @@ class SelfServiceApiTest extends IntegrationTest {
                 .param("version", String.valueOf(version)).cookie(managerA.session()).with(csrf())).andExpect(status().isConflict());
     }
 
+    // ----- announcements (step 1.9) -----
+
+    @Test
+    void announcementsReachOnlyThePeopleTheyAreMeantForAndTheyAreToldOnce() throws Exception {
+        var everyone = announcement(managerA, "Holiday notice", "COMPANY", null, false, true);
+        var kochiOnly = announcement(managerA, "Kochi water cut", "BRANCH", a.kochi, false, false);
+        announcement(managerA, "Pune parking", "BRANCH", a.pune, true, false);
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[*].title"))
+                .containsExactly("Kochi water cut", "Holiday notice");
+        assertThat(JsonPath.<List<String>>read(mvcGet(ravi, "/api/v1/announcements/mine"), "$[*].title"))
+                .containsExactly("Pune parking", "Holiday notice");
+        assertThat(JsonPath.<List<String>>read(mvcGet(outsiderB, "/api/v1/announcements/mine"), "$[*].title")).isEmpty();
+        // The messages: in-app for each person it is meant for (the Pune one was also emailed).
+        assertThat(told("announcement.posted")).isEqualTo(2 + 1);     // company-wide: Asha, Ravi; Kochi: Asha
+        assertThat(told("announcement.posted.email")).isEqualTo(1);   // Pune: Ravi
+        // The file: only for those it is meant for; another company and other branches get "not found".
+        mvc.perform(get("/api/v1/announcements/" + everyone + "/file").cookie(asha.session())).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/announcements/" + kochiOnly + "/file").cookie(ravi.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/announcements/" + everyone + "/file").cookie(outsiderB.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/announcements/" + kochiOnly + "/file").cookie(managerA.session())).andExpect(status().isNotFound()); // no file was attached
+    }
+
+    @Test
+    void openingAnAnnouncementMarksItReadAndHrSeesWhoHasRead() throws Exception {
+        var id = announcement(managerA, "Fire drill", "COMPANY", null, false, false);
+        var other = announcement(managerA, "Pune only", "BRANCH", a.pune, false, false);
+        assertThat(JsonPath.<Integer>read(mvcGet(asha, ME + "/summary"), "$.unreadAnnouncements")).isEqualTo(1);
+        assertThat(JsonPath.<Boolean>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[0].read")).isFalse();
+        mvc.perform(post("/api/v1/announcements/" + id + "/read").cookie(asha.session()).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/announcements/" + id + "/read").cookie(asha.session()).with(csrf())).andExpect(status().isNoContent()); // twice is fine
+        assertThat(JsonPath.<Boolean>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[0].read")).isTrue();
+        assertThat(JsonPath.<Integer>read(mvcGet(asha, ME + "/summary"), "$.unreadAnnouncements")).isZero();
+        assertThat(JsonPath.<Integer>read(mvcGet(ravi, ME + "/summary"), "$.unreadAnnouncements")).isEqualTo(2);
+        // One that is not meant for the person, or for another company, cannot be marked.
+        mvc.perform(post("/api/v1/announcements/" + other + "/read").cookie(asha.session()).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/announcements/" + id + "/read").cookie(outsiderB.session()).with(csrf())).andExpect(status().isNotFound());
+        // HR sees who read and who has not.
+        var readers = mvcGet(managerA, "/api/v1/announcements/" + id + "/readers");
+        assertThat(JsonPath.<List<String>>read(readers, "$.read[*].name")).containsExactly("Asha Nair");
+        assertThat(JsonPath.<List<String>>read(readers, "$.notRead[*].name")).containsExactly("Ravi Menon");
+        var row = JsonPath.<List<Integer>>read(mvcGet(managerA, "/api/v1/announcements"), "$[?(@.id=='" + id + "')].readCount");
+        assertThat(row).containsExactly(1);
+        mvc.perform(get("/api/v1/announcements/" + id + "/readers").cookie(asha.session())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAnnouncementCanBeChangedSwitchedOffOrExpireAndStaysInTheRecord() throws Exception {
+        var id = announcement(managerA, "Old news", "COMPANY", null, false, false);
+        mvc.perform(post("/api/v1/announcements/" + id + "/read").cookie(asha.session()).with(csrf())).andExpect(status().isNoContent());
+        var version = JsonPath.<Integer>read(mvcGet(managerA, "/api/v1/announcements"), "$[0].version");
+        // A change keeps the read marks; a stale version is refused.
+        mvc.perform(put("/api/v1/announcements/" + id).param("version", String.valueOf(version)).param("title", "Updated news")
+                .param("body", "New text").param("scopeType", "COMPANY").cookie(managerA.session()).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(put("/api/v1/announcements/" + id).param("version", String.valueOf(version)).param("title", "Again")
+                .param("body", "x").param("scopeType", "COMPANY").cookie(managerA.session()).with(csrf())).andExpect(status().isConflict());
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[*].title")).containsExactly("Updated news");
+        assertThat(JsonPath.<Boolean>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[0].read")).isTrue();
+        // Rules: a past end date, a scope from another company, an empty text.
+        mvc.perform(multipart("/api/v1/announcements").param("title", "T").param("body", "B").param("scopeType", "COMPANY")
+                .param("expiresOn", TODAY.minusDays(1).toString()).cookie(managerA.session()).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("announcement.expires"));
+        mvc.perform(multipart("/api/v1/announcements").param("title", "T").param("body", "B").param("scopeType", "BRANCH")
+                .param("scopeId", b.kochi).cookie(managerA.session()).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("announcement.scope"));
+        mvc.perform(multipart("/api/v1/announcements").param("title", "T").param("body", " ").param("scopeType", "COMPANY")
+                .cookie(managerA.session()).with(csrf())).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("announcement.body"));
+        // Past its end date it disappears for employees but HR still has it.
+        var jdbc = new JdbcTemplate(dataSource);
+        asCompany(companyA, () -> jdbc.update("update announcements set expires_on = ?", java.sql.Date.valueOf(TODAY.minusDays(1))));
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[*].title")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(mvcGet(managerA, "/api/v1/announcements"), "$[*].title")).containsExactly("Updated news");
+        // Switched off: hidden from employees, kept for HR.
+        asCompany(companyA, () -> jdbc.update("update announcements set expires_on = null"));
+        send(managerA, put("/api/v1/announcements/" + id + "/active"), "{\"active\":false}").andExpect(status().isNoContent());
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, "/api/v1/announcements/mine"), "$[*].title")).isEmpty();
+        assertThat(JsonPath.<Boolean>read(mvcGet(managerA, "/api/v1/announcements"), "$[0].active")).isFalse();
+    }
+
+    @Test
+    void onlyAnnouncementManagersPostAndAnotherCompanyCannotTouchThem() throws Exception {
+        mvc.perform(multipart("/api/v1/announcements").param("title", "T").param("body", "B").param("scopeType", "COMPANY")
+                .cookie(asha.session()).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/announcements").cookie(asha.session())).andExpect(status().isForbidden());
+        var id = announcement(managerA, "Secret plans", "COMPANY", null, false, true);
+        mvc.perform(get("/api/v1/announcements").cookie(adminB.session())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        send(adminB, put("/api/v1/announcements/" + id + "/active"), "{\"active\":false}").andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/announcements/" + id + "/readers").cookie(adminB.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/announcements/" + id + "/file").cookie(adminB.session())).andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/announcements/" + id).param("version", "0").param("title", "x").param("body", "x")
+                .param("scopeType", "COMPANY").cookie(adminB.session()).with(csrf())).andExpect(status().isNotFound());
+        var jdbc = new JdbcTemplate(dataSource);
+        assertThat(jdbc.queryForObject("select count(*) from announcements", Integer.class)).isZero();     // no company, no rows
+        assertThat(jdbc.queryForObject("select count(*) from announcement_reads", Integer.class)).isZero();
+    }
+
     // ----- helpers -----
 
     private String policy(Person who, String title, String scope, String scopeId) throws Exception {
         var request = multipart("/api/v1/policies").file(new MockMultipartFile("file", "policy.pdf", "application/pdf", PDF))
                 .param("title", title).param("scopeType", scope);
+        if (scopeId != null) {
+            request.param("scopeId", scopeId);
+        }
+        return JsonPath.read(mvc.perform(request.cookie(who.session()).with(csrf())).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private String announcement(Person who, String title, String scope, String scopeId, boolean alsoEmail, boolean withFile) throws Exception {
+        var request = multipart("/api/v1/announcements").param("title", title).param("body", "Please read.")
+                .param("scopeType", scope).param("alsoEmail", String.valueOf(alsoEmail));
+        if (withFile) {
+            request.file(new MockMultipartFile("file", "notice.pdf", "application/pdf", PDF));
+        }
         if (scopeId != null) {
             request.param("scopeId", scopeId);
         }

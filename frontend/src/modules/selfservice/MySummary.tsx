@@ -34,6 +34,13 @@ export function MySummary() {
             {t('me.summary.requests', { count: s.openRequests })}
           </Link>
         </li>
+        {s.unreadAnnouncements > 0 && (
+          <li>
+            <Link className={link} to="/me/announcements">
+              {t('me.summary.announcements', { count: s.unreadAnnouncements })}
+            </Link>
+          </li>
+        )}
         {s.documentsWaiting > 0 && (
           <li>
             <Link className={link} to="/me/documents">

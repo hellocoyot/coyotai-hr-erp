@@ -88,7 +88,28 @@ test('the home summary lists what needs attention', async () => {
   expect(box.textContent).toContain('Identity documents expires on')
 })
 
-test('the announcements page is empty until announcements exist', () => {
-  show(<AnnouncementsPage />, {})
-  expect(screen.getByText('No announcements yet.')).toBeDefined()
+test('a person with no announcements is told so', async () => {
+  show(<AnnouncementsPage />, { '/api/v1/announcements/mine': [] })
+  expect(await screen.findByText('No announcements yet.')).toBeDefined()
+})
+
+test('announcements are listed with unread ones marked new, and a file can be downloaded', async () => {
+  show(<AnnouncementsPage />, {
+    '/api/v1/announcements/mine': [
+      { id: 'a1', title: 'Fire drill', body: 'Friday at 10.', postedAt: '2026-12-18T10:00:00Z', fileName: 'plan.pdf', read: false },
+      { id: 'a2', title: 'Holiday', body: 'Closed on Monday.', postedAt: '2026-12-10T10:00:00Z', read: true },
+    ],
+  })
+  expect(await screen.findByText('Fire drill')).toBeDefined()
+  expect(screen.getAllByText('New')).toHaveLength(1)
+  expect(screen.getByRole('link', { name: 'plan.pdf' }).getAttribute('href')).toBe('/api/v1/announcements/a1/file')
+})
+
+test('the home summary points to unread announcements', async () => {
+  show(<MySummary />, {
+    '/api/v1/employees/me': { id: 'e1', firstName: 'Asha' },
+    '/api/v1/me/summary': { employeeId: 'e1', name: 'Asha Nair', openRequests: 0, expiringDocuments: [], documentsWaiting: 0, documentsRejected: 0, unreadAnnouncements: 2, recentLetters: [] },
+  })
+  const link = await screen.findByRole('link', { name: '2 new announcements: read them' })
+  expect(link.getAttribute('href')).toBe('/me/announcements')
 })

@@ -5,6 +5,7 @@ import { useCompanies } from '../tenancy/useCompanies'
 import { AuditPage } from '../audit/AuditPage'
 import { CustomFields } from '../employee/CustomFields'
 import { DocumentTypes } from '../employee/DocumentTypes'
+import { AnnouncementSetup } from '../selfservice/AnnouncementSetup'
 import { PolicySetup } from '../selfservice/PolicySetup'
 import { LetterSigning } from '../letters/LetterSigning'
 import { LetterTemplates } from '../letters/LetterTemplates'
@@ -20,6 +21,7 @@ const sections = {
   'custom-fields': { permission: 'customfields.manage', element: <CustomFields /> },
   'document-types': { permission: 'documents.types_manage', element: <DocumentTypes /> },
   policies: { permission: 'policies.manage', element: <PolicySetup /> },
+  announcements: { permission: 'announcements.manage', element: <AnnouncementSetup /> },
   'letter-templates': { permission: 'letters.templates_manage', element: <LetterTemplates /> },
   'letter-signing': { permission: 'letters.templates_manage', element: <LetterSigning /> },
   audit: { permission: 'audit.view', element: <AuditPage /> },

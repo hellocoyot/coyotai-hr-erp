@@ -122,3 +122,10 @@ delete from employee_identifiers where employee_id in (select id from test_emplo
 delete from employee_bank_accounts where employee_id in (select id from test_employees);
 delete from employees where id in (select id from test_employees);
 delete from custom_fields where name ~ '^Shirt size [0-9]+$';
+
+-- Step 1.9: announcements made by the browser test.
+create temp table test_announcements as select id from announcements where title ~ '^E2E Announcement [0-9]+$';
+delete from announcement_reads where announcement_id in (select id from test_announcements);
+delete from announcements where id in (select id from test_announcements);
+delete from audit_events where entity_id in (select id from test_announcements);
+delete from notifications where title ~ '^New announcement: E2E Announcement [0-9]+$';

@@ -35,6 +35,8 @@ public enum Permission {
     LETTERS_TEMPLATES_MANAGE("letters.templates_manage", true),
     // Company policy files (the library employees read in self-service).
     POLICIES_MANAGE("policies.manage", true),
+    // Company announcements: post, change, switch off, and see who has read them.
+    ANNOUNCEMENTS_MANAGE("announcements.manage", true),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;

@@ -1,5 +1,6 @@
 package ai.coyot.hr.selfservice.application;
 
+import ai.coyot.hr.employee.application.AnnouncementService;
 import ai.coyot.hr.employee.application.DocumentService;
 import ai.coyot.hr.employee.application.EmployeeService;
 import ai.coyot.hr.employee.domain.PersonDocument.Status;
@@ -39,20 +40,23 @@ public class MySummaryService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Expiring> expiringDocuments,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long documentsWaiting,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long documentsRejected,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long unreadAnnouncements,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<LetterService.View> recentLetters) {
     }
 
     private final EmployeeService employees;
     private final DocumentService documents;
     private final LetterService letters;
+    private final AnnouncementService announcements;
     private final Approvals approvals;
     private final Clock clock;
 
     MySummaryService(EmployeeService employees, DocumentService documents, LetterService letters,
-            Approvals approvals, Clock clock) {
+            AnnouncementService announcements, Approvals approvals, Clock clock) {
         this.employees = employees;
         this.documents = documents;
         this.letters = letters;
+        this.announcements = announcements;
         this.approvals = approvals;
         this.clock = clock;
     }
@@ -77,6 +81,7 @@ public class MySummaryService {
         return new Summary(me.id(), me.name(), open, expiring,
                 own.stream().filter(d -> d.status() == Status.PENDING).count(),
                 own.stream().filter(d -> d.status() == Status.REJECTED).count(),
+                announcements.unreadCount(),
                 letters.mine(0, 3).items());
     }
 }
