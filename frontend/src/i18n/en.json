@@ -952,7 +952,10 @@
       "legal-companies": "Legal companies",
       "audit-log": "Audit log",
       "pending-documents": "Pending documents",
-      "letters": "Letters"
+      "letters": "Letters",
+      "new-joinings": "New joinings",
+      "department-wise": "Employees by department",
+      "branch-wise": "Employees by branch"
     },
     "filters": "Filters",
     "any": "Any",
@@ -970,6 +973,7 @@
     "count_other": "{{count}} rows",
     "cutOff": "The report is cut off at 50,000 rows; use filters to see the rest.",
     "none": "Nothing matches these filters.",
+    "totalLine": "Total",
     "yes": "Yes",
     "no": "No",
     "option": {

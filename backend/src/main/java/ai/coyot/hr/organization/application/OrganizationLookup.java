@@ -112,6 +112,10 @@ public class OrganizationLookup {
         return byName(departments);
     }
 
+    public Map<String, Entry> legalEntitiesByName() {
+        return byName(legalEntities);
+    }
+
     public Map<String, Entry> branchesByName() {
         return byName(locations);
     }

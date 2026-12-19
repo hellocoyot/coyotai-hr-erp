@@ -167,7 +167,7 @@ class EmployeeReport implements ReportDefinition {
     }
 
     /** MALE → "Male", ON_NOTICE → "On notice", PREFER_NOT_TO_SAY → "Prefer not to say". */
-    private static String words(Enum<?> value) {
+    static String words(Enum<?> value) {
         if (value == null) {
             return null;
         }

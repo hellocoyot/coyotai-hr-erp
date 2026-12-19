@@ -3036,6 +3036,7 @@ export interface components {
             /** Format: int64 */
             total: number;
             cutOff: boolean;
+            totalRow?: unknown[];
         };
         PolicyOlderFile: {
             /** Format: uuid */

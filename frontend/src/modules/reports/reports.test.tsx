@@ -1,0 +1,59 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import '../../i18n'
+import { ReportsPage } from './ReportsPage'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const columns = [
+  { key: 'name', label: 'Branch', type: 'TEXT', byDefault: true },
+  { key: 'total', label: 'Total employees', type: 'NUMBER', byDefault: true },
+  { key: 'share', label: 'Share of total (%)', type: 'NUMBER', byDefault: true },
+]
+const info = { code: 'branch-wise', label: 'Employees by branch', columns, filters: [] }
+
+function show(run: Record<string, unknown>) {
+  const replies: Record<string, unknown> = {
+    '/api/v1/reports': [info],
+    '/api/v1/reports/branch-wise': info,
+    '/api/v1/reports/branch-wise/run': run,
+    '/api/v1/reports/branch-wise/saved': [],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request | string) => {
+      // The report rows come from a plain fetch(url), the rest through the typed client (a Request).
+      const reply = replies[new URL(typeof request === 'string' ? request : request.url, 'http://localhost').pathname]
+      return reply === undefined ? new Response(null, { status: 404 }) : Response.json(reply)
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/reports/branch-wise']}>
+        <Routes>
+          <Route path="/reports/:code?" element={<ReportsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+test('a report with a total line shows it below the rows, in bold, with numbers lined up', async () => {
+  show({ columns, rows: [['Kochi', 2, 66.7], ['Pune', 1, 33.3]], total: 2, cutOff: false, totalRow: ['Total', 3, 100.0] })
+  const total = await screen.findByTestId('report-total')
+  expect(within(total).getByText('Total')).toBeDefined()
+  expect(total.textContent).toContain('100')
+  expect(screen.getByText('Kochi')).toBeDefined()
+  expect(await screen.findByText('2 rows')).toBeDefined() // the total line is not counted as a row
+})
+
+test('a report without a total line shows none', async () => {
+  show({ columns, rows: [['Kochi', 2, 66.7]], total: 1, cutOff: false })
+  await screen.findByText('Kochi')
+  expect(screen.queryByTestId('report-total')).toBeNull()
+})

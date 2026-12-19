@@ -44,7 +44,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 
 /**
- * Step 1.10: the HR dashboard. Known-answer numbers for a small made-up company (with the edge days of every window),
+ * Steps 1.10 and 1.11: the HR dashboard and the three new reports (new joinings, employees by department and by branch),
+ * which share its rules. Known-answer numbers for a small made-up company (with the edge days of every window),
  * the viewer's reach (a role limited to one branch, no permission, another company) and the filters. Own context.
  */
 @org.springframework.test.context.TestPropertySource(properties = "test.own-context=dashboard")
@@ -55,6 +56,7 @@ class DashboardApiTest extends IntegrationTest {
     static final String ME = "/api/v1/me";
     static final String ORG = "/api/v1/organization";
     static final String HR = "/api/v1/dashboard/hr";
+    static final String REPORTS = "/api/v1/reports";
     static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
     static final byte[] PDF = "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF".getBytes();
 
@@ -193,6 +195,86 @@ class DashboardApiTest extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(other, "$.total")).isZero();
         assertThat(names(other, "onNotice")).isEmpty();
         assertThat(JsonPath.<List<String>>read(other, "$.byBranch")).isEmpty();
+    }
+
+    // ----- reports, part 1 (step 1.11) -----
+
+    @Test
+    void theNewJoiningReportShowsTheLastThirtyDaysUnlessDatesAreChosen() throws Exception {
+        // No dates: the last 30 days, newest first, people who have left included (no status chosen).
+        var def = mvcGet(managerA, REPORTS + "/new-joinings/run");
+        assertThat(JsonPath.<List<String>>read(def, "$.rows[*][1]")).containsExactly("Omar Khan", "Ravi Menon");
+        assertThat(JsonPath.<List<String>>read(def, "$.rows[*][7]")).containsExactly("Exited", "Active");
+        // Chosen dates (both ends count): 31 days ago up to 10 days ago.
+        var range = mvcGet(managerA, REPORTS + "/new-joinings/run?f.from=" + TODAY.minusDays(31) + "&f.to=" + TODAY.minusDays(10));
+        assertThat(JsonPath.<List<String>>read(range, "$.rows[*][1]")).containsExactly("Ravi Menon", "Meera Das");
+        var edge = mvcGet(managerA, REPORTS + "/new-joinings/run?f.from=" + TODAY.minusDays(30) + "&f.to=" + TODAY.minusDays(11));
+        assertThat(JsonPath.<List<String>>read(edge, "$.rows[*][1]")).isEmpty();
+        // Only a start date: everything from then on.
+        var open = mvcGet(managerA, REPORTS + "/new-joinings/run?f.from=" + TODAY.minusDays(40));
+        assertThat(JsonPath.<List<String>>read(open, "$.rows[*][1]")).containsExactly("Omar Khan", "Ravi Menon", "Meera Das");
+        // Filters: status and branch.
+        var active = mvcGet(managerA, REPORTS + "/new-joinings/run?f.status=ACTIVE");
+        assertThat(JsonPath.<List<String>>read(active, "$.rows[*][1]")).containsExactly("Ravi Menon");
+        var kochi = mvcGet(managerA, REPORTS + "/new-joinings/run?f.from=" + TODAY.minusDays(40) + "&f.branch=" + a.kochi);
+        assertThat(JsonPath.<List<String>>read(kochi, "$.rows[*][1]")).containsExactly("Meera Das");
+        // The probation end is an optional column.
+        var cols = mvcGet(managerA, REPORTS + "/new-joinings/run?columns=name,probationEnds&f.status=ACTIVE");
+        assertThat(JsonPath.<String>read(cols, "$.rows[0][1]")).isEqualTo(TODAY.minusDays(10).plusMonths(6).toString());
+        mvc.perform(get(REPORTS + "/new-joinings/run?f.from=not-a-date").cookie(managerA.session())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theDepartmentAndBranchReportsCountLikeTheDashboardAndEndWithATotalLine() throws Exception {
+        var branches = mvcGet(managerA, REPORTS + "/branch-wise/run");
+        assertThat(JsonPath.<List<String>>read(branches, "$.rows[*][0]")).containsExactly("Kochi A", "Pune A");
+        // Columns: name, total, active, on notice, exited, share.
+        assertThat(JsonPath.<List<Object>>read(branches, "$.rows[0]")).containsExactly("Kochi A", 2, 1, 1, 0, 66.7);
+        assertThat(JsonPath.<List<Object>>read(branches, "$.rows[1]")).containsExactly("Pune A", 1, 1, 0, 1, 33.3);
+        assertThat(JsonPath.<List<Object>>read(branches, "$.totalRow")).containsExactly("Total", 3, 2, 1, 1, 100.0);
+        // The same counts as the dashboard's bars.
+        assertThat(JsonPath.<List<Integer>>read(mvcGet(managerA, HR), "$.byBranch[*].count")).containsExactly(2, 1);
+        var departments = mvcGet(managerA, REPORTS + "/department-wise/run");
+        assertThat(JsonPath.<List<Object>>read(departments, "$.rows[0]")).containsExactly("Care", 3, 2, 1, 1, 100.0);
+        assertThat(JsonPath.<List<Object>>read(departments, "$.totalRow")).containsExactly("Total", 3, 2, 1, 1, 100.0);
+        // Filters; with nobody left the lines go and the total is zero.
+        var onePlace = mvcGet(managerA, REPORTS + "/branch-wise/run?f.department=" + a.care + "&f.legalEntity=" + a.entity);
+        assertThat(JsonPath.<List<String>>read(onePlace, "$.rows[*][0]")).containsExactly("Kochi A", "Pune A");
+        var none = mvcGet(managerA, REPORTS + "/branch-wise/run?f.department=" + a.admin);
+        assertThat(JsonPath.<List<String>>read(none, "$.rows[*][0]")).isEmpty();
+        assertThat(JsonPath.<List<Object>>read(none, "$.totalRow").subList(0, 5)).containsExactly("Total", 0, 0, 0, 0);
+        // Another company's legal entity is not one of the choices.
+        mvc.perform(get(REPORTS + "/branch-wise/run?f.legalEntity=" + b.entity).cookie(managerA.session())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theTotalLineIsInTheFileAndTheExportIsAudited() throws Exception {
+        var csv = mvc.perform(get(REPORTS + "/branch-wise/export?format=csv").cookie(managerA.session())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var lines = csv.strip().split("\\R");
+        assertThat(lines).hasSize(4);   // heading, Kochi, Pune, Total
+        assertThat(lines[0]).contains("Branch").contains("Total employees");
+        assertThat(lines[3]).startsWith("Total,3,2,1,1,100.0");
+        var audited = asCompany(companyA, () -> new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from audit_events where summary like 'Exported report “Employees by branch”%'", Integer.class));
+        assertThat(audited).isEqualTo(1);
+    }
+
+    @Test
+    void theReportsFollowTheViewersReachAndStayInsideTheCompany() throws Exception {
+        // A role limited to Pune sees only Pune's line, and only Pune's joiners.
+        var pune = mvcGet(puneHr, REPORTS + "/branch-wise/run");
+        assertThat(JsonPath.<List<String>>read(pune, "$.rows[*][0]")).containsExactly("Pune A");
+        assertThat(JsonPath.<List<Object>>read(pune, "$.totalRow")).containsExactly("Total", 1, 1, 0, 1, 100.0);
+        assertThat(JsonPath.<List<String>>read(mvcGet(puneHr, REPORTS + "/new-joinings/run"), "$.rows[*][1]")).containsExactly("Omar Khan", "Ravi Menon");
+        // No permission: not in the list, and refused.
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, REPORTS), "$[*].code")).doesNotContain("new-joinings", "branch-wise", "department-wise");
+        mvc.perform(get(REPORTS + "/department-wise/run").cookie(asha.session())).andExpect(status().isForbidden());
+        assertThat(JsonPath.<List<String>>read(mvcGet(managerA, REPORTS), "$[*].code")).contains("new-joinings", "branch-wise", "department-wise");
+        // Another company sees none of these people.
+        var other = mvcGet(adminB, REPORTS + "/department-wise/run");
+        assertThat(JsonPath.<List<String>>read(other, "$.rows[*][0]")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(mvcGet(adminB, REPORTS + "/new-joinings/run?f.from=" + TODAY.minusDays(400)), "$.rows[*][1]")).isEmpty();
     }
 
     // ----- helpers -----

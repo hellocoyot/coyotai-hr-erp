@@ -61,7 +61,9 @@ public class Reports {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<List<Object>> rows,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long total,
             /** True when the report was cut off at {@link Reports#MAX_ROWS} rows. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean cutOff) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean cutOff,
+            /** A last line for reports that have one (such as a total), in the order of {@code columns}; else empty. */
+            List<Object> totalRow) {
     }
 
     @Schema(name = "SavedReport")
@@ -113,8 +115,9 @@ public class Reports {
         sort(all.rows(), chosen, sort, descending, report);
         var from = Math.min(all.rows().size(), page * size);
         var slice = all.rows().subList(from, Math.min(all.rows().size(), from + size));
+        var total = report.totalRow(all.rows());
         return new Result(chosen.stream().map(Reports::view).toList(), cells(slice, chosen), all.rows().size(),
-                all.cutOff());
+                all.cutOff(), total == null ? null : cells(List.of(total), chosen).get(0));
     }
 
     /** The whole report as an Excel or CSV file. The export is written to the audit log. */
@@ -128,7 +131,12 @@ public class Reports {
         var all = fetch(report, filters);
         sort(all.rows(), chosen, sort, descending, report);
         var headers = chosen.stream().map(ReportDefinition.Column::label).toList();
-        var rows = cells(all.rows(), chosen).stream().map(row -> row.stream().map(Reports::fileValue).toList()).toList();
+        var lines = new ArrayList<>(all.rows());
+        var total = report.totalRow(all.rows());
+        if (total != null) {
+            lines.add(total);
+        }
+        var rows = cells(lines, chosen).stream().map(row -> row.stream().map(Reports::fileValue).toList()).toList();
         var bytes = format.equals("xlsx") ? SheetWriter.xlsx(report.label(), headers, rows) : SheetWriter.csv(headers, rows);
         transaction.executeWithoutResult(tx -> audit.record("ACCESS", "Report", null,
                 "Exported report “" + report.label() + "” (" + format + ", " + all.rows().size() + " rows)"));

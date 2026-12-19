@@ -271,6 +271,15 @@ function Report({ info }: { info: Info }) {
                     ))}
                   </tr>
                 ))}
+                {result.data.totalRow && (
+                  <tr className="border-t-2 bg-muted/50 font-semibold" data-testid="report-total">
+                    {result.data.totalRow.map((value, c) => (
+                      <td key={c} className={`px-3 py-2 ${result.data.columns[c].type === 'NUMBER' ? 'text-end tabular-nums' : ''}`}>
+                        {c === 0 && value === 'Total' ? t('reports.totalLine') : show(value, result.data.columns[c].type)}
+                      </td>
+                    ))}
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

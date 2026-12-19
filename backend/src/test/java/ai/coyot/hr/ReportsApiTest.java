@@ -82,11 +82,13 @@ class ReportsApiTest extends IntegrationTest {
     @Test
     void everyoneSeesOnlyTheReportsTheirPermissionsAllow() throws Exception {
         var all = mvc.perform(get(API).cookie(adminA.session())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<List<String>>read(all, "$[*].code")).containsExactly("audit-log", "branches", "departments",
-                "employees", "grades", "job-titles", "legal-companies", "letters", "pending-documents", "people");
+        assertThat(JsonPath.<List<String>>read(all, "$[*].code")).containsExactly("audit-log", "branch-wise", "branches",
+                "department-wise", "departments", "employees", "grades", "job-titles", "legal-companies", "letters",
+                "new-joinings", "pending-documents", "people");
         var some = mvc.perform(get(API).cookie(executiveA.session())).andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<List<String>>read(some, "$[*].code")).containsExactly("branches", "departments", "employees",
-                "grades", "job-titles", "legal-companies", "letters", "pending-documents"); // not the people list or the audit log
+        assertThat(JsonPath.<List<String>>read(some, "$[*].code")).containsExactly("branch-wise", "branches", "department-wise",
+                "departments", "employees", "grades", "job-titles", "legal-companies", "letters", "new-joinings",
+                "pending-documents"); // not the people list or the audit log
         mvc.perform(get(API).cookie(plainA.session())).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get(API)).andExpect(status().isUnauthorized());
         mvc.perform(get(API + "/people/run").cookie(executiveA.session())).andExpect(status().isForbidden());

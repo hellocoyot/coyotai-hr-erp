@@ -190,17 +190,8 @@ public class HrDashboardService {
         return who.job() == null ? null : who.job().getEmploymentStatus();
     }
 
-    /** The confirmation date if HR set one, otherwise joining date plus the job's probation months; none if neither. */
-    static LocalDate probationEnd(Who who) {
-        if (who.job() == null) {
-            return null;
-        }
-        if (who.job().getConfirmationDate() != null) {
-            return who.job().getConfirmationDate();
-        }
-        var months = who.job().getProbationMonths();
-        var joined = who.employee().getDateOfJoining();
-        return months == null || months <= 0 || joined == null ? null : joined.plusMonths(months);
+    private static LocalDate probationEnd(Who who) {
+        return JobDates.probationEnd(who.employee(), who.job());
     }
 
     /** The next day (today or later) on which this date's day and month come round; 29 February falls on 28 February in other years. */

@@ -43,4 +43,12 @@ public interface ReportDefinition {
      * Filters the person left empty are absent from the map.
      */
     List<Map<String, Object>> rows(Map<String, String> filters);
+
+    /**
+     * An optional last line, for example the totals of a count report. It is shown below the rows and added at the
+     * end of an Excel or CSV file; it is never sorted or paged. Keys are column keys. {@code null}: no such line.
+     */
+    default Map<String, Object> totalRow(List<Map<String, Object>> rows) {
+        return null;
+    }
 }
