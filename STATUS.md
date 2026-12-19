@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.8 is done. Step 1.9 is done. Step 1.10 is done. Next is step 1.11 (Reports, part 1): spec and questions for the owner first |
+| **Next step** | Step 1.8 is done. Step 1.9 is done. Step 1.10 is done. Step 1.11 (Reports, part 1): spec written, 6 questions waiting for the owner (docs/specs/1.11-reports-part-1.md) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -83,6 +83,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 24 | Try step 1.9 (Setup → Announcements as HR, Me → Announcements as the sample employee) and say if it is done | Step 1.9 | ✅ Owner agreed it is done 2026-12-19 |
 | 25 | Answers to the 12 questions in the 1.10 spec | Step 1.10 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 26 | Try the HR dashboard (People → HR dashboard, as admin or HR) and say if step 1.10 is done | Step 1.10 | ✅ Owner agreed it is done 2026-12-19 |
+| 27 | Answers to the 6 questions in the 1.11 spec | Step 1.11 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -258,3 +259,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Wrote the step 1.10 spec (HR dashboard, part 1) with 12 questions for the owner. No code yet. |
 | 2026-12-19 | Built step 1.10 on "go with your suggestions". Backend: HR dashboard service and API (`/api/v1/dashboard/hr`, optional legal company and branch filter), no new tables. Frontend: HR dashboard page (cards, name lists with Show all, strength bars), menu item, Home link, English text, regenerated API types. Second app copy on 8081 and 5174 used and stopped; the app on 8080 is the older build, restart it to see the new screen. |
 | 2026-12-19 | Owner agreed step 1.10 is done. Next: step 1.11 spec (reports, part 1). |
+| 2026-12-19 | Wrote the step 1.11 spec (reports, part 1) with 6 questions for the owner. No code yet. |
