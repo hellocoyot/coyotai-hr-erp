@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.6: write the spec (employee documents) with questions for the owner; check each item against the requirements first |
+| **Next step** | Step 1.6: spec written; waiting for the owner's answers to its 13 questions before building |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -68,6 +68,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 14 | Try step 1.3 with sample data and say if it is done | Step 1.3 | ✅ Done 2026-12-19 |
 | 15 | Answers to the 8 questions in the 1.5 spec | Step 1.5 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec). Question 8 (your sample employee list) is still open |
 | 16 | Try step 1.5 with sample data and say if it is done | Step 1.5 | ✅ Done 2026-12-19 |
+| 17 | Answers to the 13 questions in the 1.6 spec | Step 1.6 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -220,3 +221,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Wrote the step 1.5 spec (`docs/specs/1.5-employee-import-export.md`): import employees from Excel and export the Employees list, using the engine from 0.8. 8 questions for the owner. No code yet; waiting for answers. |
 | 2026-12-19 | Built step 1.5 after the owner accepted all suggestions. Backend: `EmployeeImport` (the import kind), `EmployeeReport` (the export), name lookups in the organization module, no migration. Frontend: Import and Export buttons on People → Employees (the shared buttons gained a permission, a reload list and filters), English messages for every problem a check can report, a small tested helper for the export link. Found and fixed with the tests: reading company data in a check needs a transaction. The older Reports test now lists the Employees report. 206 backend, 49 frontend tests pass; 9 of 10 browser tests pass (approvals needs a sample request). Used a second copy of the app on ports 8081 and 5174 (both stopped); the app on 8080 is the older build, restart it to see the new buttons. Test records cleaned up. |
 | 2026-12-19 | Owner tried step 1.5 and agreed it is done. Next: step 1.6 spec. |
+| 2026-12-19 | Wrote the step 1.6 spec (`docs/specs/1.6-employee-documents.md`) with 13 questions. Each item is marked as in the requirements or added by Claude; version history and virus scanning come from PLAN.md section 4.3, not the requirements list. No code yet; waiting for answers. |
