@@ -14,6 +14,7 @@ export function PayForm({ employeeId, close }: { employeeId: string; close: () =
   const queryClient = useQueryClient()
   const [amount, setAmount] = useState('')
   const [from, setFrom] = useState(today())
+  const [reason, setReason] = useState('')
   const [problem, setProblem] = useState<string>()
   const save = useMutation({
     mutationFn: async () => {
@@ -22,7 +23,7 @@ export function PayForm({ employeeId, close }: { employeeId: string; close: () =
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) throw new Error('pay.date')
       const { error, response } = await api.POST('/api/v1/employees/{id}/pay', {
         params: { path: { id: employeeId } },
-        body: { annualCtc: value, effectiveFrom: from },
+        body: { annualCtc: value, effectiveFrom: from, reason: reason.trim() || undefined },
       })
       if (!response.ok) throw new Error(errorCode(error))
     },
@@ -46,6 +47,8 @@ export function PayForm({ employeeId, close }: { employeeId: string; close: () =
       <Field label={`${t('employees.pay.annual')} *`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       <Field label={`${t('employees.job.effectiveFrom')} *`} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
       <p className="-mt-3 text-sm text-muted-foreground">{t('employees.pay.hint')}</p>
+      <Field label={t('employees.history.reason')} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <p className="-mt-3 text-sm text-muted-foreground">{t('employees.history.reasonHint')}</p>
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {t(`error.${problem}`, t('error.check'))}

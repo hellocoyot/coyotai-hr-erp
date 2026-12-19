@@ -116,9 +116,34 @@ test('add an employee with a custom field, ID number, bank account, job and pay,
   await page.getByRole('button', { name: 'Set pay' }).click()
   await page.getByLabel('Annual cost to company').fill('1200000')
   await page.getByLabel('Effective from').fill('2026-01-15')
+  await page.getByLabel('Reason (optional)').fill('Offer letter')
   await save()
   await expect(job.getByText(/1,200,000|12,00,000/).first()).toBeVisible()
   await shot('10-job-tab')
+
+  // History: the timeline shows the joining, the pay and the reason; a filter narrows it.
+  await page.getByRole('tab', { name: 'History' }).click()
+  await expect(page.getByText(/^Joined as Role /)).toBeVisible()
+  await expect(page.getByText('Employee record created')).toBeVisible()
+  await expect(page.getByText(/Pay agreed: .*1,?200,?000/)).toBeVisible()
+  await expect(page.getByText('Reason: Offer letter')).toBeVisible()
+  await page.getByRole('button', { name: 'Salary revisions' }).click()
+  await expect(page.getByText(/^Joined as Role /)).toHaveCount(0)
+  await expect(page.getByText(/Pay agreed/)).toBeVisible()
+  await shot('11-history')
+
+  // Records: add a disciplinary entry, then withdraw it (it stays in the list).
+  await page.getByRole('tab', { name: 'Records' }).click()
+  await page.getByRole('button', { name: 'Add entry' }).first().click()
+  await page.getByLabel('Title *').fill('Written warning')
+  await page.getByLabel('Details').fill('Late three times')
+  await save()
+  await expect(page.getByText('Written warning')).toBeVisible()
+  await expect(page.getByText('Late three times')).toBeVisible()
+  await page.getByRole('button', { name: 'Withdraw' }).click()
+  await expect(page.getByText('(withdrawn)')).toBeVisible()
+  await expect(page.getByText('Late three times')).toBeVisible()
+  await shot('12-records')
 
   // Find the person in the list by a part of the name.
   await goTo(page, 'Employees')

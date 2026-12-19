@@ -66,7 +66,10 @@
       "taken": "That name is already used."
     },
     "record": {
-      "changed": "Someone else changed this. Cancel and open it again."
+      "required": "A date and a title are needed.",
+      "date": "Enter a valid date, no more than 7 days ahead.",
+      "fields": "A review period and rating are only for performance entries.",
+      "withdrawn": "This entry was withdrawn and can no longer be changed."
     },
     "department": {
       "loop": "A department cannot be part of its own sub-department."
@@ -1008,7 +1011,9 @@
     "tabs": {
       "label": "Employee sections",
       "personal": "Personal",
-      "job": "Job"
+      "job": "Job",
+      "history": "History",
+      "records": "Records"
     },
     "filters": {
       "department": "Department",
@@ -1088,6 +1093,93 @@
       "title": "My team",
       "subtitle": "The people who report to you.",
       "empty": "Nobody reports to you."
+    },
+    "history": {
+      "title": "History",
+      "about": "Every change to this person, newest first. The dates are the days the changes took effect.",
+      "filter": "Show",
+      "filters": {
+        "all": "All",
+        "promotions": "Promotions",
+        "transfers": "Transfers",
+        "salary": "Salary revisions"
+      },
+      "empty": "Nothing to show for this filter.",
+      "upcoming": "Not started yet",
+      "reason": "Reason (optional)",
+      "reasonHint": "A short line shown in the history, for example Annual review.",
+      "reasonLine": "Reason: {{reason}}",
+      "entered": "Entered by {{who}} on {{when}}",
+      "someone": "someone",
+      "errors": {
+        "reason": "Keep the reason within 200 characters."
+      },
+      "lines": {
+        "CREATED": "Employee record created",
+        "JOINED": "Joined as {{to}}",
+        "JOINED_first": "Joined as {{to}}",
+        "PROMOTION": "Promoted from {{from}} to {{to}}",
+        "PROMOTION_first": "Promoted to {{to}}",
+        "TRANSFER": "Moved from {{from}} to {{to}}",
+        "TRANSFER_first": "Moved to {{to}}",
+        "MANAGER": "Reporting manager changed from {{from}} to {{to}}",
+        "MANAGER_first": "Reporting manager set to {{to}}",
+        "TYPE": "Employment type changed from {{from}} to {{to}}",
+        "TYPE_first": "Employment type set to {{to}}",
+        "STATUS": "Status changed from {{from}} to {{to}}",
+        "STATUS_first": "Status set to {{to}}",
+        "CONFIRMATION": "Confirmation date changed from {{from}} to {{to}}",
+        "CONFIRMATION_first": "Confirmation date set to {{to}}",
+        "PAY_SET": "Pay agreed",
+        "PAY_SET_first": "Pay agreed",
+        "PAY_REVISED": "Pay revised from {{from}} to {{to}} a year",
+        "PAY_REVISED_first": "Pay revised",
+        "CREATED_first": "Employee record created",
+        "PAY_SET_amount": "Pay agreed: {{to}} a year"
+      }
+    },
+    "records": {
+      "sections": {
+        "DISCIPLINARY": "Disciplinary",
+        "PERFORMANCE": "Performance"
+      },
+      "about": {
+        "DISCIPLINARY": "Warnings and similar entries. Only people allowed to manage records see them.",
+        "PERFORMANCE": "Review results and comments. Only people allowed to manage records see them."
+      },
+      "add": "Add entry",
+      "change": "Change",
+      "withdraw": "Withdraw",
+      "empty": "No entries yet.",
+      "addTitle": {
+        "DISCIPLINARY": "Add disciplinary entry for {{name}}",
+        "PERFORMANCE": "Add performance entry for {{name}}"
+      },
+      "changeTitle": {
+        "DISCIPLINARY": "Change disciplinary entry for {{name}}",
+        "PERFORMANCE": "Change performance entry for {{name}}"
+      },
+      "date": "Date",
+      "titleField": "Title",
+      "details": "Details",
+      "comments": "Comments",
+      "period": "Review period",
+      "rating": "Rating",
+      "ratings": {
+        "OUTSTANDING": "Outstanding",
+        "EXCEEDS": "Exceeds",
+        "MEETS": "Meets",
+        "NEEDS_IMPROVEMENT": "Needs improvement"
+      },
+      "saved": "Entry saved.",
+      "withdrawn": "Entry withdrawn.",
+      "withdrawnTag": "(withdrawn)",
+      "enteredBy": "Entered by {{who}}",
+      "withdrawnBy": "Withdrawn by {{who}} on {{date}}",
+      "errors": {
+        "date": "Enter a valid date, no more than a few days ahead.",
+        "long": "This is too long."
+      }
     }
   }
 }

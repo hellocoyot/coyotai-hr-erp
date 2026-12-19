@@ -29,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 class EmployeeAccess {
 
     /** {@code own}: this is the signed-in person's own record. {@code reveal}: may read ID, bank and pay values. */
-    record Rights(boolean own, boolean view, boolean reveal, boolean edit) {
+    record Rights(boolean own, boolean view, boolean reveal, boolean edit, boolean history, boolean records) {
     }
 
     private final EmployeeRepository employees;
@@ -56,7 +56,9 @@ class EmployeeAccess {
         return new Rights(own,
                 own || reaches(Permission.EMPLOYEE_VIEW, employee, job),
                 own || reaches(Permission.EMPLOYEE_VIEW_SENSITIVE, employee, job),
-                reaches(Permission.EMPLOYEE_EDIT, employee, job));
+                reaches(Permission.EMPLOYEE_EDIT, employee, job),
+                own || reaches(Permission.EMPLOYEE_HISTORY_VIEW, employee, job),
+                reaches(Permission.EMPLOYEE_RECORDS_MANAGE, employee, job));
     }
 
     Optional<EmployeeJob> currentJob(UUID employeeId) {
@@ -126,5 +128,29 @@ class EmployeeAccess {
             throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_EDIT.code());
         }
         return employee;
+    }
+
+    /** The history is for people with the history permission who reach this person, and for the person themself. */
+    Employee historyViewable(UUID id) {
+        var employee = employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!rights(employee).history()) {
+            throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_HISTORY_VIEW.code());
+        }
+        return employee;
+    }
+
+    Employee recordsManageable(UUID id) {
+        var employee = employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!rights(employee).records()) {
+            throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_RECORDS_MANAGE.code());
+        }
+        return employee;
+    }
+
+    /** "Name (number)" for these people. */
+    java.util.Map<UUID, String> names(java.util.Collection<UUID> ids) {
+        var out = new java.util.HashMap<UUID, String>();
+        employees.findAllById(ids).forEach(e -> out.put(e.getId(), e.getName() + " (" + e.getEmployeeNumber() + ")"));
+        return out;
     }
 }

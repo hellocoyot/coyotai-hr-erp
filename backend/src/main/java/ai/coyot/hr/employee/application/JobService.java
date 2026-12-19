@@ -48,7 +48,7 @@ public class JobService {
     public record Input(LocalDate effectiveFrom, LocalDate dateOfJoining, UUID designationId, UUID departmentId,
             UUID locationId, UUID employmentTypeId, Status employmentStatus, UUID categoryId, UUID gradeId,
             UUID reportingManagerId, Integer probationMonths, LocalDate confirmationDate, LocalDate contractEndDate,
-            Integer noticePeriodDays) {
+            Integer noticePeriodDays, String reason) {
     }
 
     @Schema(name = "JobView")
@@ -220,6 +220,7 @@ public class JobService {
         row.setConfirmationDate(confirmation);
         row.setContractEndDate(in.contractEndDate());
         row.setNoticePeriodDays(in.noticePeriodDays());
+        row.setReason(in.reason() == null || in.reason().isBlank() ? null : in.reason().strip());
         row.touch(by, clock.instant());
         jobs.saveAndFlush(row);
 

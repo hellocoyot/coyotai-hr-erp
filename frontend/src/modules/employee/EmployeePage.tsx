@@ -16,8 +16,11 @@ import { Details } from './Details'
 import { EmployeeForm } from './EmployeeForm'
 import type { EmployeeView } from './employeeValues'
 import { IdNumbers } from './IdNumbers'
+import { HistoryTab } from './HistoryTab'
 import { JobTab } from './JobTab'
+import { RecordsTab } from './RecordsTab'
 import { useCustomFields } from './useCustomFields'
+import { useCompanies } from '../tenancy/useCompanies'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
 
@@ -30,7 +33,8 @@ export function EmployeePage() {
   const customFields = useCustomFields()
   const [editing, setEditing] = useState(false)
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'job' ? 'job' : 'personal'
+  const permissions = useCompanies().data?.permissions ?? []
+  const requested = params.get('tab')
   const photoInput = useRef<HTMLInputElement>(null)
   const employee = useQuery({
     queryKey: ['employees', id],
@@ -83,6 +87,14 @@ export function EmployeePage() {
     )
   }
   const e: EmployeeView = employee.data
+  // History is for the person themself and people with the history permission; Records only for those who manage them.
+  const tabs = [
+    'personal',
+    'job',
+    ...(e.own || permissions.includes('employee.history_view') ? ['history'] : []),
+    ...(permissions.includes('employee.records_manage') ? ['records'] : []),
+  ]
+  const tab = requested && tabs.includes(requested) ? requested : 'personal'
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const date = (value?: string) => (value ? formatDate(value, dateFormat) : undefined)
   const custom = (customFields.data ?? [])
@@ -132,14 +144,14 @@ export function EmployeePage() {
       </header>
 
       <div role="tablist" aria-label={t('employees.tabs.label')} className="flex gap-1 border-b">
-        {(['personal', 'job'] as const).map((name) => (
+        {tabs.map((name) => (
           <button
             key={name}
             role="tab"
             type="button"
             aria-selected={tab === name}
             className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === name ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            onClick={() => setParams(name === 'job' ? { tab: 'job' } : {}, { replace: true })}
+            onClick={() => setParams(name === 'personal' ? {} : { tab: name }, { replace: true })}
           >
             {t(`employees.tabs.${name}`)}
           </button>
@@ -147,6 +159,8 @@ export function EmployeePage() {
       </div>
 
       {tab === 'job' && <JobTab employeeId={e.id} name={e.name} />}
+      {tab === 'history' && <HistoryTab employeeId={e.id} />}
+      {tab === 'records' && <RecordsTab employeeId={e.id} name={e.name} />}
       {tab === 'personal' && (
         <>
       <Details

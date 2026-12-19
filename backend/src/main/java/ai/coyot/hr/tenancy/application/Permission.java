@@ -19,6 +19,9 @@ public enum Permission {
     EMPLOYEE_CREATE("employee.create", true),
     EMPLOYEE_EDIT("employee.edit", false),
     EMPLOYEE_VIEW_SENSITIVE("employee.view_sensitive", false),
+    // History timeline (limited like the other employee permissions) and disciplinary / performance entries.
+    EMPLOYEE_HISTORY_VIEW("employee.history_view", false),
+    EMPLOYEE_RECORDS_MANAGE("employee.records_manage", false),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;

@@ -26,6 +26,7 @@ export type JobFormValues = {
   confirmationDate: string
   contractEndDate: string
   noticePeriodDays: string
+  reason: string
 }
 
 export const blankJob = (today: string): JobFormValues => ({
@@ -43,6 +44,7 @@ export const blankJob = (today: string): JobFormValues => ({
   confirmationDate: '',
   contractEndDate: '',
   noticePeriodDays: '',
+  reason: '',
 })
 
 /** Joining date plus whole months, as the server works it out (a 31st falls back to the month's last day). */
@@ -79,6 +81,7 @@ export function buildJobSchema(today: string) {
       confirmationDate: optionalDate,
       contractEndDate: optionalDate,
       noticePeriodDays: whole(365),
+      reason: z.string().max(200, 'employees.history.errors.reason'),
     })
     .superRefine((v, context) => {
       if (DATE.test(v.effectiveFrom) && DATE.test(v.dateOfJoining) && v.effectiveFrom < v.dateOfJoining) {
@@ -112,6 +115,7 @@ export function toJobRequest(v: JobFormValues): JobRequest {
     confirmationDate: orUndefined(v.confirmationDate),
     contractEndDate: orUndefined(v.contractEndDate),
     noticePeriodDays: numberOrUndefined(v.noticePeriodDays),
+    reason: orUndefined(v.reason),
   }
 }
 
@@ -135,6 +139,7 @@ export function fromJob(details: JobDetails | undefined, today: string): JobForm
     confirmationDate: job.confirmationDate ?? '',
     contractEndDate: job.contractEndDate ?? '',
     noticePeriodDays: job.noticePeriodDays == null ? '' : String(job.noticePeriodDays),
+    reason: '',
   }
 }
 

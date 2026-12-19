@@ -90,7 +90,7 @@ public class PayService {
     }
 
     /** Agrees pay from {@code effectiveFrom}. The same start date as an existing row corrects that row. */
-    public void set(UUID employeeId, BigDecimal annualCtc, LocalDate effectiveFrom) {
+    public void set(UUID employeeId, BigDecimal annualCtc, LocalDate effectiveFrom, String reason) {
         var scope = TenantContext.require(Permission.EMPLOYEE_EDIT);
         if (effectiveFrom == null || effectiveFrom.isBefore(JobService.EARLIEST)
                 || effectiveFrom.isAfter(LocalDate.now(clock).plusYears(JobService.MAX_YEARS_AHEAD))) {
@@ -124,6 +124,7 @@ public class PayService {
                 }
                 row.setAnnualCtcEncrypted(cipher.encrypt(PURPOSE, amount.toPlainString()));
                 row.setCurrency(currency);
+                row.setReason(reason == null || reason.isBlank() ? null : reason.strip());
                 row.touch(scope.userId(), clock.instant());
                 pay.saveAndFlush(row);
             });

@@ -48,6 +48,14 @@ public abstract class EmployeeRecord {
         return id;
     }
 
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public UUID getCreatedBy() {
+        return createdBy;
+    }
+
     public Long getVersion() {
         return version;
     }

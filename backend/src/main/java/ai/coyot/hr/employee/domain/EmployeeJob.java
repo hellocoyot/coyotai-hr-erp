@@ -36,6 +36,7 @@ public class EmployeeJob extends EmployeeRecord {
     private LocalDate confirmationDate;
     private LocalDate contractEndDate;
     private Integer noticePeriodDays;
+    private String reason;
 
     protected EmployeeJob() {
     }
@@ -80,4 +81,6 @@ public class EmployeeJob extends EmployeeRecord {
     public void setContractEndDate(LocalDate value) { contractEndDate = value; }
     public Integer getNoticePeriodDays() { return noticePeriodDays; }
     public void setNoticePeriodDays(Integer value) { noticePeriodDays = value; }
+    public String getReason() { return reason; }
+    public void setReason(String value) { reason = value; }
 }

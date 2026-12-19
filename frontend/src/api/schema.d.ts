@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{id}/records/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateRecord"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{id}/identifiers/{country}/{type}": {
         parameters: {
             query?: never;
@@ -526,6 +542,38 @@ export interface paths {
         get: operations["list_1"];
         put?: never;
         post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/records/{recordId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/records/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addRecord"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1284,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{id}/identifiers": {
         parameters: {
             query?: never;
@@ -1292,6 +1356,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["identifiers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1691,7 +1771,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history"];
+        get: operations["history_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1820,6 +1900,17 @@ export interface components {
                 [key: string]: string;
             };
             sendInvitation?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        RecordRequest: {
+            /** Format: date */
+            date: string;
+            title: string;
+            details?: string;
+            reviewPeriod?: string;
+            /** @enum {string} */
+            rating?: "OUTSTANDING" | "EXCEEDS" | "MEETS" | "NEEDS_IMPROVEMENT";
             /** Format: int64 */
             version?: number;
         };
@@ -1983,6 +2074,7 @@ export interface components {
             annualCtc: number;
             /** Format: date */
             effectiveFrom: string;
+            reason?: string;
         };
         JobRequest: {
             /** Format: date */
@@ -2013,6 +2105,7 @@ export interface components {
             contractEndDate?: string;
             /** Format: int32 */
             noticePeriodDays?: number;
+            reason?: string;
         };
         InviteRequest: {
             /** Format: email */
@@ -2376,6 +2469,26 @@ export interface components {
                 [key: string]: string;
             };
         };
+        PersonRecordView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "DISCIPLINARY" | "PERFORMANCE";
+            /** Format: date */
+            date: string;
+            title: string;
+            details?: string;
+            reviewPeriod?: string;
+            /** @enum {string} */
+            rating?: "OUTSTANDING" | "EXCEEDS" | "MEETS" | "NEEDS_IMPROVEMENT";
+            active: boolean;
+            enteredBy?: string;
+            /** Format: date-time */
+            withdrawnAt?: string;
+            withdrawnBy?: string;
+            /** Format: int64 */
+            version: number;
+        };
         PayEntry: {
             /** Format: date */
             validFrom: string;
@@ -2430,6 +2543,22 @@ export interface components {
             typeCode: string;
             value: string;
             masked: boolean;
+        };
+        History: {
+            lines: components["schemas"]["HistoryLine"][];
+        };
+        HistoryLine: {
+            /** @enum {string} */
+            kind: "CREATED" | "JOINED" | "PROMOTION" | "TRANSFER" | "MANAGER" | "TYPE" | "STATUS" | "CONFIRMATION" | "PAY_SET" | "PAY_REVISED";
+            /** Format: date */
+            date: string;
+            from?: string;
+            to?: string;
+            reason?: string;
+            enteredBy?: string;
+            /** Format: date-time */
+            enteredAt?: string;
+            upcoming: boolean;
         };
         BankAccountView: {
             /** Format: uuid */
@@ -3005,6 +3134,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRequest"];
             };
         };
         responses: {
@@ -3868,6 +4022,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EmployeeCreated"];
+                };
+            };
+        };
+    };
+    withdrawRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "DISCIPLINARY" | "PERFORMANCE";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Saved"];
                 };
             };
         };
@@ -5246,6 +5448,28 @@ export interface operations {
             };
         };
     };
+    records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PersonRecordView"][];
+                };
+            };
+        };
+    };
     identifiers: {
         parameters: {
             query?: never;
@@ -5264,6 +5488,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["IdentifierView"][];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["History"];
                 };
             };
         };
@@ -5774,7 +6020,7 @@ export interface operations {
             };
         };
     };
-    history: {
+    history_1: {
         parameters: {
             query?: never;
             header?: never;

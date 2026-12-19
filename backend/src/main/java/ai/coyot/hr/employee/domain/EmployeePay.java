@@ -17,6 +17,7 @@ public class EmployeePay extends EmployeeRecord {
     private LocalDate validTo;
     private String annualCtcEncrypted;
     private String currency;
+    private String reason;
 
     protected EmployeePay() {
     }
@@ -38,4 +39,6 @@ public class EmployeePay extends EmployeeRecord {
     public void setAnnualCtcEncrypted(String value) { annualCtcEncrypted = value; }
     public String getCurrency() { return currency; }
     public void setCurrency(String value) { currency = value; }
+    public String getReason() { return reason; }
+    public void setReason(String value) { reason = value; }
 }

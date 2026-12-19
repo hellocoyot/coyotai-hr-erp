@@ -3,9 +3,12 @@ package ai.coyot.hr.employee.api;
 import ai.coyot.hr.employee.application.BankAccountService;
 import ai.coyot.hr.employee.application.EmployeeException;
 import ai.coyot.hr.employee.application.EmployeeService;
+import ai.coyot.hr.employee.application.HistoryService;
 import ai.coyot.hr.employee.application.IdentifierService;
 import ai.coyot.hr.employee.application.JobService;
 import ai.coyot.hr.employee.application.PayService;
+import ai.coyot.hr.employee.application.PersonRecordService;
+import ai.coyot.hr.employee.domain.PersonRecord;
 import ai.coyot.hr.employee.domain.EmployeeJob;
 import ai.coyot.hr.employee.domain.Employee.Gender;
 import ai.coyot.hr.employee.domain.Employee.MaritalStatus;
@@ -94,16 +97,32 @@ class EmployeeController {
             /** Left empty, it is worked out from the joining date and the probation months. */
             LocalDate confirmationDate,
             LocalDate contractEndDate,
-            @Min(0) @Max(365) Integer noticePeriodDays) {
+            @Min(0) @Max(365) Integer noticePeriodDays,
+            /** Why: shown in the history. */
+            @Size(max = 200) String reason) {
 
         JobService.Input input() {
             return new JobService.Input(effectiveFrom, dateOfJoining, designationId, departmentId, locationId,
                     employmentTypeId, employmentStatus, categoryId, gradeId, reportingManagerId, probationMonths,
-                    confirmationDate, contractEndDate, noticePeriodDays);
+                    confirmationDate, contractEndDate, noticePeriodDays, reason);
         }
     }
 
-    record PayRequest(@NotNull BigDecimal annualCtc, @NotNull LocalDate effectiveFrom) {
+    record PayRequest(@NotNull BigDecimal annualCtc, @NotNull LocalDate effectiveFrom, @Size(max = 200) String reason) {
+    }
+
+    record RecordRequest(
+            @NotNull LocalDate date,
+            @NotBlank @Size(max = 200) String title,
+            @Size(max = 4000) String details,
+            @Size(max = 100) String reviewPeriod,
+            PersonRecord.Rating rating,
+            /** Only when changing: the version the user was looking at. */
+            Long version) {
+
+        PersonRecordService.Details input() {
+            return new PersonRecordService.Details(date, title, details, reviewPeriod, rating);
+        }
     }
 
     record IdentifierRequest(@NotBlank @Size(max = 40) String value) {
@@ -129,16 +148,20 @@ class EmployeeController {
     }
 
     private static final Set<String> CONFLICTS = Set.of("record.changed", "employee.work-email-taken",
-            "employee.user-linked", "employee.limit-reached", "customfield.name-taken");
+            "employee.user-linked", "employee.limit-reached", "record.withdrawn", "customfield.name-taken");
 
     private final EmployeeService employees;
     private final IdentifierService identifiers;
     private final BankAccountService banks;
     private final JobService jobs;
     private final PayService pay;
+    private final HistoryService history;
+    private final PersonRecordService personRecords;
 
     EmployeeController(EmployeeService employees, IdentifierService identifiers, BankAccountService banks,
-            JobService jobs, PayService pay) {
+            JobService jobs, PayService pay, HistoryService history, PersonRecordService personRecords) {
+        this.history = history;
+        this.personRecords = personRecords;
         this.employees = employees;
         this.identifiers = identifiers;
         this.banks = banks;
@@ -179,7 +202,38 @@ class EmployeeController {
     @PostMapping("/{id}/pay")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setPay(@PathVariable UUID id, @Valid @RequestBody PayRequest body) {
-        pay.set(id, body.annualCtc(), body.effectiveFrom());
+        pay.set(id, body.annualCtc(), body.effectiveFrom(), body.reason());
+    }
+
+    @GetMapping("/{id}/history")
+    HistoryService.View history(@PathVariable UUID id) {
+        return history.get(id);
+    }
+
+    @GetMapping("/{id}/records")
+    List<PersonRecordService.View> records(@PathVariable UUID id) {
+        return personRecords.list(id);
+    }
+
+    @PostMapping("/{id}/records/{kind}")
+    @ResponseStatus(HttpStatus.CREATED)
+    Saved addRecord(@PathVariable UUID id, @PathVariable PersonRecord.Kind kind,
+            @Valid @RequestBody RecordRequest body) {
+        return new Saved(personRecords.add(id, kind, body.input()));
+    }
+
+    @PutMapping("/{id}/records/{recordId}")
+    void updateRecord(@PathVariable UUID id, @PathVariable UUID recordId, @Valid @RequestBody RecordRequest body) {
+        if (body.version() == null) {
+            throw new EmployeeException("record.changed");
+        }
+        personRecords.update(id, recordId, body.version(), body.input());
+    }
+
+    @PostMapping("/{id}/records/{recordId}/withdraw")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void withdrawRecord(@PathVariable UUID id, @PathVariable UUID recordId) {
+        personRecords.withdraw(id, recordId);
     }
 
     @PostMapping

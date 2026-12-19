@@ -135,6 +135,9 @@ export function JobForm({ employeeId, details, close }: Props) {
       <Field label={t('employees.job.contractEnd')} type="date" error={err('contractEndDate')} {...register('contractEndDate')} />
       <Field label={t('employees.job.noticeDays')} inputMode="numeric" error={err('noticePeriodDays')} {...register('noticePeriodDays')} />
 
+      <Field label={t('employees.history.reason')} error={err('reason')} {...register('reason')} />
+      <p className="-mt-3 text-sm text-muted-foreground">{t('employees.history.reasonHint')}</p>
+
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
           {t(`error.${save.error.message}`, t('error.check'))}

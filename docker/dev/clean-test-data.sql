@@ -17,7 +17,9 @@ delete from users where id in (select id from test_users);
 create temp table test_employees as select id from employees where first_name ~ '^E2E[0-9]+$';
 create temp table test_job_records as
   select id from employee_jobs where employee_id in (select id from test_employees)
-  union all select id from employee_pay where employee_id in (select id from test_employees);
+  union all select id from employee_pay where employee_id in (select id from test_employees)
+  union all select id from employee_records where employee_id in (select id from test_employees);
+delete from employee_records where employee_id in (select id from test_employees);
 delete from employee_pay where employee_id in (select id from test_employees);
 delete from employee_jobs where employee_id in (select id from test_employees);
 delete from audit_events where entity_id in (select id from test_job_records);
