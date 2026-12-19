@@ -160,7 +160,7 @@ Payroll needs employee, attendance and leave data together, and one app is much 
 | jobs | Scheduled jobs | 0 |
 | imports | Excel import/export framework | 0 |
 | reports | Report framework, scheduled reports, analytics | 0 → 7 |
-| employee | Employee master, job history, custom fields, directory | 1 |
+| employee | Employee master, job history, custom fields | 1 |
 | documents | Employee documents, verification, expiry | 1 |
 | letters | Letter templates and PDF generation | 1 |
 | announcements | Company announcements | 1 |
@@ -355,8 +355,8 @@ Before building each step, Claude writes a short spec in `docs/specs/` that incl
 - Disciplinary records (entries for now; full module in Phase 6)
 - Performance history (entries for now; full module in Phase 6)
 
-#### 1.4 Directory and organization chart — (added)
-Search and filter employees; organization chart drawn from reporting lines.
+#### 1.4 Directory and organization chart — DROPPED (owner, 2026-12-19)
+Not in the requirements. The Employees list already searches and filters, and the organization chart is not needed to run HR. Can be raised again later as a small separate request.
 
 #### 1.5 Bulk import and export — (added)
 Import existing employees from Excel with row-by-row checking before saving; export any list.

@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.4: write the spec (directory and organization chart) with questions for the owner |
+| **Next step** | Step 1.5: bulk import and export of employees. Waiting for the owner to say "go" before the spec is written |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -138,6 +138,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-19 | The old "People" screen is renamed **Users and access** and moved, with Roles and the Audit log, into the Setup menu group; the People group now holds only Employees. It manages sign-in accounts and roles, and still has Invite for people who are not employees. Later (step 1.8) roles and "remove access" also move onto the employee profile | Owner agreed to Claude's suggestion: staff are invited by the tick box on the add-employee form, so a second staff-looking list was confusing |
 | 2026-12-19 | ID numbers and bank accounts are entered on the employee's profile, not on the Add employee form (the 1.1 spec had listed them as a form section). Owner is fine with this; can be added to the form later if HR finds the extra step annoying | Owner's choice |
 | 2026-12-18 | Installable app (PWA) is hand-written (manifest, icons, a small service worker), no extra library. The service worker keeps only the app's own files and never anything from `/api`, so company data is never stored on the phone. Works offline only as an empty app shell. No "Install" button of our own: the browser's own Add to Home Screen is used | Claude's technical choice; privacy first |
+| 2026-12-19 | Step 1.4 (directory and organization chart) dropped: the Employees list already searches and filters, and neither part is in the requirements. Step 1.5 is next. Can be raised again later | Owner's choice, after Claude's review of what is already built |
 
 ## Development machine (checked 2026-12-16)
 
@@ -211,3 +212,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Wrote the step 1.3 spec (`docs/specs/1.3-employee-history.md`) with 10 questions. No code yet; waiting for answers. |
 | 2026-12-19 | Owner said "go with your suggestions" for the 10 questions of step 1.3; recorded in the spec. Built step 1.3. Backend: migration (reason on job and pay rows, `employee_records` with forced row security), two permissions, history service, records service, API. Frontend: History and Records tabs, reason line on the job and pay panels, English text. The e2e cleanup script also removes test records. 195 backend, 46 frontend tests pass; 9 of 10 browser tests pass (the approvals one needs a sample request in the local database, as in the 1.2 session). Types regenerated from a second copy of the app on port 8081 and a second frontend on 5174 (both stopped); the app on 8080 is the older build, restart it to see the new tabs. |
 | 2026-12-19 | Owner reviewed the technical choices at the end of the 1.3 spec (including locking performance comments too), kept them as they are, and agreed step 1.3 is done. Next: step 1.4 spec. |
+| 2026-12-19 | Reviewed steps 1.4 to 1.11 against the requirements. Owner dropped step 1.4. Question still open: whether to drop the read-tracking part of 1.9 (announcements). No code changes. Next: step 1.5 spec, when the owner says go. |
