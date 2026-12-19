@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.1 is built and tested; the owner tries it (restart the backend first, see below) and says if it is done. Then the spec for step 1.2 (employment details) |
+| **Next step** | Step 1.2: owner answers the 12 questions in `docs/specs/1.2-employment-details.md`, then build |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -33,8 +33,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 
 | Step | What | Status | Notes |
 |---|---|---|---|
-| 1.1 | Employee personal details | 🔄 Built, waiting for the owner to try it | Employee record with automatic number, personal details, photo, several bank accounts, ID numbers (PAN, Aadhaar, UAN, passport), custom fields, optional sign-in invitation, employee limit enforced. 161 backend tests (21 new), 26 frontend tests (9 new), all 10 browser tests (1 new) pass. Spec: docs/specs/1.1-employee-personal-details.md. Not yet in 1.1: manager's team view and branch/department-limited roles (they need the job details of step 1.2) |
-| 1.2 | Employment details | ⏳ | Spec not written yet |
+| 1.1 | Employee personal details | ✅ Owner agreed it is done (2026-12-19) | Employee record with automatic number, personal details, photo, several bank accounts, ID numbers (PAN, Aadhaar, UAN, passport), custom fields, optional sign-in invitation, employee limit enforced. 161 backend tests (21 new), 26 frontend tests (9 new), all 10 browser tests (1 new) pass. Spec: docs/specs/1.1-employee-personal-details.md. Not yet in 1.1: manager's team view and branch/department-limited roles (they need the job details of step 1.2) |
+| 1.2 | Employment details | ⏳ Spec written, waiting for answers | Spec: docs/specs/1.2-employment-details.md (12 questions) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -59,7 +59,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 2 | Your company's web domain | Step 0.1 | ✅ coyot.ai |
 | 3 | Sample employee list (Excel) with real names and numbers changed | Phase 1 | ⏳ |
 | 9 | Answers to the 11 questions in the 1.1 spec | Step 1.1 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
-| 10 | Try step 1.1 with sample data and say if it is done | Step 1.1 | ⏳ |
+| 10 | Try step 1.1 with sample data and say if it is done | Step 1.1 | ✅ Done 2026-12-19 |
+| 11 | Answers to the 12 questions in the 1.2 spec | Step 1.2 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -197,3 +198,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | Owner said go for Phase 1. Wrote the step 1.1 spec (`docs/specs/1.1-employee-personal-details.md`) with 11 questions. No code yet; waiting for answers. |
 | 2026-12-19 | Step 1.1 built after the owner accepted all suggestions. Backend: migration (employees, ID types, ID numbers, bank accounts, custom fields, all with forced row security), AES-GCM field locking, employee numbers, permissions and roles, services, API, audit. Frontend: Employees list, add/change form, profile page (photo, details, ID numbers, bank accounts), Setup → Custom fields, menu entries, English text. Found and fixed with the browser test: the name was squeezed to one letter wide at phone width. 161 backend, 26 frontend, 10 browser tests pass. Committed locally (not pushed); the owner still has to try it and say if 1.1 is done. |
 | 2026-12-19 | Added 12 made-up employees (TST-00005 to TST-00016) to Sample Clinic through the API. Renamed People to Users and access and moved it to Setup (text and menu only). 26 frontend and all 10 browser tests pass. |
+| 2026-12-19 | Owner agreed step 1.1 is done. Wrote the step 1.2 spec (`docs/specs/1.2-employment-details.md`) with 12 questions. No code yet; waiting for answers. |
