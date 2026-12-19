@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.5: bulk import and export of employees. Waiting for the owner to say "go" before the spec is written |
+| **Next step** | Step 1.5: spec written; waiting for the owner's answers to its 8 questions before building |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -65,6 +65,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 12 | Try step 1.2 with sample data and say if it is done | Step 1.2 | ✅ Done 2026-12-19 |
 | 13 | Answers to the 10 questions in the 1.3 spec | Step 1.3 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 14 | Try step 1.3 with sample data and say if it is done | Step 1.3 | ✅ Done 2026-12-19 |
+| 15 | Answers to the 8 questions in the 1.5 spec | Step 1.5 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -213,3 +214,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Owner said "go with your suggestions" for the 10 questions of step 1.3; recorded in the spec. Built step 1.3. Backend: migration (reason on job and pay rows, `employee_records` with forced row security), two permissions, history service, records service, API. Frontend: History and Records tabs, reason line on the job and pay panels, English text. The e2e cleanup script also removes test records. 195 backend, 46 frontend tests pass; 9 of 10 browser tests pass (the approvals one needs a sample request in the local database, as in the 1.2 session). Types regenerated from a second copy of the app on port 8081 and a second frontend on 5174 (both stopped); the app on 8080 is the older build, restart it to see the new tabs. |
 | 2026-12-19 | Owner reviewed the technical choices at the end of the 1.3 spec (including locking performance comments too), kept them as they are, and agreed step 1.3 is done. Next: step 1.4 spec. |
 | 2026-12-19 | Reviewed steps 1.4 to 1.11 against the requirements. Owner dropped step 1.4. Question still open: whether to drop the read-tracking part of 1.9 (announcements). No code changes. Next: step 1.5 spec, when the owner says go. |
+| 2026-12-19 | Wrote the step 1.5 spec (`docs/specs/1.5-employee-import-export.md`): import employees from Excel and export the Employees list, using the engine from 0.8. 8 questions for the owner. No code yet; waiting for answers. |
