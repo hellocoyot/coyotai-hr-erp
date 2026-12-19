@@ -75,3 +75,10 @@ where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
    or (entity_type = 'Department' and changes::text ~ 'Nursing 90000[12]')
    or (entity_type = 'File' and changes::text like '%e2e-logo.png%')
    or (entity_type = 'Company settings' and changes::text like '%TST%');
+
+-- Employees the browser test adds ("E2E123456 Tester"), their ID numbers and bank accounts, and its custom field.
+create temp table test_employees as select id from employees where first_name ~ '^E2E[0-9]+$';
+delete from employee_identifiers where employee_id in (select id from test_employees);
+delete from employee_bank_accounts where employee_id in (select id from test_employees);
+delete from employees where id in (select id from test_employees);
+delete from custom_fields where name ~ '^Shirt size [0-9]+$';

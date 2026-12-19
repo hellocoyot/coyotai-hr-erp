@@ -133,6 +133,31 @@ public class CompanyService {
         return addMember(scope.tenantId(), userId, false, scope.userId());
     }
 
+    /** A person invited by name and email: who they are, and whether they were already in this company. */
+    public record Invited(UUID userId, UUID membershipId, boolean alreadyMember) {
+    }
+
+    /**
+     * Like {@link #invite}, but an existing member is not an error, and the person's id is returned so another
+     * module (employees) can link its record to the sign-in account.
+     */
+    public Invited inviteMember(String email, String fullName) {
+        var scope = TenantContext.require(Permission.MEMBERS_MANAGE);
+        var userId = users.findOrInvite(email, fullName);
+        var existing = transaction.execute(tx -> memberships.findByUserId(userId)
+                .filter(m -> m.getStatus().equals("ACTIVE")).map(Membership::getId).orElse(null));
+        if (existing != null) {
+            return new Invited(userId, existing, true);
+        }
+        return new Invited(userId, addMember(scope.tenantId(), userId, false, scope.userId()), false);
+    }
+
+    /** The employee limit of the active company, if its plan sets one. */
+    public Optional<Integer> employeeLimit() {
+        var company = TenantContext.current().tenantId();
+        return transaction.execute(tx -> tenants.findById(company).map(Tenant::getEmployeeLimit));
+    }
+
     public void deactivate(UUID membershipId) {
         var scope = TenantContext.require(Permission.MEMBERS_MANAGE);
         transaction.executeWithoutResult(tx -> {

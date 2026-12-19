@@ -179,6 +179,41 @@
       "format": "That file type is not available.",
       "name": "Give the view a short name.",
       "name-taken": "You already have a saved view with that name."
+    },
+    "employee": {
+      "name": "Enter a first name and a last name.",
+      "birth-date": "Enter a date of birth in the past (after 1900).",
+      "gender": "Choose a gender.",
+      "contact-number": "Enter a valid contact number.",
+      "email": "One of the email addresses is not valid.",
+      "emergency-phone": "The emergency contact number is not valid.",
+      "blood-group": "Choose a blood group from the list.",
+      "address": "An address can be up to 500 characters.",
+      "too-long": "One of the values is too long.",
+      "work-email-taken": "Another employee already has this work email.",
+      "user-linked": "This sign-in account already belongs to another employee.",
+      "limit-reached": "Your plan's employee limit is reached. Ask your Jolimate contact to raise it.",
+      "invite-forbidden": "You are not allowed to send sign-in invitations. Untick the box or ask a company admin.",
+      "invite-needs-email": "To send an invitation, enter a work email or a personal email."
+    },
+    "identifier": {
+      "invalid": "That number is not in the right format. Check the example shown in the box."
+    },
+    "bank": {
+      "invalid": "Enter the account holder and the bank name.",
+      "account-number": "Enter a valid account number (6 to 34 letters or digits).",
+      "ifsc": "The IFSC code is not valid. It looks like SBIN0001234.",
+      "inactive": "Switch the account on before making it the salary account."
+    },
+    "customfield": {
+      "invalid": "Enter a name and choose a kind.",
+      "choices": "A dropdown needs 1 to 50 choices.",
+      "too-many": "You can add up to 100 custom fields.",
+      "type-fixed": "The kind of a field cannot change once it exists. Add a new field instead.",
+      "name-taken": "A custom field with this name already exists.",
+      "required": "Fill in all the required custom fields.",
+      "value": "One of the custom field values does not fit its kind.",
+      "unknown": "A custom field was not found. Reload the page."
     }
   },
   "company": {
@@ -274,7 +309,8 @@
       "settings": "Profile and settings",
       "audit": "Audit log",
       "notification-messages": "Notification messages",
-      "approval-chains": "Approval chains"
+      "approval-chains": "Approval chains",
+      "custom-fields": "Custom fields"
     },
     "legal": {
       "country": "Country",
@@ -338,7 +374,8 @@
       "grades": "Levels used for pay and seniority",
       "categories": "Groups of staff, such as Staff and Worker",
       "employment-types": "Permanent, contract and similar",
-      "roles": "Choose what each person may do. Ready-made roles are enough for most companies."
+      "roles": "Choose what each person may do. Ready-made roles are enough for most companies.",
+      "custom-fields": "Extra fields your company wants on every employee profile, such as shirt size or a training date."
     }
   },
   "access": {
@@ -416,7 +453,8 @@
     "team": "Platform users",
     "jobs": "Scheduled jobs",
     "approvals": "Approvals",
-    "reports": "Reports"
+    "reports": "Reports",
+    "employees": "Employees"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -820,6 +858,130 @@
     "option": {
       "active": "Active",
       "inactive": "Inactive"
+    }
+  },
+  "employees": {
+    "title": "Employees",
+    "subtitle": "Everyone who works for your company.",
+    "add": "Add employee",
+    "search": "Search by name, number or email",
+    "noMatch": "No employee matches your search.",
+    "empty": "No employees yet. Add the first one.",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "added": "Employee {{number}} added.",
+    "saved": "Saved.",
+    "invitationSent": "Sign-in invitation sent.",
+    "invitationMember": "This person already had access, so no invitation was sent.",
+    "invitationFailed": "The employee was added, but the invitation could not be sent.",
+    "yes": "Yes",
+    "no": "No",
+    "notGiven": "Not given",
+    "notFound": "This employee was not found.",
+    "back": "All employees",
+    "edit": "Edit details",
+    "changeTitle": "Change {{name}}",
+    "hasLogin": "Can sign in",
+    "sections": {
+      "basic": "Basic details",
+      "contact": "Contact",
+      "addresses": "Addresses",
+      "emergency": "Emergency contact",
+      "custom": "More details"
+    },
+    "firstName": "First name",
+    "middleName": "Middle name",
+    "lastName": "Last name",
+    "dateOfBirth": "Date of birth",
+    "gender": {
+      "label": "Gender",
+      "MALE": "Male",
+      "FEMALE": "Female",
+      "OTHER": "Other",
+      "PREFER_NOT_TO_SAY": "Prefer not to say"
+    },
+    "marital": {
+      "label": "Marital status",
+      "SINGLE": "Single",
+      "MARRIED": "Married",
+      "DIVORCED": "Divorced",
+      "WIDOWED": "Widowed",
+      "PREFER_NOT_TO_SAY": "Prefer not to say"
+    },
+    "bloodGroup": "Blood group",
+    "nationality": "Nationality",
+    "contactNumber": "Contact number",
+    "workEmail": "Work email",
+    "personalEmail": "Personal email",
+    "sendInvitation": "Send a sign-in invitation",
+    "sendInvitationHint": "Goes to the work email, or the personal email if there is no work email.",
+    "residentialAddress": "Residential address",
+    "permanentAddress": "Permanent address",
+    "emergencyName": "Name",
+    "emergencyRelationship": "Relationship",
+    "emergencyPhone": "Phone number",
+    "errors": {
+      "required": "This is required.",
+      "birthDate": "Enter a date in the past, after 1900.",
+      "phone": "Enter a valid phone number (digits, spaces, + ( ) -).",
+      "email": "Enter a valid email address.",
+      "number": "Enter a number.",
+      "date": "Enter a date.",
+      "choice": "Choose one of the listed choices."
+    },
+    "photo": {
+      "file": "Photo file",
+      "upload": "Add photo",
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "saved": "Photo saved.",
+      "removed": "Photo removed."
+    },
+    "ids": {
+      "title": "ID numbers",
+      "about": "Government ID numbers. They are stored locked, and every time someone else looks at them it is logged.",
+      "maskedAbout": "Only the last four characters are shown. People with payroll or finance access can see the full numbers.",
+      "none": "Not added",
+      "set": "Add",
+      "change": "Change",
+      "saved": "ID number saved.",
+      "same": "Another employee has the same number: {{who}}. Please check it."
+    },
+    "bank": {
+      "title": "Bank accounts",
+      "about": "Salary is paid into the account marked \"Salary account\". Numbers are stored locked, and every time someone else looks at them it is logged.",
+      "maskedAbout": "Only the last four characters of each account number are shown.",
+      "add": "Add bank account",
+      "change": "Change bank account",
+      "none": "No bank account added.",
+      "salary": "Salary account",
+      "makeSalary": "Make salary account",
+      "holder": "Account holder",
+      "bankName": "Bank name",
+      "account": "Account number",
+      "accountKeep": "Account number (leave empty to keep the saved one)",
+      "ifsc": "IFSC code",
+      "ifscCheck": "The IFSC code looks like SBIN0001234.",
+      "saved": "Bank account saved.",
+      "done": "Done."
+    },
+    "fields": {
+      "add": "Add custom field",
+      "empty": "No custom fields yet. Add one and it appears on every employee form.",
+      "name": "Field name",
+      "kind": "Kind",
+      "choices": "Choices (one per line)",
+      "mustFill": "Must be filled in",
+      "requiredShort": "Required",
+      "type": {
+        "TEXT": "Text",
+        "NUMBER": "Number",
+        "DATE": "Date",
+        "DROPDOWN": "Dropdown",
+        "YES_NO": "Yes / No"
+      }
     }
   }
 }

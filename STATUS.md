@@ -3,14 +3,14 @@
 > **Claude: read this first in every session, and update it before the session ends.**
 > Full plan: `PLAN.md` · Rules: `CLAUDE.md`
 
-**Last updated:** 18 Dec 2026
+**Last updated:** 19 Dec 2026
 
 ## Right now
 
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.1: owner answers the 11 questions in `docs/specs/1.1-employee-personal-details.md`, then build |
+| **Next step** | Step 1.1 is built and tested; the owner tries it (restart the backend first, see below) and says if it is done. Then the spec for step 1.2 (employment details) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -29,7 +29,14 @@
 
 Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 
-## Current phase: Phase 0 — Foundation
+## Current phase: Phase 1 — Core HR + Self-Service
+
+| Step | What | Status | Notes |
+|---|---|---|---|
+| 1.1 | Employee personal details | 🔄 Built, waiting for the owner to try it | Employee record with automatic number, personal details, photo, several bank accounts, ID numbers (PAN, Aadhaar, UAN, passport), custom fields, optional sign-in invitation, employee limit enforced. 161 backend tests (21 new), 26 frontend tests (9 new), all 10 browser tests (1 new) pass. Spec: docs/specs/1.1-employee-personal-details.md. Not yet in 1.1: manager's team view and branch/department-limited roles (they need the job details of step 1.2) |
+| 1.2 | Employment details | ⏳ | Spec not written yet |
+
+## Phase 0 — Foundation (finished)
 
 | Step | What | Status | Notes |
 |---|---|---|---|
@@ -51,7 +58,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 1 | Product name | Step 0.1 | ✅ Jolimate |
 | 2 | Your company's web domain | Step 0.1 | ✅ coyot.ai |
 | 3 | Sample employee list (Excel) with real names and numbers changed | Phase 1 | ⏳ |
-| 9 | Answers to the 11 questions in the 1.1 spec | Step 1.1 | ⏳ |
+| 9 | Answers to the 11 questions in the 1.1 spec | Step 1.1 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
+| 10 | Try step 1.1 with sample data and say if it is done | Step 1.1 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -114,6 +122,13 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-18 | Claude commits locally on its own whenever something important is done and tests pass (finished step, bug fix, decision change, STATUS/PLAN update). Pushing still needs the owner's ask. Replaces "only with the owner's OK" in the 2026-12-16 git row | Owner's choice |
 | 2026-12-16 | shadcn/ui added (with radix-ui, cn, lucide-react, sonner, tw-animate-css; MIT, Apache-2.0 or ISC) | Planned kit; licences checked |
 | 2026-12-18 | Platform actions stay in their own `platform_events` record, separate from each company's audit log (replaces "until the audit log (0.8) takes over" in the 2026-12-17 row) | Owner's choice: only the platform can see it, and some platform actions (plans, platform users) belong to no company |
+| 2026-12-19 | 1.1 owner answers: all 11 suggestions accepted; ID types PAN, Aadhaar, UAN and passport with a light shape check (no override); several bank accounts per person with one salary account; sign-in invitation by tick box; duplicate work email blocked, duplicate ID number only warns | Owner: "do it correctly, based on your suggestions" |
+| 2026-12-19 | Sensitive values (ID numbers, bank account numbers) are locked with AES-256-GCM before they reach the database. The key is the `APP_DATA_KEY` setting (32 random bytes, base64): no default outside the `local` profile, so the app refuses to start without it. **It must be set, and backed up, wherever the app is hosted (2.10); losing it makes the stored numbers unreadable.** A separate keyed fingerprint lets the app find the same number on two people without opening anyone's | Claude's technical choice (CLAUDE.md: sensitive fields encrypted at rest) |
+| 2026-12-19 | HR roles can add or replace an ID number or bank account but see only the last four characters; Payroll admin, Finance and Company admin see all. Every time someone other than the person themself reads the full numbers, an "ACCESS" entry (no numbers) goes to the audit log. The person sees all of their own | Claude's choice from the owner's rule 7 |
+| 2026-12-19 | New permissions `employee.view`, `.create`, `.edit`, `.view_sensitive` and `customfields.manage` (Company admin only, by default). They count only from company-wide roles until step 1.2 gives each person a branch and department to limit by | Claude's choice, to stay safe |
+| 2026-12-19 | Employee numbers use the company format (prefix, digits, one counter per company), are handed out in their own transaction, never reused, and can have gaps when a save fails. ID-number types are database data per country (`identifier_types`), so another country is added without code | Claude's technical choice |
+| 2026-12-19 | Bank accounts and ID numbers are switched off or replaced, never deleted (CLAUDE.md). Custom field kinds cannot change once created, so typed values always fit | Claude's choice |
+| 2026-12-19 | Browser tests and the second copy of the app: `vite.config.ts` reads `API_TARGET` and `playwright.config.ts` reads `E2E_URL`, so a second backend can be tried on another port without stopping the usual one | Claude's technical choice |
 | 2026-12-18 | Installable app (PWA) is hand-written (manifest, icons, a small service worker), no extra library. The service worker keeps only the app's own files and never anything from `/api`, so company data is never stored on the phone. Works offline only as an empty app shell. No "Install" button of our own: the browser's own Add to Home Screen is used | Claude's technical choice; privacy first |
 
 ## Development machine (checked 2026-12-16)
@@ -133,6 +148,11 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
+- Step 1.1 has no manager "my team" view and cannot limit HR to one branch or department yet; both need the reporting line and branch/department of step 1.2. Until then employee permissions work company-wide only.
+- A signed-in employee can read their own record through the API (`/api/v1/employees/me`), but there is no screen for it yet (self-service, step 1.8).
+- Two screens in 1.1 are simpler than the spec: the employee profile is one page of sections, not tabs (tabs arrive when 1.2 adds the Job tab); ID numbers offered are those of the countries of the company's legal companies (India if there is none).
+- The app on port 8080 may still be the build from before step 1.1; restart it to see the new screens (`cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local`). The first start applies the new database migration.
+- `EmployeesApiTest` has its own app context on purpose: the `csrf()` test helper leaves a test-only token store in a shared context and then LoginApiTest's "no token is refused" check fails. Do not remove the `test.own-context` property.
 - Uploaded files are not virus-scanned yet (Phase 1).
 - Registration numbers are not format-checked. Weekly off changes keep no history (needed before attendance, phase 2).
 - Two-step login not built yet (required before real client data).
@@ -173,3 +193,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-18 | 0.10 walk-through: owner did not like the boxed Sign out button. Replaced by a profile menu (round initials badge in the top bar; opens name, email and Sign out). Frontend only; 17 frontend tests and all 9 browser tests pass. Walk-through continues. |
 | 2026-12-18 | Step 0.10 done: walk-through finished (owner will change the design later, no other fixes asked). New estimate written in PLAN.md §11: pilot go-live about 1–2 months, everything about 4–6 months, excluding the payroll parallel run. Phase 0 is finished; Phase 1 starts only when the owner says go. |
 | 2026-12-18 | Owner said go for Phase 1. Wrote the step 1.1 spec (`docs/specs/1.1-employee-personal-details.md`) with 11 questions. No code yet; waiting for answers. |
+| 2026-12-19 | Step 1.1 built after the owner accepted all suggestions. Backend: migration (employees, ID types, ID numbers, bank accounts, custom fields, all with forced row security), AES-GCM field locking, employee numbers, permissions and roles, services, API, audit. Frontend: Employees list, add/change form, profile page (photo, details, ID numbers, bank accounts), Setup → Custom fields, menu entries, English text. Found and fixed with the browser test: the name was squeezed to one letter wide at phone width. 161 backend, 26 frontend, 10 browser tests pass. Committed locally (not pushed); the owner still has to try it and say if 1.1 is done. |

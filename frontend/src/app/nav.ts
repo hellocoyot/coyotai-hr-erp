@@ -1,4 +1,4 @@
-import { Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users } from 'lucide-react'
+import { Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals' }
@@ -14,6 +14,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
   {
     label: 'nav.people',
     items: [
+      { to: '/people/employees', label: 'nav.employees', icon: Contact, permission: 'employee.view' },
       { to: '/setup/people', label: 'setup.tabs.people', icon: Users, permission: 'members.view' },
       { to: '/setup/roles', label: 'setup.tabs.roles', icon: ShieldCheck, permission: 'roles.manage' },
       { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
@@ -23,6 +24,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     label: 'setup.title',
     items: [
       { to: '/setup/settings', label: 'setup.tabs.settings', icon: Settings2, permission: 'organization.view' },
+      { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
       { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
       { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
       { to: '/setup/legal-companies', label: 'setup.tabs.legal-companies', icon: Building2, permission: 'organization.view' },

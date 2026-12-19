@@ -4,6 +4,8 @@ app:
   base-url: ${APP_BASE_URL:http://localhost:5173}
   mail-from: ${APP_MAIL_FROM:no-reply@coyot.ai}
   bootstrap-admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
+  # Key that locks sensitive values (ID numbers, bank accounts): 32 random bytes as base64. No default on purpose.
+  data-key: ${APP_DATA_KEY}
   platform:
     view-as-enabled: ${VIEW_AS_ENABLED:false} # platform "view as" is switched off (owner's decision, 2026-12-18)
 
@@ -80,6 +82,8 @@ spring:
 
 app:
   bootstrap-admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@example.test}
+  # Made-up key for this computer only. Real keys are never written in the repository.
+  data-key: ${APP_DATA_KEY:bG9jYWwtZGV2LWtleS1ub3QtZm9yLXJlYWwtZGF0YSE=}
   storage:
     endpoint: ${STORAGE_ENDPOINT:http://localhost:8333}
     # The local file service has no accounts; any key works.

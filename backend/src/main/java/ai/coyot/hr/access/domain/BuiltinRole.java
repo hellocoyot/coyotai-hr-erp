@@ -1,5 +1,9 @@
 package ai.coyot.hr.access.domain;
 
+import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_CREATE;
+import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_EDIT;
+import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_VIEW;
+import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_VIEW_SENSITIVE;
 import static ai.coyot.hr.tenancy.application.Permission.MEMBERS_VIEW;
 import static ai.coyot.hr.tenancy.application.Permission.ORGANIZATION_VIEW;
 
@@ -9,10 +13,10 @@ import java.util.Set;
 /** Ready-made roles. Manager and Employee are automatic, so they are not listed here. */
 public enum BuiltinRole {
     COMPANY_ADMIN(Set.of(Permission.values())),
-    HR_MANAGER(Set.of(ORGANIZATION_VIEW, MEMBERS_VIEW)),
-    HR_EXECUTIVE(Set.of(ORGANIZATION_VIEW)),
-    PAYROLL_ADMIN(Set.of(ORGANIZATION_VIEW)),
-    FINANCE(Set.of(ORGANIZATION_VIEW));
+    HR_MANAGER(Set.of(ORGANIZATION_VIEW, MEMBERS_VIEW, EMPLOYEE_VIEW, EMPLOYEE_CREATE, EMPLOYEE_EDIT)),
+    HR_EXECUTIVE(Set.of(ORGANIZATION_VIEW, EMPLOYEE_VIEW, EMPLOYEE_CREATE, EMPLOYEE_EDIT)),
+    PAYROLL_ADMIN(Set.of(ORGANIZATION_VIEW, EMPLOYEE_VIEW, EMPLOYEE_VIEW_SENSITIVE)),
+    FINANCE(Set.of(ORGANIZATION_VIEW, EMPLOYEE_VIEW, EMPLOYEE_VIEW_SENSITIVE));
 
     private final Set<Permission> permissions;
 

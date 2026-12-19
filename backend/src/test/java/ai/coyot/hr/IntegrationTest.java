@@ -31,6 +31,7 @@ abstract class IntegrationTest {
         registry.add("spring.datasource.password", () -> "test_app");
         registry.add("app.storage.type", () -> "memory"); // no file service needed
         registry.add("app.jobs.enabled", () -> "false"); // tests run jobs by hand
+        registry.add("app.data-key", () -> "dGVzdC1rZXktMzItYnl0ZXMtZm9yLXRlc3RzLW9ubHk="); // made-up key
         registry.add("spring.flyway.user", () -> "hr_owner");
         registry.add("spring.flyway.password", () -> "test_owner");
     }

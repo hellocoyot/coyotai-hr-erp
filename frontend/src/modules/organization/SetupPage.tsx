@@ -3,6 +3,7 @@ import { People } from '../access/People'
 import { Roles } from '../access/Roles'
 import { useCompanies } from '../tenancy/useCompanies'
 import { AuditPage } from '../audit/AuditPage'
+import { CustomFields } from '../employee/CustomFields'
 import { ChainsPage } from '../workflow/ChainsPage'
 import { WordingPage } from '../notification/WordingPage'
 import { SettingsPage } from '../company/SettingsPage'
@@ -12,6 +13,7 @@ import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 const sections = {
   'approval-chains': { permission: 'workflow.manage', element: <ChainsPage /> },
   'notification-messages': { permission: 'notifications.manage', element: <WordingPage /> },
+  'custom-fields': { permission: 'customfields.manage', element: <CustomFields /> },
   audit: { permission: 'audit.view', element: <AuditPage /> },
   settings: { permission: 'organization.view', element: <SettingsPage /> },
   'legal-companies': { permission: 'organization.view', element: <LegalEntities /> },
