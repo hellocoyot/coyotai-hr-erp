@@ -15,15 +15,15 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     label: 'nav.people',
     items: [
       { to: '/people/employees', label: 'nav.employees', icon: Contact, permission: 'employee.view' },
-      { to: '/setup/people', label: 'setup.tabs.people', icon: Users, permission: 'members.view' },
-      { to: '/setup/roles', label: 'setup.tabs.roles', icon: ShieldCheck, permission: 'roles.manage' },
-      { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
     ],
   },
   {
     label: 'setup.title',
     items: [
       { to: '/setup/settings', label: 'setup.tabs.settings', icon: Settings2, permission: 'organization.view' },
+      { to: '/setup/people', label: 'setup.tabs.people', icon: Users, permission: 'members.view' },
+      { to: '/setup/roles', label: 'setup.tabs.roles', icon: ShieldCheck, permission: 'roles.manage' },
+      { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
       { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
       { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
       { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },

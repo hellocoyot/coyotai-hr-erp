@@ -21,7 +21,7 @@ test('invite a person, make a role and give it to them', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: `Coordinator ${stamp}` })).toBeVisible()
 
-  await goTo(page, 'People')
+  await goTo(page, 'Users and access')
   await page.getByRole('button', { name: 'Invite a person' }).click()
   await page.getByLabel('Full name').fill(`Test Person ${stamp}`)
   await page.getByLabel('Email', { exact: true }).fill(`person${stamp}@example.test`)
