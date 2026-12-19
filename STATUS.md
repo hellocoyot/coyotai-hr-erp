@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.8 is done. Step 1.9 is done. Next is step 1.10 (HR dashboard): spec and questions for the owner first |
+| **Next step** | Step 1.8 is done. Step 1.9 is done. Step 1.10 (HR dashboard): spec written, 12 questions waiting for the owner (docs/specs/1.10-hr-dashboard.md) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -80,6 +80,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 22 | Try step 1.8 as the sample employee and say if it is done | Step 1.8 | ✅ Owner agreed it is done 2026-12-19 |
 | 23 | Answers to the 7 questions in the 1.9 spec | Step 1.9 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 24 | Try step 1.9 (Setup → Announcements as HR, Me → Announcements as the sample employee) and say if it is done | Step 1.9 | ✅ Owner agreed it is done 2026-12-19 |
+| 25 | Answers to the 12 questions in the 1.10 spec | Step 1.10 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -251,3 +252,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Wrote the step 1.9 spec (announcements) with 7 questions for the owner. No code yet. |
 | 2026-12-19 | Wrote the step 1.9 spec and, on "go with your suggestions", built it. Backend: migration (announcements and who read them, forced row security), `announcements.manage`, announcement service and API (post, change, switch off, readers, mine, mark read, file), two message types, unread count on the home summary. Frontend: Setup → Announcements (with the who-read list), Me → Announcements, Home card line, English text, regenerated API types. Second app copy on 8081 and 5174 used and stopped; the app on 8080 is the older build, restart it to see the new screens. Test records cleaned up. |
 | 2026-12-19 | Owner agreed step 1.9 is done. Next: step 1.10 spec (HR dashboard). |
+| 2026-12-19 | Wrote the step 1.10 spec (HR dashboard, part 1) with 12 questions for the owner. No code yet. |
