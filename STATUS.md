@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.8 is done. Next is step 1.9 (Announcements): spec and questions for the owner first |
+| **Next step** | Step 1.8 is done. Step 1.9 (Announcements): spec written, 7 questions waiting for the owner (docs/specs/1.9-announcements.md) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -243,3 +243,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Owner agreed step 1.7 is done. Next: step 1.8 spec. |
 | 2026-12-19 | Wrote the step 1.8 spec and, on "go with your suggestions", built it. Backend: migration (policies and their older files, forced row security), `policies.manage`, policy service and API, own document upload / take back, own photo, own letters, profile-change request (approval type, applied on approval), home summary, document accepted / not accepted messages, ID-kind names open to any member. Frontend: the Me group (6 pages), Setup → Policies, Home summary, My requests on the approvals screen, English text, regenerated API types. The documents test was adjusted (the person now rightly gets a "not accepted" message). Second app copy on 8081 and 5174 used and stopped; the app on 8080 is the older build, restart it to see the new screens. Test records cleaned up. |
 | 2026-12-19 | Owner agreed step 1.8 is done. Next: step 1.9 spec (announcements). |
+| 2026-12-19 | Wrote the step 1.9 spec (announcements) with 7 questions for the owner. No code yet. |
