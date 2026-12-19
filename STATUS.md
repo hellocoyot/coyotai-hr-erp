@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.3: write the spec (`docs/specs/1.3-...`) with questions for the owner, then build |
+| **Next step** | Step 1.3: owner answers the 10 questions in `docs/specs/1.3-employee-history.md`, then build |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -35,6 +35,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 |---|---|---|---|
 | 1.1 | Employee personal details | ✅ Owner agreed it is done (2026-12-19) | Employee record with automatic number, personal details, photo, several bank accounts, ID numbers (PAN, Aadhaar, UAN, passport), custom fields, optional sign-in invitation, employee limit enforced. 161 backend tests (21 new), 26 frontend tests (9 new), all 10 browser tests (1 new) pass. Spec: docs/specs/1.1-employee-personal-details.md. Not yet in 1.1: manager's team view and branch/department-limited roles (they need the job details of step 1.2) |
 | 1.2 | Employment details | ✅ Owner agreed it is done (2026-12-19) | Job tab with effective-dated job details (designation, department, branch, legal company from the branch, manager, type, status, category, grade, probation + confirmation date, contract end, notice period), agreed annual pay (encrypted, masked, access logged), Employees list with department/branch/status columns and filters, My team for managers, and roles limited to a branch, legal company or department now enforced for employees. 183 backend tests (22 new), 40 frontend tests (14 new), the employee browser test (extended) passes at phone width. Spec: docs/specs/1.2-employment-details.md (all 12 answers = the suggestions) |
+| 1.3 | Employee records and history | ⏳ Spec written, waiting for answers | Spec: docs/specs/1.3-employee-history.md (10 questions) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -62,6 +63,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 10 | Try step 1.1 with sample data and say if it is done | Step 1.1 | ✅ Done 2026-12-19 |
 | 11 | Answers to the 12 questions in the 1.2 spec | Step 1.2 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 12 | Try step 1.2 with sample data and say if it is done | Step 1.2 | ✅ Done 2026-12-19 |
+| 13 | Answers to the 10 questions in the 1.3 spec | Step 1.3 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -203,3 +205,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Owner agreed step 1.1 is done. Wrote the step 1.2 spec (`docs/specs/1.2-employment-details.md`) with 12 questions. No code yet; waiting for answers. |
 | 2026-12-19 | Step 1.2 built after the owner accepted all suggestions. Backend: migration (job and pay history with forced row security, joining date), role limits by branch / legal company / department enforced for employees, job and pay services, My team, manager photos, list filters. Frontend: Job tab, change-job and set-pay side panels, manager search, list columns and filters, My team page and menu entry, English text. The e2e cleanup script now removes test jobs and pay. 183 backend, 40 frontend tests pass; the employee browser test passes at phone width (login and approvals browser tests could not be judged: they depend on the app being on port 5173 and on a sample request in the local database). Not yet committed-tested on the owner's own running copy; servers on 8080/5173 were down at the end of the session. |
 | 2026-12-19 | Added sample jobs and pay for the 12 Sample Clinic employees through the API (reporting lines, a promotion, a transfer, a future-dated change, probation, contract, on notice, exited). Owner agreed step 1.2 is done. Next: step 1.3 spec. |
+| 2026-12-19 | Wrote the step 1.3 spec (`docs/specs/1.3-employee-history.md`) with 10 questions. No code yet; waiting for answers. |
