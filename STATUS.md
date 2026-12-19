@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.3 is built; owner tries it with sample data and says if it is done. Then the step 1.4 spec |
+| **Next step** | Step 1.4: write the spec (directory and organization chart) with questions for the owner |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -35,7 +35,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 |---|---|---|---|
 | 1.1 | Employee personal details | ✅ Owner agreed it is done (2026-12-19) | Employee record with automatic number, personal details, photo, several bank accounts, ID numbers (PAN, Aadhaar, UAN, passport), custom fields, optional sign-in invitation, employee limit enforced. 161 backend tests (21 new), 26 frontend tests (9 new), all 10 browser tests (1 new) pass. Spec: docs/specs/1.1-employee-personal-details.md. Not yet in 1.1: manager's team view and branch/department-limited roles (they need the job details of step 1.2) |
 | 1.2 | Employment details | ✅ Owner agreed it is done (2026-12-19) | Job tab with effective-dated job details (designation, department, branch, legal company from the branch, manager, type, status, category, grade, probation + confirmation date, contract end, notice period), agreed annual pay (encrypted, masked, access logged), Employees list with department/branch/status columns and filters, My team for managers, and roles limited to a branch, legal company or department now enforced for employees. 183 backend tests (22 new), 40 frontend tests (14 new), the employee browser test (extended) passes at phone width. Spec: docs/specs/1.2-employment-details.md (all 12 answers = the suggestions) |
-| 1.3 | Employee records and history | 🔄 Built, waiting for the owner to try it | History tab (timeline from job and pay records, filters All / Promotions / Transfers / Salary revisions, optional reason on job and pay changes, pay amounts only for those allowed) and Records tab (disciplinary and performance entries: locked details, withdrawn never deleted, Company admin and HR manager only). 195 backend tests (12 new), 46 frontend tests (6 new); the employee browser test (extended with History and Records) passes at phone width. Spec: docs/specs/1.3-employee-history.md (all 10 answers = the suggestions) |
+| 1.3 | Employee records and history | ✅ Owner agreed it is done (2026-12-19), including Claude's technical choices as written in the spec | History tab (timeline from job and pay records, filters All / Promotions / Transfers / Salary revisions, optional reason on job and pay changes, pay amounts only for those allowed) and Records tab (disciplinary and performance entries: locked details, withdrawn never deleted, Company admin and HR manager only). 195 backend tests (12 new), 46 frontend tests (6 new); the employee browser test (extended with History and Records) passes at phone width. Spec: docs/specs/1.3-employee-history.md (all 10 answers = the suggestions) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -64,7 +64,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 11 | Answers to the 12 questions in the 1.2 spec | Step 1.2 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 12 | Try step 1.2 with sample data and say if it is done | Step 1.2 | ✅ Done 2026-12-19 |
 | 13 | Answers to the 10 questions in the 1.3 spec | Step 1.3 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
-| 14 | Try step 1.3 with sample data and say if it is done | Step 1.3 | ⏳ |
+| 14 | Try step 1.3 with sample data and say if it is done | Step 1.3 | ✅ Done 2026-12-19 |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -210,3 +210,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Added sample jobs and pay for the 12 Sample Clinic employees through the API (reporting lines, a promotion, a transfer, a future-dated change, probation, contract, on notice, exited). Owner agreed step 1.2 is done. Next: step 1.3 spec. |
 | 2026-12-19 | Wrote the step 1.3 spec (`docs/specs/1.3-employee-history.md`) with 10 questions. No code yet; waiting for answers. |
 | 2026-12-19 | Owner said "go with your suggestions" for the 10 questions of step 1.3; recorded in the spec. Built step 1.3. Backend: migration (reason on job and pay rows, `employee_records` with forced row security), two permissions, history service, records service, API. Frontend: History and Records tabs, reason line on the job and pay panels, English text. The e2e cleanup script also removes test records. 195 backend, 46 frontend tests pass; 9 of 10 browser tests pass (the approvals one needs a sample request in the local database, as in the 1.2 session). Types regenerated from a second copy of the app on port 8081 and a second frontend on 5174 (both stopped); the app on 8080 is the older build, restart it to see the new tabs. |
+| 2026-12-19 | Owner reviewed the technical choices at the end of the 1.3 spec (including locking performance comments too), kept them as they are, and agreed step 1.3 is done. Next: step 1.4 spec. |
