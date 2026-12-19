@@ -115,10 +115,11 @@ Run from the repository root unless a folder is shown. The app: http://localhost
 Local database: port 5433 (a PostgreSQL on this Mac already uses 5432).
 
 ## Git
-- Local git repository; no remote yet.
+- Remote: `origin` on GitHub (hellocoyot/coyotai-hr-erp), branch `main`. A separate, unrelated `master` branch also exists there; leave it alone.
 - Commit locally, without asking, whenever something important is done and its tests pass: a finished step or feature, a bug fix, a rule or decision change, a meaningful update to STATUS.md or PLAN.md (owner's standing OK, 2026-12-18). Small commits with clear messages; STATUS.md updated first, in the same commit.
 - Never commit when tests fail, and never commit just to save half-done work.
 - Never push unless asked.
+- Commit messages carry no "Co-Authored-By: Claude" line (owner's decision, 2026-12-19).
 - Never commit `.env*` files, credentials, real employee data or uploaded files.
 
 ## Sample and test data
