@@ -238,6 +238,22 @@
       "date": "Enter a valid date from 1950 up to five years ahead.",
       "amount": "Enter an amount above zero, within the currency's decimal places.",
       "needs-job": "Add the job details first. The pay currency comes from the person's legal company."
+    },
+    "document": {
+      "type": "Choose the kind of document.",
+      "title": "The title can be up to 200 characters.",
+      "remark": "The remark can be up to 500 characters.",
+      "date": "Enter a valid date.",
+      "no-expiry": "This kind of document has no expiry date.",
+      "expiry-before-issue": "The expiry date cannot be before the issue date.",
+      "reason": "Enter a reason (up to 300 characters).",
+      "withdrawn": "This document was withdrawn and cannot be changed."
+    },
+    "documenttype": {
+      "invalid": "Enter a name.",
+      "too-many": "You can add up to 100 document types.",
+      "employment-type": "One of the chosen employment types was not found.",
+      "name-taken": "A document type with this name already exists."
     }
   },
   "company": {
@@ -334,7 +350,8 @@
       "audit": "Audit log",
       "notification-messages": "Notification messages",
       "approval-chains": "Approval chains",
-      "custom-fields": "Custom fields"
+      "custom-fields": "Custom fields",
+      "document-types": "Document types"
     },
     "legal": {
       "country": "Country",
@@ -399,7 +416,8 @@
       "categories": "Groups of staff, such as Staff and Worker",
       "employment-types": "Permanent, contract and similar",
       "roles": "Choose what each person may do. Ready-made roles are enough for most companies.",
-      "custom-fields": "Extra fields your company wants on every employee profile, such as shirt size or a training date."
+      "custom-fields": "Extra fields your company wants on every employee profile, such as shirt size or a training date.",
+      "document-types": "The kinds of document kept on each employee file, such as ID proof or contract, and which ones are compulsory."
     }
   },
   "access": {
@@ -886,7 +904,8 @@
       "job-titles": "Job titles",
       "grades": "Grades",
       "legal-companies": "Legal companies",
-      "audit-log": "Audit log"
+      "audit-log": "Audit log",
+      "pending-documents": "Pending documents"
     },
     "filters": "Filters",
     "any": "Any",
@@ -1039,7 +1058,8 @@
       "personal": "Personal",
       "job": "Job",
       "history": "History",
-      "records": "Records"
+      "records": "Records",
+      "documents": "Documents"
     },
     "filters": {
       "department": "Department",
@@ -1206,6 +1226,80 @@
         "date": "Enter a valid date, no more than a few days ahead.",
         "long": "This is too long."
       }
+    },
+    "docs": {
+      "about": "Files kept on this employee's record. Older files stay available when a document is replaced.",
+      "add": "Add document",
+      "empty": "No documents yet.",
+      "missing": "Missing documents",
+      "kind": "Kind of document",
+      "title": "Title (optional)",
+      "file": "File",
+      "choose": "Choose a file",
+      "chooseNew": "Choose the new file",
+      "fileHint": "PDF, PNG, JPEG or WebP, up to 10 MB.",
+      "issueDate": "Issue date",
+      "expiryDate": "Expiry date",
+      "remark": "Remark",
+      "saved": "Document saved",
+      "status": {
+        "PENDING": "Waiting for check",
+        "VERIFIED": "Verified",
+        "REJECTED": "Rejected"
+      },
+      "withdrawnTag": "Withdrawn",
+      "confidential": "Confidential",
+      "expired_one": "Expired {{count}} day ago",
+      "expired_other": "Expired {{count}} days ago",
+      "expiresToday": "Expires today",
+      "expiresSoon_one": "Expires in {{count}} day",
+      "expiresSoon_other": "Expires in {{count}} days",
+      "issued": "Issued {{date}}",
+      "expires": "Expires {{date}}",
+      "uploaded": "Added by {{who}} on {{date}}",
+      "verifiedBy": "Verified by {{who}}",
+      "rejectedBecause": "Rejected: {{reason}}",
+      "older_one": "{{count}} older file",
+      "older_other": "{{count}} older files",
+      "replacedOn": "replaced on {{date}}",
+      "verify": "Verify",
+      "reject": "Reject",
+      "replace": "Replace file",
+      "change": "Change details",
+      "withdraw": "Withdraw",
+      "reason": "Reason for rejecting",
+      "done": {
+        "verify": "Document verified",
+        "reject": "Document rejected",
+        "withdraw": "Document withdrawn"
+      },
+      "errors": {
+        "type": "Choose the kind of document.",
+        "title": "The title can be up to 200 characters.",
+        "remark": "The remark can be up to 500 characters.",
+        "date": "Enter a valid date.",
+        "expiryBeforeIssue": "The expiry date cannot be before the issue date.",
+        "fileMissing": "Choose a file.",
+        "fileEmpty": "That file is empty.",
+        "fileSize": "That file is bigger than 10 MB.",
+        "fileType": "Use a PDF, PNG, JPEG or WebP file."
+      },
+      "dialog": {
+        "add": "Add document for {{name}}",
+        "replace": "Replace file — {{name}}",
+        "edit": "Change details — {{name}}"
+      }
     }
+  },
+  "documentTypes": {
+    "add": "Add document type",
+    "name": "Name",
+    "hasExpiry": "Has an expiry date",
+    "confidential": "Confidential (only people with that right see it)",
+    "hasExpiryShort": "Has expiry",
+    "confidentialShort": "Confidential",
+    "mandatoryShort": "Compulsory for some",
+    "mandatoryFor": "Compulsory for",
+    "mandatoryHint": "Employees of these types show this document as missing until it is added."
   }
 }

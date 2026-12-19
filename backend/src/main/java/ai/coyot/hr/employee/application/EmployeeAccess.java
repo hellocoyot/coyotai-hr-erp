@@ -61,6 +61,17 @@ class EmployeeAccess {
                 reaches(Permission.EMPLOYEE_RECORDS_MANAGE, employee, job));
     }
 
+    /** Whether the signed-in person holds {@code permission} over this employee (their own record does not count). */
+    boolean reaches(Permission permission, Employee employee) {
+        return reaches(permission, employee, currentJob(employee.getId()));
+    }
+
+    /** Whether the signed-in person is this employee. */
+    boolean isOwn(Employee employee) {
+        var scope = TenantContext.current();
+        return employee.getUserId() != null && employee.getUserId().equals(scope.userId());
+    }
+
     Optional<EmployeeJob> currentJob(UUID employeeId) {
         return jobs.applying(List.of(employeeId), today()).stream().findFirst();
     }

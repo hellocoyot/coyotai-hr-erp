@@ -157,7 +157,7 @@ class EmployeeReport implements ReportDefinition {
         });
     }
 
-    private static List<Option> options(Map<String, OrganizationLookup.Entry> entries) {
+    static List<Option> options(Map<String, OrganizationLookup.Entry> entries) {
         return entries.values().stream().sorted(Comparator.comparing(entry -> entry.name().toLowerCase()))
                 .map(entry -> new Option(entry.id().toString(), entry.name())).toList();
     }

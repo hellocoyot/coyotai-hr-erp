@@ -19,6 +19,17 @@ create temp table test_job_records as
   select id from employee_jobs where employee_id in (select id from test_employees)
   union all select id from employee_pay where employee_id in (select id from test_employees)
   union all select id from employee_records where employee_id in (select id from test_employees);
+-- Documents the browser test adds (and the document type it makes), with their files and reminders.
+create temp table test_documents as select id from employee_documents where employee_id in (select id from test_employees);
+create temp table test_document_types as select id from document_types where name ~ '^Certificate [0-9]+$';
+delete from employee_document_reminders where document_id in (select id from test_documents);
+delete from employee_document_versions where document_id in (select id from test_documents);
+delete from employee_documents where id in (select id from test_documents);
+delete from document_type_mandatory where document_type_id in (select id from test_document_types);
+delete from document_types where id in (select id from test_document_types);
+delete from audit_events where entity_id in (select id from test_documents union all select id from test_document_types);
+delete from stored_files where file_name ~ '^e2e-doc';
+
 delete from employee_records where employee_id in (select id from test_employees);
 delete from employee_pay where employee_id in (select id from test_employees);
 delete from employee_jobs where employee_id in (select id from test_employees);
@@ -86,6 +97,7 @@ where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
    or (entity_type = 'File' and changes::text like '%departments.xlsx%')
    or (entity_type = 'Department' and changes::text ~ 'Nursing 90000[12]')
    or (entity_type = 'File' and changes::text like '%e2e-logo.png%')
+   or (entity_type = 'File' and changes::text like '%e2e-doc%')
    or (entity_type = 'Company settings' and changes::text like '%TST%');
 
 -- Employees the browser test adds ("E2E123456 Tester"), their ID numbers and bank accounts, and its custom field.

@@ -1,4 +1,4 @@
-import { Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound } from 'lucide-react'
+import { FileText, Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean }
@@ -8,7 +8,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     items: [
       { to: '/', label: 'nav.home', icon: House },
       { to: '/approvals', label: 'nav.approvals', icon: CircleCheckBig, needsCompany: true, badge: 'approvals' },
-      { to: '/reports', label: 'nav.reports', icon: ChartColumn, anyPermission: ['organization.view', 'members.view', 'audit.view'] },
+      { to: '/reports', label: 'nav.reports', icon: ChartColumn, anyPermission: ['organization.view', 'members.view', 'audit.view', 'employee.documents_view'] },
     ],
   },
   {
@@ -26,6 +26,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/setup/roles', label: 'setup.tabs.roles', icon: ShieldCheck, permission: 'roles.manage' },
       { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
       { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
+      { to: '/setup/document-types', label: 'setup.tabs.document-types', icon: FileText, permission: 'documents.types_manage' },
       { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
       { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
       { to: '/setup/legal-companies', label: 'setup.tabs.legal-companies', icon: Building2, permission: 'organization.view' },

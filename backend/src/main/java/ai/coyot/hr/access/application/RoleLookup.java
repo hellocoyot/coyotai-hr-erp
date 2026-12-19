@@ -48,6 +48,15 @@ public class RoleLookup {
                 """, UUID.class, builtin, roleId));
     }
 
+    /** Active members who hold the ready-made role {@code builtin} over the whole company (not limited to a part). */
+    public List<UUID> companyWideHolders(String builtin) {
+        return transaction.execute(tx -> jdbc.queryForList("""
+                select distinct m.user_id from membership_roles mr
+                join memberships m on m.id = mr.membership_id
+                where m.status = 'ACTIVE' and mr.builtin = ? and mr.scope_type = 'COMPANY'
+                """, UUID.class, builtin));
+    }
+
     /** What these people hold between them. */
     public Held heldBy(Collection<UUID> userIds) {
         if (userIds.isEmpty()) {

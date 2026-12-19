@@ -167,10 +167,16 @@ public class EmployeeService {
 
     /** The people the list would show for these filters (the person's own reach applies), for the Excel export. */
     List<Employee> forExport(String search, UUID department, UUID branch, EmployeeJob.Status status, int most) {
-        TenantContext.require(Permission.EMPLOYEE_VIEW);
+        return reachable(Permission.EMPLOYEE_VIEW, search, department, branch, status, most);
+    }
+
+    /** The people {@code permission} reaches for these filters, by name, at most {@code most} of them. */
+    List<Employee> reachable(Permission permission, String search, UUID department, UUID branch,
+            EmployeeJob.Status status, int most) {
+        TenantContext.require(permission);
         var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
         var day = access.today();
-        Specification<Employee> wanted = access.reachable(Permission.EMPLOYEE_VIEW).and(matches("%" + text + "%"));
+        Specification<Employee> wanted = access.reachable(permission).and(matches("%" + text + "%"));
         if (department != null || branch != null || status != null) {
             wanted = wanted.and(jobMatches(day, department, branch, status));
         }

@@ -212,7 +212,7 @@ public class Notifications {
     private Choice preference(UUID tenant, UUID user, String type) {
         return jdbc.query("select email, in_app from notification_preferences where user_id = ? and type = ?",
                 (row, i) -> new Choice(row.getBoolean("email"), row.getBoolean("in_app")), user, type).stream()
-                .findFirst().orElse(new Choice(true, true));
+                .findFirst().orElse(new Choice(types.get(type) == null || types.get(type).emailByDefault(), true));
     }
 
     // ----- a company's own wording -----

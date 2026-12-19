@@ -4,6 +4,7 @@ import { Roles } from '../access/Roles'
 import { useCompanies } from '../tenancy/useCompanies'
 import { AuditPage } from '../audit/AuditPage'
 import { CustomFields } from '../employee/CustomFields'
+import { DocumentTypes } from '../employee/DocumentTypes'
 import { ChainsPage } from '../workflow/ChainsPage'
 import { WordingPage } from '../notification/WordingPage'
 import { SettingsPage } from '../company/SettingsPage'
@@ -14,6 +15,7 @@ const sections = {
   'approval-chains': { permission: 'workflow.manage', element: <ChainsPage /> },
   'notification-messages': { permission: 'notifications.manage', element: <WordingPage /> },
   'custom-fields': { permission: 'customfields.manage', element: <CustomFields /> },
+  'document-types': { permission: 'documents.types_manage', element: <DocumentTypes /> },
   audit: { permission: 'audit.view', element: <AuditPage /> },
   settings: { permission: 'organization.view', element: <SettingsPage /> },
   'legal-companies': { permission: 'organization.view', element: <LegalEntities /> },

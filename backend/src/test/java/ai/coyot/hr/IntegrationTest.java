@@ -29,6 +29,8 @@ abstract class IntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", () -> "hr_app");
         registry.add("spring.datasource.password", () -> "test_app");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "4"); // many cached test contexts share one database
+        registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
         registry.add("app.storage.type", () -> "memory"); // no file service needed
         registry.add("app.jobs.enabled", () -> "false"); // tests run jobs by hand
         registry.add("app.data-key", () -> "dGVzdC1rZXktMzItYnl0ZXMtZm9yLXRlc3RzLW9ubHk="); // made-up key

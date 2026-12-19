@@ -22,6 +22,13 @@ public enum Permission {
     // History timeline (limited like the other employee permissions) and disciplinary / performance entries.
     EMPLOYEE_HISTORY_VIEW("employee.history_view", false),
     EMPLOYEE_RECORDS_MANAGE("employee.records_manage", false),
+    // Documents: see, add / replace / withdraw, verify or reject, and see the confidential types. All can be limited
+    // like the other employee permissions. Document types are set up for the whole company.
+    EMPLOYEE_DOCUMENTS_VIEW("employee.documents_view", false),
+    EMPLOYEE_DOCUMENTS_MANAGE("employee.documents_manage", false),
+    EMPLOYEE_DOCUMENTS_VERIFY("employee.documents_verify", false),
+    EMPLOYEE_DOCUMENTS_CONFIDENTIAL("employee.documents_confidential", false),
+    DOCUMENT_TYPES_MANAGE("documents.types_manage", true),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;
