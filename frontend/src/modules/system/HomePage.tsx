@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import { PageHeader } from '../../components/PageHeader'
 import { SetupChecklist } from '../company/SetupChecklist'
+import { useCompanies } from '../tenancy/useCompanies'
 import { MySummary } from '../selfservice/MySummary'
 
 export function HomePage({ name, email }: { name: string; email: string }) {
@@ -12,12 +14,20 @@ export function HomePage({ name, email }: { name: string; email: string }) {
     queryKey: ['sign-ins'],
     queryFn: async () => (await api.GET('/api/v1/auth/me/sign-ins')).data ?? [],
   })
+  const canSeeDashboard = (useCompanies().data?.permissions ?? []).includes('employee.view')
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
 
   return (
     <>
       <PageHeader title={t('home.welcome', { name })} description={email} />
       <SetupChecklist />
+      {canSeeDashboard && (
+        <p className="text-sm">
+          <Link className="underline-offset-2 hover:underline" to="/people/dashboard">
+            {t('dashboard.open')}
+          </Link>
+        </p>
+      )}
       <MySummary />
       <Card className="max-w-xl gap-2 p-5">
         <h2 className="font-semibold">{t('home.recent')}</h2>

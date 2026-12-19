@@ -542,7 +542,8 @@
     "myLetters": "My letters",
     "policies": "Policies",
     "announcements": "Announcements",
-    "myRequests": "My requests"
+    "myRequests": "My requests",
+    "hrDashboard": "HR dashboard"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -1411,6 +1412,39 @@
     "makeMany_other": "Make {{count}} letters",
     "bulkDone": "{{made}} made, {{failed}} not made.",
     "close": "Close"
+  },
+  "dashboard": {
+    "title": "HR dashboard",
+    "about": "Live numbers about your people. You see only the people your role covers.",
+    "open": "Open the HR dashboard",
+    "legalEntity": "Legal company",
+    "branch": "Branch",
+    "all": "All",
+    "total": "Total employees",
+    "active": "Active employees",
+    "newJoinings": "New joinings (last 30 days)",
+    "onProbation": "Employees on probation",
+    "birthdays": "Upcoming birthdays (next 30 days)",
+    "anniversaries": "Work anniversaries (next 30 days)",
+    "renewals": "Contract renewals (next 60 days)",
+    "onNotice": "Employees under notice period",
+    "pendingApprovals": "Waiting for your decision",
+    "pendingDocuments": "Documents waiting for HR to check",
+    "byDepartment": "Employees by department",
+    "byBranch": "Employees by branch",
+    "nobody": "Nobody.",
+    "showAll": "Show all ({{count}})",
+    "firstOnly": "Showing the first {{count}}.",
+    "years_one": "{{date}} · {{count}} year",
+    "years_other": "{{date}} · {{count}} years",
+    "noticeDays_one": "{{count}} day of notice",
+    "noticeDays_other": "{{count}} days of notice",
+    "date": {
+      "newJoinings": "Joined {{date}}",
+      "onProbation": "Probation ends {{date}}",
+      "birthdays": "{{date}}",
+      "renewals": "Contract ends {{date}}"
+    }
   },
   "me": {
     "noRecord": "There is no employee record for you in this company.",

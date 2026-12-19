@@ -2052,6 +2052,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/hr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/company/checklist": {
         parameters: {
             query?: never;
@@ -3530,6 +3546,48 @@ export interface components {
             /** Format: int32 */
             sortOrder: number;
             mandatoryFor: string[];
+        };
+        DashboardBar: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            count: number;
+        };
+        DashboardList: {
+            /** Format: int64 */
+            count: number;
+            items: components["schemas"]["DashboardPerson"][];
+        };
+        DashboardPerson: {
+            /** Format: uuid */
+            employeeId: string;
+            name: string;
+            employeeNumber: string;
+            /** Format: date */
+            date?: string;
+            /** Format: int32 */
+            number?: number;
+        };
+        HrDashboard: {
+            /** Format: date */
+            today: string;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            newJoinings: components["schemas"]["DashboardList"];
+            onProbation: components["schemas"]["DashboardList"];
+            birthdays: components["schemas"]["DashboardList"];
+            anniversaries: components["schemas"]["DashboardList"];
+            renewals: components["schemas"]["DashboardList"];
+            onNotice: components["schemas"]["DashboardList"];
+            /** Format: int64 */
+            pendingDocuments?: number;
+            /** Format: int64 */
+            pendingApprovals: number;
+            byDepartment: components["schemas"]["DashboardBar"][];
+            byBranch: components["schemas"]["DashboardBar"][];
         };
         CustomFieldView: {
             /** Format: uuid */
@@ -7761,6 +7819,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["IdentifierType"][];
+                };
+            };
+        };
+    };
+    hr: {
+        parameters: {
+            query?: {
+                legalEntityId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HrDashboard"];
                 };
             };
         };

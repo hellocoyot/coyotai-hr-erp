@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.8 is done. Step 1.9 is done. Step 1.10 (HR dashboard): spec written, 12 questions waiting for the owner (docs/specs/1.10-hr-dashboard.md) |
+| **Next step** | Step 1.8 is done. Step 1.9 is done. Step 1.10 (HR dashboard) is built and waits for the owner to try it (People → HR dashboard) and say if it is done. Then step 1.11 |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -41,6 +41,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 1.7 | Letter engine | ✅ Owner agreed it is done (2026-12-19) | Five letters (Appointment, Employment agreement, Experience certificate, NOC, Appreciation) from wording the company edits (**Setup → Letter templates**, fields like the employee name filled in, preview, every save a kept version), **Setup → Letter signing** (signer name, title, signature and stamp pictures per legal company), a **Letters tab** on each employee (make one letter, preview, optional email with the PDF), **People → Letters** (all letters, Excel export, make the same letter for up to 200 people). Each letter has a number such as APT/2026/0001, a PDF, and is kept as a verified document. Starting wording is marked SAMPLE until the owner sends real formats. 244 backend tests (18 new), 66 frontend tests (10 new); the employee browser test (now covering letters) passes at phone width. Spec: docs/specs/1.7-letter-engine.md |
 | 1.8 | Employee self-service, part 1 | ✅ Done (owner agreed 2026-12-19) | **Me** menu group for every employee: **My profile** (own details, job, pay, ID numbers, bank accounts; photo changed directly; **Ask HR to change my details** for 9 fields, approved by the HR manager through the approval engine), **My documents** (see own, upload, take back while waiting; HR's accept or reject is told to the person), **My letters**, **Policies** (new **Setup → Policies** library for everyone / a legal company / branch / department, older files kept), **Announcements** (empty until 1.9), **My requests**, and a summary card on Home. 257 backend tests (13 new), 84 frontend tests (18 new); policies browser test passes at phone width. Spec: docs/specs/1.8-employee-self-service.md (all 10 answers = the suggestions; differences at its end) |
 | 1.9 | Announcements | ✅ Done (owner agreed 2026-12-19) | **Setup → Announcements** (HR): post an announcement (title, plain-text message, who it is for: everyone / a legal company / a branch / a department, optional end date, optional one file, optional "also email" tick), change it, switch it off, and see **who has read it** (a count plus a read / not-read name list). **Me → Announcements**: the live ones meant for me, newest first, unread marked **New**; opening one marks it read; the Home card shows the unread count. Everyone it is meant for gets an in-app message when it is posted. New permission `announcements.manage` (HR manager, Company admin). 261 backend tests (4 new), 92 frontend tests (8 new); announcements browser test passes. Spec: docs/specs/1.9-announcements.md (all 7 answers = the suggestions; differences at its end) |
+| 1.10 | HR dashboard, part 1 | 🔄 Built, waiting for the owner to try it | **HR dashboard** page (People menu, and a link on Home) for anyone with `employee.view`, showing live numbers for only the people their role reaches: total and active employees, new joinings (30 days), on probation, upcoming birthdays (day and month only) and work anniversaries (30 days), contract renewals (60 days), under notice period, requests waiting for the viewer, documents waiting for HR (only for people who may see documents), and strength by department and by branch (plain bars). Filter by legal company and branch; "Show all" opens full name lists. No new tables or permissions. 267 backend tests (6 new: known-answer numbers with every edge day, filters, branch-limited role, other company, leap-day dates), 100 frontend tests (8 new); dashboard browser test passes. Spec: docs/specs/1.10-hr-dashboard.md (all 12 answers = the suggestions; differences at its end) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -80,7 +81,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 22 | Try step 1.8 as the sample employee and say if it is done | Step 1.8 | ✅ Owner agreed it is done 2026-12-19 |
 | 23 | Answers to the 7 questions in the 1.9 spec | Step 1.9 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 24 | Try step 1.9 (Setup → Announcements as HR, Me → Announcements as the sample employee) and say if it is done | Step 1.9 | ✅ Owner agreed it is done 2026-12-19 |
-| 25 | Answers to the 12 questions in the 1.10 spec | Step 1.10 | ⏳ |
+| 25 | Answers to the 12 questions in the 1.10 spec | Step 1.10 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
+| 26 | Try the HR dashboard (People → HR dashboard, as admin or HR) and say if step 1.10 is done | Step 1.10 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -178,6 +180,7 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
+- Step 1.10: the dashboard uses today's date in UTC (branch time zones come with attendance, Phase 2) and is not available to a manager who only reaches their own team (that is the manager dashboard, 7.3).
 - Step 1.9: a posted announcement's file cannot be replaced or removed afterwards, and the read list counts only people who have a sign-in account (an extra to ask the owner about if wanted). Three sample announcements are in the local Sample Clinic data.
 - Step 1.8: the Me → My profile page logs a harmless "403" in the browser console (it asks for the company's legal companies to pick ID kinds and falls back to India). Employees do not see the company's custom fields. A Setup screen for which details employees may change is not built (extra; ask the owner).
 - The full browser suite, run in one go, fails the staff test at "Letter signing → Save" because the setup test leaves a second legal company behind until e2e:clean; run `npm run e2e:clean` first (the staff test passes alone). The approvals browser test still needs a sample request.
@@ -253,3 +256,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Wrote the step 1.9 spec and, on "go with your suggestions", built it. Backend: migration (announcements and who read them, forced row security), `announcements.manage`, announcement service and API (post, change, switch off, readers, mine, mark read, file), two message types, unread count on the home summary. Frontend: Setup → Announcements (with the who-read list), Me → Announcements, Home card line, English text, regenerated API types. Second app copy on 8081 and 5174 used and stopped; the app on 8080 is the older build, restart it to see the new screens. Test records cleaned up. |
 | 2026-12-19 | Owner agreed step 1.9 is done. Next: step 1.10 spec (HR dashboard). |
 | 2026-12-19 | Wrote the step 1.10 spec (HR dashboard, part 1) with 12 questions for the owner. No code yet. |
+| 2026-12-19 | Built step 1.10 on "go with your suggestions". Backend: HR dashboard service and API (`/api/v1/dashboard/hr`, optional legal company and branch filter), no new tables. Frontend: HR dashboard page (cards, name lists with Show all, strength bars), menu item, Home link, English text, regenerated API types. Second app copy on 8081 and 5174 used and stopped; the app on 8080 is the older build, restart it to see the new screen. |

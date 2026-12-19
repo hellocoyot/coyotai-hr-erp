@@ -21,6 +21,7 @@ import { EmployeePage } from './modules/employee/EmployeePage'
 import { EmployeesPage } from './modules/employee/EmployeesPage'
 import { LettersPage } from './modules/letters/LettersPage'
 import { TeamPage as MyTeamPage } from './modules/employee/TeamPage'
+import { DashboardPage } from './modules/dashboard/DashboardPage'
 import { HomePage } from './modules/system/HomePage'
 import { AnnouncementsPage } from './modules/selfservice/AnnouncementsPage'
 import { MyDocumentsPage } from './modules/selfservice/MyDocumentsPage'
@@ -52,6 +53,7 @@ export default function App() {
     <Routes>
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
+      {signedIn && <Route path="/people/dashboard" element={inShell(<DashboardPage />)} />}
       {signedIn && <Route path="/people/employees" element={inShell(<EmployeesPage />)} />}
       {signedIn && <Route path="/people/letters" element={inShell(<LettersPage />)} />}
       {signedIn && <Route path="/people/team" element={inShell(<MyTeamPage />)} />}
