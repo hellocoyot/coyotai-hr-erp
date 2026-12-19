@@ -20,6 +20,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSp
 
     Optional<Employee> findByUserId(UUID userId);
 
+    Optional<Employee> findByEmployeeNumberIgnoreCase(String employeeNumber);
+
     boolean existsByWorkEmailIgnoreCase(String workEmail);
 
     boolean existsByWorkEmailIgnoreCaseAndIdNot(String workEmail, UUID id);

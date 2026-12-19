@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** started 2026-12-18 |
-| **Next step** | Step 1.5: spec written; waiting for the owner's answers to its 8 questions before building |
+| **Next step** | Step 1.5 is built; waiting for the owner to try it with sample data and say if it is done. Then step 1.6 (spec first) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -36,6 +36,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 1.1 | Employee personal details | ✅ Owner agreed it is done (2026-12-19) | Employee record with automatic number, personal details, photo, several bank accounts, ID numbers (PAN, Aadhaar, UAN, passport), custom fields, optional sign-in invitation, employee limit enforced. 161 backend tests (21 new), 26 frontend tests (9 new), all 10 browser tests (1 new) pass. Spec: docs/specs/1.1-employee-personal-details.md. Not yet in 1.1: manager's team view and branch/department-limited roles (they need the job details of step 1.2) |
 | 1.2 | Employment details | ✅ Owner agreed it is done (2026-12-19) | Job tab with effective-dated job details (designation, department, branch, legal company from the branch, manager, type, status, category, grade, probation + confirmation date, contract end, notice period), agreed annual pay (encrypted, masked, access logged), Employees list with department/branch/status columns and filters, My team for managers, and roles limited to a branch, legal company or department now enforced for employees. 183 backend tests (22 new), 40 frontend tests (14 new), the employee browser test (extended) passes at phone width. Spec: docs/specs/1.2-employment-details.md (all 12 answers = the suggestions) |
 | 1.3 | Employee records and history | ✅ Owner agreed it is done (2026-12-19), including Claude's technical choices as written in the spec | History tab (timeline from job and pay records, filters All / Promotions / Transfers / Salary revisions, optional reason on job and pay changes, pay amounts only for those allowed) and Records tab (disciplinary and performance entries: locked details, withdrawn never deleted, Company admin and HR manager only). 195 backend tests (12 new), 46 frontend tests (6 new); the employee browser test (extended with History and Records) passes at phone width. Spec: docs/specs/1.3-employee-history.md (all 10 answers = the suggestions) |
+| 1.5 | Bulk import and export of employees | 🔄 Built, waiting for the owner to try it | **Import employees** from Excel (template, row-by-row check, all or nothing, whole-file employee limit, same rules as the Add employee form and the Job tab) and **Export** the Employees list to Excel (same columns plus employee number, list filters, limited to the person's reach, logged). No ID numbers, bank accounts or pay in either. 206 backend tests (11 new), 49 frontend tests (3 new); 9 of 10 browser tests pass at phone width (the approvals one needs a sample request in the local database, as before). Spec: docs/specs/1.5-employee-import-export.md (all answers = the suggestions; question 8, the sample employee list, still open) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -65,7 +66,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 12 | Try step 1.2 with sample data and say if it is done | Step 1.2 | ✅ Done 2026-12-19 |
 | 13 | Answers to the 10 questions in the 1.3 spec | Step 1.3 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 14 | Try step 1.3 with sample data and say if it is done | Step 1.3 | ✅ Done 2026-12-19 |
-| 15 | Answers to the 8 questions in the 1.5 spec | Step 1.5 | ⏳ |
+| 15 | Answers to the 8 questions in the 1.5 spec | Step 1.5 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec). Question 8 (your sample employee list) is still open |
+| 16 | Try step 1.5 with sample data and say if it is done | Step 1.5 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -140,6 +142,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-19 | ID numbers and bank accounts are entered on the employee's profile, not on the Add employee form (the 1.1 spec had listed them as a form section). Owner is fine with this; can be added to the form later if HR finds the extra step annoying | Owner's choice |
 | 2026-12-18 | Installable app (PWA) is hand-written (manifest, icons, a small service worker), no extra library. The service worker keeps only the app's own files and never anything from `/api`, so company data is never stored on the phone. Works offline only as an empty app shell. No "Install" button of our own: the browser's own Add to Home Screen is used | Claude's technical choice; privacy first |
 | 2026-12-19 | Step 1.4 (directory and organization chart) dropped: the Employees list already searches and filters, and neither part is in the requirements. Step 1.5 is next. Can be raised again later | Owner's choice, after Claude's review of what is already built |
+| 2026-12-19 | Step 1.5: the import needs the date of birth, gender, phone, date of joining, job title, department, branch and employment type, because the Add employee form and the Job tab require them (so every imported person gets a first job); probation is given in months; a company with a required custom field cannot import until the field is optional; a role limited to a branch cannot import. The export is a report named Employees (also on the Reports screen). No new table | Spec answers were the suggestions; the rest are Claude's choices from what the existing rules force (spec, "Corrections found while building") |
 
 ## Development machine (checked 2026-12-16)
 
@@ -215,3 +218,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Owner reviewed the technical choices at the end of the 1.3 spec (including locking performance comments too), kept them as they are, and agreed step 1.3 is done. Next: step 1.4 spec. |
 | 2026-12-19 | Reviewed steps 1.4 to 1.11 against the requirements. Owner dropped step 1.4. Question still open: whether to drop the read-tracking part of 1.9 (announcements). No code changes. Next: step 1.5 spec, when the owner says go. |
 | 2026-12-19 | Wrote the step 1.5 spec (`docs/specs/1.5-employee-import-export.md`): import employees from Excel and export the Employees list, using the engine from 0.8. 8 questions for the owner. No code yet; waiting for answers. |
+| 2026-12-19 | Built step 1.5 after the owner accepted all suggestions. Backend: `EmployeeImport` (the import kind), `EmployeeReport` (the export), name lookups in the organization module, no migration. Frontend: Import and Export buttons on People → Employees (the shared buttons gained a permission, a reload list and filters), English messages for every problem a check can report, a small tested helper for the export link. Found and fixed with the tests: reading company data in a check needs a transaction. The older Reports test now lists the Employees report. 206 backend, 49 frontend tests pass; 9 of 10 browser tests pass (approvals needs a sample request). Used a second copy of the app on ports 8081 and 5174 (both stopped); the app on 8080 is the older build, restart it to see the new buttons. Test records cleaned up. |

@@ -157,4 +157,18 @@ test('add an employee with a custom field, ID number, bank account, job and pay,
   await expect(page.getByRole('link', { name: new RegExp(`E2E${stamp} Tester`) })).toBeVisible()
   await expect(page.getByRole('listitem')).toHaveCount(1)
   await shot('8-employee-list')
+
+  // Export what is on screen to Excel: the file arrives and is named after the list.
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Export to Excel' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^employees-\d{4}-\d{2}-\d{2}\.xlsx$/)
+
+  // Import from Excel: the template can be downloaded, and a file that is not a spreadsheet is refused.
+  await page.getByRole('button', { name: 'Import from Excel' }).click()
+  await expect(page.getByRole('heading', { name: 'Import Employees from Excel' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download template' })).toBeVisible()
+  await expect(page.getByText('Date of joining (needed)')).toBeVisible()
+  await page.getByLabel('Excel file').setInputFiles({ name: 'bad.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not excel') })
+  await expect(page.getByRole('alert')).toContainText('not allowed')
+  await shot('23-employee-import')
 })

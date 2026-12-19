@@ -21,7 +21,7 @@ class FileRefused extends Error {
   }
 }
 
-function Content({ kind, onDone }: { kind: string; onDone: () => void }) {
+function Content({ kind, refresh, onDone }: { kind: string; refresh: string[]; onDone: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
@@ -65,7 +65,7 @@ function Content({ kind, onDone }: { kind: string; onDone: () => void }) {
     },
     onSuccess: async (result) => {
       toast.success(t('import.done', { added: result.added ?? 0, skipped: result.skipped ?? 0 }))
-      await queryClient.invalidateQueries({ queryKey: ['organization'] })
+      for (const key of refresh) await queryClient.invalidateQueries({ queryKey: [key] })
       await queryClient.invalidateQueries({ queryKey: ['audit'] })
       onDone()
     },
@@ -159,10 +159,22 @@ function Content({ kind, onDone }: { kind: string; onDone: () => void }) {
 }
 
 /** "Import from Excel" for a list: download a template, upload, see the problems, apply. */
-export function ImportButton({ kind, label }: { kind: string; label: string }) {
+export function ImportButton({
+  kind,
+  label,
+  permission = 'organization.edit',
+  refresh = ['organization'],
+}: {
+  kind: string
+  label: string
+  /** What the person needs to be allowed to import this kind. */
+  permission?: string
+  /** The lists on screen that must reload after an import. */
+  refresh?: string[]
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  if (!useCan('organization.edit')) return null
+  if (!useCan(permission)) return null
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -177,7 +189,7 @@ export function ImportButton({ kind, label }: { kind: string; label: string }) {
           <SheetDescription>{t('import.about')}</SheetDescription>
         </SheetHeader>
         {/* Closing the sheet drops the result, so the next time starts fresh. */}
-        {open && <Content kind={kind} onDone={() => setOpen(false)} />}
+        {open && <Content kind={kind} refresh={refresh} onDone={() => setOpen(false)} />}
       </SheetContent>
     </Sheet>
   )

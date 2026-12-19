@@ -845,7 +845,32 @@
       "exists": "already exists, so it is skipped",
       "parent-missing": "the parent department is not in your list or higher up in this file",
       "parent-ambiguous": "more than one department has this name, so the parent is unclear",
-      "number": "use a whole number from 0 to 100000"
+      "number": "use a whole number from 0 to 100000",
+      "probation": "use a whole number of months from 0 to 60",
+      "choice": "this is not one of the allowed words (see the notes sheet of the template)",
+      "not-found": "this name is not in your setup lists. Check the spelling, or add it under Setup first",
+      "switched-off": "this is switched off in your setup lists",
+      "date": "use a date cell, or type it as 2024-06-03 (year-month-day)",
+      "date-range": "use a date from 1950 up to five years ahead",
+      "joining-before-birth": "the date of joining cannot be before the date of birth",
+      "confirmation": "the confirmation date cannot be before the date of joining",
+      "email-taken": "another employee already has this work email",
+      "manager-not-found": "no employee has this number. The manager must already be in the system",
+      "manager-exited": "this person has left and cannot be a reporting manager",
+      "limit-reached": "this file has more people than your plan's employee limit leaves room for. Ask your Jolimate contact to raise it, or import fewer people",
+      "company-wide-only": "adding people from a file needs rights over the whole company, not one branch or department",
+      "custom-field-required": "your company has a custom field that must be filled in, and a file cannot fill it. Make the field optional first, or add people one by one",
+      "employee": {
+        "name": "enter a first name and a last name (up to 100 characters each)",
+        "birth-date": "enter a date of birth in the past (after 1900)",
+        "gender": "choose a gender",
+        "contact-number": "enter a valid phone number",
+        "email": "this email address is not valid",
+        "emergency-phone": "the emergency contact number is not valid",
+        "blood-group": "use A+, A-, B+, B-, AB+, AB-, O+ or O-",
+        "address": "an address can be up to 500 characters",
+        "too-long": "this value is too long"
+      }
     }
   },
   "reports": {
@@ -855,6 +880,7 @@
     "noneAllowed": "No reports are available to you.",
     "def": {
       "people": "Users and access",
+      "employees": "Employees",
       "branches": "Branches",
       "departments": "Departments",
       "job-titles": "Job titles",

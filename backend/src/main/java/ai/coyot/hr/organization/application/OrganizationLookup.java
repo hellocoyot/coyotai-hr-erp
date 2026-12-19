@@ -90,6 +90,35 @@ public class OrganizationLookup {
         return active(employmentTypes, id);
     }
 
+    /** An entry found by its name: its id, its name as written, and whether it is switched on. */
+    public record Entry(UUID id, String name, boolean active) {
+    }
+
+    /** Every entry of the current company by its name (lower case, trimmed), for matching names typed in a file. */
+    public Map<String, Entry> designationsByName() {
+        return byName(designations);
+    }
+
+    public Map<String, Entry> departmentsByName() {
+        return byName(departments);
+    }
+
+    public Map<String, Entry> branchesByName() {
+        return byName(locations);
+    }
+
+    public Map<String, Entry> gradesByName() {
+        return byName(grades);
+    }
+
+    public Map<String, Entry> categoriesByName() {
+        return byName(categories);
+    }
+
+    public Map<String, Entry> employmentTypesByName() {
+        return byName(employmentTypes);
+    }
+
     public Map<UUID, String> designationNames(Collection<UUID> ids) {
         return names(designations, ids);
     }
@@ -116,6 +145,13 @@ public class OrganizationLookup {
 
     public Map<UUID, String> employmentTypeNames(Collection<UUID> ids) {
         return names(employmentTypes, ids);
+    }
+
+    private static <T extends OrganizationRecord> Map<String, Entry> byName(JpaRepository<T, UUID> repository) {
+        var out = new HashMap<String, Entry>();
+        repository.findAll().forEach(item -> out.putIfAbsent(item.getName().strip().toLowerCase(java.util.Locale.ROOT),
+                new Entry(item.getId(), item.getName(), item.isActive())));
+        return out;
     }
 
     private static <T extends OrganizationRecord> Optional<Boolean> active(JpaRepository<T, UUID> repository, UUID id) {

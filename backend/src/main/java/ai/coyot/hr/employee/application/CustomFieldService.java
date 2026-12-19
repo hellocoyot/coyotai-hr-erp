@@ -154,6 +154,11 @@ public class CustomFieldService {
         return JSON.writeValueAsString(result);
     }
 
+    /** Whether the company has a switched-on custom field that must be filled (an import cannot fill it). */
+    boolean hasRequiredField() {
+        return fields.findAll().stream().anyMatch(f -> f.isActive() && f.isRequired());
+    }
+
     static Map<String, String> read(String stored) {
         return stored == null || stored.isBlank() ? Map.of() : JSON.readValue(stored, VALUES);
     }

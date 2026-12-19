@@ -165,6 +165,20 @@ public class EmployeeService {
         });
     }
 
+    /** The people the list would show for these filters (the person's own reach applies), for the Excel export. */
+    List<Employee> forExport(String search, UUID department, UUID branch, EmployeeJob.Status status, int most) {
+        TenantContext.require(Permission.EMPLOYEE_VIEW);
+        var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
+        var day = access.today();
+        Specification<Employee> wanted = access.reachable(Permission.EMPLOYEE_VIEW).and(matches("%" + text + "%"));
+        if (department != null || branch != null || status != null) {
+            wanted = wanted.and(jobMatches(day, department, branch, status));
+        }
+        var chosen = wanted;
+        return transaction.execute(tx -> employees.findAll(chosen,
+                PageRequest.of(0, most, Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id")))).getContent());
+    }
+
     /** The signed-in person's direct reports: needs no permission, being their manager is enough. */
     public List<TeamMember> team() {
         var scope = TenantContext.current();

@@ -11,6 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { ExportButton } from '../dataio/ExportButton'
+import { ImportButton } from '../dataio/ImportButton'
 import { useCan } from '../tenancy/useCompanies'
 import { Avatar } from './Avatar'
 import { STATUSES } from './jobValues'
@@ -58,12 +60,16 @@ export function EmployeesPage() {
         title={t('employees.title')}
         description={t('employees.subtitle')}
         action={
-          canCreate && (
-            <Button onClick={() => setAdding(true)}>
-              <Plus />
-              {t('employees.add')}
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            <ExportButton report="employees" permission="employee.view" filters={{ search, department, branch, status }} />
+            <ImportButton kind="employees" label={t('employees.title')} permission="employee.create" refresh={['employees']} />
+            {canCreate && (
+              <Button onClick={() => setAdding(true)}>
+                <Plus />
+                {t('employees.add')}
+              </Button>
+            )}
+          </div>
         }
       />
       <Input
