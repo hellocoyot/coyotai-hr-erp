@@ -1,4 +1,6 @@
-import { useParams } from 'react-router'
+import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
 import { People } from '../access/People'
 import { Roles } from '../access/Roles'
 import { useCompanies } from '../tenancy/useCompanies'
@@ -12,6 +14,7 @@ import { LetterTemplates } from '../letters/LetterTemplates'
 import { ChainsPage } from '../workflow/ChainsPage'
 import { WordingPage } from '../notification/WordingPage'
 import { SettingsPage } from '../company/SettingsPage'
+import { SetupHub } from './SetupHub'
 import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 
 // Each section with the permission needed to see it.
@@ -38,13 +41,22 @@ const sections = {
 } as const
 type Section = keyof typeof sections
 
-/** One setup screen. The menu is in the app's frame. */
+/** The Setup front page, or one setup screen with a way back. The menu is in the app's frame. */
 export function SetupPage() {
+  const { t } = useTranslation()
   const { section = '' } = useParams()
   const permissions = useCompanies().data?.permissions ?? []
   const allowed = (Object.keys(sections) as Section[]).filter((key) => permissions.includes(sections[key].permission))
-  const current = allowed.find((key) => key === section) ?? allowed[0]
-  if (!current) return null
+  const current = allowed.find((key) => key === section)
+  if (!current) return <SetupHub />
   // A new key drops any half-filled form when the section changes.
-  return <div key={current} className="flex flex-col gap-5">{sections[current].element}</div>
+  return (
+    <div key={current} className="flex flex-col gap-5">
+      <Link to="/setup" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+        {t('setup.backToSetup')}
+      </Link>
+      {sections[current].element}
+    </div>
+  )
 }

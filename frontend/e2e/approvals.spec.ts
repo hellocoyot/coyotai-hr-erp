@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { goTo } from './menu'
 
 // Runs after login.spec.ts, which sets the sample admin's password. The request it makes is cancelled and then
 // removed by `npm run e2e:clean`; the sample request waiting for the admin is only looked at.
@@ -45,8 +46,7 @@ test('approvals: the inbox, sending a request, cancelling it, and the chain sett
   await expect(mine).toContainText('Cancelled')
 
   // The chain settings.
-  await page.getByRole('button', { name: 'Open menu' }).click()
-  await page.getByRole('dialog').getByRole('link', { name: 'Approval chains', exact: true }).click()
+  await goTo(page, 'Approval chains')
   await expect(page.getByRole('heading', { name: 'General request' })).toBeVisible()
   // The company may or may not have saved its own chain, so accept either line.
   await expect(page.getByText(/Using (the standard|your own) chain\./)).toBeVisible()

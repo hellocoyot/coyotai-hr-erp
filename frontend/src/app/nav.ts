@@ -1,7 +1,8 @@
-import { LayoutDashboard, FileText, Mail, PenLine, Files, Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck } from 'lucide-react'
+import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck } from 'lucide-react'
+import { allSetupPermissions } from '../modules/organization/setupSections'
 
 /** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean; needsEmployee?: boolean }
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean; needsEmployee?: boolean; prefix?: boolean }
 
 export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
   {
@@ -32,28 +33,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     ],
   },
   {
-    label: 'setup.title',
-    items: [
-      { to: '/setup/settings', label: 'setup.tabs.settings', icon: Settings2, permission: 'organization.view' },
-      { to: '/setup/people', label: 'setup.tabs.people', icon: Users, permission: 'members.view' },
-      { to: '/setup/roles', label: 'setup.tabs.roles', icon: ShieldCheck, permission: 'roles.manage' },
-      { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
-      { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
-      { to: '/setup/document-types', label: 'setup.tabs.document-types', icon: FileText, permission: 'documents.types_manage' },
-      { to: '/setup/policies', label: 'setup.tabs.policies', icon: BookOpen, permission: 'policies.manage' },
-      { to: '/setup/announcements', label: 'setup.tabs.announcements', icon: Megaphone, permission: 'announcements.manage' },
-      { to: '/setup/letter-templates', label: 'setup.tabs.letter-templates', icon: Mail, permission: 'letters.templates_manage' },
-      { to: '/setup/letter-signing', label: 'setup.tabs.letter-signing', icon: PenLine, permission: 'letters.templates_manage' },
-      { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
-      { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
-      { to: '/setup/legal-companies', label: 'setup.tabs.legal-companies', icon: Building2, permission: 'organization.view' },
-      { to: '/setup/branches', label: 'setup.tabs.branches', icon: MapPin, permission: 'organization.view' },
-      { to: '/setup/departments', label: 'setup.tabs.departments', icon: Network, permission: 'organization.view' },
-      { to: '/setup/job-titles', label: 'setup.tabs.job-titles', icon: Briefcase, permission: 'organization.view' },
-      { to: '/setup/grades', label: 'setup.tabs.grades', icon: Layers, permission: 'organization.view' },
-      { to: '/setup/categories', label: 'setup.tabs.categories', icon: Tags, permission: 'organization.view' },
-      { to: '/setup/employment-types', label: 'setup.tabs.employment-types', icon: UserCheck, permission: 'organization.view' },
-    ],
+    items: [{ to: '/setup', label: 'setup.menu', icon: Settings2, anyPermission: allSetupPermissions, needsCompany: true, prefix: true }],
   },
   {
     label: 'nav.platform',
