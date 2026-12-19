@@ -395,6 +395,9 @@ To the whole company, a legal entity, a branch or a department; shows who has re
 #### 1.11 Reports, part 1 — module 19
 Employee master report · New joining report · Department-wise employee report · Branch-wise employee report · Employee document pending report
 
+#### 1.12 Employee sign-in access — (added, owner's request 2026-12-19; not in the requirements)
+An **Access tab** on the employee profile (invite to sign in, send again, link to an existing sign-in after confirmation, roles, remove access), a **Sign-in** filter on the Employees list, and a **bulk invite** (up to 200 at a time) for imported people. Closes the gap that imported people, and anyone added without the invitation tick, cannot get a working self-service sign-in. Setup → Users and access stays. Spec: docs/specs/1.12-employee-sign-in-access.md.
+
 **Questions for you:** which personal details employees may change themselves; mandatory documents per employee type; the employment types and statuses you want; your current letter formats; the default probation period.
 
 **Done when:** HR can add or import employees, manage their documents and generate letters as PDFs; employees can sign in, see their profile, request changes and download letters; the dashboard shows live numbers.

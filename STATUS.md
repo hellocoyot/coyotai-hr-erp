@@ -9,8 +9,8 @@
 
 | | |
 |---|---|
-| **Current phase** | **Phase 1: Core HR + Self-Service** finished 2026-12-19. Phase 2 not started |
-| **Next step** | Phase 1 is finished (steps 1.1 to 1.11; 1.4 was dropped by the owner). Phase 2 (Attendance and Leave, first pilot go-live) starts with the step 2.1 spec and questions for the owner, when the owner says go |
+| **Current phase** | **Phase 1: Core HR + Self-Service** finished 2026-12-19, then reopened for one owner-requested extra, step 1.12 (spec written, waiting for answers). Phase 2 not started |
+| **Next step** | Step 1.12 (employee sign-in access): the owner answers the 9 questions in docs/specs/1.12-employee-sign-in-access.md, then it is built. After that, Phase 1 is finished again (steps 1.1 to 1.11; 1.4 was dropped by the owner). Phase 2 (Attendance and Leave, first pilot go-live) starts with the step 2.1 spec and questions for the owner, when the owner says go |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -86,6 +86,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 26 | Try the HR dashboard (People → HR dashboard, as admin or HR) and say if step 1.10 is done | Step 1.10 | ✅ Owner agreed it is done 2026-12-19 |
 | 27 | Answers to the 6 questions in the 1.11 spec | Step 1.11 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 28 | Try the three new reports and say if step 1.11 and Phase 1 are done | Step 1.11 | ✅ Owner said "done" 2026-12-19 (taken as both the step and Phase 1) |
+| 29 | Answers to the 9 questions in the 1.12 spec (Access tab on the employee profile, Sign-in filter, bulk invite). Owner said yes to the idea on 2026-12-19 | Step 1.12 | ⏳ Waiting for the owner's answers; nothing built yet |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -166,6 +167,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-19 | Step 1.8: every signed-in person with an employee record may use the Me pages on their own record only (no new employee permissions; only `policies.manage`); changeable fields fixed in code (phone, personal email, both addresses, emergency contact, marital status, blood group); profile changes go through the approval engine (HR manager by default), one open at a time; own photo without approval; own uploads wait for HR and can be taken back while waiting; policies sit in the employee module; ID-kind names readable by any company member | Spec answers were the suggestions; the rest are Claude's technical choices (spec, last section) |
 | 2026-12-19 | Step 1.9: announcements are plain text with at most one file (PDF or image, 10 MB, added when posting); only HR manager and Company admin post (`announcements.manage`); reading needs no permission; read tracking is a count plus a name list for HR, no reminders; in-app message to everyone it is meant for, email only if HR ticks "also email" (a second message type); no pinning; platform-wide announcements stay postponed; they live in the employee module next to policies; "who it is meant for" counts only people with a sign-in account and a job that is not Exited | Spec answers were the suggestions; the rest are Claude's technical choices (spec, last section) |
 | 2026-12-19 | The side menu shows one **Setup** entry instead of 19. It opens a Setup page with the screens as cards under five headings (Company; Employee details; People and access; Documents, letters and news; Approvals and messages), each card with a one-line note. Each screen has a "Back to Setup" link. Only screens the person may open are shown. No screen, permission or database change; the old address of each screen (`/setup/branches` and so on) still works | Owner's choice (option 1 of Claude's three), because the long list was hard to scan |
+| 2026-12-19 | Step 1.12 added to Phase 1 (owner's request, not in the requirements): an Access tab on the employee profile, a Sign-in filter on the Employees list and a bulk invite of at most 200 people. Reason: imported people and anyone added without the invitation tick cannot get a working self-service sign-in, because only the tick on Add employee links a sign-in to the employee record (Setup → Users and access makes a sign-in that belongs to nobody). Setup → Users and access stays. Replaces the earlier note that roles and "remove access" would move to the profile in step 1.8 | Owner: "yes" after Claude's explanation |
 
 ## Development machine (checked 2026-12-16)
 
@@ -266,3 +268,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Built step 1.11 on "go with your suggestions". Backend: New joinings, Employees by department and Employees by branch reports (reports engine, `employee.view`), an optional total line in the engine (screen and file), legal-company names lookup, shared probation-end rule (`JobDates`) used by the dashboard and the new report. Frontend: total line on the report table, English names. Reports list test updated for the three new reports. Second app copy on 8081 and 5174 used and stopped; the app on 8080 is the older build, restart it to see the new reports. |
 | 2026-12-19 | Owner agreed step 1.11 and Phase 1 are done. Phase 2 not started; next is the step 2.1 spec when the owner says go. |
 | 2026-12-19 | Pushed the 23 local commits to GitHub (`main`, normal push). Owner found the Setup menu too long; replaced the 19 menu items with one Setup entry and a grouped Setup page (frontend only: `SetupHub`, `setupSections.ts`, menu, English text). The browser-test menu helper now reaches setup screens through the Setup page. 104 frontend tests (2 new), lint and build pass; 12 of 14 browser tests pass in one run, the staff test passes alone after `e2e:clean` and the approvals test still needs its sample request (both known). |
+| 2026-12-19 | Owner asked whether imported people can sign in. Found by reading the code: only the Add employee tick links a sign-in to an employee, so imported people cannot get a working Me menu. Added a demo employee (Demo Newhire, TST-00032, invitation sent) to Sample Clinic for the owner's role test. Wrote the step 1.12 spec with 9 questions and added 1.12 to PLAN.md. No app code yet; waiting for answers. |
