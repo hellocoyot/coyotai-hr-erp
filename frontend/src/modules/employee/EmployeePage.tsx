@@ -2,10 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
@@ -13,31 +12,16 @@ import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { Avatar } from './Avatar'
 import { BankAccounts } from './BankAccounts'
-import { EmployeeForm, } from './EmployeeForm'
+import { Details } from './Details'
+import { EmployeeForm } from './EmployeeForm'
 import type { EmployeeView } from './employeeValues'
 import { IdNumbers } from './IdNumbers'
+import { JobTab } from './JobTab'
 import { useCustomFields } from './useCustomFields'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
 
-function Details({ title, rows }: { title: string; rows: [string, string | undefined][] }) {
-  const { t } = useTranslation()
-  return (
-    <Card className="gap-3 p-5">
-      <h2 className="font-semibold">{title}</h2>
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        {rows.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="break-words whitespace-pre-line">{value || <span className="text-muted-foreground">{t('employees.notGiven')}</span>}</dd>
-          </div>
-        ))}
-      </dl>
-    </Card>
-  )
-}
-
-/** One employee. In step 1.1 only the personal part exists; job details join this page in step 1.2. */
+/** One employee: a Personal tab and a Job tab. */
 export function EmployeePage() {
   const { t } = useTranslation()
   const { id = '' } = useParams()
@@ -45,6 +29,8 @@ export function EmployeePage() {
   const settings = useCompanySettings()
   const customFields = useCustomFields()
   const [editing, setEditing] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'job' ? 'job' : 'personal'
   const photoInput = useRef<HTMLInputElement>(null)
   const employee = useQuery({
     queryKey: ['employees', id],
@@ -145,6 +131,24 @@ export function EmployeePage() {
         )}
       </header>
 
+      <div role="tablist" aria-label={t('employees.tabs.label')} className="flex gap-1 border-b">
+        {(['personal', 'job'] as const).map((name) => (
+          <button
+            key={name}
+            role="tab"
+            type="button"
+            aria-selected={tab === name}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === name ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+            onClick={() => setParams(name === 'job' ? { tab: 'job' } : {}, { replace: true })}
+          >
+            {t(`employees.tabs.${name}`)}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'job' && <JobTab employeeId={e.id} name={e.name} />}
+      {tab === 'personal' && (
+        <>
       <Details
         title={t('employees.sections.basic')}
         rows={[
@@ -181,6 +185,8 @@ export function EmployeePage() {
       {custom.length > 0 && <Details title={t('employees.sections.custom')} rows={custom} />}
       <IdNumbers employeeId={e.id} canEdit={e.canEdit} />
       <BankAccounts employeeId={e.id} canEdit={e.canEdit} holderName={e.name} />
+        </>
+      )}
 
       <Sheet open={editing} onOpenChange={setEditing}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

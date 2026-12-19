@@ -58,7 +58,7 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
             if (scope.tenantId() != null) {
                 var granted = permissions.grantedTo(user.id());
                 TenantContext.set(new TenantContext.Scope(user.id(), scope.tenantId(), granted.permissions(),
-                        granted.companyAdmin()));
+                        granted.companyAdmin(), false, granted.limits()));
             }
         }
         return true;

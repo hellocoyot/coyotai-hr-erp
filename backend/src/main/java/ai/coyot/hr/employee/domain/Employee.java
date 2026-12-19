@@ -8,7 +8,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** A person who works for the company: the personal part (job details are added in step 1.2). */
+/** A person who works for the company: the personal part and the joining date. The job itself is in {@link EmployeeJob}. */
 @Audited("Employee")
 @Entity
 @Table(name = "employees")
@@ -39,6 +39,7 @@ public class Employee extends EmployeeRecord {
     private String emergencyContactName;
     private String emergencyContactRelationship;
     private String emergencyContactPhone;
+    private LocalDate dateOfJoining;
     private UUID userId;
     private String customValues = "{}";
 
@@ -88,6 +89,8 @@ public class Employee extends EmployeeRecord {
     public void setEmergencyContactRelationship(String value) { emergencyContactRelationship = value; }
     public String getEmergencyContactPhone() { return emergencyContactPhone; }
     public void setEmergencyContactPhone(String value) { emergencyContactPhone = value; }
+    public LocalDate getDateOfJoining() { return dateOfJoining; }
+    public void setDateOfJoining(LocalDate value) { dateOfJoining = value; }
     public UUID getUserId() { return userId; }
     public void setUserId(UUID value) { userId = value; }
     public String getCustomValues() { return customValues; }

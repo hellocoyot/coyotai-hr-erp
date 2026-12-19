@@ -4,7 +4,8 @@ import { goTo } from './menu'
 // Runs after login.spec.ts, which sets the sample admin's password.
 const shots = process.env.SCREENSHOT_DIR
 
-test('add an employee with a custom field, ID number and bank account, then find them', async ({ page }) => {
+test('add an employee with a custom field, ID number, bank account, job and pay, then find them', async ({ page }) => {
+  test.setTimeout(120_000)
   const stamp = Date.now().toString().slice(-6)
   const shot = async (name: string) => {
     if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true })
@@ -25,6 +26,18 @@ test('add an employee with a custom field, ID number and bank account, then find
   await save()
   await expect(page.getByRole('listitem').filter({ hasText: `Shirt size ${stamp}` })).toBeVisible()
 
+  // A job title and a department for the job below (the branch comes from the earlier setup test).
+  await goTo(page, 'Job titles')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill(`Role ${stamp}`)
+  await save()
+  await expect(page.getByRole('listitem').filter({ hasText: `Role ${stamp}` })).toBeVisible()
+  await goTo(page, 'Departments')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill(`Nursing ${stamp}`)
+  await save()
+  await expect(page.getByRole('listitem').filter({ hasText: `Nursing ${stamp}` })).toBeVisible()
+
   // Add the employee; a missing required value is pointed out first.
   await goTo(page, 'Employees')
   await page.getByRole('button', { name: 'Add employee' }).click()
@@ -40,8 +53,11 @@ test('add an employee with a custom field, ID number and bank account, then find
   await shot('6-employee-form')
   await save()
 
-  // The profile opens with the automatic number.
+  // The profile opens on the Job tab, waiting for the job; the personal details are on the other tab.
   await expect(page.getByRole('heading', { name: `E2E${stamp} Tester` })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Job', selected: true })).toBeVisible()
+  await expect(page.getByText('Add them so the person shows up under a department and branch.')).toBeVisible()
+  await page.getByRole('tab', { name: 'Personal' }).click()
   await expect(page.getByText(/^[A-Z]*-?\d{3,8}$/)).toBeVisible()
   await expect(page.getByText('12/04/1990').or(page.getByText('12 Apr 1990')).or(page.getByText('04/12/1990')).or(page.getByText('1990-04-12'))).toBeVisible()
   await expect(page.getByText('M', { exact: true })).toBeVisible()
@@ -73,9 +89,47 @@ test('add an employee with a custom field, ID number and bank account, then find
   await save()
   await expect(page.getByText('Indian')).toBeVisible()
 
+  // The job: a wrong date is pointed out, then the job is saved, with probation and a worked-out confirmation date.
+  await page.getByRole('tab', { name: 'Job' }).click()
+  await page.getByRole('button', { name: 'Add job details' }).click()
+  await page.getByLabel('Date of joining').fill('2026-01-15')
+  await page.getByLabel('Effective from').fill('2026-01-01')
+  await save()
+  await expect(page.getByText('The change cannot start before the date of joining.').first()).toBeVisible()
+  await page.getByLabel('Effective from').fill('2026-01-15')
+  await page.getByLabel('Job title *').selectOption({ label: `Role ${stamp}` })
+  await page.getByLabel('Department *').selectOption({ label: `Nursing ${stamp}` })
+  await page.getByLabel('Branch *').selectOption({ index: 1 })
+  await expect(page.getByText(/^Legal company: /)).toBeVisible()
+  await page.getByLabel('Employment type *').selectOption({ label: 'Permanent' })
+  await page.getByLabel('Probation (months)').fill('6')
+  await expect(page.getByText('Worked out from probation: 2026-07-15')).toBeVisible()
+  await page.getByRole('button', { name: 'Use it' }).click()
+  await shot('9-job-form')
+  await save()
+  const job = page.getByRole('main')
+  await expect(job.getByText(`Role ${stamp}`)).toBeVisible()
+  await expect(job.getByText(`Nursing ${stamp}`)).toBeVisible()
+  await expect(job.getByText('Active', { exact: true })).toBeVisible()
+
+  // Pay: set, then read back (the admin may see salaries).
+  await page.getByRole('button', { name: 'Set pay' }).click()
+  await page.getByLabel('Annual cost to company').fill('1200000')
+  await page.getByLabel('Effective from').fill('2026-01-15')
+  await save()
+  await expect(job.getByText(/1,200,000|12,00,000/).first()).toBeVisible()
+  await shot('10-job-tab')
+
   // Find the person in the list by a part of the name.
   await goTo(page, 'Employees')
   await page.getByLabel('Search by name, number or email').fill(`e2e${stamp}`)
+  const found = page.getByRole('link', { name: new RegExp(`E2E${stamp} Tester`) })
+  await expect(found).toBeVisible()
+  await expect(found).toContainText(`Nursing ${stamp}`)
+  // The department filter narrows the list to people in it.
+  await page.getByLabel('Search by name, number or email').fill('')
+  await page.getByLabel('Department', { exact: true }).selectOption({ label: `Nursing ${stamp}` })
   await expect(page.getByRole('link', { name: new RegExp(`E2E${stamp} Tester`) })).toBeVisible()
+  await expect(page.getByRole('listitem')).toHaveCount(1)
   await shot('8-employee-list')
 })

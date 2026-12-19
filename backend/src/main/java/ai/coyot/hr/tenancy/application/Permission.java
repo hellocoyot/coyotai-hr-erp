@@ -13,11 +13,12 @@ public enum Permission {
     AUDIT_VIEW("audit.view", true),
     NOTIFICATIONS_MANAGE("notifications.manage", true),
     WORKFLOW_MANAGE("workflow.manage", true),
-    // Company-wide only until step 1.2 gives each person a branch and department to limit by.
-    EMPLOYEE_VIEW("employee.view", true),
+    // View, edit and sensitive view can be limited to a branch, legal entity or department (by the person's current
+    // job). Adding a person stays company-wide: a new person has no job yet, so a limited role could not see them.
+    EMPLOYEE_VIEW("employee.view", false),
     EMPLOYEE_CREATE("employee.create", true),
-    EMPLOYEE_EDIT("employee.edit", true),
-    EMPLOYEE_VIEW_SENSITIVE("employee.view_sensitive", true),
+    EMPLOYEE_EDIT("employee.edit", false),
+    EMPLOYEE_VIEW_SENSITIVE("employee.view_sensitive", false),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;

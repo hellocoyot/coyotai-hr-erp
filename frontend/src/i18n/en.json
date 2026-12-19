@@ -214,6 +214,27 @@
       "required": "Fill in all the required custom fields.",
       "value": "One of the custom field values does not fit its kind.",
       "unknown": "A custom field was not found. Reload the page."
+    },
+    "job": {
+      "required": "Fill in the date of joining, effective date, job title, department, branch, employment type and status.",
+      "date-range": "A date is out of range. Use dates from 1950 up to five years ahead.",
+      "joining-before-birth": "The date of joining cannot be before the date of birth.",
+      "effective-before-joining": "The change cannot start before the date of joining.",
+      "joining-after-job": "The date of joining cannot be later than the day the first job record starts.",
+      "probation": "Probation can be 0 to 60 months.",
+      "confirmation": "The confirmation date cannot be before the date of joining.",
+      "contract-end": "The contract end date cannot be before the date of joining.",
+      "notice-period": "Notice period can be 0 to 365 days.",
+      "reference": "One of the choices is not available. It may be switched off or belong to another company.",
+      "manager-self": "A person cannot be their own manager.",
+      "manager": "The reporting manager was not found.",
+      "manager-exited": "A person who has left cannot be a reporting manager.",
+      "manager-loop": "That would make two people each other's manager (directly or through others)."
+    },
+    "pay": {
+      "date": "Enter a valid date from 1950 up to five years ahead.",
+      "amount": "Enter an amount above zero, within the currency's decimal places.",
+      "needs-job": "Add the job details first. The pay currency comes from the person's legal company."
     }
   },
   "company": {
@@ -454,7 +475,8 @@
     "jobs": "Scheduled jobs",
     "approvals": "Approvals",
     "reports": "Reports",
-    "employees": "Employees"
+    "employees": "Employees",
+    "myTeam": "My team"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -982,6 +1004,90 @@
         "DROPDOWN": "Dropdown",
         "YES_NO": "Yes / No"
       }
+    },
+    "tabs": {
+      "label": "Employee sections",
+      "personal": "Personal",
+      "job": "Job"
+    },
+    "filters": {
+      "department": "Department",
+      "branch": "Branch",
+      "status": "Status",
+      "all": "All",
+      "clear": "Clear filters"
+    },
+    "noJobYet": "No job yet",
+    "job": {
+      "title": "Job details",
+      "about": "What the person does and where. Each change keeps the day it started.",
+      "change": "Change job details",
+      "addFirst": "Add job details",
+      "changeTitle": "Job details of {{name}}",
+      "none": "No job details yet.",
+      "noneHint": "Add them so the person shows up under a department and branch.",
+      "notStarted": "The first job starts on {{date}}.",
+      "saved": "Job details saved.",
+      "noChoices": "The lists for job titles, departments and branches could not be loaded. You need permission to view the company setup.",
+      "dateOfJoining": "Date of joining",
+      "effectiveFrom": "Effective from",
+      "effectiveHint": "The day these details start to apply. A future day takes effect on that day.",
+      "effectiveFirstHint": "For the first job, use the date of joining.",
+      "pastWarning": "This day is in the past. It will correct the history from that day.",
+      "designation": "Job title",
+      "department": "Department",
+      "branch": "Branch",
+      "legalEntity": "Legal company",
+      "legalEntityIs": "Legal company: {{name}} (from the branch)",
+      "legalEntityHint": "The legal company comes from the branch you choose.",
+      "employmentType": "Employment type",
+      "status": "Employment status",
+      "statuses": {
+        "ACTIVE": "Active",
+        "ON_NOTICE": "On notice",
+        "EXITED": "Exited"
+      },
+      "category": "Employee category",
+      "grade": "Grade",
+      "manager": "Reporting manager",
+      "managerSearch": "Type 2 letters of a name or number",
+      "managerChoose": "Choose from the matches",
+      "noManager": "No manager",
+      "probationMonths": "Probation (months)",
+      "confirmationDate": "Confirmation date",
+      "confirmationWorked": "Worked out from probation: {{date}}",
+      "useIt": "Use it",
+      "contractEnd": "Contract end date",
+      "noticeDays": "Notice period (days)",
+      "upcoming": "Next change",
+      "upcomingFrom": "Starts on {{date}}",
+      "since": "In this job since {{date}}",
+      "errors": {
+        "number": "Enter a whole number in range.",
+        "dateRange": "Use a date from 1950 up to five years ahead.",
+        "effectiveBeforeJoining": "The change cannot start before the date of joining.",
+        "beforeJoining": "This cannot be before the date of joining."
+      }
+    },
+    "pay": {
+      "title": "Pay",
+      "about": "The agreed annual cost to company. Full salary structures come with payroll.",
+      "change": "Change pay",
+      "set": "Set pay",
+      "none": "No pay agreed yet.",
+      "hidden": "The amount is hidden. Only people allowed to see salaries can read it.",
+      "annual": "Annual cost to company",
+      "monthly": "About {{amount}} a month",
+      "since": "From {{date}}",
+      "upcoming": "Next change",
+      "saved": "Pay saved.",
+      "hint": "The currency is the legal company's. A day in the future takes effect on that day.",
+      "masked": "Hidden"
+    },
+    "team": {
+      "title": "My team",
+      "subtitle": "The people who report to you.",
+      "empty": "Nobody reports to you."
     }
   }
 }

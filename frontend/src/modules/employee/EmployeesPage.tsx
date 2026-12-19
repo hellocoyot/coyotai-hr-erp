@@ -9,9 +9,12 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useCan } from '../tenancy/useCompanies'
 import { Avatar } from './Avatar'
+import { STATUSES } from './jobValues'
+import { useJobChoices } from './useJobChoices'
 import { EmployeeForm } from './EmployeeForm'
 
 const SIZE = 25
@@ -25,6 +28,10 @@ export function EmployeesPage() {
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
+  const [department, setDepartment] = useState('')
+  const [branch, setBranch] = useState('')
+  const [status, setStatus] = useState('')
+  const choices = useJobChoices()
   const [adding, setAdding] = useState(false)
   // Wait for a pause in typing before asking the server.
   useEffect(() => {
@@ -35,9 +42,9 @@ export function EmployeesPage() {
     return () => clearTimeout(timer)
   }, [typed])
   const list = useQuery({
-    queryKey: ['employees', 'list', search, page],
+    queryKey: ['employees', 'list', search, department, branch, status, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/employees', { params: { query: { q: search || undefined, page, size: SIZE } } })
+      const { data } = await api.GET('/api/v1/employees', { params: { query: { q: search || undefined, department: department || undefined, branch: branch || undefined, status: (status || undefined) as (typeof STATUSES)[number] | undefined, page, size: SIZE } } })
       if (!data) throw new Error('unavailable')
       return data
     },
@@ -67,6 +74,28 @@ export function EmployeesPage() {
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
       />
+      {choices.isSuccess && (
+        <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
+          <SelectField label={t('employees.filters.department')} value={department} onChange={(e) => { setDepartment(e.target.value); setPage(0) }}>
+            <option value="">{t('employees.filters.all')}</option>
+            {choices.data.departments.map((d) => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
+          </SelectField>
+          <SelectField label={t('employees.filters.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0) }}>
+            <option value="">{t('employees.filters.all')}</option>
+            {choices.data.branches.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </SelectField>
+          <SelectField label={t('employees.filters.status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0) }}>
+            <option value="">{t('employees.filters.all')}</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>{t(`employees.job.statuses.${s}`)}</option>
+            ))}
+          </SelectField>
+        </div>
+      )}
       {list.isPending && (
         <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-2">
           {[1, 2, 3].map((row) => (
@@ -87,7 +116,12 @@ export function EmployeesPage() {
                   <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{e.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">{[e.employeeNumber, e.workEmail, e.contactNumber].filter(Boolean).join(' · ')}</p>
+                    <p className="truncate text-sm text-muted-foreground">{[e.employeeNumber, e.designation, e.department, e.branch].filter(Boolean).join(' · ') || [e.employeeNumber, e.workEmail, e.contactNumber].filter(Boolean).join(' · ')}</p>
+                    {e.status ? (
+                      <p className="truncate text-xs text-muted-foreground">{t(`employees.job.statuses.${e.status}`)}</p>
+                    ) : (
+                      <p className="truncate text-xs text-muted-foreground">{t('employees.noJobYet')}</p>
+                    )}
                   </div>
                 </Link>
               </li>
@@ -112,7 +146,7 @@ export function EmployeesPage() {
           <SheetHeader>
             <SheetTitle>{t('employees.add')}</SheetTitle>
           </SheetHeader>
-          {adding && <EmployeeForm canInvite={canInvite} close={() => setAdding(false)} created={(id) => navigate(`/people/employees/${id}`)} />}
+          {adding && <EmployeeForm canInvite={canInvite} close={() => setAdding(false)} created={(id) => navigate(`/people/employees/${id}?tab=job`)} />}
         </SheetContent>
       </Sheet>
     </>

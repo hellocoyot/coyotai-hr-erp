@@ -60,9 +60,9 @@ public class Permissions implements PermissionLookup {
                         .flatMap(p -> Permission.of(p.getPermission()).stream())
                         .filter(p -> p != Permission.ROLES_MANAGE)
                         .collect(Collectors.toSet()),
-                a.getScopeType())).toList();
+                a.getScopeType(), a.getScopeIds())).toList();
         return new Granted(Grant.combine(grants),
-                held.stream().anyMatch(a -> a.getBuiltin() == BuiltinRole.COMPANY_ADMIN));
+                held.stream().anyMatch(a -> a.getBuiltin() == BuiltinRole.COMPANY_ADMIN), Grant.limits(grants));
     }
 
     @EventListener

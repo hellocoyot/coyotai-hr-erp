@@ -4,6 +4,9 @@ import ai.coyot.hr.employee.application.BankAccountService;
 import ai.coyot.hr.employee.application.EmployeeException;
 import ai.coyot.hr.employee.application.EmployeeService;
 import ai.coyot.hr.employee.application.IdentifierService;
+import ai.coyot.hr.employee.application.JobService;
+import ai.coyot.hr.employee.application.PayService;
+import ai.coyot.hr.employee.domain.EmployeeJob;
 import ai.coyot.hr.employee.domain.Employee.Gender;
 import ai.coyot.hr.employee.domain.Employee.MaritalStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -14,6 +17,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +77,35 @@ class EmployeeController {
         }
     }
 
+    record JobRequest(
+            /** The day these details start to apply. */
+            @NotNull LocalDate effectiveFrom,
+            @NotNull LocalDate dateOfJoining,
+            @NotNull UUID designationId,
+            @NotNull UUID departmentId,
+            /** The branch; the legal entity comes from it. */
+            @NotNull UUID locationId,
+            @NotNull UUID employmentTypeId,
+            @NotNull EmployeeJob.Status employmentStatus,
+            UUID categoryId,
+            UUID gradeId,
+            UUID reportingManagerId,
+            @Min(0) @Max(60) Integer probationMonths,
+            /** Left empty, it is worked out from the joining date and the probation months. */
+            LocalDate confirmationDate,
+            LocalDate contractEndDate,
+            @Min(0) @Max(365) Integer noticePeriodDays) {
+
+        JobService.Input input() {
+            return new JobService.Input(effectiveFrom, dateOfJoining, designationId, departmentId, locationId,
+                    employmentTypeId, employmentStatus, categoryId, gradeId, reportingManagerId, probationMonths,
+                    confirmationDate, contractEndDate, noticePeriodDays);
+        }
+    }
+
+    record PayRequest(@NotNull BigDecimal annualCtc, @NotNull LocalDate effectiveFrom) {
+    }
+
     record IdentifierRequest(@NotBlank @Size(max = 40) String value) {
     }
 
@@ -101,17 +134,52 @@ class EmployeeController {
     private final EmployeeService employees;
     private final IdentifierService identifiers;
     private final BankAccountService banks;
+    private final JobService jobs;
+    private final PayService pay;
 
-    EmployeeController(EmployeeService employees, IdentifierService identifiers, BankAccountService banks) {
+    EmployeeController(EmployeeService employees, IdentifierService identifiers, BankAccountService banks,
+            JobService jobs, PayService pay) {
         this.employees = employees;
         this.identifiers = identifiers;
         this.banks = banks;
+        this.jobs = jobs;
+        this.pay = pay;
     }
 
     @GetMapping
-    EmployeeService.Page list(@RequestParam(required = false) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
+    EmployeeService.Page list(@RequestParam(required = false) String q, @RequestParam(required = false) UUID department,
+            @RequestParam(required = false) UUID branch, @RequestParam(required = false) EmployeeJob.Status status,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return employees.list(q, page, size);
+        return employees.list(q, department, branch, status, page, size);
+    }
+
+    /** The signed-in person's direct reports. */
+    @GetMapping("/team")
+    List<EmployeeService.TeamMember> team() {
+        return employees.team();
+    }
+
+    @GetMapping("/{id}/job")
+    JobService.Details job(@PathVariable UUID id) {
+        return jobs.get(id);
+    }
+
+    @PostMapping("/{id}/job")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changeJob(@PathVariable UUID id, @Valid @RequestBody JobRequest body) {
+        jobs.change(id, body.input());
+    }
+
+    @GetMapping("/{id}/pay")
+    PayService.View pay(@PathVariable UUID id) {
+        return pay.get(id);
+    }
+
+    @PostMapping("/{id}/pay")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setPay(@PathVariable UUID id, @Valid @RequestBody PayRequest body) {
+        pay.set(id, body.annualCtc(), body.effectiveFrom());
     }
 
     @PostMapping

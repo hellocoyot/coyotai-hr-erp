@@ -1,7 +1,7 @@
-import { Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus } from 'lucide-react'
+import { Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals' }
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean }
 
 export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
   {
@@ -15,6 +15,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     label: 'nav.people',
     items: [
       { to: '/people/employees', label: 'nav.employees', icon: Contact, permission: 'employee.view' },
+      { to: '/people/team', label: 'nav.myTeam', icon: UsersRound, needsCompany: true, needsTeam: true },
     ],
   },
   {

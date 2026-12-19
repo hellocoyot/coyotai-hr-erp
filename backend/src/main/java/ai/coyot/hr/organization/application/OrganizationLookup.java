@@ -1,27 +1,49 @@
 package ai.coyot.hr.organization.application;
 
+import ai.coyot.hr.organization.domain.OrganizationRecord;
 import ai.coyot.hr.organization.infrastructure.DepartmentRepository;
+import ai.coyot.hr.organization.infrastructure.DesignationRepository;
+import ai.coyot.hr.organization.infrastructure.EmployeeCategoryRepository;
+import ai.coyot.hr.organization.infrastructure.EmploymentTypeRepository;
+import ai.coyot.hr.organization.infrastructure.GradeRepository;
 import ai.coyot.hr.organization.infrastructure.LegalEntityRepository;
 import ai.coyot.hr.organization.infrastructure.LocationRepository;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lets other modules check that ids belong to the current company. */
+/** Lets other modules check that ids belong to the current company, and find names and branch details. */
 @Service
 @Transactional(readOnly = true)
 public class OrganizationLookup {
 
+    /** A branch with the legal entity it belongs to. */
+    public record Branch(UUID id, String name, boolean active, UUID legalEntityId, String currency) {
+    }
+
     private final LocationRepository locations;
     private final LegalEntityRepository legalEntities;
     private final DepartmentRepository departments;
+    private final DesignationRepository designations;
+    private final GradeRepository grades;
+    private final EmployeeCategoryRepository categories;
+    private final EmploymentTypeRepository employmentTypes;
 
     OrganizationLookup(LocationRepository locations, LegalEntityRepository legalEntities,
-            DepartmentRepository departments) {
+            DepartmentRepository departments, DesignationRepository designations, GradeRepository grades,
+            EmployeeCategoryRepository categories, EmploymentTypeRepository employmentTypes) {
         this.locations = locations;
         this.legalEntities = legalEntities;
         this.departments = departments;
+        this.designations = designations;
+        this.grades = grades;
+        this.categories = categories;
+        this.employmentTypes = employmentTypes;
     }
 
     public boolean hasAllBranches(Collection<UUID> ids) {
@@ -34,5 +56,79 @@ public class OrganizationLookup {
 
     public boolean hasAllDepartments(Collection<UUID> ids) {
         return departments.findAllById(ids).size() == ids.size();
+    }
+
+    /** The branch (of the current company) with its legal entity and that entity's currency. */
+    public Optional<Branch> branch(UUID id) {
+        return locations.findById(id).flatMap(l -> legalEntities.findById(l.getLegalEntityId())
+                .map(e -> new Branch(l.getId(), l.getName(), l.isActive(), e.getId(), e.getCurrency())));
+    }
+
+    /** The legal entity's currency (ISO 4217 code). */
+    public Optional<String> currencyOfLegalEntity(UUID id) {
+        return legalEntities.findById(id).map(e -> e.getCurrency());
+    }
+
+    /** Whether the item exists in the current company, and whether it is switched on. Empty = no such item. */
+    public Optional<Boolean> designationActive(UUID id) {
+        return active(designations, id);
+    }
+
+    public Optional<Boolean> departmentActive(UUID id) {
+        return active(departments, id);
+    }
+
+    public Optional<Boolean> gradeActive(UUID id) {
+        return active(grades, id);
+    }
+
+    public Optional<Boolean> categoryActive(UUID id) {
+        return active(categories, id);
+    }
+
+    public Optional<Boolean> employmentTypeActive(UUID id) {
+        return active(employmentTypes, id);
+    }
+
+    public Map<UUID, String> designationNames(Collection<UUID> ids) {
+        return names(designations, ids);
+    }
+
+    public Map<UUID, String> departmentNames(Collection<UUID> ids) {
+        return names(departments, ids);
+    }
+
+    public Map<UUID, String> branchNames(Collection<UUID> ids) {
+        return names(locations, ids);
+    }
+
+    public Map<UUID, String> legalEntityNames(Collection<UUID> ids) {
+        return names(legalEntities, ids);
+    }
+
+    public Map<UUID, String> gradeNames(Collection<UUID> ids) {
+        return names(grades, ids);
+    }
+
+    public Map<UUID, String> categoryNames(Collection<UUID> ids) {
+        return names(categories, ids);
+    }
+
+    public Map<UUID, String> employmentTypeNames(Collection<UUID> ids) {
+        return names(employmentTypes, ids);
+    }
+
+    private static <T extends OrganizationRecord> Optional<Boolean> active(JpaRepository<T, UUID> repository, UUID id) {
+        return id == null ? Optional.empty() : repository.findById(id).map(OrganizationRecord::isActive);
+    }
+
+    private static <T extends OrganizationRecord> Map<UUID, String> names(JpaRepository<T, UUID> repository,
+            Collection<UUID> ids) {
+        var wanted = ids.stream().filter(id -> id != null).distinct().toList();
+        var out = new HashMap<UUID, String>();
+        if (!wanted.isEmpty()) {
+            repository.findAllById(wanted).forEach(item -> out.put(item.getId(), item.getName()));
+        }
+        return out;
     }
 }

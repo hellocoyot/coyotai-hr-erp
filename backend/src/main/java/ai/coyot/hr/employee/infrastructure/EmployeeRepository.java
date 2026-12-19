@@ -3,20 +3,20 @@ package ai.coyot.hr.employee.infrastructure;
 import ai.coyot.hr.employee.domain.Employee;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
-public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
+public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSpecificationExecutor<Employee> {
 
-    /** {@code like} is a lower-case pattern such as {@code %asha%}, or {@code %} for everyone. */
+    /** People who count toward the plan's employee limit: everyone except those whose job on {@code day} is Exited. */
     @Query("""
-            select e from Employee e
-            where lower(e.name) like :like or lower(e.employeeNumber) like :like
-               or lower(coalesce(e.workEmail, '')) like :like
+            select count(e) from Employee e where not exists (
+                select 1 from EmployeeJob j where j.employeeId = e.id
+                  and j.employmentStatus = ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED
+                  and j.validFrom <= :day and (j.validTo is null or j.validTo >= :day))
             """)
-    Page<Employee> search(String like, Pageable page);
+    long countCounted(java.time.LocalDate day);
 
     Optional<Employee> findByUserId(UUID userId);
 

@@ -13,6 +13,16 @@ delete from login_events where user_id in (select id from test_users);
 delete from user_tokens where user_id in (select id from test_users);
 delete from users where id in (select id from test_users);
 
+-- Jobs and pay of the employees the browser test adds (before the departments, branches and titles they use).
+create temp table test_employees as select id from employees where first_name ~ '^E2E[0-9]+$';
+create temp table test_job_records as
+  select id from employee_jobs where employee_id in (select id from test_employees)
+  union all select id from employee_pay where employee_id in (select id from test_employees);
+delete from employee_pay where employee_id in (select id from test_employees);
+delete from employee_jobs where employee_id in (select id from test_employees);
+delete from audit_events where entity_id in (select id from test_job_records);
+delete from designations where name ~ '^Role [0-9]+$';
+
 create temp table test_locations as select id from locations where name ~ '^Kochi [0-9]+$';
 delete from location_weekly_offs where location_id in (select id from test_locations);
 delete from locations where id in (select id from test_locations);
@@ -77,7 +87,6 @@ where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
    or (entity_type = 'Company settings' and changes::text like '%TST%');
 
 -- Employees the browser test adds ("E2E123456 Tester"), their ID numbers and bank accounts, and its custom field.
-create temp table test_employees as select id from employees where first_name ~ '^E2E[0-9]+$';
 delete from employee_identifiers where employee_id in (select id from test_employees);
 delete from employee_bank_accounts where employee_id in (select id from test_employees);
 delete from employees where id in (select id from test_employees);

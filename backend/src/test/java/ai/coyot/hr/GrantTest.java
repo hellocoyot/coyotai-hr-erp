@@ -36,4 +36,28 @@ class GrantTest {
                     .isEqualTo(role == BuiltinRole.COMPANY_ADMIN);
         }
     }
+
+    @Test
+    void limitedRolesGiveALimitAndACompanyWideRoleLiftsIt() {
+        var kochi = java.util.UUID.randomUUID();
+        var care = java.util.UUID.randomUUID();
+        var view = Set.of(Permission.EMPLOYEE_VIEW);
+        var limited = List.of(new Grant(view, ScopeType.BRANCHES, List.of(kochi)),
+                new Grant(view, ScopeType.DEPARTMENTS, List.of(care)));
+        var limit = Grant.limits(limited).get(Permission.EMPLOYEE_VIEW);
+        assertThat(limit.covers(kochi, java.util.UUID.randomUUID(), java.util.UUID.randomUUID())).isTrue();
+        assertThat(limit.covers(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), care)).isTrue();
+        assertThat(limit.covers(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), java.util.UUID.randomUUID())).isFalse();
+        var withWide = new java.util.ArrayList<>(limited);
+        withWide.add(new Grant(view, ScopeType.COMPANY));
+        assertThat(Grant.limits(withWide)).doesNotContainKey(Permission.EMPLOYEE_VIEW);
+    }
+
+    @Test
+    void addingAnEmployeeCannotBeLimited() {
+        var grant = new Grant(Set.of(Permission.EMPLOYEE_VIEW, Permission.EMPLOYEE_CREATE), ScopeType.BRANCHES,
+                List.of(java.util.UUID.randomUUID()));
+        assertThat(Grant.combine(List.of(grant))).containsExactly(Permission.EMPLOYEE_VIEW);
+        assertThat(Grant.limits(List.of(grant))).containsOnlyKeys(Permission.EMPLOYEE_VIEW);
+    }
 }

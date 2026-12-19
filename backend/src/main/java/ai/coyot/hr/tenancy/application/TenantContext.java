@@ -1,5 +1,7 @@
 package ai.coyot.hr.tenancy.application;
 
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -16,8 +18,18 @@ public final class TenantContext {
      * creates such a scope, for platform admins.
      */
     public record Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin,
-            boolean platform) {
+            boolean platform, Map<Permission, Reach> limits) {
         static final Scope NONE = new Scope(null, null);
+
+        public Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin,
+                boolean platform) {
+            this(userId, tenantId, permissions, companyAdmin, platform, Map.of());
+        }
+
+        /** Where a permission held only through limited roles reaches; empty means the whole company. */
+        public Optional<Reach> limit(Permission permission) {
+            return Optional.ofNullable(limits.get(permission));
+        }
 
         public Scope(UUID userId, UUID tenantId, Set<Permission> permissions, boolean companyAdmin) {
             this(userId, tenantId, permissions, companyAdmin, false);

@@ -19,6 +19,7 @@ import { PreferencesPage } from './modules/notification/PreferencesPage'
 import { SetupPage } from './modules/organization/SetupPage'
 import { EmployeePage } from './modules/employee/EmployeePage'
 import { EmployeesPage } from './modules/employee/EmployeesPage'
+import { TeamPage as MyTeamPage } from './modules/employee/TeamPage'
 import { HomePage } from './modules/system/HomePage'
 import { useProductName } from './modules/system/useProductName'
 
@@ -46,6 +47,7 @@ export default function App() {
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
       {signedIn && <Route path="/people/employees" element={inShell(<EmployeesPage />)} />}
+      {signedIn && <Route path="/people/team" element={inShell(<MyTeamPage />)} />}
       {signedIn && <Route path="/people/employees/:id" element={inShell(<EmployeePage />)} />}
       {signedIn && <Route path="/reports/:code?" element={inShell(<ReportsPage />)} />}
       {signedIn && <Route path="/approvals/:id?" element={inShell(<ApprovalsPage />)} />}

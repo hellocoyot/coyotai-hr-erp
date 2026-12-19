@@ -3,6 +3,7 @@ package ai.coyot.hr.employee.application;
 import ai.coyot.hr.employee.domain.Employee;
 import ai.coyot.hr.employee.domain.Employee.Gender;
 import ai.coyot.hr.employee.domain.Employee.MaritalStatus;
+import ai.coyot.hr.employee.domain.EmployeeJob;
 import ai.coyot.hr.employee.infrastructure.EmployeeRepository;
 import ai.coyot.hr.files.FileKind;
 import ai.coyot.hr.files.FileStorage;
@@ -22,6 +23,7 @@ import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -51,7 +53,22 @@ public class EmployeeService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
             String workEmail,
             String contactNumber,
-            UUID photoFileId) {
+            UUID photoFileId,
+            /** From today's job; empty for a person who has no job yet. */
+            String designation,
+            String department,
+            String branch,
+            EmployeeJob.Status status) {
+    }
+
+    @Schema(name = "TeamMember")
+    public record TeamMember(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            UUID photoFileId,
+            String designation,
+            String workEmail,
+            String contactNumber) {
     }
 
     @Schema(name = "EmployeePage")
@@ -104,34 +121,99 @@ public class EmployeeService {
     private final CustomFieldService customFields;
     private final EmployeeNumbers numbers;
     private final CompanyService companies;
+    private final JobService jobs;
     private final FileStorage files;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     EmployeeService(EmployeeRepository employees, EmployeeAccess access, CustomFieldService customFields,
-            EmployeeNumbers numbers, CompanyService companies, FileStorage files, TransactionTemplate transaction,
-            Clock clock) {
+            EmployeeNumbers numbers, CompanyService companies, JobService jobs, FileStorage files,
+            TransactionTemplate transaction, Clock clock) {
         this.employees = employees;
         this.access = access;
         this.customFields = customFields;
         this.numbers = numbers;
         this.companies = companies;
+        this.jobs = jobs;
         this.files = files;
         this.transaction = transaction;
         this.clock = clock;
     }
 
-    public Page list(String search, int page, int size) {
+    /** The employee list. {@code department}, {@code branch} and {@code status} match today's job. */
+    public Page list(String search, UUID department, UUID branch, EmployeeJob.Status status, int page, int size) {
         TenantContext.require(Permission.EMPLOYEE_VIEW);
         var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
         var like = "%" + text + "%";
+        var day = access.today();
+        Specification<Employee> wanted = access.reachable(Permission.EMPLOYEE_VIEW).and(matches(like));
+        if (department != null || branch != null || status != null) {
+            wanted = wanted.and(jobMatches(day, department, branch, status));
+        }
+        var chosen = wanted;
         return transaction.execute(tx -> {
-            var found = employees.search(like,
+            var found = employees.findAll(chosen,
                     PageRequest.of(page, size, Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"))));
-            return new Page(found.getContent().stream().map(e -> new Summary(e.getId(), e.getEmployeeNumber(),
-                    e.getName(), e.getWorkEmail(), e.getContactNumber(), e.getPhotoFileId())).toList(),
-                    found.getTotalElements());
+            var briefs = jobs.briefs(found.getContent().stream().map(Employee::getId).toList());
+            return new Page(found.getContent().stream().map(e -> {
+                var brief = briefs.get(e.getId());
+                return new Summary(e.getId(), e.getEmployeeNumber(), e.getName(), e.getWorkEmail(),
+                        e.getContactNumber(), e.getPhotoFileId(), brief == null ? null : brief.designation(),
+                        brief == null ? null : brief.department(), brief == null ? null : brief.branch(),
+                        brief == null ? null : brief.status());
+            }).toList(), found.getTotalElements());
         });
+    }
+
+    /** The signed-in person's direct reports: needs no permission, being their manager is enough. */
+    public List<TeamMember> team() {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("No active company");
+        }
+        return transaction.execute(tx -> {
+            var me = employees.findByUserId(scope.userId());
+            if (me.isEmpty()) {
+                return List.<TeamMember>of();
+            }
+            var ids = jobs.directReports(me.get().getId());
+            var briefs = jobs.briefs(ids);
+            return employees.findAllById(ids).stream()
+                    .sorted(java.util.Comparator.comparing(e -> e.getName().toLowerCase()))
+                    .map(e -> new TeamMember(e.getId(), e.getName(), e.getPhotoFileId(),
+                            briefs.containsKey(e.getId()) ? briefs.get(e.getId()).designation() : null,
+                            e.getWorkEmail(), e.getContactNumber()))
+                    .toList();
+        });
+    }
+
+    private static Specification<Employee> matches(String like) {
+        return (root, query, cb) -> cb.or(cb.like(cb.lower(root.get("name")), like),
+                cb.like(cb.lower(root.get("employeeNumber")), like),
+                cb.like(cb.lower(cb.coalesce(root.<String>get("workEmail"), "")), like));
+    }
+
+    private static Specification<Employee> jobMatches(java.time.LocalDate day, UUID department, UUID branch,
+            EmployeeJob.Status status) {
+        return (root, query, cb) -> {
+            var sub = query.subquery(Integer.class);
+            var job = sub.from(EmployeeJob.class);
+            var conditions = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            conditions.add(cb.equal(job.get("employeeId"), root.get("id")));
+            conditions.add(cb.lessThanOrEqualTo(job.<java.time.LocalDate>get("validFrom"), day));
+            conditions.add(cb.or(cb.isNull(job.get("validTo")),
+                    cb.greaterThanOrEqualTo(job.<java.time.LocalDate>get("validTo"), day)));
+            if (department != null) {
+                conditions.add(cb.equal(job.get("departmentId"), department));
+            }
+            if (branch != null) {
+                conditions.add(cb.equal(job.get("locationId"), branch));
+            }
+            if (status != null) {
+                conditions.add(cb.equal(job.get("employmentStatus"), status));
+            }
+            return cb.exists(sub.select(cb.literal(1)).where(conditions.toArray(jakarta.persistence.criteria.Predicate[]::new)));
+        };
     }
 
     public View get(UUID id) {
@@ -168,7 +250,7 @@ public class EmployeeService {
         Employee saved;
         try {
             saved = transaction.execute(tx -> {
-                if (limit.isPresent() && employees.count() >= limit.get()) {
+                if (limit.isPresent() && employees.countCounted(access.today()) >= limit.get()) {
                     throw new EmployeeException("employee.limit-reached");
                 }
                 var employee = new Employee();
@@ -244,8 +326,21 @@ public class EmployeeService {
     }
 
     public Optional<FileStorage.Content> photo(UUID id) {
-        var photoId = transaction.execute(tx -> access.viewable(id).getPhotoFileId());
+        var photoId = transaction.execute(tx -> {
+            var employee = employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            // A manager may also see the photos of their direct reports (the team view shows them).
+            if (!access.rights(employee).view() && !isMyReport(id)) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Missing permission " + Permission.EMPLOYEE_VIEW.code());
+            }
+            return employee.getPhotoFileId();
+        });
         return photoId == null ? Optional.empty() : files.read(photoId);
+    }
+
+    private boolean isMyReport(UUID employeeId) {
+        var me = employees.findByUserId(TenantContext.current().userId());
+        return me.isPresent() && jobs.directReports(me.get().getId()).contains(employeeId);
     }
 
     private Invitation invite(UUID employeeId, String email, String fullName) {

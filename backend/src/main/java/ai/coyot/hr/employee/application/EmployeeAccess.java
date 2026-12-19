@@ -1,27 +1,49 @@
 package ai.coyot.hr.employee.application;
 
 import ai.coyot.hr.employee.domain.Employee;
+import ai.coyot.hr.employee.domain.EmployeeJob;
+import ai.coyot.hr.employee.infrastructure.EmployeeJobRepository;
 import ai.coyot.hr.employee.infrastructure.EmployeeRepository;
 import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.Reach;
 import ai.coyot.hr.tenancy.application.TenantContext;
+import jakarta.persistence.criteria.Predicate;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Who may see and change which employee: the one rule the employee screens all share. */
+/**
+ * Who may see and change which employee: the one rule the employee screens all share. A role limited to a branch,
+ * legal entity or department only reaches people whose <em>current job</em> is there; a person without a job yet is
+ * reached by company-wide roles only.
+ */
 @Component
 class EmployeeAccess {
 
-    /** {@code own}: this is the signed-in person's own record. {@code reveal}: may read ID and bank numbers. */
+    /** {@code own}: this is the signed-in person's own record. {@code reveal}: may read ID, bank and pay values. */
     record Rights(boolean own, boolean view, boolean reveal, boolean edit) {
     }
 
     private final EmployeeRepository employees;
+    private final EmployeeJobRepository jobs;
+    private final Clock clock;
 
-    EmployeeAccess(EmployeeRepository employees) {
+    EmployeeAccess(EmployeeRepository employees, EmployeeJobRepository jobs, Clock clock) {
         this.employees = employees;
+        this.jobs = jobs;
+        this.clock = clock;
+    }
+
+    LocalDate today() {
+        return LocalDate.now(clock);
     }
 
     Rights rights(Employee employee) {
@@ -30,11 +52,62 @@ class EmployeeAccess {
             throw new AccessDeniedException("No active company");
         }
         var own = employee != null && employee.getUserId() != null && employee.getUserId().equals(scope.userId());
-        var permissions = scope.permissions();
+        var job = employee == null ? Optional.<EmployeeJob>empty() : currentJob(employee.getId());
         return new Rights(own,
-                own || permissions.contains(Permission.EMPLOYEE_VIEW),
-                own || permissions.contains(Permission.EMPLOYEE_VIEW_SENSITIVE),
-                permissions.contains(Permission.EMPLOYEE_EDIT));
+                own || reaches(Permission.EMPLOYEE_VIEW, employee, job),
+                own || reaches(Permission.EMPLOYEE_VIEW_SENSITIVE, employee, job),
+                reaches(Permission.EMPLOYEE_EDIT, employee, job));
+    }
+
+    Optional<EmployeeJob> currentJob(UUID employeeId) {
+        return jobs.applying(List.of(employeeId), today()).stream().findFirst();
+    }
+
+    private boolean reaches(Permission permission, Employee employee, Optional<EmployeeJob> job) {
+        var scope = TenantContext.current();
+        if (!scope.permissions().contains(permission)) {
+            return false;
+        }
+        var limit = scope.limit(permission);
+        if (limit.isEmpty() || employee == null) {
+            return limit.isEmpty();
+        }
+        return job.map(j -> limit.get().covers(j.getLocationId(), j.getLegalEntityId(), j.getDepartmentId()))
+                .orElse(false);
+    }
+
+    /** The people the signed-in person's {@code permission} reaches, for lists. */
+    Specification<Employee> reachable(Permission permission) {
+        var limit = TenantContext.current().limit(permission);
+        var day = today();
+        return (root, query, cb) -> {
+            if (limit.isEmpty()) {
+                return cb.conjunction();
+            }
+            return cb.exists(currentJobIn(root.get("id"), query, cb, day, limit.get()));
+        };
+    }
+
+    private static jakarta.persistence.criteria.Subquery<Integer> currentJobIn(
+            jakarta.persistence.criteria.Expression<UUID> employeeId, jakarta.persistence.criteria.CriteriaQuery<?> query,
+            jakarta.persistence.criteria.CriteriaBuilder cb, LocalDate day, Reach reach) {
+        var sub = query.subquery(Integer.class);
+        var job = sub.from(EmployeeJob.class);
+        var any = new ArrayList<Predicate>();
+        if (!reach.branches().isEmpty()) {
+            any.add(job.get("locationId").in(reach.branches()));
+        }
+        if (!reach.legalEntities().isEmpty()) {
+            any.add(job.get("legalEntityId").in(reach.legalEntities()));
+        }
+        if (!reach.departments().isEmpty()) {
+            any.add(job.get("departmentId").in(reach.departments()));
+        }
+        sub.select(cb.literal(1)).where(cb.equal(job.get("employeeId"), employeeId),
+                cb.lessThanOrEqualTo(job.<LocalDate>get("validFrom"), day),
+                cb.or(cb.isNull(job.get("validTo")), cb.greaterThanOrEqualTo(job.<LocalDate>get("validTo"), day)),
+                any.isEmpty() ? cb.disjunction() : cb.or(any.toArray(Predicate[]::new)));
+        return sub;
     }
 
     /** Another company's employee is simply not found; a person who may not see this one is refused. */
@@ -48,6 +121,10 @@ class EmployeeAccess {
 
     Employee editable(UUID id) {
         TenantContext.require(Permission.EMPLOYEE_EDIT);
-        return employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var employee = employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!rights(employee).edit()) {
+            throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_EDIT.code());
+        }
+        return employee;
     }
 }

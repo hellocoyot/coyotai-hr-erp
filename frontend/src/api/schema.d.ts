@@ -548,6 +548,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pay"];
+        put?: never;
+        post: operations["setPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["job"];
+        put?: never;
+        post: operations["changeJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{id}/bank-accounts": {
         parameters: {
             query?: never;
@@ -1268,6 +1300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["team"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/me": {
         parameters: {
             query?: never;
@@ -1931,6 +1979,41 @@ export interface components {
             /** @enum {string} */
             invitation: "NOT_ASKED" | "SENT" | "ALREADY_MEMBER" | "FAILED";
         };
+        PayRequest: {
+            annualCtc: number;
+            /** Format: date */
+            effectiveFrom: string;
+        };
+        JobRequest: {
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: date */
+            dateOfJoining: string;
+            /** Format: uuid */
+            designationId: string;
+            /** Format: uuid */
+            departmentId: string;
+            /** Format: uuid */
+            locationId: string;
+            /** Format: uuid */
+            employmentTypeId: string;
+            /** @enum {string} */
+            employmentStatus: "ACTIVE" | "ON_NOTICE" | "EXITED";
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            gradeId?: string;
+            /** Format: uuid */
+            reportingManagerId?: string;
+            /** Format: int32 */
+            probationMonths?: number;
+            /** Format: date */
+            confirmationDate?: string;
+            /** Format: date */
+            contractEndDate?: string;
+            /** Format: int32 */
+            noticePeriodDays?: number;
+        };
         InviteRequest: {
             /** Format: email */
             email: string;
@@ -2252,6 +2335,11 @@ export interface components {
             contactNumber?: string;
             /** Format: uuid */
             photoFileId?: string;
+            designation?: string;
+            department?: string;
+            branch?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "ON_NOTICE" | "EXITED";
         };
         EmployeeView: {
             /** Format: uuid */
@@ -2288,6 +2376,55 @@ export interface components {
                 [key: string]: string;
             };
         };
+        PayEntry: {
+            /** Format: date */
+            validFrom: string;
+            currency: string;
+            annualCtc?: string;
+            monthly?: string;
+        };
+        PayView: {
+            current?: components["schemas"]["PayEntry"];
+            upcoming?: components["schemas"]["PayEntry"];
+            masked: boolean;
+            canSet: boolean;
+        };
+        JobDetails: {
+            /** Format: date */
+            dateOfJoining?: string;
+            current?: components["schemas"]["JobView"];
+            upcoming?: components["schemas"]["JobView"];
+            canEdit: boolean;
+        };
+        JobRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        JobView: {
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo?: string;
+            designation: components["schemas"]["JobRef"];
+            department: components["schemas"]["JobRef"];
+            branch: components["schemas"]["JobRef"];
+            legalEntity: components["schemas"]["JobRef"];
+            employmentType: components["schemas"]["JobRef"];
+            /** @enum {string} */
+            employmentStatus: "ACTIVE" | "ON_NOTICE" | "EXITED";
+            category?: components["schemas"]["JobRef"];
+            grade?: components["schemas"]["JobRef"];
+            reportingManager?: components["schemas"]["JobRef"];
+            /** Format: int32 */
+            probationMonths?: number;
+            /** Format: date */
+            confirmationDate?: string;
+            /** Format: date */
+            contractEndDate?: string;
+            /** Format: int32 */
+            noticePeriodDays?: number;
+        };
         IdentifierView: {
             countryCode: string;
             typeCode: string;
@@ -2306,6 +2443,16 @@ export interface components {
             ifsc?: string;
             salaryAccount: boolean;
             active: boolean;
+        };
+        TeamMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            photoFileId?: string;
+            designation?: string;
+            workEmail?: string;
+            contactNumber?: string;
         };
         IdentifierType: {
             countryCode: string;
@@ -3678,6 +3825,9 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                department?: string;
+                branch?: string;
+                status?: "ACTIVE" | "ON_NOTICE" | "EXITED";
                 page?: number;
                 size?: number;
             };
@@ -3781,6 +3931,98 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayView"];
+                };
+            };
+        };
+    };
+    setPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobDetails"];
+                };
+            };
+        };
+    };
+    changeJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -5022,6 +5264,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["IdentifierView"][];
+                };
+            };
+        };
+    };
+    team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TeamMember"][];
                 };
             };
         };
