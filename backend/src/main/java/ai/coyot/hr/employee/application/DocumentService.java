@@ -209,6 +209,39 @@ public class DocumentService {
         }
     }
 
+    /** A stored document made by the letter engine. */
+    public record Generated(UUID documentId, UUID fileId) {
+    }
+
+    /**
+     * A letter made by the letter engine: kept as a verified document of the type with this name (made when the
+     * company has none). The caller has already checked the right to make letters; the person must be in reach.
+     */
+    public Generated addGenerated(UUID employeeId, String typeName, String title, LocalDate issued, String fileName,
+            byte[] bytes) {
+        var scope = TenantContext.current();
+        var saved = files.save(PURPOSE, fileName, bytes, ALLOWED, MAX_BYTES);
+        try {
+            return transaction.execute(tx -> {
+                find(employeeId);
+                access.viewable(employeeId);
+                var type = types.ensure(typeName);
+                if (!type.isActive()) {
+                    throw new EmployeeException("document.type");
+                }
+                var document = new PersonDocument(employeeId, type.getId());
+                fill(document, new Fields(type.getId(), title, issued, null, null));
+                setFile(document, saved, scope.userId());
+                decide(document, true, scope.userId());
+                document.touch(scope.userId(), clock.instant());
+                return new Generated(documents.saveAndFlush(document).getId(), saved.id());
+            });
+        } catch (RuntimeException e) {
+            files.delete(saved.id());
+            throw e;
+        }
+    }
+
     /** Changes the dates, title and remark. The file and its status stay as they are. */
     public void update(UUID employeeId, UUID id, long version, Fields in) {
         var scope = TenantContext.require(Permission.EMPLOYEE_DOCUMENTS_MANAGE);

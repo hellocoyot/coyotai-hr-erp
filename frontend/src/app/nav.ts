@@ -1,4 +1,4 @@
-import { FileText, Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound } from 'lucide-react'
+import { FileText, Mail, PenLine, Files, Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
 export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean }
@@ -15,6 +15,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     label: 'nav.people',
     items: [
       { to: '/people/employees', label: 'nav.employees', icon: Contact, permission: 'employee.view' },
+      { to: '/people/letters', label: 'nav.letters', icon: Files, permission: 'letters.generate' },
       { to: '/people/team', label: 'nav.myTeam', icon: UsersRound, needsCompany: true, needsTeam: true },
     ],
   },
@@ -27,6 +28,8 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
       { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
       { to: '/setup/document-types', label: 'setup.tabs.document-types', icon: FileText, permission: 'documents.types_manage' },
+      { to: '/setup/letter-templates', label: 'setup.tabs.letter-templates', icon: Mail, permission: 'letters.templates_manage' },
+      { to: '/setup/letter-signing', label: 'setup.tabs.letter-signing', icon: PenLine, permission: 'letters.templates_manage' },
       { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
       { to: '/setup/notification-messages', label: 'setup.tabs.notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
       { to: '/setup/legal-companies', label: 'setup.tabs.legal-companies', icon: Building2, permission: 'organization.view' },

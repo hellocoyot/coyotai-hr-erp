@@ -19,6 +19,7 @@ import { IdNumbers } from './IdNumbers'
 import { HistoryTab } from './HistoryTab'
 import { JobTab } from './JobTab'
 import { DocumentsTab } from './DocumentsTab'
+import { EmployeeLettersTab } from '../letters/EmployeeLettersTab'
 import { RecordsTab } from './RecordsTab'
 import { useCustomFields } from './useCustomFields'
 import { useCompanies } from '../tenancy/useCompanies'
@@ -94,6 +95,7 @@ export function EmployeePage() {
     'job',
     ...(e.own || permissions.includes('employee.history_view') ? ['history'] : []),
     ...(e.own || permissions.includes('employee.documents_view') ? ['documents'] : []),
+    ...(permissions.includes('letters.generate') ? ['letters'] : []),
     ...(permissions.includes('employee.records_manage') ? ['records'] : []),
   ]
   const tab = requested && tabs.includes(requested) ? requested : 'personal'
@@ -163,6 +165,7 @@ export function EmployeePage() {
       {tab === 'job' && <JobTab employeeId={e.id} name={e.name} />}
       {tab === 'history' && <HistoryTab employeeId={e.id} />}
       {tab === 'documents' && <DocumentsTab employeeId={e.id} name={e.name} />}
+      {tab === 'letters' && <EmployeeLettersTab employeeId={e.id} name={e.name} />}
       {tab === 'records' && <RecordsTab employeeId={e.id} name={e.name} />}
       {tab === 'personal' && (
         <>

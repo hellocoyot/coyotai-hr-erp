@@ -26,6 +26,10 @@ public class OrganizationLookup {
     public record Branch(UUID id, String name, boolean active, UUID legalEntityId, String currency) {
     }
 
+    /** What a letterhead needs from a legal entity. */
+    public record LegalEntityInfo(UUID id, String name, String address, String letterhead) {
+    }
+
     private final LocationRepository locations;
     private final LegalEntityRepository legalEntities;
     private final DepartmentRepository departments;
@@ -62,6 +66,11 @@ public class OrganizationLookup {
     public Optional<Branch> branch(UUID id) {
         return locations.findById(id).flatMap(l -> legalEntities.findById(l.getLegalEntityId())
                 .map(e -> new Branch(l.getId(), l.getName(), l.isActive(), e.getId(), e.getCurrency())));
+    }
+
+    public Optional<LegalEntityInfo> legalEntity(UUID id) {
+        return legalEntities.findById(id)
+                .map(e -> new LegalEntityInfo(e.getId(), e.getName(), e.getAddress(), e.getLetterhead()));
     }
 
     /** The legal entity's currency (ISO 4217 code). */

@@ -19,6 +19,15 @@ create temp table test_job_records as
   select id from employee_jobs where employee_id in (select id from test_employees)
   union all select id from employee_pay where employee_id in (select id from test_employees)
   union all select id from employee_records where employee_id in (select id from test_employees);
+-- Letters the browser test makes (before their documents): the letters, their files, and the number counters.
+create temp table test_letters as select id, file_id from letters where employee_id in (select id from test_employees);
+delete from letters where id in (select id from test_letters);
+update letter_counters c set last_number = coalesce((select max(substring(l.reference from '[0-9]+$')::int) from letters l
+  where l.tenant_id = c.tenant_id and l.kind = c.kind and l.reference like '%/' || c.year || '/%'), 0);
+delete from letter_signing where signer_name ~ '^E2E Signer [0-9]+$';
+delete from audit_events where entity_id in (select id from test_letters)
+   or (entity_type = 'Letter signing' and changes::text like '%E2E Signer%');
+
 -- Documents the browser test adds (and the document type it makes), with their files and reminders.
 create temp table test_documents as select id from employee_documents where employee_id in (select id from test_employees);
 create temp table test_document_types as select id from document_types where name ~ '^Certificate [0-9]+$';
@@ -29,6 +38,8 @@ delete from document_type_mandatory where document_type_id in (select id from te
 delete from document_types where id in (select id from test_document_types);
 delete from audit_events where entity_id in (select id from test_documents union all select id from test_document_types);
 delete from stored_files where file_name ~ '^e2e-doc';
+delete from stored_files where id in (select file_id from test_letters) or file_name = 'e2e-sign.png';
+delete from document_types where name = 'NOC' and id not in (select document_type_id from employee_documents);
 
 delete from employee_records where employee_id in (select id from test_employees);
 delete from employee_pay where employee_id in (select id from test_employees);

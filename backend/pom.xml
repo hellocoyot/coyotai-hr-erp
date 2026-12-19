@@ -68,6 +68,12 @@
 		</dependency>
 
 		<dependency>
+			<!-- Letters to PDF. LGPL (allowed by CLAUDE.md); it uses Apache PDFBox (Apache-2.0). -->
+			<groupId>com.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.0.10</version>
+		</dependency>
+		<dependency>
 			<groupId>org.apache.poi</groupId>
 			<artifactId>poi-ooxml</artifactId>
 			<version>${poi.version}</version>

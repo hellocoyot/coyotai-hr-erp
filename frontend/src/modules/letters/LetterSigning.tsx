@@ -1,0 +1,158 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button as PlainButton } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { api } from '../../api/client'
+import type { components } from '../../api/schema'
+import { Button, Field } from '../../components/Form'
+import { PageHeader } from '../../components/PageHeader'
+import { letterError } from './letterValues'
+
+type Signing = components['schemas']['LetterSigningView']
+type Picture = 'signature' | 'stamp'
+
+/** Setup → Letter signing: who signs the letters of each legal company, with the signature and stamp pictures. */
+export function LetterSigning() {
+  const { t } = useTranslation()
+  const signing = useQuery({
+    queryKey: ['letter-signing'],
+    queryFn: async () => {
+      const { data } = await api.GET('/api/v1/letter-signing')
+      if (!data) throw new Error('unavailable')
+      return data
+    },
+  })
+  return (
+    <>
+      <PageHeader title={t('setup.tabs.letter-signing')} description={t('setup.about.letter-signing')} />
+      {signing.isPending && <Skeleton className="h-40 w-full" />}
+      {signing.isError && <p role="alert">{t('error.unknown')}</p>}
+      {signing.isSuccess && signing.data.length === 0 && <p className="text-sm text-muted-foreground">{t('letters.noLegalCompany')}</p>}
+      {signing.isSuccess && signing.data.map((x) => <SigningCard key={`${x.legalEntityId}-${x.version}`} signing={x} />)}
+    </>
+  )
+}
+
+function SigningCard({ signing }: { signing: Signing }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [name, setName] = useState(signing.signerName ?? '')
+  const [title, setTitle] = useState(signing.signerTitle ?? '')
+  const [problem, setProblem] = useState('')
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['letter-signing'] })
+  const fail = (error: { code: string }) => setProblem(t(`error.${error.code}`, t('error.unknown')))
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error, response } = await api.PUT('/api/v1/letter-signing/{legalEntityId}', {
+        params: { path: { legalEntityId: signing.legalEntityId } },
+        body: { version: signing.version, signerName: name.trim(), signerTitle: title.trim() },
+      })
+      if (!response.ok) throw letterError(error)
+    },
+    onSuccess: async () => {
+      setProblem('')
+      toast.success(t('setup.saved'))
+      await refresh()
+    },
+    onError: fail,
+  })
+  return (
+    <Card className="gap-4 p-5">
+      <h2 className="font-semibold">{signing.legalEntityName}</h2>
+      <form
+        className="grid gap-4 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save.mutate()
+        }}
+      >
+        <Field label={t('letters.signerName')} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
+        <Field label={t('letters.signerTitle')} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
+        <div className="sm:col-span-2">
+          <Button busy={save.isPending}>{t('setup.save')}</Button>
+        </div>
+      </form>
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <PictureBox signing={signing} which="signature" has={signing.hasSignature} onChanged={refresh} onProblem={setProblem} />
+        <PictureBox signing={signing} which="stamp" has={signing.hasStamp} onChanged={refresh} onProblem={setProblem} />
+      </div>
+    </Card>
+  )
+}
+
+function PictureBox(props: { signing: Signing; which: Picture; has: boolean; onChanged: () => void; onProblem: (text: string) => void }) {
+  const { t } = useTranslation()
+  const input = useRef<HTMLInputElement>(null)
+  const [stamp, setStamp] = useState(0)
+  const path = { legalEntityId: props.signing.legalEntityId, picture: props.which }
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const body = new FormData()
+      body.append('file', file)
+      const { error, response } = await api.POST('/api/v1/letter-signing/{legalEntityId}/{picture}', {
+        params: { path },
+        body: { file: '' },
+        bodySerializer: () => body,
+      })
+      if (!response.ok) throw letterError(error)
+    },
+    onSuccess: () => {
+      props.onProblem('')
+      setStamp(Date.now())
+      props.onChanged()
+    },
+    onError: (error: { code: string }) => props.onProblem(t(`error.${error.code}`, t('letters.pictureProblem'))),
+  })
+  const remove = useMutation({
+    mutationFn: async () => {
+      const { response } = await api.DELETE('/api/v1/letter-signing/{legalEntityId}/{picture}', { params: { path } })
+      if (!response.ok) throw new Error('unknown')
+    },
+    onSuccess: props.onChanged,
+  })
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium">{t(`letters.${props.which}`)}</p>
+      {props.has ? (
+        <img
+          alt={t(`letters.${props.which}`)}
+          className="max-h-24 max-w-48 rounded border bg-white object-contain p-1"
+          src={`/api/v1/letter-signing/${props.signing.legalEntityId}/${props.which}?v=${stamp || props.signing.version}`}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">{t('letters.noPicture')}</p>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg"
+        className="sr-only"
+        aria-label={t(`letters.${props.which}File`)}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) upload.mutate(file)
+        }}
+      />
+      <div className="flex gap-2">
+        <PlainButton type="button" variant="outline" size="sm" disabled={upload.isPending} onClick={() => input.current?.click()}>
+          {t(props.has ? 'letters.replacePicture' : 'letters.addPicture')}
+        </PlainButton>
+        {props.has && (
+          <PlainButton type="button" variant="ghost" size="sm" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            {t('letters.removePicture')}
+          </PlainButton>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">{t('letters.pictureHint')}</p>
+    </div>
+  )
+}

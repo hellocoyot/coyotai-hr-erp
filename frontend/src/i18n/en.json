@@ -254,6 +254,20 @@
       "too-many": "You can add up to 100 document types.",
       "employment-type": "One of the chosen employment types was not found.",
       "name-taken": "A document type with this name already exists."
+    },
+    "letter": {
+      "name": "Enter a name for the template.",
+      "body": "The wording is empty or too long.",
+      "field": "The wording uses “{{field}}”, which does not exist. Choose fields from the list.",
+      "braces": "The wording has a stray {{ or }}. Fields look like {{employee.name}}.",
+      "script": "Only English and Western European letters can be printed in this version. Remove other scripts.",
+      "extra": "Fill in this value correctly.",
+      "signer": "The signer's name and title can be up to 120 characters.",
+      "no-job": "This person has no job yet, so there is no legal company to write the letter for.",
+      "no-email": "This person has no work email.",
+      "bulk-empty": "Choose at least one person.",
+      "bulk-limit": "You can make up to 200 letters at once.",
+      "not-allowed": "You cannot make letters for this person."
     }
   },
   "company": {
@@ -351,7 +365,9 @@
       "notification-messages": "Notification messages",
       "approval-chains": "Approval chains",
       "custom-fields": "Custom fields",
-      "document-types": "Document types"
+      "document-types": "Document types",
+      "letter-templates": "Letter templates",
+      "letter-signing": "Letter signing"
     },
     "legal": {
       "country": "Country",
@@ -417,7 +433,9 @@
       "employment-types": "Permanent, contract and similar",
       "roles": "Choose what each person may do. Ready-made roles are enough for most companies.",
       "custom-fields": "Extra fields your company wants on every employee profile, such as shirt size or a training date.",
-      "document-types": "The kinds of document kept on each employee file, such as ID proof or contract, and which ones are compulsory."
+      "document-types": "The kinds of document kept on each employee file, such as ID proof or contract, and which ones are compulsory.",
+      "letter-templates": "The wording of each letter. Fields such as the employee name are filled in from the employee record when a letter is made.",
+      "letter-signing": "Who signs the letters of each legal company, with the signature and stamp pictures that appear at the bottom."
     }
   },
   "access": {
@@ -497,7 +515,8 @@
     "approvals": "Approvals",
     "reports": "Reports",
     "employees": "Employees",
-    "myTeam": "My team"
+    "myTeam": "My team",
+    "letters": "Letters"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -905,7 +924,8 @@
       "grades": "Grades",
       "legal-companies": "Legal companies",
       "audit-log": "Audit log",
-      "pending-documents": "Pending documents"
+      "pending-documents": "Pending documents",
+      "letters": "Letters"
     },
     "filters": "Filters",
     "any": "Any",
@@ -1059,7 +1079,8 @@
       "job": "Job",
       "history": "History",
       "records": "Records",
-      "documents": "Documents"
+      "documents": "Documents",
+      "letters": "Letters"
     },
     "filters": {
       "department": "Department",
@@ -1301,5 +1322,68 @@
     "mandatoryShort": "Compulsory for some",
     "mandatoryFor": "Compulsory for",
     "mandatoryHint": "Employees of these types show this document as missing until it is added."
+  },
+  "letters": {
+    "title": "Letters",
+    "about": "Every letter made for your people. Each is also kept on the employee's Documents tab.",
+    "kind": {
+      "APPOINTMENT": "Appointment letter",
+      "AGREEMENT": "Employment agreement",
+      "EXPERIENCE": "Experience certificate",
+      "NOC": "No-objection certificate",
+      "APPRECIATION": "Appreciation letter"
+    },
+    "kindLabel": "Letter",
+    "allKinds": "All letters",
+    "none": "No letters yet.",
+    "templateLine": "{{kind}} · wording version {{version}}",
+    "view": "View",
+    "editTitle": "Wording: {{kind}}",
+    "sampleNote": "This is sample wording. Replace it with your company's own wording and save.",
+    "name": "Name of the template",
+    "wording": "Wording",
+    "wordingHelp": "Plain text. A line starting with # is a heading, a blank line starts a new paragraph. A line that only holds empty fields is left out.",
+    "fields": "Fields (tap to put one in the wording)",
+    "preview": "Preview",
+    "extraHint": "Salary is not filled in automatically: type any amount here by hand.",
+    "extra": {
+      "pay": "Pay (typed by hand)",
+      "endDate": "Agreement end date",
+      "lastWorkingDay": "Last working day",
+      "purpose": "Purpose",
+      "message": "Message"
+    },
+    "signerName": "Signer's name",
+    "signerTitle": "Signer's title",
+    "signature": "Signature picture",
+    "stamp": "Stamp picture",
+    "signatureFile": "Signature picture file",
+    "stampFile": "Stamp picture file",
+    "noPicture": "No picture added.",
+    "addPicture": "Add picture",
+    "replacePicture": "Replace picture",
+    "removePicture": "Remove",
+    "pictureHint": "PNG or JPEG, up to 1 MB.",
+    "pictureProblem": "That picture could not be used. Use a PNG or JPEG up to 1 MB.",
+    "noLegalCompany": "Add a legal company first (Setup → Legal companies).",
+    "tabAbout": "Letters made for this person. Each is also kept on the Documents tab.",
+    "makeOne": "Make a letter",
+    "makeTitle": "Make a letter for {{name}}",
+    "make": "Make the letter",
+    "emailIt": "Email it to the employee's work email",
+    "made": "Letter {{reference}} made",
+    "madeAndEmailed": "Letter {{reference}} made and emailed",
+    "madeEmailFailed": "Letter {{reference}} made, but the email could not be sent.",
+    "emailedTag": "Emailed",
+    "madeBy": "made by {{who}}",
+    "download": "Download {{reference}}",
+    "makeSeveral": "Make letters for several people",
+    "people": "People ({{count}} chosen, up to {{most}})",
+    "pickShown": "Choose all shown",
+    "clearPicked": "Clear",
+    "makeMany_one": "Make {{count}} letter",
+    "makeMany_other": "Make {{count}} letters",
+    "bulkDone": "{{made}} made, {{failed}} not made.",
+    "close": "Close"
   }
 }

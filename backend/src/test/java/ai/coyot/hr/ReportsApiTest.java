@@ -83,10 +83,10 @@ class ReportsApiTest extends IntegrationTest {
     void everyoneSeesOnlyTheReportsTheirPermissionsAllow() throws Exception {
         var all = mvc.perform(get(API).cookie(adminA.session())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(all, "$[*].code")).containsExactly("audit-log", "branches", "departments",
-                "employees", "grades", "job-titles", "legal-companies", "pending-documents", "people");
+                "employees", "grades", "job-titles", "legal-companies", "letters", "pending-documents", "people");
         var some = mvc.perform(get(API).cookie(executiveA.session())).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(some, "$[*].code")).containsExactly("branches", "departments", "employees",
-                "grades", "job-titles", "legal-companies", "pending-documents"); // not the people list or the audit log
+                "grades", "job-titles", "legal-companies", "letters", "pending-documents"); // not the people list or the audit log
         mvc.perform(get(API).cookie(plainA.session())).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get(API)).andExpect(status().isUnauthorized());
         mvc.perform(get(API + "/people/run").cookie(executiveA.session())).andExpect(status().isForbidden());

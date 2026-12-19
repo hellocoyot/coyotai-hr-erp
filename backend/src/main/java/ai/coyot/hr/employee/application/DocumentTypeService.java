@@ -82,6 +82,21 @@ public class DocumentTypeService {
         this.clock = clock;
     }
 
+    /**
+     * The type with this name (any case); made on the spot when the company has none, so letters such as NOC always
+     * have a place. Run inside a transaction.
+     */
+    DocumentType ensure(String name) {
+        return types.findAllByOrderBySortOrderAscNameAscIdAsc().stream()
+                .filter(t -> t.getName().equalsIgnoreCase(name)).findFirst().orElseGet(() -> {
+                    var type = new DocumentType();
+                    type.setName(name);
+                    type.setSortOrder(100);
+                    type.touch(TenantContext.current().userId(), clock.instant());
+                    return types.saveAndFlush(type);
+                });
+    }
+
     /** Gives a new company its starting types, in the transaction that creates it. */
     @EventListener
     void addStarting(CompanyCreated event) {

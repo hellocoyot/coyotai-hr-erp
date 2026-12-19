@@ -25,4 +25,21 @@ public class MailService {
         message.setText(text);
         sender.send(message);
     }
+
+    /** Plain text with one file attached (for example a letter as a PDF). */
+    public void sendWithAttachment(String to, String subject, String text, String fileName, byte[] bytes,
+            String contentType) {
+        try {
+            var message = sender.createMimeMessage();
+            var helper = new org.springframework.mail.javamail.MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(app.mailFrom());
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(text);
+            helper.addAttachment(fileName, new org.springframework.core.io.ByteArrayResource(bytes), contentType);
+            sender.send(message);
+        } catch (jakarta.mail.MessagingException e) {
+            throw new org.springframework.mail.MailPreparationException(e);
+        }
+    }
 }

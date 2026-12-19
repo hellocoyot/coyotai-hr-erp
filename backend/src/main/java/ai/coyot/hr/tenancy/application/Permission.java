@@ -29,6 +29,10 @@ public enum Permission {
     EMPLOYEE_DOCUMENTS_VERIFY("employee.documents_verify", false),
     EMPLOYEE_DOCUMENTS_CONFIDENTIAL("employee.documents_confidential", false),
     DOCUMENT_TYPES_MANAGE("documents.types_manage", true),
+    // Letters: make and download letters (company-wide; who can be chosen still follows the employee view limits),
+    // and edit the letter templates and signing details.
+    LETTERS_GENERATE("letters.generate", true),
+    LETTERS_TEMPLATES_MANAGE("letters.templates_manage", true),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;
