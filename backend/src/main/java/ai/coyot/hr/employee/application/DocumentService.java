@@ -12,6 +12,8 @@ import ai.coyot.hr.employee.infrastructure.PersonDocumentRepository;
 import ai.coyot.hr.files.FileKind;
 import ai.coyot.hr.files.FileStorage;
 import ai.coyot.hr.identity.application.UserDirectory;
+import ai.coyot.hr.notification.Notice;
+import ai.coyot.hr.notification.Notifications;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -109,12 +111,14 @@ public class DocumentService {
     private final UserDirectory users;
     private final FileStorage files;
     private final AuditLog audit;
+    private final Notifications notifications;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     DocumentService(PersonDocumentRepository documents, DocumentVersionRepository versions, DocumentTypeService types,
             EmployeeRepository employees, EmployeeAccess access, UserDirectory users, FileStorage files,
-            AuditLog audit, TransactionTemplate transaction, Clock clock) {
+            AuditLog audit, Notifications notifications, TransactionTemplate transaction, Clock clock) {
+        this.notifications = notifications;
         this.documents = documents;
         this.versions = versions;
         this.types = types;
@@ -207,6 +211,76 @@ public class DocumentService {
             files.delete(saved.id());
             throw e;
         }
+    }
+
+    /** A document type an employee may add to their own file. */
+    @Schema(name = "OwnDocumentType")
+    public record UploadType(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasExpiry) {
+    }
+
+    /** The types the signed-in person may upload to their own file: active and not confidential. */
+    public List<UploadType> uploadTypes() {
+        ownEmployeeId();
+        return transaction.execute(tx -> types.all().values().stream()
+                .filter(t -> t.isActive() && !t.isConfidential())
+                .sorted(java.util.Comparator.comparingInt(DocumentType::getSortOrder).thenComparing(DocumentType::getName))
+                .map(t -> new UploadType(t.getId(), t.getName(), t.isHasExpiry())).toList());
+    }
+
+    /** The signed-in person's own file. HR checks it later; until then it waits for verification. */
+    public UUID addOwn(Fields in, String fileName, byte[] bytes) {
+        var scope = TenantContext.current();
+        var employeeId = ownEmployeeId();
+        var saved = files.save(PURPOSE, fileName, bytes, ALLOWED, MAX_BYTES);
+        try {
+            return transaction.execute(tx -> {
+                var type = in.typeId() == null ? null : types.all().get(in.typeId());
+                if (type == null || !type.isActive() || type.isConfidential()) {
+                    throw new EmployeeException("document.type");
+                }
+                check(in, type);
+                var document = new PersonDocument(employeeId, type.getId());
+                fill(document, in);
+                setFile(document, saved, scope.userId());
+                decide(document, false, scope.userId());
+                document.touch(scope.userId(), clock.instant());
+                return documents.saveAndFlush(document).getId();
+            });
+        } catch (RuntimeException e) {
+            files.delete(saved.id());
+            throw e;
+        }
+    }
+
+    /** A person may take back a file they uploaded themselves while HR has not checked it yet. */
+    public void withdrawOwn(UUID id) {
+        var scope = TenantContext.current();
+        var employeeId = ownEmployeeId();
+        transaction.executeWithoutResult(tx -> {
+            var document = documents.findById(id).filter(d -> d.getEmployeeId().equals(employeeId))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (!document.isActive() || document.getStatus() != Status.PENDING
+                    || !scope.userId().equals(document.getFileUploadedBy())) {
+                throw new EmployeeException("document.cannot-withdraw");
+            }
+            document.setActive(false);
+            document.setWithdrawnAt(clock.instant());
+            document.setWithdrawnBy(scope.userId());
+            document.touch(scope.userId(), clock.instant());
+            documents.saveAndFlush(document);
+        });
+    }
+
+    private UUID ownEmployeeId() {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null) {
+            throw new AccessDeniedException("No active company");
+        }
+        return transaction.execute(tx -> employees.findByUserId(scope.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getId());
     }
 
     /** A stored document made by the letter engine. */
@@ -341,7 +415,22 @@ public class DocumentService {
             document.setStatusAt(clock.instant());
             document.touch(scope.userId(), clock.instant());
             documents.saveAndFlush(document);
+            tellEmployee(employee, document, status, reason);
         });
+    }
+
+    /** The person is told in the app (and, for a rejection, by email) what HR decided about their document. */
+    private void tellEmployee(Employee employee, PersonDocument document, Status status, String reason) {
+        if (employee.getUserId() == null || employee.getUserId().equals(TenantContext.current().userId())) {
+            return;
+        }
+        var type = types.all().get(document.getDocumentTypeId());
+        var params = new java.util.HashMap<String, String>();
+        params.put("document", label(document, type));
+        params.put("reason", reason == null ? "" : reason);
+        notifications.send(new Notice(employee.getUserId(),
+                status == Status.VERIFIED ? "document.verified.employee" : "document.rejected.employee", params,
+                "/me/documents"));
     }
 
     private void run(Runnable work) {

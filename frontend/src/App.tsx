@@ -22,6 +22,11 @@ import { EmployeesPage } from './modules/employee/EmployeesPage'
 import { LettersPage } from './modules/letters/LettersPage'
 import { TeamPage as MyTeamPage } from './modules/employee/TeamPage'
 import { HomePage } from './modules/system/HomePage'
+import { AnnouncementsPage } from './modules/selfservice/AnnouncementsPage'
+import { MyDocumentsPage } from './modules/selfservice/MyDocumentsPage'
+import { MyLettersPage } from './modules/selfservice/MyLettersPage'
+import { MyProfilePage } from './modules/selfservice/MyProfilePage'
+import { PoliciesPage } from './modules/selfservice/PoliciesPage'
 import { useProductName } from './modules/system/useProductName'
 
 export default function App() {
@@ -53,6 +58,12 @@ export default function App() {
       {signedIn && <Route path="/people/employees/:id" element={inShell(<EmployeePage />)} />}
       {signedIn && <Route path="/reports/:code?" element={inShell(<ReportsPage />)} />}
       {signedIn && <Route path="/approvals/:id?" element={inShell(<ApprovalsPage />)} />}
+      {signedIn && <Route path="/me/profile" element={inShell(<MyProfilePage />)} />}
+      {signedIn && <Route path="/me/documents" element={inShell(<MyDocumentsPage />)} />}
+      {signedIn && <Route path="/me/letters" element={inShell(<MyLettersPage />)} />}
+      {signedIn && <Route path="/me/policies" element={inShell(<PoliciesPage />)} />}
+      {signedIn && <Route path="/me/announcements" element={inShell(<AnnouncementsPage />)} />}
+      {signedIn && <Route path="/me/requests/:id?" element={inShell(<ApprovalsPage base="/me/requests" firstTab="mine" />)} />}
       {signedIn && <Route path="/notifications/settings" element={inShell(<PreferencesPage />)} />}
       {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}
       {(signedIn?.platformAdmin || signedIn?.platformSupport) && (

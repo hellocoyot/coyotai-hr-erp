@@ -453,7 +453,9 @@ class DocumentsApiTest extends IntegrationTest {
         assertThat(JsonPath.<List<?>>read(mvcGet(managerA, "/api/v1/notifications"), "$.items")).hasSize(1);
         assertThat(JsonPath.<List<?>>read(mvcGet(adminA, "/api/v1/notifications"), "$.items")).hasSize(1);
         assertThat(JsonPath.<List<?>>read(mvcGet(hrA, "/api/v1/notifications"), "$.items")).isEmpty();
-        assertThat(JsonPath.<List<?>>read(mvcGet(asha, "/api/v1/notifications"), "$.items")).isEmpty();
+        // The employee gets no expiry reminder (only the "not accepted" message for the rejected file).
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, "/api/v1/notifications"), "$.items[*].type"))
+                .containsExactly("document.rejected.employee");
     }
 
     // ----- audit -----

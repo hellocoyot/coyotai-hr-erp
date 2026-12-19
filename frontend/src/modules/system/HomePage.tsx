@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import { PageHeader } from '../../components/PageHeader'
 import { SetupChecklist } from '../company/SetupChecklist'
+import { MySummary } from '../selfservice/MySummary'
 
 export function HomePage({ name, email }: { name: string; email: string }) {
   const { t, i18n } = useTranslation()
@@ -17,6 +18,7 @@ export function HomePage({ name, email }: { name: string; email: string }) {
     <>
       <PageHeader title={t('home.welcome', { name })} description={email} />
       <SetupChecklist />
+      <MySummary />
       <Card className="max-w-xl gap-2 p-5">
         <h2 className="font-semibold">{t('home.recent')}</h2>
         <ul className="divide-y text-sm">

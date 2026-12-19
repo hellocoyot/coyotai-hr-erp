@@ -78,9 +78,9 @@ public class IdentifierService {
 
     /** The ID number types of a country, for the form. */
     public List<TypeView> types(String countryCode) {
-        var scope = TenantContext.current();
-        if (scope.tenantId() == null || !(scope.permissions().contains(Permission.EMPLOYEE_VIEW)
-                || scope.permissions().contains(Permission.EMPLOYEE_EDIT))) {
+        // The names of the ID kinds are not private: any signed-in member of a company may read them (a person's own
+        // profile page needs them to label their own numbers).
+        if (TenantContext.current().tenantId() == null) {
             TenantContext.require(Permission.EMPLOYEE_VIEW);
         }
         return jdbc.query("""

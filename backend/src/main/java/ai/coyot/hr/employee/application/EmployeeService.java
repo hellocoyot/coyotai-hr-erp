@@ -330,6 +330,144 @@ public class EmployeeService {
         }
     }
 
+    /** The signed-in person changes their own photo; no approval is needed (owner's decision, step 1.8). */
+    public void saveOwnPhoto(String fileName, byte[] bytes) {
+        var scope = TenantContext.current();
+        var saved = files.save("employee-photo", fileName, bytes, Set.of(FileKind.PNG, FileKind.JPEG, FileKind.WEBP),
+                PHOTO_MAX_BYTES);
+        UUID old;
+        try {
+            old = transaction.execute(tx -> {
+                var employee = ownRecord();
+                var before = employee.getPhotoFileId();
+                employee.setPhotoFileId(saved.id());
+                employee.touch(scope.userId(), clock.instant());
+                employees.saveAndFlush(employee);
+                return before;
+            });
+        } catch (RuntimeException e) {
+            files.delete(saved.id());
+            throw e;
+        }
+        if (old != null) {
+            files.delete(old);
+        }
+    }
+
+    public void removeOwnPhoto() {
+        var scope = TenantContext.current();
+        var old = transaction.execute(tx -> {
+            var employee = ownRecord();
+            var before = employee.getPhotoFileId();
+            employee.setPhotoFileId(null);
+            employee.touch(scope.userId(), clock.instant());
+            employees.saveAndFlush(employee);
+            return before;
+        });
+        if (old != null) {
+            files.delete(old);
+        }
+    }
+
+    private Employee ownRecord() {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("No active company");
+        }
+        return employees.findByUserId(scope.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    /**
+     * Checks a profile change an employee asked for: the same rules as every other save, applied to the person's
+     * record as it is now. Nothing is saved.
+     */
+    public void checkSelfChange(Map<SelfField, String> changes) {
+        transaction.executeWithoutResult(tx -> validate(withChanges(ownRecord(), changes)));
+    }
+
+    /**
+     * Applies a profile change that HR approved. The approver may not hold {@code employee.edit}; the approval is
+     * the permission. The person is found from {@code employeeId}, never from the signed-in user.
+     */
+    public void applyApprovedChange(UUID employeeId, Map<SelfField, String> changes) {
+        var by = TenantContext.current().userId();
+        transaction.executeWithoutResult(tx -> {
+            var employee = employees.findById(employeeId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            validate(withChanges(employee, changes));
+            // Only the asked-for fields change; custom fields and everything else stay as they are.
+            for (var entry : changes.entrySet()) {
+                var value = blankToNull(entry.getValue());
+                switch (entry.getKey()) {
+                    case CONTACT_NUMBER -> employee.setContactNumber(value);
+                    case PERSONAL_EMAIL -> employee.setPersonalEmail(value == null ? null : value.toLowerCase());
+                    case RESIDENTIAL_ADDRESS -> employee.setResidentialAddress(value);
+                    case PERMANENT_ADDRESS -> employee.setPermanentAddress(value);
+                    case EMERGENCY_CONTACT_NAME -> employee.setEmergencyContactName(value);
+                    case EMERGENCY_CONTACT_RELATIONSHIP -> employee.setEmergencyContactRelationship(value);
+                    case EMERGENCY_CONTACT_PHONE -> employee.setEmergencyContactPhone(value);
+                    case MARITAL_STATUS -> employee.setMaritalStatus(value == null ? null : MaritalStatus.valueOf(value));
+                    case BLOOD_GROUP -> employee.setBloodGroup(value);
+                }
+            }
+            employee.touch(by, clock.instant());
+            employees.saveAndFlush(employee);
+        });
+    }
+
+    /** The personal details an employee may ask to change themselves (owner's decision, step 1.8). */
+    public enum SelfField {
+        CONTACT_NUMBER, PERSONAL_EMAIL, RESIDENTIAL_ADDRESS, PERMANENT_ADDRESS, EMERGENCY_CONTACT_NAME,
+        EMERGENCY_CONTACT_RELATIONSHIP, EMERGENCY_CONTACT_PHONE, MARITAL_STATUS, BLOOD_GROUP
+    }
+
+    /** What the field holds now, as text ("" when empty). */
+    public static String selfValue(Employee e, SelfField field) {
+        var value = switch (field) {
+            case CONTACT_NUMBER -> e.getContactNumber();
+            case PERSONAL_EMAIL -> e.getPersonalEmail();
+            case RESIDENTIAL_ADDRESS -> e.getResidentialAddress();
+            case PERMANENT_ADDRESS -> e.getPermanentAddress();
+            case EMERGENCY_CONTACT_NAME -> e.getEmergencyContactName();
+            case EMERGENCY_CONTACT_RELATIONSHIP -> e.getEmergencyContactRelationship();
+            case EMERGENCY_CONTACT_PHONE -> e.getEmergencyContactPhone();
+            case MARITAL_STATUS -> e.getMaritalStatus() == null ? null : e.getMaritalStatus().name();
+            case BLOOD_GROUP -> e.getBloodGroup();
+        };
+        return value == null ? "" : value;
+    }
+
+    /** The signed-in person's current values for the fields they may change. */
+    public Map<SelfField, String> ownSelfValues() {
+        return transaction.execute(tx -> {
+            var employee = ownRecord();
+            var out = new java.util.EnumMap<SelfField, String>(SelfField.class);
+            for (var field : SelfField.values()) {
+                out.put(field, selfValue(employee, field));
+            }
+            return out;
+        });
+    }
+
+    private Details withChanges(Employee e, Map<SelfField, String> changes) {
+        java.util.function.Function<SelfField, String> pick = f -> changes.containsKey(f) ? changes.get(f)
+                : selfValue(e, f);
+        var marital = pick.apply(SelfField.MARITAL_STATUS);
+        MaritalStatus maritalStatus;
+        try {
+            maritalStatus = marital == null || marital.isBlank() ? null : MaritalStatus.valueOf(marital.strip());
+        } catch (IllegalArgumentException ex) {
+            throw new EmployeeException("employee.marital-status");
+        }
+        return new Details(e.getFirstName(), e.getMiddleName(), e.getLastName(), e.getDateOfBirth(), e.getGender(),
+                pick.apply(SelfField.CONTACT_NUMBER), pick.apply(SelfField.PERSONAL_EMAIL), e.getWorkEmail(),
+                pick.apply(SelfField.BLOOD_GROUP), e.getNationality(), maritalStatus,
+                pick.apply(SelfField.RESIDENTIAL_ADDRESS), pick.apply(SelfField.PERMANENT_ADDRESS),
+                pick.apply(SelfField.EMERGENCY_CONTACT_NAME), pick.apply(SelfField.EMERGENCY_CONTACT_RELATIONSHIP),
+                pick.apply(SelfField.EMERGENCY_CONTACT_PHONE), CustomFieldService.read(e.getCustomValues()));
+    }
+
     public void removePhoto(UUID id) {
         var scope = TenantContext.require(Permission.EMPLOYEE_EDIT);
         var old = transaction.execute(tx -> {

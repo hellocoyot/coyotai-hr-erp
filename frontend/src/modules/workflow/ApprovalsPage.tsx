@@ -112,11 +112,12 @@ function Row({ request, tab, onOpen }: { request: Request; tab: Tab; onOpen: () 
   )
 }
 
-export function ApprovalsPage() {
+/** The approvals screen. Under Me → My requests it opens on the "mine" tab and keeps that address. */
+export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { base?: string; firstTab?: Tab }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { id } = useParams()
-  const [tab, setTab] = useState<Tab>('inbox')
+  const [tab, setTab] = useState<Tab>(firstTab)
   const [page, setPage] = useState(0)
   const [creating, setCreating] = useState(false)
   const count = useInboxCount().data ?? 0
@@ -173,7 +174,7 @@ export function ApprovalsPage() {
       )}
       <ul className="flex flex-col gap-2">
         {list.data?.items.map((request) => (
-          <Row key={request.id} request={request} tab={tab} onOpen={() => navigate(`/approvals/${request.id}`)} />
+          <Row key={request.id} request={request} tab={tab} onOpen={() => navigate(`${base}/${request.id}`)} />
         ))}
       </ul>
       {pages > 1 && (
@@ -189,7 +190,7 @@ export function ApprovalsPage() {
       )}
       <StandIns />
 
-      <Sheet open={!!id} onOpenChange={(open) => !open && navigate('/approvals')}>
+      <Sheet open={!!id} onOpenChange={(open) => !open && navigate(base)}>
         <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>{t('approvals.request')}</SheetTitle>
@@ -209,7 +210,7 @@ export function ApprovalsPage() {
               setCreating(false)
               setTab('mine')
               setPage(0)
-              navigate(`/approvals/${newId}`)
+              navigate(`${base}/${newId}`)
             }}
           />
         </SheetContent>

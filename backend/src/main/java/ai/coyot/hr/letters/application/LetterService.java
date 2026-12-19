@@ -213,9 +213,15 @@ public class LetterService {
     // ----- looking -----
 
     public Paged<View> list(LetterKind kind, UUID employeeId, int page, int size) {
-        TenantContext.require(Permission.LETTERS_GENERATE);
-        if (employeeId != null) {
-            employees.get(employeeId); // must be someone the person may see
+        return list(kind, employeeId, false, page, size);
+    }
+
+    private Paged<View> list(LetterKind kind, UUID employeeId, boolean own, int page, int size) {
+        if (!own) {
+            TenantContext.require(Permission.LETTERS_GENERATE);
+            if (employeeId != null) {
+                employees.get(employeeId); // must be someone the person may see
+            }
         }
         Specification<Letter> filter = (root, query, cb) -> {
             var parts = new ArrayList<jakarta.persistence.criteria.Predicate>();
@@ -257,6 +263,31 @@ public class LetterService {
             return letter.getFileId();
         });
         return files.read(found).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    /** The signed-in person's own letters (every letter made for them, as soon as it is made). */
+    public Paged<View> mine(int page, int size) {
+        return list(null, ownEmployeeId(), true, page, size);
+    }
+
+    /** One of the signed-in person's own letters. Written to the audit log. */
+    public FileStorage.Content downloadMine(UUID letterId) {
+        var me = ownEmployeeId();
+        var found = transaction.execute(tx -> {
+            var letter = letters.findById(letterId).filter(l -> l.getEmployeeId().equals(me))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            audit.recordAccess("Letter", letter.getId(), "own letter " + letter.getReference());
+            return letter.getFileId();
+        });
+        return files.read(found).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private UUID ownEmployeeId() {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null) {
+            throw new AccessDeniedException("No active company");
+        }
+        return employees.me().id();
     }
 
     // ----- inside -----

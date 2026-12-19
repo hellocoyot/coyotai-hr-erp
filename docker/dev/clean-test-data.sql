@@ -37,6 +37,12 @@ delete from employee_documents where id in (select id from test_documents);
 delete from document_type_mandatory where document_type_id in (select id from test_document_types);
 delete from document_types where id in (select id from test_document_types);
 delete from audit_events where entity_id in (select id from test_documents union all select id from test_document_types);
+-- Policies the browser test adds (and their older files).
+create temp table test_policies as select id from policies where title ~ '^E2E Policy [0-9]+$';
+delete from policy_versions where policy_id in (select id from test_policies);
+delete from policies where id in (select id from test_policies);
+delete from audit_events where entity_id in (select id from test_policies);
+delete from stored_files where file_name ~ '^e2e-policy';
 delete from stored_files where file_name ~ '^e2e-doc';
 delete from stored_files where id in (select file_id from test_letters) or file_name = 'e2e-sign.png';
 delete from document_types where name = 'NOC' and id not in (select document_type_id from employee_documents);

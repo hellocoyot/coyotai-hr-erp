@@ -197,7 +197,8 @@
       "user-linked": "This sign-in account already belongs to another employee.",
       "limit-reached": "Your plan's employee limit is reached. Ask your Jolimate contact to raise it.",
       "invite-forbidden": "You are not allowed to send sign-in invitations. Untick the box or ask a company admin.",
-      "invite-needs-email": "To send an invitation, enter a work email or a personal email."
+      "invite-needs-email": "To send an invitation, enter a work email or a personal email.",
+      "marital-status": "Choose a marital status from the list."
     },
     "identifier": {
       "invalid": "That number is not in the right format. Check the example shown in the box."
@@ -247,7 +248,8 @@
       "no-expiry": "This kind of document has no expiry date.",
       "expiry-before-issue": "The expiry date cannot be before the issue date.",
       "reason": "Enter a reason (up to 300 characters).",
-      "withdrawn": "This document was withdrawn and cannot be changed."
+      "withdrawn": "This document was withdrawn and cannot be changed.",
+      "cannot-withdraw": "This file can only be taken back while HR has not checked it yet."
     },
     "documenttype": {
       "invalid": "Enter a name.",
@@ -268,6 +270,15 @@
       "bulk-empty": "Choose at least one person.",
       "bulk-limit": "You can make up to 200 letters at once.",
       "not-allowed": "You cannot make letters for this person."
+    },
+    "selfservice": {
+      "no-change": "Change at least one detail before you send.",
+      "change-open": "You already have a change waiting for HR. Wait for the answer, or cancel it first."
+    },
+    "policy": {
+      "title": "Enter a title (up to 200 characters).",
+      "note": "The note can be up to 500 characters.",
+      "scope": "Choose who should see this policy."
     }
   },
   "company": {
@@ -367,7 +378,8 @@
       "custom-fields": "Custom fields",
       "document-types": "Document types",
       "letter-templates": "Letter templates",
-      "letter-signing": "Letter signing"
+      "letter-signing": "Letter signing",
+      "policies": "Policies"
     },
     "legal": {
       "country": "Country",
@@ -516,7 +528,14 @@
     "reports": "Reports",
     "employees": "Employees",
     "myTeam": "My team",
-    "letters": "Letters"
+    "letters": "Letters",
+    "me": "Me",
+    "myProfile": "My profile",
+    "myDocuments": "My documents",
+    "myLetters": "My letters",
+    "policies": "Policies",
+    "announcements": "Announcements",
+    "myRequests": "My requests"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -1385,5 +1404,100 @@
     "makeMany_other": "Make {{count}} letters",
     "bulkDone": "{{made}} made, {{failed}} not made.",
     "close": "Close"
+  },
+  "me": {
+    "noRecord": "There is no employee record for you in this company.",
+    "profile": {
+      "title": "My profile",
+      "about": "Your own details. To change some of them, ask HR; HR checks the change before it is made.",
+      "work": "Work",
+      "personal": "Personal",
+      "change": {
+        "button": "Ask HR to change my details",
+        "title": "Ask HR to change my details",
+        "about": "Change what is wrong and send it. Nothing changes until HR agrees. Your name, date of birth, job and pay are changed by HR only.",
+        "send": "Send to HR",
+        "sent": "Sent to HR. You will be told when it is decided.",
+        "waiting": "A change you asked for is waiting for HR.",
+        "open": "See it"
+      }
+    },
+    "docs": {
+      "title": "My documents",
+      "about": "The documents on your file. A file you add is checked by HR before it counts.",
+      "add": "Add a document",
+      "empty": "You have no documents yet.",
+      "missing": "Documents HR still needs from you",
+      "formAbout": "Choose the kind of document and the file. HR will check it.",
+      "send": "Send to HR",
+      "sent": "Sent. HR will check it.",
+      "takeBack": "Take back",
+      "withdrawn": "The file was taken back.",
+      "status": {
+        "PENDING": "Waiting for HR",
+        "VERIFIED": "Accepted",
+        "REJECTED": "Not accepted"
+      }
+    },
+    "letters": {
+      "title": "My letters",
+      "about": "Letters HR has made for you.",
+      "none": "No letters have been made for you yet."
+    },
+    "policies": {
+      "title": "Policies",
+      "about": "Company policies meant for you.",
+      "none": "There are no policies for you yet.",
+      "updated": "Updated {{date}}",
+      "download": "Download {{title}}",
+      "setupAbout": "The policy files employees read under Me → Policies. Choose who sees each one.",
+      "setupNone": "No policies yet. Add the first one.",
+      "add": "Add a policy",
+      "off": "Switched off",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "saved": "Saved.",
+      "fieldTitle": "Title",
+      "fieldNote": "Short note (optional)",
+      "fieldWho": "Who can read it",
+      "scope": {
+        "COMPANY": "Everyone in the company",
+        "LEGAL_ENTITY": "One legal company",
+        "BRANCH": "One branch",
+        "DEPARTMENT": "One department"
+      },
+      "target": {
+        "LEGAL_ENTITY": "Legal company",
+        "BRANCH": "Branch",
+        "DEPARTMENT": "Department"
+      },
+      "dialog": {
+        "add": "Add a policy",
+        "edit": "Change the policy",
+        "replace": "Put a new file on the policy"
+      },
+      "errors": {
+        "title": "Enter a title (up to 200 characters).",
+        "note": "The note can be up to 500 characters.",
+        "scope": "Choose who should see this policy."
+      }
+    },
+    "announcements": {
+      "title": "Announcements",
+      "about": "News from the company.",
+      "none": "No announcements yet."
+    },
+    "summary": {
+      "title": "For you",
+      "requests_one": "{{count}} request of yours is open",
+      "requests_other": "{{count}} requests of yours are open",
+      "waiting_one": "{{count}} document is waiting for HR to check",
+      "waiting_other": "{{count}} documents are waiting for HR to check",
+      "rejected_one": "HR did not accept {{count}} document: send a new one",
+      "rejected_other": "HR did not accept {{count}} documents: send new ones",
+      "expiring": "{{name}} expires on {{date}}",
+      "expired": "{{name}} expired on {{date}}",
+      "letter": "{{kind}} {{reference}}: download"
+    }
   }
 }

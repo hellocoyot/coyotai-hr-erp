@@ -1,7 +1,7 @@
-import { FileText, Mail, PenLine, Files, Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound } from 'lucide-react'
+import { FileText, Mail, PenLine, Files, Activity, ChartColumn, CircleCheckBig, Workflow, History, MessageSquareText, Settings2, UserCog, Timer, Briefcase, Building2, Package, ScrollText, House, Layers, type LucideIcon, MapPin, Network, ShieldCheck, Tags, UserCheck, Users, Contact, ListPlus, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck } from 'lucide-react'
 
 /** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean }
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean; needsEmployee?: boolean }
 
 export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
   {
@@ -9,6 +9,17 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/', label: 'nav.home', icon: House },
       { to: '/approvals', label: 'nav.approvals', icon: CircleCheckBig, needsCompany: true, badge: 'approvals' },
       { to: '/reports', label: 'nav.reports', icon: ChartColumn, anyPermission: ['organization.view', 'members.view', 'audit.view', 'employee.documents_view'] },
+    ],
+  },
+  {
+    label: 'nav.me',
+    items: [
+      { to: '/me/profile', label: 'nav.myProfile', icon: UserRound, needsCompany: true, needsEmployee: true },
+      { to: '/me/documents', label: 'nav.myDocuments', icon: FolderOpen, needsCompany: true, needsEmployee: true },
+      { to: '/me/letters', label: 'nav.myLetters', icon: FileCheck, needsCompany: true, needsEmployee: true },
+      { to: '/me/policies', label: 'nav.policies', icon: BookOpen, needsCompany: true, needsEmployee: true },
+      { to: '/me/announcements', label: 'nav.announcements', icon: Megaphone, needsCompany: true, needsEmployee: true },
+      { to: '/me/requests', label: 'nav.myRequests', icon: ClipboardList, needsCompany: true, needsEmployee: true },
     ],
   },
   {
@@ -28,6 +39,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/setup/audit', label: 'setup.tabs.audit', icon: History, permission: 'audit.view' },
       { to: '/setup/custom-fields', label: 'setup.tabs.custom-fields', icon: ListPlus, permission: 'customfields.manage' },
       { to: '/setup/document-types', label: 'setup.tabs.document-types', icon: FileText, permission: 'documents.types_manage' },
+      { to: '/setup/policies', label: 'setup.tabs.policies', icon: BookOpen, permission: 'policies.manage' },
       { to: '/setup/letter-templates', label: 'setup.tabs.letter-templates', icon: Mail, permission: 'letters.templates_manage' },
       { to: '/setup/letter-signing', label: 'setup.tabs.letter-signing', icon: PenLine, permission: 'letters.templates_manage' },
       { to: '/setup/approval-chains', label: 'setup.tabs.approval-chains', icon: Workflow, permission: 'workflow.manage' },
