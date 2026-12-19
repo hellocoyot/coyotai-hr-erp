@@ -21,6 +21,7 @@ import { JobTab } from './JobTab'
 import { DocumentsTab } from './DocumentsTab'
 import { EmployeeLettersTab } from '../letters/EmployeeLettersTab'
 import { RecordsTab } from './RecordsTab'
+import { SignInTab } from './SignInTab'
 import { useCustomFields } from './useCustomFields'
 import { useCompanies } from '../tenancy/useCompanies'
 
@@ -97,6 +98,7 @@ export function EmployeePage() {
     ...(e.own || permissions.includes('employee.documents_view') ? ['documents'] : []),
     ...(permissions.includes('letters.generate') ? ['letters'] : []),
     ...(permissions.includes('employee.records_manage') ? ['records'] : []),
+    ...(permissions.includes('members.manage') || permissions.includes('roles.manage') ? ['access'] : []),
   ]
   const tab = requested && tabs.includes(requested) ? requested : 'personal'
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
@@ -147,14 +149,14 @@ export function EmployeePage() {
         )}
       </header>
 
-      <div role="tablist" aria-label={t('employees.tabs.label')} className="flex gap-1 border-b">
+      <div role="tablist" aria-label={t('employees.tabs.label')} className="flex gap-1 overflow-x-auto border-b">
         {tabs.map((name) => (
           <button
             key={name}
             role="tab"
             type="button"
             aria-selected={tab === name}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === name ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap ${tab === name ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             onClick={() => setParams(name === 'personal' ? {} : { tab: name }, { replace: true })}
           >
             {t(`employees.tabs.${name}`)}
@@ -167,6 +169,7 @@ export function EmployeePage() {
       {tab === 'documents' && <DocumentsTab employeeId={e.id} name={e.name} />}
       {tab === 'letters' && <EmployeeLettersTab employeeId={e.id} name={e.name} />}
       {tab === 'records' && <RecordsTab employeeId={e.id} name={e.name} />}
+      {tab === 'access' && <SignInTab employeeId={e.id} name={e.name} />}
       {tab === 'personal' && (
         <>
       <Details

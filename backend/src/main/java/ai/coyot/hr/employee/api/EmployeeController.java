@@ -8,6 +8,7 @@ import ai.coyot.hr.employee.application.IdentifierService;
 import ai.coyot.hr.employee.application.JobService;
 import ai.coyot.hr.employee.application.PayService;
 import ai.coyot.hr.employee.application.PersonRecordService;
+import ai.coyot.hr.employee.application.SignInState;
 import ai.coyot.hr.employee.domain.PersonRecord;
 import ai.coyot.hr.employee.domain.EmployeeJob;
 import ai.coyot.hr.employee.domain.Employee.Gender;
@@ -172,9 +173,10 @@ class EmployeeController {
     @GetMapping
     EmployeeService.Page list(@RequestParam(required = false) String q, @RequestParam(required = false) UUID department,
             @RequestParam(required = false) UUID branch, @RequestParam(required = false) EmployeeJob.Status status,
+            @RequestParam(required = false) SignInState signIn,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return employees.list(q, department, branch, status, page, size);
+        return employees.list(q, department, branch, status, signIn, page, size);
     }
 
     /** The signed-in person's direct reports. */

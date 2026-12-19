@@ -205,6 +205,12 @@ public class CompanyService {
         return transaction.execute(tx -> memberships.findByUserId(userId).map(Membership::getId));
     }
 
+    /** The membership of this person in the active company, if they have not been removed. */
+    public Optional<UUID> activeMembershipIdOf(UUID userId) {
+        return transaction.execute(tx -> memberships.findByUserId(userId)
+                .filter(m -> m.getStatus().equals("ACTIVE")).map(Membership::getId));
+    }
+
     public List<UUID> activeAmong(List<UUID> membershipIds) {
         return transaction.execute(tx -> memberships.findAllById(membershipIds).stream()
                 .filter(m -> m.getStatus().equals("ACTIVE")).map(Membership::getId).toList());

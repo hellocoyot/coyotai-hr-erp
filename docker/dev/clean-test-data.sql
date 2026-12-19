@@ -5,6 +5,8 @@ create temp table test_users as select id from users where email ~ '^person[0-9]
 create temp table test_roles as select id from roles where name ~ '^Coordinator [0-9]+$';
 create temp table test_memberships as select id from memberships where user_id in (select id from test_users);
 
+-- Employees the browser test invited to sign in (step 1.12) point at these accounts; let go of them first.
+update employees set user_id = null where user_id in (select id from test_users);
 delete from membership_roles where membership_id in (select id from test_memberships) or role_id in (select id from test_roles);
 delete from role_permissions where role_id in (select id from test_roles);
 delete from roles where id in (select id from test_roles);

@@ -65,6 +65,15 @@ public class AccountService {
         return user.getId();
     }
 
+    /** Sends a fresh invitation link to someone who has not set a password yet (the old link stops working). */
+    public void resendInvite(UUID userId) {
+        var user = users.findById(userId).orElseThrow(() -> new AccountException("user.missing"));
+        if (user.getStatus() != UserStatus.INVITED) {
+            throw new AccountException("user.exists");
+        }
+        sendLink(user, TokenPurpose.INVITE, AccountMail.Kind.INVITE);
+    }
+
     /**
      * Gives someone platform access. A new person is invited by email; an existing person simply gains the
      * role (and is signed out, so the new role applies when they sign in again).

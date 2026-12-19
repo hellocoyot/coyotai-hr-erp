@@ -136,6 +136,16 @@ public class RoleService {
         });
     }
 
+    /** The roles one member holds. For a caller that has already checked the person may manage this member. */
+    public List<Assignment> rolesOf(UUID membershipId) {
+        var scope = TenantContext.current();
+        if (!scope.permissions().contains(Permission.MEMBERS_MANAGE) && !scope.permissions().contains(Permission.ROLES_MANAGE)) {
+            throw new org.springframework.security.access.AccessDeniedException("Missing permission " + Permission.ROLES_MANAGE.code());
+        }
+        return transaction.execute(tx -> assignments.findByMembershipId(membershipId).stream()
+                .map(a -> new Assignment(a.getBuiltin(), a.getRoleId(), a.getScopeType(), a.getScopeIds())).toList());
+    }
+
     /** Replaces all the roles of one member. */
     public void assign(UUID membershipId, List<Assignment> wanted) {
         var scope = TenantContext.require(Permission.ROLES_MANAGE);

@@ -18,6 +18,9 @@ import { Avatar } from './Avatar'
 import { STATUSES } from './jobValues'
 import { useJobChoices } from './useJobChoices'
 import { EmployeeForm } from './EmployeeForm'
+import { BulkInvite } from './BulkInvite'
+
+const SIGN_INS = ['NONE', 'INVITED', 'ACTIVE', 'REMOVED'] as const
 
 const SIZE = 25
 
@@ -33,6 +36,8 @@ export function EmployeesPage() {
   const [department, setDepartment] = useState('')
   const [branch, setBranch] = useState('')
   const [status, setStatus] = useState('')
+  const [signIn, setSignIn] = useState('')
+  const [selected, setSelected] = useState<string[]>([])
   const choices = useJobChoices()
   const [adding, setAdding] = useState(false)
   // Wait for a pause in typing before asking the server.
@@ -44,9 +49,9 @@ export function EmployeesPage() {
     return () => clearTimeout(timer)
   }, [typed])
   const list = useQuery({
-    queryKey: ['employees', 'list', search, department, branch, status, page],
+    queryKey: ['employees', 'list', search, department, branch, status, signIn, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/employees', { params: { query: { q: search || undefined, department: department || undefined, branch: branch || undefined, status: (status || undefined) as (typeof STATUSES)[number] | undefined, page, size: SIZE } } })
+      const { data } = await api.GET('/api/v1/employees', { params: { query: { q: search || undefined, department: department || undefined, branch: branch || undefined, status: (status || undefined) as (typeof STATUSES)[number] | undefined, signIn: (signIn || undefined) as (typeof SIGN_INS)[number] | undefined, page, size: SIZE } } })
       if (!data) throw new Error('unavailable')
       return data
     },
@@ -81,25 +86,53 @@ export function EmployeesPage() {
         onChange={(event) => setTyped(event.target.value)}
       />
       {choices.isSuccess && (
-        <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
-          <SelectField label={t('employees.filters.department')} value={department} onChange={(e) => { setDepartment(e.target.value); setPage(0) }}>
+        <div className="grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SelectField label={t('employees.filters.department')} value={department} onChange={(e) => { setDepartment(e.target.value); setPage(0); setSelected([]) }}>
             <option value="">{t('employees.filters.all')}</option>
             {choices.data.departments.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </SelectField>
-          <SelectField label={t('employees.filters.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0) }}>
+          <SelectField label={t('employees.filters.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0); setSelected([]) }}>
             <option value="">{t('employees.filters.all')}</option>
             {choices.data.branches.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}
           </SelectField>
-          <SelectField label={t('employees.filters.status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0) }}>
+          <SelectField label={t('employees.filters.status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); setSelected([]) }}>
             <option value="">{t('employees.filters.all')}</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>{t(`employees.job.statuses.${s}`)}</option>
             ))}
           </SelectField>
+          <SelectField label={t('employees.filters.signIn')} value={signIn} onChange={(e) => { setSignIn(e.target.value); setPage(0); setSelected([]) }}>
+            <option value="">{t('employees.filters.all')}</option>
+            {SIGN_INS.map((s) => (
+              <option key={s} value={s}>{t(`employees.signIn.states.${s}`)}</option>
+            ))}
+          </SelectField>
+        </div>
+      )}
+      {canInvite && list.isSuccess && list.data.total > 0 && (
+        <div className="flex flex-col gap-2">
+          <label className="flex w-fit items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={list.data.items.length > 0 && list.data.items.every((e) => selected.includes(e.id))}
+              onChange={(event) => {
+                const here = list.data.items.map((e) => e.id)
+                setSelected(event.target.checked ? [...new Set([...selected, ...here])] : selected.filter((id) => !here.includes(id)))
+              }}
+            />
+            {t('employees.signIn.bulk.selectPage')}
+          </label>
+          <BulkInvite
+            selected={selected}
+            total={list.data.total}
+            filters={{ q: search, department: department || undefined, branch: branch || undefined, status: (status || undefined) as (typeof STATUSES)[number] | undefined, signIn: (signIn || undefined) as (typeof SIGN_INS)[number] | undefined }}
+            clearSelection={() => setSelected([])}
+          />
         </div>
       )}
       {list.isPending && (
@@ -117,17 +150,24 @@ export function EmployeesPage() {
           )}
           <ul className="divide-y">
             {list.data.items.map((e) => (
-              <li key={e.id}>
-                <Link to={`/people/employees/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/60 focus-visible:bg-secondary/60 focus-visible:outline-none">
+              <li key={e.id} className="flex items-center">
+                {canInvite && (
+                  <input
+                    type="checkbox"
+                    className="ms-4 size-4 shrink-0"
+                    aria-label={t('employees.signIn.bulk.selectOne', { name: e.name })}
+                    checked={selected.includes(e.id)}
+                    onChange={(event) => setSelected(event.target.checked ? [...selected, e.id] : selected.filter((id) => id !== e.id))}
+                  />
+                )}
+                <Link to={`/people/employees/${e.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-secondary/60 focus-visible:bg-secondary/60 focus-visible:outline-none">
                   <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{e.name}</p>
                     <p className="truncate text-sm text-muted-foreground">{[e.employeeNumber, e.designation, e.department, e.branch].filter(Boolean).join(' · ') || [e.employeeNumber, e.workEmail, e.contactNumber].filter(Boolean).join(' · ')}</p>
-                    {e.status ? (
-                      <p className="truncate text-xs text-muted-foreground">{t(`employees.job.statuses.${e.status}`)}</p>
-                    ) : (
-                      <p className="truncate text-xs text-muted-foreground">{t('employees.noJobYet')}</p>
-                    )}
+                    <p className="truncate text-xs text-muted-foreground">
+                      {[e.status ? t(`employees.job.statuses.${e.status}`) : t('employees.noJobYet'), t(`employees.signIn.states.${e.signIn}`)].join(' · ')}
+                    </p>
                   </div>
                 </Link>
               </li>

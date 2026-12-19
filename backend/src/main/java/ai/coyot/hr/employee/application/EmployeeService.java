@@ -58,7 +58,9 @@ public class EmployeeService {
             String designation,
             String department,
             String branch,
-            EmployeeJob.Status status) {
+            EmployeeJob.Status status,
+            /** Whether the person can sign in: NONE, INVITED, ACTIVE or REMOVED. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SignInState signIn) {
     }
 
     @Schema(name = "TeamMember")
@@ -118,6 +120,7 @@ public class EmployeeService {
 
     private final EmployeeRepository employees;
     private final EmployeeAccess access;
+    private final SignInFilter signIns;
     private final CustomFieldService customFields;
     private final EmployeeNumbers numbers;
     private final CompanyService companies;
@@ -126,11 +129,12 @@ public class EmployeeService {
     private final TransactionTemplate transaction;
     private final Clock clock;
 
-    EmployeeService(EmployeeRepository employees, EmployeeAccess access, CustomFieldService customFields,
-            EmployeeNumbers numbers, CompanyService companies, JobService jobs, FileStorage files,
-            TransactionTemplate transaction, Clock clock) {
+    EmployeeService(EmployeeRepository employees, EmployeeAccess access, SignInFilter signIns,
+            CustomFieldService customFields, EmployeeNumbers numbers, CompanyService companies, JobService jobs,
+            FileStorage files, TransactionTemplate transaction, Clock clock) {
         this.employees = employees;
         this.access = access;
+        this.signIns = signIns;
         this.customFields = customFields;
         this.numbers = numbers;
         this.companies = companies;
@@ -142,6 +146,12 @@ public class EmployeeService {
 
     /** The employee list. {@code department}, {@code branch} and {@code status} match today's job. */
     public Page list(String search, UUID department, UUID branch, EmployeeJob.Status status, int page, int size) {
+        return list(search, department, branch, status, null, page, size);
+    }
+
+    /** As above; {@code signIn} keeps only people in that sign-in state. */
+    public Page list(String search, UUID department, UUID branch, EmployeeJob.Status status, SignInState signIn,
+            int page, int size) {
         TenantContext.require(Permission.EMPLOYEE_VIEW);
         var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
         var like = "%" + text + "%";
@@ -150,17 +160,21 @@ public class EmployeeService {
         if (department != null || branch != null || status != null) {
             wanted = wanted.and(jobMatches(day, department, branch, status));
         }
+        if (signIn != null) {
+            wanted = wanted.and(signIns.matching(signIn));
+        }
         var chosen = wanted;
         return transaction.execute(tx -> {
             var found = employees.findAll(chosen,
                     PageRequest.of(page, size, Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"))));
             var briefs = jobs.briefs(found.getContent().stream().map(Employee::getId).toList());
+            var states = signIns.states(found.getContent());
             return new Page(found.getContent().stream().map(e -> {
                 var brief = briefs.get(e.getId());
                 return new Summary(e.getId(), e.getEmployeeNumber(), e.getName(), e.getWorkEmail(),
                         e.getContactNumber(), e.getPhotoFileId(), brief == null ? null : brief.designation(),
                         brief == null ? null : brief.department(), brief == null ? null : brief.branch(),
-                        brief == null ? null : brief.status());
+                        brief == null ? null : brief.status(), states.get(e.getId()));
             }).toList(), found.getTotalElements());
         });
     }
@@ -173,12 +187,21 @@ public class EmployeeService {
     /** The people {@code permission} reaches for these filters, by name, at most {@code most} of them. */
     List<Employee> reachable(Permission permission, String search, UUID department, UUID branch,
             EmployeeJob.Status status, int most) {
+        return reachable(permission, search, department, branch, status, null, most);
+    }
+
+    /** As above, keeping only people in the given sign-in state. */
+    List<Employee> reachable(Permission permission, String search, UUID department, UUID branch,
+            EmployeeJob.Status status, SignInState signIn, int most) {
         TenantContext.require(permission);
         var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
         var day = access.today();
         Specification<Employee> wanted = access.reachable(permission).and(matches("%" + text + "%"));
         if (department != null || branch != null || status != null) {
             wanted = wanted.and(jobMatches(day, department, branch, status));
+        }
+        if (signIn != null) {
+            wanted = wanted.and(signIns.matching(signIn));
         }
         var chosen = wanted;
         return transaction.execute(tx -> employees.findAll(chosen,

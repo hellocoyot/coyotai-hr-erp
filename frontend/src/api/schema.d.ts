@@ -836,6 +836,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{id}/sign-in/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/sign-in/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["remove_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/sign-in/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{id}/records/{recordId}/withdraw": {
         parameters: {
             query?: never;
@@ -1060,6 +1108,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/sign-in/bulk-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bulk_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/document-types": {
         parameters: {
             query?: never;
@@ -1101,7 +1165,7 @@ export interface paths {
         };
         get: operations["members"];
         put?: never;
-        post: operations["invite"];
+        post: operations["invite_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1948,6 +2012,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2806,6 +2886,15 @@ export interface components {
             /** @enum {string} */
             invitation: "NOT_ASKED" | "SENT" | "ALREADY_MEMBER" | "FAILED";
         };
+        InviteRequest: {
+            confirmLink?: boolean;
+        };
+        SignInOutcome: {
+            /** @enum {string} */
+            result: "SENT" | "LINKED" | "RESTORED" | "CONFIRM_NEEDED";
+            accountEmail?: string;
+            accountName?: string;
+        };
         PayRequest: {
             annualCtc: number;
             /** Format: date */
@@ -2870,10 +2959,36 @@ export interface components {
         RejectRequest: {
             reason: string;
         };
-        InviteRequest: {
-            /** Format: email */
-            email: string;
-            fullName: string;
+        BulkRequest: {
+            ids?: string[];
+            q?: string;
+            /** Format: uuid */
+            department?: string;
+            /** Format: uuid */
+            branch?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "ON_NOTICE" | "EXITED";
+            /** @enum {string} */
+            signIn?: "NONE" | "INVITED" | "ACTIVE" | "REMOVED";
+        };
+        BulkInviteResult: {
+            /** Format: int32 */
+            sent: number;
+            /** Format: int32 */
+            skipped: number;
+            /** Format: int32 */
+            failed: number;
+            moreMatched: boolean;
+            rows: components["schemas"]["BulkInviteRow"][];
+        };
+        BulkInviteRow: {
+            /** Format: uuid */
+            employeeId: string;
+            employeeNumber?: string;
+            name?: string;
+            /** @enum {string} */
+            result: "SENT" | "SKIPPED" | "FAILED";
+            reason?: string;
         };
         Invited: {
             /** Format: uuid */
@@ -3379,6 +3494,8 @@ export interface components {
             branch?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "ON_NOTICE" | "EXITED";
+            /** @enum {string} */
+            signIn: "NONE" | "INVITED" | "ACTIVE" | "REMOVED";
         };
         EmployeeView: {
             /** Format: uuid */
@@ -3414,6 +3531,19 @@ export interface components {
             customValues: {
                 [key: string]: string;
             };
+        };
+        SignInView: {
+            /** @enum {string} */
+            state: "NONE" | "INVITED" | "ACTIVE" | "REMOVED";
+            canManage: boolean;
+            canRoles: boolean;
+            inviteEmail?: string;
+            accountName?: string;
+            accountEmail?: string;
+            /** Format: uuid */
+            membershipId?: string;
+            existingAccountEmail?: string;
+            roles: components["schemas"]["Assignment"][];
         };
         PersonRecordView: {
             /** Format: uuid */
@@ -5622,6 +5752,7 @@ export interface operations {
                 department?: string;
                 branch?: string;
                 status?: "ACTIVE" | "ON_NOTICE" | "EXITED";
+                signIn?: "NONE" | "INVITED" | "ACTIVE" | "REMOVED";
                 page?: number;
                 size?: number;
             };
@@ -5662,6 +5793,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EmployeeCreated"];
+                };
+            };
+        };
+    };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SignInOutcome"];
                 };
             };
         };
@@ -6201,6 +6398,30 @@ export interface operations {
             };
         };
     };
+    bulk_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BulkInviteResult"];
+                };
+            };
+        };
+    };
     types: {
         parameters: {
             query?: never;
@@ -6312,7 +6533,7 @@ export interface operations {
             };
         };
     };
-    invite: {
+    invite_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -7692,6 +7913,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SignInView"];
                 };
             };
         };

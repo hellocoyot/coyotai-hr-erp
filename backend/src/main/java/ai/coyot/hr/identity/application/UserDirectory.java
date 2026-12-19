@@ -51,6 +51,17 @@ public class UserDirectory {
                 .orElseGet(() -> accounts.invite(email, fullName, false));
     }
 
+    /** Where each of these people stands: invited (no password yet), active or suspended. */
+    @Transactional(readOnly = true)
+    public Map<UUID, ai.coyot.hr.identity.domain.UserStatus> statuses(Collection<UUID> ids) {
+        return users.findAllById(ids).stream().collect(Collectors.toMap(User::getId, User::getStatus));
+    }
+
+    /** A fresh invitation link for someone who has not set a password yet. */
+    public void resendInvitation(UUID userId) {
+        accounts.resendInvite(userId);
+    }
+
     public java.util.Optional<UUID> findId(String email) {
         return users.findByEmail(AccountService.normalise(email)).map(User::getId);
     }

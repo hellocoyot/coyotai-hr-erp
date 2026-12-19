@@ -285,6 +285,12 @@
       "title": "Enter a title (up to 200 characters).",
       "note": "The note can be up to 500 characters.",
       "scope": "Choose who should see this policy."
+    },
+    "access": {
+      "already": "This person can already sign in, or has an invitation waiting.",
+      "not-invited": "There is no waiting invitation to send again.",
+      "none": "This person has no sign-in access to remove.",
+      "too-many": "Choose at most 200 people at a time."
     }
   },
   "company": {
@@ -1034,7 +1040,7 @@
     "back": "All employees",
     "edit": "Edit details",
     "changeTitle": "Change {{name}}",
-    "hasLogin": "Can sign in",
+    "hasLogin": "Has a sign-in account",
     "sections": {
       "basic": "Basic details",
       "contact": "Contact",
@@ -1141,14 +1147,16 @@
       "history": "History",
       "records": "Records",
       "documents": "Documents",
-      "letters": "Letters"
+      "letters": "Letters",
+      "access": "Access"
     },
     "filters": {
       "department": "Department",
       "branch": "Branch",
       "status": "Status",
       "all": "All",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "signIn": "Sign-in"
     },
     "noJobYet": "No job yet",
     "job": {
@@ -1370,6 +1378,72 @@
         "add": "Add document for {{name}}",
         "replace": "Replace file — {{name}}",
         "edit": "Change details — {{name}}"
+      }
+    },
+    "signIn": {
+      "states": {
+        "NONE": "No sign-in yet",
+        "INVITED": "Invited",
+        "ACTIVE": "Can sign in",
+        "REMOVED": "Access removed"
+      },
+      "title": "Sign-in and access",
+      "about": "Whether this person can sign in, and what they may do. Everyone who signs in can see their own information; roles add more.",
+      "loading": "Loading sign-in details",
+      "none": "{{name}} cannot sign in yet.",
+      "invitedTo": "An invitation will go to {{email}}.",
+      "noEmail": "There is no email address. Add a work email or a personal email on the Personal tab first.",
+      "existing": "{{email}} already has a sign-in account that no employee uses. Inviting will link that account to {{name}}.",
+      "invite": "Invite to sign in",
+      "link": "Link this sign-in",
+      "linkTitle": "Link an existing sign-in to {{name}}?",
+      "linkText": "{{email}} already has a sign-in account. If you link it, the person who signs in with that email will see {{name}}'s own pages, such as their profile, documents and letters. Check that the email belongs to this person.",
+      "linkConfirm": "Yes, link it",
+      "invited": "Invitation sent to {{email}}. {{name}} has not set a password yet.",
+      "resend": "Send the invitation again",
+      "resent": "Invitation sent again. The earlier link no longer works.",
+      "active": "{{name}} can sign in with {{email}}.",
+      "removed": "Access was removed. The employee record and history are kept.",
+      "restore": "Give access again",
+      "remove": "Remove access",
+      "removeTitle": "Remove sign-in access of {{name}}?",
+      "removeText": "They will lose access to this company and their roles. The employee record and its history stay. You can give access again later.",
+      "removeConfirm": "Remove access",
+      "removedDone": "Access removed",
+      "roles": "Roles",
+      "basicOnly": "No extra roles. They see only their own information.",
+      "changeRoles": "Change roles",
+      "sent": "Invitation sent to {{email}}",
+      "linked": "Linked to the sign-in {{email}}",
+      "restored": "Access given back to {{email}}",
+      "rolesNeedPermission": "You can see the roles but not change them.",
+      "bulk": {
+        "selectPage": "Select this page",
+        "selected": "Invite selected ({{count}})",
+        "matching": "Invite everyone shown ({{count}})",
+        "confirmTitle": "Send sign-in invitations?",
+        "confirmSelected": "An invitation goes to each of the {{count}} people you ticked who has an email address and no sign-in. People who already have a sign-in or an invitation are skipped.",
+        "confirmMatching": "An invitation goes to each person shown by the filters ({{count}}) who has an email address and no sign-in, at most {{limit}} at a time. People who already have a sign-in or an invitation are skipped.",
+        "send": "Send invitations",
+        "resultTitle": "Invitations",
+        "summary": "{{sent}} sent, {{skipped}} skipped, {{failed}} not sent.",
+        "more": "More people matched than the limit of {{limit}}. Only the first {{limit}} were handled. Press the button again for the rest.",
+        "result": {
+          "SENT": "Sent",
+          "SKIPPED": "Skipped",
+          "FAILED": "Not sent"
+        },
+        "reasons": {
+          "not-found": "Not found",
+          "already-signed-in": "Already can sign in",
+          "already-invited": "Already invited",
+          "access-removed": "Access was removed; open the person to give it back",
+          "no-email": "No email address",
+          "email-has-account": "The email already has a sign-in; open the person to link it",
+          "failed": "Something went wrong"
+        },
+        "close": "Close",
+        "selectOne": "Select {{name}}"
       }
     }
   },
