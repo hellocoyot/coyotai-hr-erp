@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** finished 2026-12-19, including the owner-requested extra step 1.12 (owner agreed it is done 2026-12-20). Phase 2 not started |
-| **Next step** | Owner tries step 2.1 (Setup → Shifts and Holidays, Branches weekly-off date, employee Job tab, Me → Holidays and time) and says if it is done. Restart the backend on port 8080 first (it is an older build) |
+| **Next step** | Step 2.2 (punching in and out): write its spec with questions for the owner, when the owner says go |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -20,7 +20,7 @@
 | — | Planning | ✅ Done | 2026-12-16 | 2026-12-16 |
 | 0 | Foundation | ✅ Done | 2026-12-16 | 2026-12-18 |
 | 1 | Core HR + Self-Service | ✅ Done (including extra step 1.12) | 2026-12-18 | 2026-12-19 |
-| 2 | Attendance + Leave → pilot go-live | 🔄 In progress (2.1 built, owner to try) | 2026-12-20 | |
+| 2 | Attendance + Leave → pilot go-live | 🔄 In progress (2.1 done; 2.2 next) | 2026-12-20 | |
 | 3 | Payroll engine + India rule pack | ⏳ Not started | | |
 | 4 | SaaS business layer | ⏳ Not started | | |
 | 5 | Employee lifecycle | ⏳ Not started | | |
@@ -44,7 +44,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 1.10 | HR dashboard, part 1 | ✅ Done (owner agreed 2026-12-19) | **HR dashboard** page (People menu, and a link on Home) for anyone with `employee.view`, showing live numbers for only the people their role reaches: total and active employees, new joinings (30 days), on probation, upcoming birthdays (day and month only) and work anniversaries (30 days), contract renewals (60 days), under notice period, requests waiting for the viewer, documents waiting for HR (only for people who may see documents), and strength by department and by branch (plain bars). Filter by legal company and branch; "Show all" opens full name lists. No new tables or permissions. 267 backend tests (6 new: known-answer numbers with every edge day, filters, branch-limited role, other company, leap-day dates), 100 frontend tests (8 new); dashboard browser test passes. Spec: docs/specs/1.10-hr-dashboard.md (all 12 answers = the suggestions; differences at its end) |
 | 1.11 | Reports, part 1 | ✅ Done (owner agreed 2026-12-19) | Three new reports in **Reports**: **New joinings** (who joined in a date range; the last 30 days if no dates; optional probation-end and manager columns; filters for status, department, branch), **Employees by department** and **Employees by branch** (total, active, on notice, exited kept out of the total, share of total; filters for branch / department and legal company; a **Total line** at the bottom on screen and in the file). The Employee master report (1.1) and the Pending documents report (1.6) already covered the other two. Same column choice, Excel / CSV download and saved views as every report; everyone sees only the people their role reaches; counts agree with the HR dashboard. The shared engine got an optional total line. 271 backend tests (4 new + the reports list test updated), 102 frontend tests (2 new); reports browser test passes. Spec: docs/specs/1.11-reports-part-1.md (all 6 answers = the suggestions; differences at its end) |
 | 1.12 | Employee sign-in access | ✅ Owner agreed it is done (2026-12-20) (added at the owner's request 2026-12-19; not in the requirements) | An **Access** tab on each employee (for people with `members.manage` or `roles.manage`): invite to sign in, send the invitation again, link to an existing sign-in only after HR confirms, change roles, remove access (record kept; give access again later). A **Sign-in** filter and status mark on People → Employees. A **bulk invite** (ticked people or everyone the filters show, at most 200, a result line for each person; people who already have an account, an invitation or no email are skipped, never linked). Fixes the gap that imported people could not get a working sign-in. No new table. 283 backend tests (12 new), 112 frontend tests (8 new), the new browser test passes at phone width; the full browser suite has the same 2 known failures as before. Spec: docs/specs/1.12-employee-sign-in-access.md (all 9 answers = the suggestions; differences at its end) |
-| 2.1 | Time set-up | 🔄 Built 2026-12-20, owner to try | **Setup → Shifts** (fixed or flexible hours, break, full/half-day hours, late and early grace; a default shift per branch), **Setup → Holidays** (calendars per year, optional holidays with a limit, copy to next year, SAMPLE India list, confirm, choose branches), dated weekly offs on **Branches**, a **Shift** card on the employee Job tab, bulk **Give a shift** on the Employees list, **Me → Holidays and time**. A day-rule service answers working day / weekly off / holiday and the shift for any person and date (for 2.2 onward). 301 backend tests (18 new), 126 frontend tests (14 new), new browser test passes at phone width. Spec: docs/specs/2.1-time-setup.md (all 14 answers = the suggestions; differences at its end) |
+| 2.1 | Time set-up | ✅ Owner agreed it is done (2026-12-20) | **Setup → Shifts** (fixed or flexible hours, break, full/half-day hours, late and early grace; a default shift per branch), **Setup → Holidays** (calendars per year, optional holidays with a limit, copy to next year, SAMPLE India list, confirm, choose branches), dated weekly offs on **Branches**, a **Shift** card on the employee Job tab, bulk **Give a shift** on the Employees list, **Me → Holidays and time**. A day-rule service answers working day / weekly off / holiday and the shift for any person and date (for 2.2 onward). 301 backend tests (18 new), 126 frontend tests (14 new), new browser test passes at phone width. Spec: docs/specs/2.1-time-setup.md (all 14 answers = the suggestions; differences at its end) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -91,7 +91,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 29 | Answers to the 9 questions in the 1.12 spec (Access tab on the employee profile, Sign-in filter, bulk invite) | Step 1.12 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 30 | Try step 1.12 (add or import people, open an employee → Access, try the Sign-in filter and the bulk invite) and say if it is done. Use the mail catcher at http://localhost:8025 for the invitation emails | Step 1.12 | ✅ Owner said it is done 2026-12-20 |
 | 31 | Answers to the 14 questions in the 2.1 spec (shifts, holidays, weekly offs) | Step 2.1 | ✅ Answered 2026-12-20 ("go with your suggestions"; recorded in the spec) |
-| 32 | Try step 2.1 and say if it is done; send the pilot clients' real shifts, weekly offs, holiday lists and the Indian states they work in | Step 2.1 | ⏳ Waiting for the owner |
+| 32 | Try step 2.1 and say if it is done | Step 2.1 | ✅ Owner said it is done 2026-12-20 |
+| 33 | Send the pilot clients' real shifts, weekly offs, holiday lists and the Indian states they work in (not blocking) | Steps 2.1–2.2 | ⏳ Open |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -281,3 +282,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-20 | Owner tried step 1.12 and agreed it is done. Phase 1 is finished again. Next: the step 2.1 spec (Attendance and Leave), when the owner says go. |
 | 2026-12-20 | Wrote the step 2.1 spec (time set-up: shifts, grace and hour limits, weekly offs with dates, holiday calendars, optional rosters) with 14 questions for the owner. Phase 2 started. No code yet. |
 | 2026-12-20 | Owner said "go with your suggestions" for the 14 questions of step 2.1. Built it: migration (6 tables, row-level security), shifts, holiday calendars, dated weekly offs, per-person and branch-default shifts, the day-rule service, permissions, screens, Me page. Also looked at a competitor demo (nothing changed there, findings given to the owner). 301 backend and 126 frontend tests pass; new browser test passes. Next: owner tries 2.1. |
+| 2026-12-20 | Owner tried step 2.1 and agreed it is done. Next: the step 2.2 spec (punching in and out), when the owner says go. |
