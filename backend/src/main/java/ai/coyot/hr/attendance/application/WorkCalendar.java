@@ -1,0 +1,142 @@
+package ai.coyot.hr.attendance.application;
+
+import ai.coyot.hr.attendance.domain.EmployeeShift;
+import ai.coyot.hr.attendance.domain.Shift;
+import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.LocationDefaultShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
+import ai.coyot.hr.employee.application.PeopleLookup;
+import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.organization.application.WeeklyOffHistory;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The one place that answers "for this person on this day: which shift, and is it a working day, a weekly off or a
+ * holiday?". Attendance calculation, leave and the dashboards ask here, so the rules live (and are tested) once.
+ *
+ * <p>Rules: the branch is the one in the person's job on that day (no job, no branch: an ordinary working day with no
+ * shift). A day that is a whole-day weekly off is a weekly off even when a holiday falls on it (it does not count
+ * twice; the holiday name is still given). A public holiday beats a half-day weekly off. An optional holiday changes
+ * nothing here: it only takes effect when a person picks it (leave, step 2.6). The shift is the person's own from the
+ * latest start date up to the day, else the branch's default shift, else none.
+ */
+@Service
+@Transactional(readOnly = true)
+public class WorkCalendar {
+
+    static final int MOST_DAYS = 400;
+
+    public enum Kind { WORKING, WEEKLY_OFF, HOLIDAY }
+
+    public enum ShiftSource { OWN, BRANCH_DEFAULT, NONE }
+
+    /** The shift rules on a day, as the attendance calculation needs them. */
+    public record ShiftRules(UUID id, String name, boolean flexible, LocalTime startTime, LocalTime endTime,
+            boolean crossesMidnight, int breakMinutes, int fullDayMinutes, int halfDayMinutes, int lateGraceMinutes,
+            int earlyGraceMinutes) {
+    }
+
+    /**
+     * One day of one person. {@code halfDayOff}: a working day whose half is a weekly off. {@code holidayName}: a
+     * public holiday on this day (also when the day is a whole weekly off). {@code optionalHolidayName}: an optional
+     * holiday that anyone may pick.
+     */
+    public record WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
+            UUID locationId, ShiftSource shiftSource, ShiftRules shift) {
+    }
+
+    private final PeopleLookup people;
+    private final OrganizationLookup organization;
+    private final HolidayService holidays;
+    private final ShiftRepository shifts;
+    private final EmployeeShiftRepository employeeShifts;
+    private final LocationDefaultShiftRepository defaults;
+
+    WorkCalendar(PeopleLookup people, OrganizationLookup organization, HolidayService holidays,
+            ShiftRepository shifts, EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults) {
+        this.people = people;
+        this.organization = organization;
+        this.holidays = holidays;
+        this.shifts = shifts;
+        this.employeeShifts = employeeShifts;
+        this.defaults = defaults;
+    }
+
+    public WorkDay day(UUID employeeId, LocalDate date) {
+        return days(employeeId, date, date).getFirst();
+    }
+
+    /** Every day from {@code from} to {@code to} (at most 400 days) for one person. No permission check: for services. */
+    public List<WorkDay> days(UUID employeeId, LocalDate from, LocalDate to) {
+        if (to.isBefore(from) || from.plusDays(MOST_DAYS).isBefore(to)) {
+            throw new AttendanceException("calendar.range");
+        }
+        var branchByDay = people.branchByDay(employeeId, from, to);
+        var weekly = new HashMap<UUID, WeeklyOffHistory>();
+        var holidayByBranch = new HashMap<UUID, Map<LocalDate, HolidayService.HolidayInfo>>();
+        var defaultShift = new HashMap<UUID, UUID>();
+        for (var branch : branchByDay.values().stream().distinct().toList()) {
+            weekly.put(branch, organization.weeklyOffs(branch));
+            holidayByBranch.put(branch, holidays.forBranch(branch, from, to));
+            defaults.findByLocationId(branch).ifPresent(d -> defaultShift.put(branch, d.getShiftId()));
+        }
+        var own = employeeShifts.findByEmployeeIdOrderByValidFromAsc(employeeId);
+        var shiftsById = new HashMap<UUID, Shift>();
+        shifts.findAll().forEach(s -> shiftsById.put(s.getId(), s));
+
+        var out = new ArrayList<WorkDay>();
+        for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            var branch = branchByDay.get(date);
+            var holiday = branch == null ? null : holidayByBranch.get(branch).get(date);
+            var publicName = holiday != null && !holiday.optional() ? holiday.name() : null;
+            var optionalName = holiday != null && holiday.optional() ? holiday.name() : null;
+            var off = branch == null ? java.util.Optional.<WeeklyOffHistory.Rule>empty() : weekly.get(branch).ruleFor(date);
+            var kind = Kind.WORKING;
+            var halfOff = false;
+            if (off.isPresent() && !off.get().halfDay()) {
+                kind = Kind.WEEKLY_OFF;
+            } else if (publicName != null) {
+                kind = Kind.HOLIDAY;
+            } else if (off.isPresent()) {
+                halfOff = true;
+            }
+            var source = ShiftSource.NONE;
+            Shift shift = null;
+            var latest = latest(own, date);
+            if (latest != null && latest.getShiftId() != null) {
+                shift = shiftsById.get(latest.getShiftId());
+                source = ShiftSource.OWN;
+            } else if (branch != null && defaultShift.get(branch) != null) {
+                shift = shiftsById.get(defaultShift.get(branch));
+                source = ShiftSource.BRANCH_DEFAULT;
+            }
+            out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source, rules(shift)));
+        }
+        return out;
+    }
+
+    private static EmployeeShift latest(List<EmployeeShift> rows, LocalDate date) {
+        EmployeeShift found = null;
+        for (var row : rows) {
+            if (row.getValidFrom().isAfter(date)) {
+                break;
+            }
+            found = row;
+        }
+        return found;
+    }
+
+    private static ShiftRules rules(Shift s) {
+        return s == null ? null : new ShiftRules(s.getId(), s.getName(), s.isFlexible(), s.getStartTime(),
+                s.getEndTime(), s.crossesMidnight(), s.getBreakMinutes(), s.getFullDayMinutes(), s.getHalfDayMinutes(),
+                s.getLateGraceMinutes(), s.getEarlyGraceMinutes());
+    }
+}

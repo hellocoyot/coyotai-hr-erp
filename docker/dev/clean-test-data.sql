@@ -55,6 +55,18 @@ delete from employee_jobs where employee_id in (select id from test_employees);
 delete from audit_events where entity_id in (select id from test_job_records);
 delete from designations where name ~ '^Role [0-9]+$';
 
+-- Shifts, holiday calendars and holidays the time set-up browser test adds (step 2.1).
+create temp table test_shifts as select id from shifts where name ~ '^E2E Shift [0-9]+$';
+create temp table test_calendars as select id from holiday_calendars where name ~ '^E2E Holidays [0-9]+$';
+delete from employee_shifts where shift_id in (select id from test_shifts);
+delete from location_default_shifts where shift_id in (select id from test_shifts);
+delete from location_holiday_calendars where calendar_id in (select id from test_calendars);
+delete from audit_events where entity_id in (select id from holidays where calendar_id in (select id from test_calendars));
+delete from holidays where calendar_id in (select id from test_calendars);
+delete from holiday_calendars where id in (select id from test_calendars);
+delete from shifts where id in (select id from test_shifts);
+delete from audit_events where entity_id in (select id from test_shifts union all select id from test_calendars);
+
 create temp table test_locations as select id from locations where name ~ '^Kochi [0-9]+$';
 delete from location_weekly_offs where location_id in (select id from test_locations);
 delete from locations where id in (select id from test_locations);

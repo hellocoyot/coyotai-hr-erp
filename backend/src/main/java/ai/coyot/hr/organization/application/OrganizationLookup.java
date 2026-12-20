@@ -8,6 +8,7 @@ import ai.coyot.hr.organization.infrastructure.EmploymentTypeRepository;
 import ai.coyot.hr.organization.infrastructure.GradeRepository;
 import ai.coyot.hr.organization.infrastructure.LegalEntityRepository;
 import ai.coyot.hr.organization.infrastructure.LocationRepository;
+import ai.coyot.hr.organization.infrastructure.WeeklyOffRepository;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -37,10 +38,13 @@ public class OrganizationLookup {
     private final GradeRepository grades;
     private final EmployeeCategoryRepository categories;
     private final EmploymentTypeRepository employmentTypes;
+    private final WeeklyOffRepository weeklyOffs;
 
     OrganizationLookup(LocationRepository locations, LegalEntityRepository legalEntities,
             DepartmentRepository departments, DesignationRepository designations, GradeRepository grades,
-            EmployeeCategoryRepository categories, EmploymentTypeRepository employmentTypes) {
+            EmployeeCategoryRepository categories, EmploymentTypeRepository employmentTypes,
+            WeeklyOffRepository weeklyOffs) {
+        this.weeklyOffs = weeklyOffs;
         this.locations = locations;
         this.legalEntities = legalEntities;
         this.departments = departments;
@@ -48,6 +52,16 @@ public class OrganizationLookup {
         this.grades = grades;
         this.categories = categories;
         this.employmentTypes = employmentTypes;
+    }
+
+    /** The branch's weekly-off pattern with all its dated versions. */
+    public WeeklyOffHistory weeklyOffs(UUID locationId) {
+        return WeeklyOffHistory.of(weeklyOffs.findByLocationId(locationId));
+    }
+
+    /** The branch's time zone, when it exists in the current company. */
+    public Optional<String> timeZoneOf(UUID locationId) {
+        return locations.findById(locationId).map(l -> l.getTimeZone());
     }
 
     public boolean hasAllBranches(Collection<UUID> ids) {

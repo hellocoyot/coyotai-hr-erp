@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { ShiftCard } from '../attendance/ShiftCard'
 import { Details } from './Details'
 import { JobForm } from './JobForm'
 import type { JobView } from './jobValues'
@@ -84,6 +85,7 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
           rows={rows(upcoming)}
         />
       )}
+      <ShiftCard employeeId={employeeId} name={name} />
       <PayCard employeeId={employeeId} hasJob={!!current || !!upcoming} />
 
       <Sheet open={editing} onOpenChange={setEditing}>

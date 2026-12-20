@@ -1,4 +1,4 @@
-import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck } from 'lucide-react'
+import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck, CalendarDays } from 'lucide-react'
 import { allSetupPermissions } from '../modules/organization/setupSections'
 
 /** The menu. An item shows only when the person holds its permission. */
@@ -20,6 +20,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/me/letters', label: 'nav.myLetters', icon: FileCheck, needsCompany: true, needsEmployee: true },
       { to: '/me/policies', label: 'nav.policies', icon: BookOpen, needsCompany: true, needsEmployee: true },
       { to: '/me/announcements', label: 'nav.announcements', icon: Megaphone, needsCompany: true, needsEmployee: true },
+      { to: '/me/time', label: 'nav.myTime', icon: CalendarDays, needsCompany: true, needsEmployee: true },
       { to: '/me/requests', label: 'nav.myRequests', icon: ClipboardList, needsCompany: true, needsEmployee: true },
     ],
   },

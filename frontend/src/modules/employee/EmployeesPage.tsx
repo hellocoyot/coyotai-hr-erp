@@ -18,6 +18,7 @@ import { Avatar } from './Avatar'
 import { STATUSES } from './jobValues'
 import { useJobChoices } from './useJobChoices'
 import { EmployeeForm } from './EmployeeForm'
+import { BulkShift } from '../attendance/ShiftCard'
 import { BulkInvite } from './BulkInvite'
 
 const SIGN_INS = ['NONE', 'INVITED', 'ACTIVE', 'REMOVED'] as const
@@ -30,6 +31,8 @@ export function EmployeesPage() {
   const navigate = useNavigate()
   const canCreate = useCan('employee.create')
   const canInvite = useCan('members.manage')
+  const canShift = useCan('attendance.assign')
+  const canSelect = canInvite || canShift
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -113,7 +116,7 @@ export function EmployeesPage() {
           </SelectField>
         </div>
       )}
-      {canInvite && list.isSuccess && list.data.total > 0 && (
+      {canSelect && list.isSuccess && list.data.total > 0 && (
         <div className="flex flex-col gap-2">
           <label className="flex w-fit items-center gap-2 text-sm">
             <input
@@ -127,12 +130,13 @@ export function EmployeesPage() {
             />
             {t('employees.signIn.bulk.selectPage')}
           </label>
-          <BulkInvite
+          {canShift && <BulkShift selected={selected} clearSelection={() => setSelected([])} />}
+          {canInvite && <BulkInvite
             selected={selected}
             total={list.data.total}
             filters={{ q: search, department: department || undefined, branch: branch || undefined, status: (status || undefined) as (typeof STATUSES)[number] | undefined, signIn: (signIn || undefined) as (typeof SIGN_INS)[number] | undefined }}
             clearSelection={() => setSelected([])}
-          />
+          />}
         </div>
       )}
       {list.isPending && (
@@ -151,7 +155,7 @@ export function EmployeesPage() {
           <ul className="divide-y">
             {list.data.items.map((e) => (
               <li key={e.id} className="flex items-center">
-                {canInvite && (
+                {canSelect && (
                   <input
                     type="checkbox"
                     className="ms-4 size-4 shrink-0"

@@ -67,11 +67,12 @@ class OrganizationController {
             @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude,
             @Min(10) @Max(5000) Integer radiusM,
             List<LocationService.@NotNull @Valid Off> weeklyOffs,
+            java.time.LocalDate weeklyOffsFrom,
             Long version) {
 
         LocationService.Details details() {
             return new LocationService.Details(name, legalEntityId, address, timeZone, latitude, longitude, radiusM,
-                    weeklyOffs);
+                    weeklyOffs, weeklyOffsFrom);
         }
     }
 

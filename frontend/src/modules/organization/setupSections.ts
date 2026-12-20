@@ -1,4 +1,4 @@
-import { BookOpen, Briefcase, Building2, FileText, History, Layers, ListPlus, Mail, MapPin, Megaphone, MessageSquareText, Network, PenLine, Settings2, ShieldCheck, Tags, UserCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { BookOpen, Briefcase, Building2, CalendarDays, Clock, FileText, History, Layers, ListPlus, Mail, MapPin, Megaphone, MessageSquareText, Network, PenLine, Settings2, ShieldCheck, Tags, UserCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 
 export type SetupSectionInfo = { key: string; icon: LucideIcon; permission: string }
 
@@ -21,6 +21,13 @@ export const setupGroups: { key: string; sections: SetupSectionInfo[] }[] = [
       { key: 'categories', icon: Tags, permission: 'organization.view' },
       { key: 'employment-types', icon: UserCheck, permission: 'organization.view' },
       { key: 'custom-fields', icon: ListPlus, permission: 'customfields.manage' },
+    ],
+  },
+  {
+    key: 'time',
+    sections: [
+      { key: 'shifts', icon: Clock, permission: 'attendance.setup' },
+      { key: 'holidays', icon: CalendarDays, permission: 'attendance.setup' },
     ],
   },
   {

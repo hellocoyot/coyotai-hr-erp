@@ -1,12 +1,17 @@
 import { useId } from 'react'
 import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import type { components } from '../../api/schema'
 import { controlClass } from '../../components/Form'
+import { formatDate } from '../company/format'
+import { useCompanySettings } from '../company/useCompanySettings'
 import type { FormValues } from './RecordPanel'
 import { DAYS, WEEKS } from './weeklyOffs'
 
-export function WeeklyOffFields({ form }: { form: UseFormReturn<FormValues> }) {
+export function WeeklyOffFields({ form, branch }: { form: UseFormReturn<FormValues>; branch?: components['schemas']['BranchView'] | null }) {
   const { t } = useTranslation()
+  const settings = useCompanySettings()
+  const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const id = useId()
   const values = useWatch({ control: form.control }) as FormValues
   return (
@@ -54,6 +59,33 @@ export function WeeklyOffFields({ form }: { form: UseFormReturn<FormValues> }) {
           </div>
         )
       })}
+      {branch && (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-from`} className="text-sm">
+              {t('setup.branch.offsFrom')}
+            </label>
+            <input id={`${id}-from`} type="date" className={controlClass} {...form.register('weeklyOffsFrom')} />
+            <p className="text-sm text-muted-foreground">{t('setup.branch.offsFromHint')}</p>
+          </div>
+          {branch.weeklyOffHistory.length > 1 && (
+            <div>
+              <h3 className="text-sm font-medium">{t('setup.branch.offsHistory')}</h3>
+              <ul className="text-sm text-muted-foreground">
+                {[...branch.weeklyOffHistory].reverse().map((version) => (
+                  <li key={version.from}>
+                    {version.from === '1970-01-01' ? t('setup.branch.offsBefore') : t('setup.branch.offsSince', { date: formatDate(version.from, dateFormat) })}
+                    {': '}
+                    {version.weeklyOffs.length === 0
+                      ? t('setup.branch.offsNone')
+                      : version.weeklyOffs.map((o) => `${t(`setup.day.${o.dayOfWeek}`)}${o.weeks.length < 5 ? ` (${o.weeks.join(', ')})` : ''}${o.halfDay ? ` ${t('setup.branch.halfOff')}` : ''}`).join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
     </fieldset>
   )
 }

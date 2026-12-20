@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** finished 2026-12-19, including the owner-requested extra step 1.12 (owner agreed it is done 2026-12-20). Phase 2 not started |
-| **Next step** | Owner answers the 14 questions in the step 2.1 spec (`docs/specs/2.1-time-setup.md`) and sends the pilot clients' shift and holiday facts. Then build 2.1 |
+| **Next step** | Owner tries step 2.1 (Setup → Shifts and Holidays, Branches weekly-off date, employee Job tab, Me → Holidays and time) and says if it is done. Restart the backend on port 8080 first (it is an older build) |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -20,7 +20,7 @@
 | — | Planning | ✅ Done | 2026-12-16 | 2026-12-16 |
 | 0 | Foundation | ✅ Done | 2026-12-16 | 2026-12-18 |
 | 1 | Core HR + Self-Service | ✅ Done (including extra step 1.12) | 2026-12-18 | 2026-12-19 |
-| 2 | Attendance + Leave → pilot go-live | 🔄 In progress (2.1 spec written, waiting for answers) | 2026-12-20 | |
+| 2 | Attendance + Leave → pilot go-live | 🔄 In progress (2.1 built, owner to try) | 2026-12-20 | |
 | 3 | Payroll engine + India rule pack | ⏳ Not started | | |
 | 4 | SaaS business layer | ⏳ Not started | | |
 | 5 | Employee lifecycle | ⏳ Not started | | |
@@ -29,7 +29,7 @@
 
 Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 
-## Current phase: Phase 1 — Core HR + Self-Service
+## Current phase: Phase 2 — Attendance + Leave (Phase 1 table below, finished)
 
 | Step | What | Status | Notes |
 |---|---|---|---|
@@ -44,6 +44,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 1.10 | HR dashboard, part 1 | ✅ Done (owner agreed 2026-12-19) | **HR dashboard** page (People menu, and a link on Home) for anyone with `employee.view`, showing live numbers for only the people their role reaches: total and active employees, new joinings (30 days), on probation, upcoming birthdays (day and month only) and work anniversaries (30 days), contract renewals (60 days), under notice period, requests waiting for the viewer, documents waiting for HR (only for people who may see documents), and strength by department and by branch (plain bars). Filter by legal company and branch; "Show all" opens full name lists. No new tables or permissions. 267 backend tests (6 new: known-answer numbers with every edge day, filters, branch-limited role, other company, leap-day dates), 100 frontend tests (8 new); dashboard browser test passes. Spec: docs/specs/1.10-hr-dashboard.md (all 12 answers = the suggestions; differences at its end) |
 | 1.11 | Reports, part 1 | ✅ Done (owner agreed 2026-12-19) | Three new reports in **Reports**: **New joinings** (who joined in a date range; the last 30 days if no dates; optional probation-end and manager columns; filters for status, department, branch), **Employees by department** and **Employees by branch** (total, active, on notice, exited kept out of the total, share of total; filters for branch / department and legal company; a **Total line** at the bottom on screen and in the file). The Employee master report (1.1) and the Pending documents report (1.6) already covered the other two. Same column choice, Excel / CSV download and saved views as every report; everyone sees only the people their role reaches; counts agree with the HR dashboard. The shared engine got an optional total line. 271 backend tests (4 new + the reports list test updated), 102 frontend tests (2 new); reports browser test passes. Spec: docs/specs/1.11-reports-part-1.md (all 6 answers = the suggestions; differences at its end) |
 | 1.12 | Employee sign-in access | ✅ Owner agreed it is done (2026-12-20) (added at the owner's request 2026-12-19; not in the requirements) | An **Access** tab on each employee (for people with `members.manage` or `roles.manage`): invite to sign in, send the invitation again, link to an existing sign-in only after HR confirms, change roles, remove access (record kept; give access again later). A **Sign-in** filter and status mark on People → Employees. A **bulk invite** (ticked people or everyone the filters show, at most 200, a result line for each person; people who already have an account, an invitation or no email are skipped, never linked). Fixes the gap that imported people could not get a working sign-in. No new table. 283 backend tests (12 new), 112 frontend tests (8 new), the new browser test passes at phone width; the full browser suite has the same 2 known failures as before. Spec: docs/specs/1.12-employee-sign-in-access.md (all 9 answers = the suggestions; differences at its end) |
+| 2.1 | Time set-up | 🔄 Built 2026-12-20, owner to try | **Setup → Shifts** (fixed or flexible hours, break, full/half-day hours, late and early grace; a default shift per branch), **Setup → Holidays** (calendars per year, optional holidays with a limit, copy to next year, SAMPLE India list, confirm, choose branches), dated weekly offs on **Branches**, a **Shift** card on the employee Job tab, bulk **Give a shift** on the Employees list, **Me → Holidays and time**. A day-rule service answers working day / weekly off / holiday and the shift for any person and date (for 2.2 onward). 301 backend tests (18 new), 126 frontend tests (14 new), new browser test passes at phone width. Spec: docs/specs/2.1-time-setup.md (all 14 answers = the suggestions; differences at its end) |
 
 ## Phase 0 — Foundation (finished)
 
@@ -89,7 +90,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 28 | Try the three new reports and say if step 1.11 and Phase 1 are done | Step 1.11 | ✅ Owner said "done" 2026-12-19 (taken as both the step and Phase 1) |
 | 29 | Answers to the 9 questions in the 1.12 spec (Access tab on the employee profile, Sign-in filter, bulk invite) | Step 1.12 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 30 | Try step 1.12 (add or import people, open an employee → Access, try the Sign-in filter and the bulk invite) and say if it is done. Use the mail catcher at http://localhost:8025 for the invitation emails | Step 1.12 | ✅ Owner said it is done 2026-12-20 |
-| 31 | Answers to the 14 questions in the 2.1 spec (shifts, holidays, weekly offs), plus the pilot clients' real shift times, weekly offs and holiday lists | Step 2.1 | ⏳ Waiting for the owner |
+| 31 | Answers to the 14 questions in the 2.1 spec (shifts, holidays, weekly offs) | Step 2.1 | ✅ Answered 2026-12-20 ("go with your suggestions"; recorded in the spec) |
+| 32 | Try step 2.1 and say if it is done; send the pilot clients' real shifts, weekly offs, holiday lists and the Indian states they work in | Step 2.1 | ⏳ Waiting for the owner |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -172,6 +174,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-19 | The side menu shows one **Setup** entry instead of 19. It opens a Setup page with the screens as cards under five headings (Company; Employee details; People and access; Documents, letters and news; Approvals and messages), each card with a one-line note. Each screen has a "Back to Setup" link. Only screens the person may open are shown. No screen, permission or database change; the old address of each screen (`/setup/branches` and so on) still works | Owner's choice (option 1 of Claude's three), because the long list was hard to scan |
 | 2026-12-19 | Step 1.12 added to Phase 1 (owner's request, not in the requirements): an Access tab on the employee profile, a Sign-in filter on the Employees list and a bulk invite of at most 200 people. Reason: imported people and anyone added without the invitation tick cannot get a working self-service sign-in, because only the tick on Add employee links a sign-in to the employee record (Setup → Users and access makes a sign-in that belongs to nobody). Setup → Users and access stays. Replaces the earlier note that roles and "remove access" would move to the profile in step 1.8 | Owner: "yes" after Claude's explanation |
 | 2026-12-19 | Step 1.12 built on "go with your suggestions": linking an existing account always needs HR's confirmation, and applies whenever the email has any account (not only one in this company); bulk invitations skip such people instead of linking; "Access removed" is its own state and giving access again keeps the same account and employee record (roles do not return); the Sign-in filter and mark are visible to everyone who may see the list, the Access tab only to people who manage members or roles; every step is audit-logged in plain words; no new table | Spec answers were the suggestions; the rest are Claude's technical choices (spec, last section) |
+| 2026-12-20 | Step 2.1: shifts, holiday calendars and per-person shifts live in a new `attendance` package; weekly offs are effective-dated rows in `organization` (an empty pattern is one day-0 marker row); a whole-day weekly off beats a holiday, a public holiday beats a half-day off, an optional holiday changes nothing; new permissions `attendance.setup` and `attendance.assign`; request record names must be unique across modules because the generated API types share one name space. |
 
 ## Development machine (checked 2026-12-16)
 
@@ -190,6 +193,7 @@ Git repository: local only, created in step 0.1.
 Run commands: see `CLAUDE.md` → Commands or `README.md`.
 
 ## Known issues
+- Step 2.1: changing a shift's hours also changes past days (dated shift hours come with the month lock in 2.3). Excel import of holidays is not built (needs the owner's decision).
 - Step 1.10: the dashboard uses today's date in UTC (branch time zones come with attendance, Phase 2) and is not available to a manager who only reaches their own team (that is the manager dashboard, 7.3).
 - Step 1.9: a posted announcement's file cannot be replaced or removed afterwards, and the read list counts only people who have a sign-in account (an extra to ask the owner about if wanted). Three sample announcements are in the local Sample Clinic data.
 - Step 1.8: the Me → My profile page logs a harmless "403" in the browser console (it asks for the company's legal companies to pick ID kinds and falls back to India). Employees do not see the company's custom fields. A Setup screen for which details employees may change is not built (extra; ask the owner).
@@ -276,3 +280,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Owner said "go with your suggestions" for the 9 questions of step 1.12; recorded in the spec. Built step 1.12. Backend: sign-in access service (state, invite, link after confirmation, resend, remove, bulk invite), sign-in state on the employee list and a filter, small additions to the identity, tenancy and access services; no migration. Frontend: Access tab, Sign-in filter and status mark, tick boxes and bulk invite with a result list, English text, regenerated API types. Found and fixed with the browser screenshots: the profile's tab row made the page wider than a phone, and the line under the name said "Can sign in" while an invitation was still waiting. 283 backend, 112 frontend tests pass; the new browser test passes at phone width; the full browser suite fails only the staff test (second legal company left by the setup test) and the approvals test (needs a sample request), both known. Second app copy on 8081 and a second Vite on 5174 (started with --bypass-lock, because the owner's own Vite is on 5173) used and stopped; the app on 8080 is the older build, restart it to see the new tab. Test records cleaned up; Demo Newhire (TST-00032) from the owner's role test is still in Sample Clinic. |
 | 2026-12-20 | Owner tried step 1.12 and agreed it is done. Phase 1 is finished again. Next: the step 2.1 spec (Attendance and Leave), when the owner says go. |
 | 2026-12-20 | Wrote the step 2.1 spec (time set-up: shifts, grace and hour limits, weekly offs with dates, holiday calendars, optional rosters) with 14 questions for the owner. Phase 2 started. No code yet. |
+| 2026-12-20 | Owner said "go with your suggestions" for the 14 questions of step 2.1. Built it: migration (6 tables, row-level security), shifts, holiday calendars, dated weekly offs, per-person and branch-default shifts, the day-rule service, permissions, screens, Me page. Also looked at a competitor demo (nothing changed there, findings given to the owner). 301 backend and 126 frontend tests pass; new browser test passes. Next: owner tries 2.1. |

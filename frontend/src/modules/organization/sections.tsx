@@ -159,6 +159,7 @@ export function Branches() {
         longitude: '',
         radiusM: '100',
         ...offsToForm([{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }]),
+        weeklyOffsFrom: '',
       }}
       toForm={(b) => ({
         name: b.name,
@@ -169,6 +170,7 @@ export function Branches() {
         longitude: b.longitude?.toString() ?? '',
         radiusM: String(b.radiusM),
         ...offsToForm(b.weeklyOffs),
+        weeklyOffsFrom: '',
       })}
       fields={(_, editing) => [
         { name: 'name', label: t('setup.name'), required: true },
@@ -192,7 +194,7 @@ export function Branches() {
         { name: 'longitude', label: t('setup.branch.longitude'), type: 'number' },
         { name: 'radiusM', label: t('setup.branch.radius'), type: 'number' },
       ]}
-      extra={(form) => <WeeklyOffFields form={form} />}
+      extra={(form, editing) => <WeeklyOffFields form={form} branch={editing} />}
       save={(item, v) => {
         const body = {
           name: v.name,
@@ -203,6 +205,7 @@ export function Branches() {
           longitude: number(v.longitude),
           radiusM: number(v.radiusM),
           weeklyOffs: formToOffs(v),
+          weeklyOffsFrom: item ? optional(v.weeklyOffsFrom) : undefined,
           version: item?.version,
         }
         return item

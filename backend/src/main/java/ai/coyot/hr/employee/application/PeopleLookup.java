@@ -1,0 +1,93 @@
+package ai.coyot.hr.employee.application;
+
+import ai.coyot.hr.employee.domain.Employee;
+import ai.coyot.hr.employee.infrastructure.EmployeeJobRepository;
+import ai.coyot.hr.employee.infrastructure.EmployeeRepository;
+import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.TenantContext;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/** What other modules (attendance, leave) may ask the employee module: where a person works, and who may reach whom. */
+@Service
+@Transactional(readOnly = true)
+public class PeopleLookup {
+
+    private final EmployeeRepository employees;
+    private final EmployeeJobRepository jobs;
+    private final EmployeeAccess access;
+
+    PeopleLookup(EmployeeRepository employees, EmployeeJobRepository jobs, EmployeeAccess access) {
+        this.employees = employees;
+        this.jobs = jobs;
+        this.access = access;
+    }
+
+    /** The signed-in person's own employee record, when they have one. */
+    public Optional<UUID> myEmployeeId() {
+        var userId = TenantContext.current().userId();
+        return userId == null ? Optional.empty() : employees.findByUserId(userId).map(Employee::getId);
+    }
+
+    /** Whether this employee is the signed-in person. */
+    public boolean isMe(UUID employeeId) {
+        return myEmployeeId().filter(employeeId::equals).isPresent();
+    }
+
+    /**
+     * Refuses unless the signed-in person holds {@code permission} over this employee (a role limited to a branch or
+     * department only reaches people whose job is there). Another company's person is simply not found.
+     */
+    public void requireReach(Permission permission, UUID employeeId) {
+        TenantContext.require(permission);
+        var employee = employees.findById(employeeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!access.reaches(permission, employee)) {
+            throw new AccessDeniedException("Missing permission " + permission.code());
+        }
+    }
+
+    /** Whether the signed-in person may see this employee's record (or is that employee). */
+    public boolean mayView(UUID employeeId) {
+        var employee = employees.findById(employeeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return access.isOwn(employee) || access.reaches(Permission.EMPLOYEE_VIEW, employee);
+    }
+
+    /** Whether an employee of the current company exists. */
+    public boolean exists(UUID employeeId) {
+        return employees.existsById(employeeId);
+    }
+
+    /** The branch the person works at on each day of {@code from} to {@code to} (days without a job are left out). */
+    public Map<LocalDate, UUID> branchByDay(UUID employeeId, LocalDate from, LocalDate to) {
+        var out = new TreeMap<LocalDate, UUID>();
+        var rows = jobs.findByEmployeeIdOrderByValidFromAsc(employeeId);
+        for (var day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            for (var row : rows) {
+                if (row.appliesOn(day)) {
+                    out.put(day, row.getLocationId());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The branch each person works at on {@code day} (people without a job are left out). */
+    public Map<UUID, UUID> branchesOn(Collection<UUID> employeeIds, LocalDate day) {
+        var out = new java.util.HashMap<UUID, UUID>();
+        if (!employeeIds.isEmpty()) {
+            jobs.applying(employeeIds, day).forEach(j -> out.put(j.getEmployeeId(), j.getLocationId()));
+        }
+        return out;
+    }
+}

@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { blankShift, crossesMidnight, fromShift, hoursText, minutesOfHours, shiftBody, shiftProblem, spanMinutes, type ShiftFormValues } from './shiftValues'
+
+const day = (change: Partial<ShiftFormValues> = {}): ShiftFormValues => ({ ...blankShift(), name: 'General', code: 'G', ...change })
+
+describe('shift values', () => {
+  it('turns hours into minutes and back', () => {
+    expect(minutesOfHours('8')).toBe(480)
+    expect(minutesOfHours('7.5')).toBe(450)
+    expect(minutesOfHours('7,5')).toBe(450)
+    expect(minutesOfHours('')).toBeNull()
+    expect(minutesOfHours('0')).toBeNull()
+    expect(minutesOfHours('abc')).toBeNull()
+    expect(hoursText(450)).toBe('7.5')
+    expect(hoursText(480)).toBe('8')
+  })
+
+  it('counts the span past midnight', () => {
+    expect(spanMinutes('09:00', '18:00')).toBe(540)
+    expect(spanMinutes('22:00', '06:00')).toBe(480)
+    expect(crossesMidnight(day({ startTime: '22:00', endTime: '06:00' }))).toBe(true)
+    expect(crossesMidnight(day())).toBe(false)
+    expect(crossesMidnight(day({ flexible: true, startTime: '22:00', endTime: '06:00' }))).toBe(false)
+  })
+
+  it('accepts an ordinary shift and a night shift', () => {
+    expect(shiftProblem(day())).toBeNull()
+    expect(shiftProblem(day({ startTime: '22:00', endTime: '06:00', breakMinutes: '30', fullHours: '7.5', halfHours: '3.75' }))).toBeNull()
+  })
+
+  it('finds the first problem', () => {
+    expect(shiftProblem(day({ name: ' ' }))).toBe('error.shift.name')
+    expect(shiftProblem(day({ code: '' }))).toBe('error.shift.code')
+    expect(shiftProblem(day({ startTime: '' }))).toBe('error.shift.times')
+    expect(shiftProblem(day({ startTime: '09:00', endTime: '09:00' }))).toBe('error.shift.times')
+    expect(shiftProblem(day({ breakMinutes: '300' }))).toBe('error.shift.minutes')
+    expect(shiftProblem(day({ breakMinutes: '1.5' }))).toBe('error.shift.minutes')
+    expect(shiftProblem(day({ halfHours: '8' }))).toBe('error.shift.hours')
+    expect(shiftProblem(day({ halfHours: '0.2' }))).toBe('error.shift.hours')
+    expect(shiftProblem(day({ startTime: '09:00', endTime: '10:00', breakMinutes: '60', fullHours: '0.7', halfHours: '0.3' }))).toBe('error.shift.break-long')
+  })
+
+  it('checks a flexible window', () => {
+    expect(shiftProblem(day({ flexible: true, startTime: '07:00', endTime: '19:00' }))).toBeNull()
+    expect(shiftProblem(day({ flexible: true, startTime: '09:00', endTime: '16:00' }))).toBe('error.shift.window-short')
+    expect(shiftProblem(day({ flexible: true, startTime: '20:00', endTime: '06:00' }))).toBe('error.shift.flexible-window')
+  })
+
+  it('builds the request, with no grace for a flexible shift', () => {
+    expect(shiftBody(day({ fullHours: '7.5', halfHours: '3.5' }), 3)).toEqual({
+      name: 'General',
+      code: 'G',
+      flexible: false,
+      startTime: '09:00',
+      endTime: '18:00',
+      breakMinutes: 60,
+      fullDayMinutes: 450,
+      halfDayMinutes: 210,
+      lateGraceMinutes: 10,
+      earlyGraceMinutes: 10,
+      version: 3,
+    })
+    expect(shiftBody(day({ flexible: true, lateGrace: '15', earlyGrace: '15' })).lateGraceMinutes).toBe(0)
+  })
+
+  it('fills the form from a shift, cutting seconds off the times', () => {
+    const form = fromShift({ id: 'a', version: 1, name: 'Night', code: 'N', flexible: false, startTime: '22:00:00', endTime: '06:00', crossesMidnight: true, breakMinutes: 30, fullDayMinutes: 450, halfDayMinutes: 225, lateGraceMinutes: 10, earlyGraceMinutes: 5, active: true })
+    expect(form).toMatchObject({ startTime: '22:00', endTime: '06:00', fullHours: '7.5', halfHours: '3.75', earlyGrace: '5' })
+  })
+})

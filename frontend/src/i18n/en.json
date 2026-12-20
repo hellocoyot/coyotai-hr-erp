@@ -291,6 +291,43 @@
       "not-invited": "There is no waiting invitation to send again.",
       "none": "This person has no sign-in access to remove.",
       "too-many": "Choose at most 200 people at a time."
+    },
+    "shift": {
+      "name": "Enter a name (up to 100 characters).",
+      "code": "Enter a short code (up to 20 characters).",
+      "times": "Choose a start and an end time that are not the same.",
+      "minutes": "Break and grace time must be whole minutes, at most 240.",
+      "hours": "The half day must be at least 15 minutes and shorter than the full day, which can be at most 24 hours.",
+      "break-long": "The break must be shorter than the shift.",
+      "flexible-window": "A flexible shift's window must start and end on the same day.",
+      "window-short": "The window is too short for the full day and the break.",
+      "name-taken": "A shift with this name or code already exists.",
+      "too-many": "You can add up to 100 shifts.",
+      "is-default": "This shift is the default of a branch. Choose another default first.",
+      "unknown": "This shift was not found.",
+      "switched-off": "This shift is switched off. Choose another.",
+      "date": "Choose the date it starts.",
+      "too-many-people": "Choose between 1 and 200 people."
+    },
+    "calendar": {
+      "name": "Enter a name (up to 100 characters).",
+      "year": "Enter a year between 2000 and 2100.",
+      "country": "The country is two letters, such as IN.",
+      "optional-limit": "The number of optional holidays is between 0 and 30.",
+      "name-taken": "A calendar with this name already exists for that year.",
+      "year-fixed": "The year of a calendar cannot change. Copy it to the next year instead.",
+      "in-use": "Branches still follow this calendar. Move them to another one first.",
+      "branch": "One of the branches was not found.",
+      "switched-off": "This calendar is switched off.",
+      "too-many": "You can have up to 200 calendars.",
+      "range": "Choose a range of at most 400 days."
+    },
+    "holiday": {
+      "name": "Enter a name (up to 100 characters).",
+      "date": "Choose a date.",
+      "year": "The date must be in the year of the calendar.",
+      "date-taken": "There is already a holiday on this date.",
+      "too-many": "A calendar can hold up to 100 holidays."
     }
   },
   "company": {
@@ -368,7 +405,8 @@
       "employee": "Employee details",
       "access": "People and access",
       "documents": "Documents, letters and news",
-      "approvals": "Approvals and messages"
+      "approvals": "Approvals and messages",
+      "time": "Time and attendance"
     },
     "hint": {
       "settings": "Company name, dates, language and employee numbers",
@@ -389,7 +427,9 @@
       "letter-templates": "The wording of each letter",
       "letter-signing": "Signer, signature and stamp for letters",
       "approval-chains": "Who approves each kind of request",
-      "notification-messages": "The wording of messages people receive"
+      "notification-messages": "The wording of messages people receive",
+      "shifts": "Working hours, grace time and each branch's default shift",
+      "holidays": "Holiday calendars and which branches follow them"
     },
     "back": "Back to home",
     "add": "Add",
@@ -422,7 +462,9 @@
       "letter-templates": "Letter templates",
       "letter-signing": "Letter signing",
       "policies": "Policies",
-      "announcements": "Announcements"
+      "announcements": "Announcements",
+      "shifts": "Shifts",
+      "holidays": "Holidays"
     },
     "legal": {
       "country": "Country",
@@ -443,7 +485,13 @@
       "fullOff": "Full day off",
       "halfOff": "Half day off",
       "inWeeks": "Weeks of the month:",
-      "weekOfDay": "Week {{week}} of {{day}}"
+      "weekOfDay": "Week {{week}} of {{day}}",
+      "offsFrom": "Weekly offs change from",
+      "offsFromHint": "Leave empty to change from today. Earlier days keep the weekly offs they had.",
+      "offsHistory": "Earlier weekly offs",
+      "offsBefore": "Before",
+      "offsSince": "From {{date}}",
+      "offsNone": "none"
     },
     "department": {
       "parent": "Part of",
@@ -579,7 +627,8 @@
     "policies": "Policies",
     "announcements": "Announcements",
     "myRequests": "My requests",
-    "hrDashboard": "HR dashboard"
+    "hrDashboard": "HR dashboard",
+    "myTime": "Holidays and time"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -1679,6 +1728,130 @@
       "expiring": "{{name}} expires on {{date}}",
       "expired": "{{name}} expired on {{date}}",
       "letter": "{{kind}} {{reference}}: download"
+    }
+  },
+  "time": {
+    "shifts": {
+      "about": "Working hours people follow. Times are the branch's local clock times.",
+      "add": "Add shift",
+      "none": "No shifts yet. Add the first one.",
+      "saved": "Saved.",
+      "code": "Short code",
+      "flexible": "Flexible hours",
+      "flexibleHint": "No fixed start. The person works the full-day hours anywhere inside the window.",
+      "flexibleBadge": "Flexible",
+      "start": "Starts at",
+      "end": "Ends at",
+      "earliest": "Earliest start",
+      "latest": "Latest end",
+      "nightHint": "This shift runs past midnight. It belongs to the day it starts.",
+      "break": "Unpaid break (minutes)",
+      "fullDay": "Hours for a full day",
+      "halfDay": "Hours for a half day",
+      "lateGrace": "Late grace (minutes)",
+      "earlyGrace": "Early-leaving grace (minutes)",
+      "windowLine": "anytime {{times}}",
+      "nightLine": "{{times}} (ends next day)",
+      "summary": "Full day {{full}} h · half day {{half}} h · break {{rest}} min",
+      "graceSummary": "grace {{late}} min late, {{early}} min early",
+      "defaultTitle": "Default shift of each branch",
+      "defaultAbout": "Used for people in the branch who have no shift of their own. With no default, they get no late or absent marks.",
+      "noDefault": "No default shift",
+      "dialog": {
+        "add": "Add shift",
+        "edit": "Change shift"
+      }
+    },
+    "holidays": {
+      "about": "A calendar is a list of holidays for one year. Each branch follows one calendar a year.",
+      "add": "Add calendar",
+      "sample": "Start from the sample list",
+      "makeSample": "Make the sample list",
+      "sampleAbout": "This adds India's fixed national days (26 January, 15 August, 2 October, 25 December) as a starting point. Festival dates change every year, so add them yourself.",
+      "sampleBadge": "SAMPLE",
+      "sampleCheck": "This is a sample list. Check it, then confirm it.",
+      "confirm": "Confirm list",
+      "confirmed": "The list is confirmed.",
+      "none": "No calendars yet. Add one, or start from the sample list.",
+      "saved": "Saved.",
+      "removed": "Holiday removed.",
+      "year": "Year",
+      "country": "Country (2 letters, optional)",
+      "yearFixed": "The year cannot change. Copy the calendar to the next year instead.",
+      "optionalLimit": "Optional holidays a person may pick each year",
+      "optionalLimitHint": "People choose from the optional holidays of the calendar, up to this number.",
+      "summary": "{{count}} holidays · {{limit}} optional a person",
+      "noBranchYet": "No branch follows it yet",
+      "holidays": "Holidays",
+      "branches": "Branches",
+      "copy": "Copy to {{year}}",
+      "copied": "Copied to {{year}}. Check the dates: festivals move every year.",
+      "copiedSkipped": "{{count}} holiday on 29 February was left out.",
+      "holidaysOf": "Holidays: {{name}}",
+      "branchesOf": "Branches: {{name}}",
+      "addHoliday": "Add holiday",
+      "changeHoliday": "Change holiday",
+      "date": "Date",
+      "optional": "Optional holiday",
+      "optionalHint": "People may pick up to {{count}} optional holidays a year. Others work that day.",
+      "optionalBadge": "Optional",
+      "noHolidays": "No holidays in this calendar yet.",
+      "remove": "Remove",
+      "branchesAbout": "Choose the branches that follow this calendar in {{year}}.",
+      "noBranches": "There are no branches yet.",
+      "usesOther": "Follows {{name}} now",
+      "willMove": "Moves here from {{name}}",
+      "dialog": {
+        "add": "Add calendar",
+        "edit": "Change calendar",
+        "sample": "Sample list"
+      }
+    },
+    "assign": {
+      "shift": "Shift",
+      "branchDefault": "Branch default shift",
+      "from": "Starts on",
+      "fromHint": "A date in the past is fine. Earlier days keep their shift.",
+      "saved": "Saved.",
+      "people": "Chosen people: {{count}}",
+      "summary": "{{done}} done, {{failed}} not done.",
+      "reasons": {
+        "not-allowed": "You cannot give this person a shift.",
+        "not-found": "This person was not found.",
+        "failed": "This could not be done."
+      },
+      "bulk": "Give a shift ({{count}})",
+      "bulkTitle": "Give a shift"
+    },
+    "card": {
+      "title": "Shift",
+      "change": "Change shift",
+      "changeTitle": "Shift for {{name}}",
+      "none": "No shift yet. HR can choose one, or set a default for the branch.",
+      "source": {
+        "OWN": "Their own shift",
+        "BRANCH_DEFAULT": "The branch's default shift",
+        "NONE": "No shift"
+      },
+      "history": "Shift history",
+      "line": "From {{date}}: {{shift}}"
+    },
+    "my": {
+      "title": "Holidays and time",
+      "about": "Your shift, weekly offs and the holidays of your branch.",
+      "shift": "My shift",
+      "noShift": "No shift is set for you yet.",
+      "nextDay": "(ends next day)",
+      "weeklyOffs": "Weekly offs",
+      "noWeeklyOffs": "No weekly offs.",
+      "everyWeek": "every week",
+      "weeks": "weeks {{weeks}}",
+      "holidays": "Holidays {{year}}",
+      "noHolidays": "No holidays are listed for this year.",
+      "optionalLimit": "You may pick up to {{count}} optional holidays a year.",
+      "onWeeklyOff": "Weekly off anyway",
+      "previousYear": "Previous year",
+      "nextYear": "Next year"
     }
   }
 }

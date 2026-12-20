@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/v1/policies/{id}": {
+    "/api/v1/shifts/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -20,7 +20,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/policies/{id}/active": {
+    "/api/v1/shifts/{id}/active": {
         parameters: {
             query?: never;
             header?: never;
@@ -29,6 +29,54 @@ export interface paths {
         };
         get?: never;
         put: operations["setActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/branch-defaults/{locationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setBranchDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setActive_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -164,6 +212,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/holiday-calendars/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/{id}/holidays/{holidayId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateHoliday"];
+        post?: never;
+        delete: operations["removeHoliday"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/{id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setBranches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setActive_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{id}": {
         parameters: {
             query?: never;
@@ -172,7 +284,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get"];
-        put: operations["update_1"];
+        put: operations["update_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -220,7 +332,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_2"];
+        put: operations["update_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -253,6 +365,22 @@ export interface paths {
         };
         get?: never;
         put: operations["switchBankAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["forEmployee"];
+        put: operations["assign"];
         post?: never;
         delete?: never;
         options?: never;
@@ -316,7 +444,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setActive_1"];
+        put: operations["setActive_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -364,7 +492,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_3"];
+        put: operations["update_5"];
         post?: never;
         delete?: never;
         options?: never;
@@ -380,7 +508,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setActive_2"];
+        put: operations["setActive_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -412,7 +540,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["assign"];
+        put: operations["assign_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -444,7 +572,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_4"];
+        put: operations["update_6"];
         post?: never;
         delete?: never;
         options?: never;
@@ -460,8 +588,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
-        put: operations["update_5"];
+        put: operations["update_7"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assignMany"];
         delete?: never;
         options?: never;
         head?: never;
@@ -491,9 +651,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
-        post: operations["add"];
+        post: operations["add_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -523,7 +683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post: operations["addItem"];
         delete?: never;
@@ -820,6 +980,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/holiday-calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post: operations["add_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/{id}/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["holidays"];
+        put?: never;
+        post: operations["addHoliday"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/holiday-calendars/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -827,7 +1067,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_4"];
         put?: never;
         post: operations["create"];
         delete?: never;
@@ -1003,9 +1243,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_5"];
         put?: never;
-        post: operations["add_1"];
+        post: operations["add_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1147,7 +1387,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_6"];
         put?: never;
         post: operations["create_1"];
         delete?: never;
@@ -1435,9 +1675,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_7"];
         put?: never;
-        post: operations["add_2"];
+        post: operations["add_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1469,7 +1709,7 @@ export interface paths {
         };
         get: operations["roles"];
         put?: never;
-        post: operations["add_3"];
+        post: operations["add_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1499,9 +1739,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_8"];
         put?: never;
-        post: operations["add_4"];
+        post: operations["add_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1563,7 +1803,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_9"];
         put?: never;
         post: operations["create_2"];
         delete?: never;
@@ -1611,7 +1851,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_10"];
         put?: never;
         post: operations["create_3"];
         delete?: never;
@@ -1668,6 +1908,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shifts/branch-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["branchDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports": {
         parameters: {
             query?: never;
@@ -1675,7 +1931,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1828,6 +2084,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/summary": {
         parameters: {
             query?: never;
@@ -1931,7 +2203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2219,7 +2491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2523,7 +2795,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2584,6 +2856,34 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ShiftRequest: {
+            name: string;
+            code: string;
+            flexible: boolean;
+            /** Format: time-local */
+            startTime: string;
+            /** Format: time-local */
+            endTime: string;
+            /** Format: int32 */
+            breakMinutes: number;
+            /** Format: int32 */
+            fullDayMinutes: number;
+            /** Format: int32 */
+            halfDayMinutes: number;
+            /** Format: int32 */
+            lateGraceMinutes: number;
+            /** Format: int32 */
+            earlyGraceMinutes: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        ShiftSwitchRequest: {
+            active?: boolean;
+        };
+        BranchDefaultShiftRequest: {
+            /** Format: uuid */
+            shiftId?: string;
+        };
         SwitchRequest: {
             active?: boolean;
         };
@@ -2630,6 +2930,8 @@ export interface components {
             /** Format: int32 */
             radiusM?: number;
             weeklyOffs?: components["schemas"]["Off"][];
+            /** Format: date */
+            weeklyOffsFrom?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -2658,6 +2960,30 @@ export interface components {
             version?: number;
             signerName?: string;
             signerTitle?: string;
+        };
+        CalendarRequest: {
+            name: string;
+            /** Format: int32 */
+            year: number;
+            country?: string;
+            /** Format: int32 */
+            optionalLimit: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        HolidayRequest: {
+            /** Format: date */
+            date: string;
+            name: string;
+            optional: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        CalendarBranchesRequest: {
+            branchIds?: string[];
+        };
+        CalendarSwitchRequest: {
+            active?: boolean;
         };
         EmployeeRequest: {
             firstName: string;
@@ -2716,6 +3042,12 @@ export interface components {
             ifsc?: string;
             /** Format: int64 */
             version?: number;
+        };
+        ShiftAssignRequest: {
+            /** Format: uuid */
+            shiftId?: string;
+            /** Format: date */
+            validFrom: string;
         };
         TypeRequest: {
             name: string;
@@ -2816,6 +3148,23 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        ShiftSaved: {
+            /** Format: uuid */
+            id: string;
+        };
+        ShiftAssignManyRequest: {
+            employeeIds: string[];
+            /** Format: uuid */
+            shiftId?: string;
+            /** Format: date */
+            validFrom: string;
+        };
+        AssignResult: {
+            /** Format: uuid */
+            employeeId: string;
+            done: boolean;
+            code?: string;
+        };
         SaveRequest: {
             name: string;
             filters?: {
@@ -2878,6 +3227,20 @@ export interface components {
             column?: string;
             code: string;
             note: boolean;
+        };
+        CalendarSaved: {
+            /** Format: uuid */
+            id: string;
+        };
+        HolidayCopyResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            skipped: number;
+        };
+        SampleCalendarRequest: {
+            /** Format: int32 */
+            year?: number;
         };
         EmployeeCreated: {
             /** Format: uuid */
@@ -3112,6 +3475,37 @@ export interface components {
             name: string;
             version: string;
         };
+        ShiftView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            name: string;
+            code: string;
+            flexible: boolean;
+            /** Format: time-local */
+            startTime: string;
+            /** Format: time-local */
+            endTime: string;
+            crossesMidnight: boolean;
+            /** Format: int32 */
+            breakMinutes: number;
+            /** Format: int32 */
+            fullDayMinutes: number;
+            /** Format: int32 */
+            halfDayMinutes: number;
+            /** Format: int32 */
+            lateGraceMinutes: number;
+            /** Format: int32 */
+            earlyGraceMinutes: number;
+            active: boolean;
+        };
+        BranchDefaultShift: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: uuid */
+            shiftId: string;
+        };
         Option: {
             value?: string;
             label?: string;
@@ -3272,11 +3666,19 @@ export interface components {
             /** Format: int32 */
             radiusM: number;
             weeklyOffs: components["schemas"]["Off"][];
+            /** Format: date */
+            weeklyOffsFrom?: string;
+            weeklyOffHistory: components["schemas"]["WeeklyOffVersion"][];
         };
         PagedBranchView: {
             items: components["schemas"]["BranchView"][];
             /** Format: int64 */
             total: number;
+        };
+        WeeklyOffVersion: {
+            /** Format: date */
+            from: string;
+            weeklyOffs: components["schemas"]["Off"][];
         };
         NotificationPage: {
             items: components["schemas"]["NotificationView"][];
@@ -3315,6 +3717,53 @@ export interface components {
             label: string;
             email: boolean;
             inApp: boolean;
+        };
+        MyHoliday: {
+            /** Format: date */
+            date: string;
+            name: string;
+            optional: boolean;
+            onWeeklyOff: boolean;
+        };
+        MyTime: {
+            /** Format: int32 */
+            year: number;
+            branchName?: string;
+            shift?: components["schemas"]["ShiftRules"];
+            /** @enum {string} */
+            shiftSource: "OWN" | "BRANCH_DEFAULT" | "NONE";
+            weeklyOffs: components["schemas"]["MyWeeklyOff"][];
+            calendarName?: string;
+            /** Format: int32 */
+            optionalLimit: number;
+            holidays: components["schemas"]["MyHoliday"][];
+        };
+        MyWeeklyOff: {
+            /** Format: int32 */
+            dayOfWeek: number;
+            weeks: number[];
+            halfDay: boolean;
+        };
+        ShiftRules: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            flexible?: boolean;
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
+            crossesMidnight?: boolean;
+            /** Format: int32 */
+            breakMinutes?: number;
+            /** Format: int32 */
+            fullDayMinutes?: number;
+            /** Format: int32 */
+            halfDayMinutes?: number;
+            /** Format: int32 */
+            lateGraceMinutes?: number;
+            /** Format: int32 */
+            earlyGraceMinutes?: number;
         };
         LetterView: {
             /** Format: uuid */
@@ -3474,6 +3923,33 @@ export interface components {
             code: string;
             label: string;
             columns: components["schemas"]["ImportColumn"][];
+        };
+        HolidayCalendarView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            name: string;
+            /** Format: int32 */
+            year: number;
+            country?: string;
+            /** Format: int32 */
+            optionalLimit: number;
+            sample: boolean;
+            active: boolean;
+            /** Format: int32 */
+            holidayCount: number;
+            branchIds: string[];
+        };
+        HolidayView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date */
+            date: string;
+            name: string;
+            optional: boolean;
         };
         EmployeePage: {
             items: components["schemas"]["EmployeeSummary"][];
@@ -3648,6 +4124,30 @@ export interface components {
             ifsc?: string;
             salaryAccount: boolean;
             active: boolean;
+        };
+        PersonShiftLine: {
+            /** Format: date */
+            validFrom: string;
+            /** Format: uuid */
+            shiftId?: string;
+            shiftName?: string;
+        };
+        PersonShifts: {
+            history: components["schemas"]["PersonShiftLine"][];
+            current?: components["schemas"]["ShiftSummary"];
+            /** @enum {string} */
+            source: "OWN" | "BRANCH_DEFAULT" | "NONE";
+            canAssign: boolean;
+        };
+        ShiftSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            flexible: boolean;
+            /** Format: time-local */
+            startTime: string;
+            /** Format: time-local */
+            endTime: string;
         };
         TeamMember: {
             /** Format: uuid */
@@ -4106,6 +4606,78 @@ export type $defs = Record<string, never>;
 export interface operations {
     update: {
         parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setBranchDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchDefaultShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_1: {
+        parameters: {
             query: {
                 version: number;
                 title: string;
@@ -4130,7 +4702,7 @@ export interface operations {
             };
         };
     };
-    setActive: {
+    setActive_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4375,6 +4947,124 @@ export interface operations {
             };
         };
     };
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                holidayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolidayRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                holidayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setBranches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarBranchesRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setActive_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -4397,7 +5087,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -4474,7 +5164,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_4: {
         parameters: {
             query: {
                 version: number;
@@ -4544,6 +5234,52 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PersonShifts"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4627,7 +5363,7 @@ export interface operations {
             };
         };
     };
-    setActive_1: {
+    setActive_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -4737,7 +5473,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_5: {
         parameters: {
             query: {
                 version: number;
@@ -4764,7 +5500,7 @@ export interface operations {
             };
         };
     };
-    setActive_2: {
+    setActive_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -4814,7 +5550,7 @@ export interface operations {
             };
         };
     };
-    assign: {
+    assign_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4882,7 +5618,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -4928,7 +5664,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    update_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -4949,6 +5685,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftView"][];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftSaved"];
+                };
+            };
+        };
+    };
+    assignMany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftAssignManyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignResult"][];
+                };
             };
         };
     };
@@ -5000,7 +5804,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -5020,7 +5824,7 @@ export interface operations {
             };
         };
     };
-    add: {
+    add_1: {
         parameters: {
             query: {
                 title: string;
@@ -5105,7 +5909,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: {
                 page?: number;
@@ -5745,7 +6549,165 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HolidayCalendarView"][];
+                };
+            };
+        };
+    };
+    add_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalendarSaved"];
+                };
+            };
+        };
+    };
+    holidays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HolidayView"][];
+                };
+            };
+        };
+    };
+    addHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolidayRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalendarSaved"];
+                };
+            };
+        };
+    };
+    copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HolidayCopyResult"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalendarSaved"];
+                };
+            };
+        };
+    };
+    list_4: {
         parameters: {
             query?: {
                 q?: string;
@@ -6146,7 +7108,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -6168,7 +7130,7 @@ export interface operations {
             };
         };
     };
-    add_1: {
+    add_3: {
         parameters: {
             query: {
                 typeId: string;
@@ -6466,7 +7428,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -6978,7 +7940,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -6998,7 +7960,7 @@ export interface operations {
             };
         };
     };
-    add_2: {
+    add_4: {
         parameters: {
             query: {
                 title: string;
@@ -7072,7 +8034,7 @@ export interface operations {
             };
         };
     };
-    add_3: {
+    add_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -7120,7 +8082,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -7140,7 +8102,7 @@ export interface operations {
             };
         };
     };
-    add_4: {
+    add_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -7226,7 +8188,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -7316,7 +8278,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_10: {
         parameters: {
             query?: {
                 search?: string;
@@ -7435,7 +8397,27 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    branchDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BranchDefaultShift"][];
+                };
+            };
+        };
+    };
+    list_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -7662,6 +8644,28 @@ export interface operations {
             };
         };
     };
+    myTime: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyTime"];
+                };
+            };
+        };
+    };
     summary: {
         parameters: {
             query?: never;
@@ -7789,7 +8793,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_12: {
         parameters: {
             query?: {
                 kind?: "APPOINTMENT" | "AGREEMENT" | "EXPERIENCE" | "NOC" | "APPRECIATION";
@@ -8170,7 +9174,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_13: {
         parameters: {
             query?: {
                 entityType?: string;
@@ -8578,7 +9582,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_14: {
         parameters: {
             query?: never;
             header?: never;

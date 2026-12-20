@@ -1,0 +1,90 @@
+package ai.coyot.hr.attendance.application;
+
+import ai.coyot.hr.employee.application.PeopleLookup;
+import ai.coyot.hr.organization.application.OrganizationLookup;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+/** A person's own working time: today's shift, the branch's weekly offs and the holidays of a year (read only). */
+@Service
+public class MyTimeService {
+
+    @Schema(name = "MyWeeklyOff")
+    public record Off(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int dayOfWeek,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Integer> weeks,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean halfDay) {
+    }
+
+    @Schema(name = "MyHoliday")
+    public record Holiday(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate date,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean optional,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean onWeeklyOff) {
+    }
+
+    @Schema(name = "MyTime")
+    public record View(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int year,
+            String branchName,
+            WorkCalendar.ShiftRules shift,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) WorkCalendar.ShiftSource shiftSource,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Off> weeklyOffs,
+            String calendarName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int optionalLimit,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Holiday> holidays) {
+    }
+
+    private final PeopleLookup people;
+    private final OrganizationLookup organization;
+    private final HolidayService holidays;
+    private final WorkCalendar calendar;
+    private final TransactionTemplate transaction;
+    private final Clock clock;
+
+    MyTimeService(PeopleLookup people, OrganizationLookup organization, HolidayService holidays, WorkCalendar calendar,
+            TransactionTemplate transaction, Clock clock) {
+        this.people = people;
+        this.organization = organization;
+        this.holidays = holidays;
+        this.calendar = calendar;
+        this.transaction = transaction;
+        this.clock = clock;
+    }
+
+    /** The signed-in person's own view for {@code year} (this year when empty). */
+    public View mine(Integer requestedYear) {
+        var employeeId = people.myEmployeeId().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var today = LocalDate.now(clock);
+        var year = requestedYear == null ? today.getYear() : requestedYear;
+        if (year < 2000 || year > 2100) {
+            throw new AttendanceException("calendar.year");
+        }
+        return transaction.execute(tx -> {
+            var now = calendar.day(employeeId, today);
+            var branch = now.locationId();
+            if (branch == null) {
+                return new View(year, null, now.shift(), now.shiftSource(), List.of(), null, 0, List.of());
+            }
+            var history = organization.weeklyOffs(branch);
+            var offs = history.on(today).stream().map(r -> new Off(r.dayOfWeek(), r.weeks(), r.halfDay())).toList();
+            var found = holidays.calendarOf(branch, year);
+            var list = found.isEmpty() ? List.<Holiday>of()
+                    : holidays.forBranch(branch, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).entrySet().stream()
+                            .sorted(java.util.Map.Entry.comparingByKey())
+                            .map(e -> new Holiday(e.getKey(), e.getValue().name(), e.getValue().optional(),
+                                    history.ruleFor(e.getKey()).filter(r -> !r.halfDay()).isPresent())).toList();
+            var names = organization.branchNames(List.of(branch));
+            return new View(year, names.get(branch), now.shift(), now.shiftSource(), offs,
+                    found.map(c -> c.getName()).orElse(null), found.map(c -> c.getOptionalLimit()).orElse(0), list);
+        });
+    }
+}

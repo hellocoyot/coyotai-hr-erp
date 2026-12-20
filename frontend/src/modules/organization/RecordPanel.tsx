@@ -54,7 +54,7 @@ type Props<T extends Item> = {
   listTitle?: string
   emptyText?: string
   /** Extra inputs that are not simple fields, such as weekly offs. */
-  extra?: (form: UseFormReturn<FormValues>) => ReactNode
+  extra?: (form: UseFormReturn<FormValues>, editing: T | null) => ReactNode
 }
 
 async function ensureOk(result: Promise<Result>) {
@@ -215,7 +215,7 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
           />
         )
       })}
-      {props.extra?.(form)}
+      {props.extra?.(form, props.item)}
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
           {t(`error.${save.error.message}`, t('error.check'))}

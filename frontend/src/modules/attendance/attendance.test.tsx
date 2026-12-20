@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import '../../i18n'
+import { HolidaySetup } from './HolidaySetup'
+import { MyTimePage } from './MyTimePage'
+import { ShiftCard } from './ShiftCard'
+import { ShiftSetup } from './ShiftSetup'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+/** Renders a page with the server's answers replaced; anything not listed is "not found". */
+function show(page: React.ReactNode, replies: Record<string, unknown>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const reply = replies[new URL(request.url).pathname]
+      return reply === undefined ? new Response(null, { status: 404 }) : Response.json(reply)
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>{page}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const shift = (over: Record<string, unknown>) => ({
+  id: 's1', version: 0, name: 'General', code: 'G', flexible: false, startTime: '09:00:00', endTime: '18:00:00', crossesMidnight: false,
+  breakMinutes: 60, fullDayMinutes: 480, halfDayMinutes: 240, lateGraceMinutes: 10, earlyGraceMinutes: 5, active: true, ...over,
+})
+
+const branches = { items: [{ id: 'b1', version: 0, active: true, name: 'Kochi' }], total: 1 }
+
+test('shifts show their times, a night shift says it ends the next day, and each branch has a default picker', async () => {
+  show(<ShiftSetup />, {
+    '/api/v1/shifts': [shift({}), shift({ id: 's2', name: 'Night', code: 'N', startTime: '22:00:00', endTime: '06:00:00', crossesMidnight: true, fullDayMinutes: 450, halfDayMinutes: 225, breakMinutes: 30 })],
+    '/api/v1/shifts/branch-defaults': [{ locationId: 'b1', shiftId: 's1' }],
+    '/api/v1/organization/branches': branches,
+    '/api/v1/organization/departments': { items: [], total: 0 },
+    '/api/v1/organization/legal-entities': { items: [], total: 0 },
+    '/api/v1/organization/lists/designations': { items: [], total: 0 },
+    '/api/v1/organization/lists/grades': { items: [], total: 0 },
+    '/api/v1/organization/lists/employee_categories': { items: [], total: 0 },
+    '/api/v1/organization/lists/employment_types': { items: [], total: 0 },
+  })
+  expect(await screen.findByText('09:00–18:00')).toBeDefined()
+  expect(screen.getByText('22:00–06:00 (ends next day)')).toBeDefined()
+  expect(screen.getByText(/Full day 7.5 h · half day 3.75 h · break 30 min · grace 10 min late, 5 min early/)).toBeDefined()
+  const picker = (await screen.findByRole('combobox', { name: 'Kochi' })) as HTMLSelectElement
+  expect(picker.value).toBe('s1')
+  expect(within(picker).getByRole('option', { name: /Night/ })).toBeDefined()
+})
+
+test('a sample calendar is marked SAMPLE and can be confirmed', async () => {
+  show(<HolidaySetup />, {
+    '/api/v1/holiday-calendars': [
+      { id: 'c1', version: 0, name: 'India national days', year: 2026, country: 'IN', optionalLimit: 2, sample: true, active: true, holidayCount: 4, branchIds: ['b1'] },
+      { id: 'c2', version: 0, name: 'Kochi 2026', year: 2026, optionalLimit: 2, sample: false, active: true, holidayCount: 12, branchIds: [] },
+    ],
+    '/api/v1/organization/branches': branches,
+    '/api/v1/organization/departments': { items: [], total: 0 },
+    '/api/v1/organization/legal-entities': { items: [], total: 0 },
+    '/api/v1/organization/lists/designations': { items: [], total: 0 },
+    '/api/v1/organization/lists/grades': { items: [], total: 0 },
+    '/api/v1/organization/lists/employee_categories': { items: [], total: 0 },
+    '/api/v1/organization/lists/employment_types': { items: [], total: 0 },
+  })
+  expect(await screen.findByText('SAMPLE')).toBeDefined()
+  expect(screen.getAllByRole('button', { name: 'Confirm list' })).toHaveLength(1)
+  expect(screen.getByText(/4 holidays · 2 optional a person/)).toBeDefined()
+  expect(screen.getByText(/No branch follows it yet/)).toBeDefined()
+  expect(screen.getAllByRole('button', { name: 'Copy to 2027' })).toHaveLength(2)
+})
+
+test('the shift card says where the shift comes from and only shows the change button to HR', async () => {
+  const reply = (canAssign: boolean) => ({
+    '/api/v1/employees/e1/shifts': {
+      history: [{ validFrom: '2026-01-01', shiftId: 's1', shiftName: 'General' }, { validFrom: '2026-12-20' }],
+      current: { id: 's1', name: 'General', flexible: false, startTime: '09:00:00', endTime: '18:00:00' },
+      source: 'BRANCH_DEFAULT',
+      canAssign,
+    },
+    '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR' },
+  })
+  show(<ShiftCard employeeId="e1" name="Asha Nair" />, reply(false))
+  expect(await screen.findByText("The branch's default shift")).toBeDefined()
+  expect(screen.getByText('General · 09:00–18:00')).toBeDefined()
+  expect(screen.getByText(/Branch default shift$/)).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Change shift' })).toBeNull()
+  cleanup()
+  show(<ShiftCard employeeId="e1" name="Asha Nair" />, reply(true))
+  expect(await screen.findByRole('button', { name: 'Change shift' })).toBeDefined()
+})
+
+test('the shift card is left out for a person who may not see shifts', async () => {
+  show(<ShiftCard employeeId="e1" name="Asha Nair" />, {})
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(screen.queryByText('Shift')).toBeNull()
+})
+
+test('my time shows the shift, the weekly offs and the holidays with the optional ones marked', async () => {
+  show(<MyTimePage />, {
+    '/api/v1/me/time': {
+      year: new Date().getFullYear(),
+      branchName: 'Kochi',
+      shift: { id: 's1', name: 'Night', flexible: false, startTime: '22:00:00', endTime: '06:00:00', crossesMidnight: true, breakMinutes: 30, fullDayMinutes: 450, halfDayMinutes: 225, lateGraceMinutes: 10, earlyGraceMinutes: 5 },
+      shiftSource: 'OWN',
+      weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }, { dayOfWeek: 6, weeks: [2, 4], halfDay: false }],
+      calendarName: 'Kochi calendar',
+      optionalLimit: 2,
+      holidays: [
+        { date: `${new Date().getFullYear()}-12-24`, name: 'Christmas Eve', optional: true, onWeeklyOff: false },
+        { date: `${new Date().getFullYear()}-12-27`, name: 'Sunday festival', optional: false, onWeeklyOff: true },
+      ],
+    },
+    '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR' },
+  })
+  expect(await screen.findByText(/Night · 22:00–06:00 \(ends next day\)/)).toBeDefined()
+  expect(screen.getByText('Sunday · every week')).toBeDefined()
+  expect(screen.getByText('Saturday · weeks 2, 4')).toBeDefined()
+  expect(screen.getByText('Christmas Eve')).toBeDefined()
+  expect(screen.getByText('Optional')).toBeDefined()
+  expect(screen.getByText('Weekly off anyway')).toBeDefined()
+  expect(screen.getByText('You may pick up to 2 optional holidays a year.')).toBeDefined()
+})

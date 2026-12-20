@@ -11,4 +11,6 @@ public interface WeeklyOffRepository extends JpaRepository<WeeklyOff, UUID> {
     List<WeeklyOff> findByLocationIdInOrderByDayOfWeek(Collection<UUID> locationIds);
 
     List<WeeklyOff> findByLocationId(UUID locationId);
+
+    List<WeeklyOff> findByLocationIdAndEffectiveFrom(UUID locationId, java.time.LocalDate effectiveFrom);
 }

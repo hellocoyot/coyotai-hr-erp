@@ -37,6 +37,10 @@ public enum Permission {
     POLICIES_MANAGE("policies.manage", true),
     // Company announcements: post, change, switch off, and see who has read them.
     ANNOUNCEMENTS_MANAGE("announcements.manage", true),
+    // Time set-up: shifts, holiday calendars, weekly offs (company-wide), and giving people their shift (limited like
+    // the employee permissions, by the person's current job).
+    ATTENDANCE_SETUP("attendance.setup", true),
+    ATTENDANCE_ASSIGN("attendance.assign", false),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;
