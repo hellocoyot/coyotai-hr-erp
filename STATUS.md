@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** finished 2026-12-19, including the owner-requested extra step 1.12 (owner agreed it is done 2026-12-20). Phase 2 not started |
-| **Next step** | Phase 2 (Attendance and Leave, first pilot go-live) starts with the step 2.1 spec and questions for the owner, when the owner says go |
+| **Next step** | Owner answers the 14 questions in the step 2.1 spec (`docs/specs/2.1-time-setup.md`) and sends the pilot clients' shift and holiday facts. Then build 2.1 |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -20,7 +20,7 @@
 | — | Planning | ✅ Done | 2026-12-16 | 2026-12-16 |
 | 0 | Foundation | ✅ Done | 2026-12-16 | 2026-12-18 |
 | 1 | Core HR + Self-Service | ✅ Done (including extra step 1.12) | 2026-12-18 | 2026-12-19 |
-| 2 | Attendance + Leave → pilot go-live | ⏳ Not started | | |
+| 2 | Attendance + Leave → pilot go-live | 🔄 In progress (2.1 spec written, waiting for answers) | 2026-12-20 | |
 | 3 | Payroll engine + India rule pack | ⏳ Not started | | |
 | 4 | SaaS business layer | ⏳ Not started | | |
 | 5 | Employee lifecycle | ⏳ Not started | | |
@@ -89,6 +89,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 28 | Try the three new reports and say if step 1.11 and Phase 1 are done | Step 1.11 | ✅ Owner said "done" 2026-12-19 (taken as both the step and Phase 1) |
 | 29 | Answers to the 9 questions in the 1.12 spec (Access tab on the employee profile, Sign-in filter, bulk invite) | Step 1.12 | ✅ Answered 2026-12-19 ("go with your suggestions"; recorded in the spec) |
 | 30 | Try step 1.12 (add or import people, open an employee → Access, try the Sign-in filter and the bulk invite) and say if it is done. Use the mail catcher at http://localhost:8025 for the invitation emails | Step 1.12 | ✅ Owner said it is done 2026-12-20 |
+| 31 | Answers to the 14 questions in the 2.1 spec (shifts, holidays, weekly offs), plus the pilot clients' real shift times, weekly offs and holiday lists | Step 2.1 | ⏳ Waiting for the owner |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -274,3 +275,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-19 | Owner asked whether imported people can sign in. Found by reading the code: only the Add employee tick links a sign-in to an employee, so imported people cannot get a working Me menu. Added a demo employee (Demo Newhire, TST-00032, invitation sent) to Sample Clinic for the owner's role test. Wrote the step 1.12 spec with 9 questions and added 1.12 to PLAN.md. No app code yet; waiting for answers. |
 | 2026-12-19 | Owner said "go with your suggestions" for the 9 questions of step 1.12; recorded in the spec. Built step 1.12. Backend: sign-in access service (state, invite, link after confirmation, resend, remove, bulk invite), sign-in state on the employee list and a filter, small additions to the identity, tenancy and access services; no migration. Frontend: Access tab, Sign-in filter and status mark, tick boxes and bulk invite with a result list, English text, regenerated API types. Found and fixed with the browser screenshots: the profile's tab row made the page wider than a phone, and the line under the name said "Can sign in" while an invitation was still waiting. 283 backend, 112 frontend tests pass; the new browser test passes at phone width; the full browser suite fails only the staff test (second legal company left by the setup test) and the approvals test (needs a sample request), both known. Second app copy on 8081 and a second Vite on 5174 (started with --bypass-lock, because the owner's own Vite is on 5173) used and stopped; the app on 8080 is the older build, restart it to see the new tab. Test records cleaned up; Demo Newhire (TST-00032) from the owner's role test is still in Sample Clinic. |
 | 2026-12-20 | Owner tried step 1.12 and agreed it is done. Phase 1 is finished again. Next: the step 2.1 spec (Attendance and Leave), when the owner says go. |
+| 2026-12-20 | Wrote the step 2.1 spec (time set-up: shifts, grace and hour limits, weekly offs with dates, holiday calendars, optional rosters) with 14 questions for the owner. Phase 2 started. No code yet. |
