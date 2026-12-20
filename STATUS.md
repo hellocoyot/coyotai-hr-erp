@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 1: Core HR + Self-Service** finished 2026-12-19, including the owner-requested extra step 1.12 (owner agreed it is done 2026-12-20). Phase 2 not started |
-| **Next step** | Step 2.2 (punching in and out): write its spec with questions for the owner, when the owner says go |
+| **Next step** | Owner answers the 11 questions in the step 2.2 spec (`docs/specs/2.2-punching.md`). Then build 2.2 |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -92,6 +92,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 30 | Try step 1.12 (add or import people, open an employee → Access, try the Sign-in filter and the bulk invite) and say if it is done. Use the mail catcher at http://localhost:8025 for the invitation emails | Step 1.12 | ✅ Owner said it is done 2026-12-20 |
 | 31 | Answers to the 14 questions in the 2.1 spec (shifts, holidays, weekly offs) | Step 2.1 | ✅ Answered 2026-12-20 ("go with your suggestions"; recorded in the spec) |
 | 32 | Try step 2.1 and say if it is done | Step 2.1 | ✅ Owner said it is done 2026-12-20 |
+| 34 | Answers to the 11 questions in the 2.2 spec (punching: GPS, selfie, computer punch, HR entry, machines) | Step 2.2 | ⏳ Waiting for the owner |
 | 33 | Send the pilot clients' real shifts, weekly offs, holiday lists and the Indian states they work in (not blocking) | Steps 2.1–2.2 | ⏳ Open |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
@@ -283,3 +284,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-20 | Wrote the step 2.1 spec (time set-up: shifts, grace and hour limits, weekly offs with dates, holiday calendars, optional rosters) with 14 questions for the owner. Phase 2 started. No code yet. |
 | 2026-12-20 | Owner said "go with your suggestions" for the 14 questions of step 2.1. Built it: migration (6 tables, row-level security), shifts, holiday calendars, dated weekly offs, per-person and branch-default shifts, the day-rule service, permissions, screens, Me page. Also looked at a competitor demo (nothing changed there, findings given to the owner). 301 backend and 126 frontend tests pass; new browser test passes. Next: owner tries 2.1. |
 | 2026-12-20 | Owner tried step 2.1 and agreed it is done. Next: the step 2.2 spec (punching in and out), when the owner says go. |
+| 2026-12-20 | Wrote the step 2.2 spec (punching in and out) with 11 questions for the owner. Also explained to the owner, in simple words, step 2.1 and the known issue that shift-hour edits change past days (proposed fix: dated shift hours plus the month lock in 2.3; owner to decide). No code changed. |
