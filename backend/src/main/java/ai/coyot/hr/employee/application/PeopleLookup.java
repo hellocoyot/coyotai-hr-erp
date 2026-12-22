@@ -7,6 +7,7 @@ import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -25,11 +26,28 @@ public class PeopleLookup {
     private final EmployeeRepository employees;
     private final EmployeeJobRepository jobs;
     private final EmployeeAccess access;
+    private final EmployeeService service;
+    private final JobService jobService;
 
-    PeopleLookup(EmployeeRepository employees, EmployeeJobRepository jobs, EmployeeAccess access) {
+    PeopleLookup(EmployeeRepository employees, EmployeeJobRepository jobs, EmployeeAccess access,
+            EmployeeService service, JobService jobService) {
         this.employees = employees;
         this.jobs = jobs;
         this.access = access;
+        this.service = service;
+        this.jobService = jobService;
+    }
+
+    /** Where a person works on a day: the branch and department of their job, and whether they have left. */
+    public record Placement(UUID branchId, UUID departmentId, boolean exited) {
+    }
+
+    /** A person's name and number, for lists. */
+    public record Label(String name, String number) {
+    }
+
+    /** A person who is listed in a pick list. */
+    public record Person(UUID id, String name, String number) {
     }
 
     /** The signed-in person's own employee record, when they have one. */
@@ -89,5 +107,40 @@ public class PeopleLookup {
             jobs.applying(employeeIds, day).forEach(j -> out.put(j.getEmployeeId(), j.getLocationId()));
         }
         return out;
+    }
+
+    /** The job of a person on a day: where they work and whether they have left. Empty when they have no job then. */
+    public Optional<Placement> placementOn(UUID employeeId, LocalDate day) {
+        return jobs.applying(List.of(employeeId), day).stream().findFirst()
+                .map(j -> new Placement(j.getLocationId(), j.getDepartmentId(),
+                        j.getEmploymentStatus() == ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED));
+    }
+
+    /** Name and employee number of each of these people (those of another company are left out). */
+    public Map<UUID, Label> labels(Collection<UUID> employeeIds) {
+        var out = new java.util.HashMap<UUID, Label>();
+        if (!employeeIds.isEmpty()) {
+            employees.findAllById(employeeIds).forEach(e -> out.put(e.getId(), new Label(e.getName(), e.getEmployeeNumber())));
+        }
+        return out;
+    }
+
+    /** The signed-in person's direct reports (their reporting line today); empty when they are nobody's manager. */
+    public List<UUID> myDirectReports() {
+        return myEmployeeId().map(jobService::directReports).orElse(List.of());
+    }
+
+    /**
+     * The people {@code permission} reaches for these filters (a role limited to a branch or department reaches only
+     * those), by name, at most {@code most} of them. Needs the permission.
+     */
+    public List<Person> reachable(Permission permission, UUID department, UUID branch, int most) {
+        return service.reachable(permission, null, department, branch, null, most).stream()
+                .map(e -> new Person(e.getId(), e.getName(), e.getEmployeeNumber())).toList();
+    }
+
+    /** Whether the signed-in person holds {@code permission} over this employee, without failing. */
+    public boolean reaches(Permission permission, UUID employeeId) {
+        return employees.findById(employeeId).filter(e -> access.reaches(permission, e)).isPresent();
     }
 }

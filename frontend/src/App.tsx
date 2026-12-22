@@ -24,6 +24,8 @@ import { TeamPage as MyTeamPage } from './modules/employee/TeamPage'
 import { DashboardPage } from './modules/dashboard/DashboardPage'
 import { HomePage } from './modules/system/HomePage'
 import { MyTimePage } from './modules/attendance/MyTimePage'
+import { PunchPage } from './modules/attendance/PunchPage'
+import { PunchesPage } from './modules/attendance/PunchesPage'
 import { AnnouncementsPage } from './modules/selfservice/AnnouncementsPage'
 import { MyDocumentsPage } from './modules/selfservice/MyDocumentsPage'
 import { MyLettersPage } from './modules/selfservice/MyLettersPage'
@@ -67,6 +69,8 @@ export default function App() {
       {signedIn && <Route path="/me/policies" element={inShell(<PoliciesPage />)} />}
       {signedIn && <Route path="/me/announcements" element={inShell(<AnnouncementsPage />)} />}
       {signedIn && <Route path="/me/time" element={inShell(<MyTimePage />)} />}
+      {signedIn && <Route path="/me/punch" element={inShell(<PunchPage />)} />}
+      {signedIn && <Route path="/people/punches" element={inShell(<PunchesPage />)} />}
       {signedIn && <Route path="/me/requests/:id?" element={inShell(<ApprovalsPage base="/me/requests" firstTab="mine" />)} />}
       {signedIn && <Route path="/notifications/settings" element={inShell(<PreferencesPage />)} />}
       {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}

@@ -49,6 +49,16 @@ delete from stored_files where file_name ~ '^e2e-doc';
 delete from stored_files where id in (select file_id from test_letters) or file_name = 'e2e-sign.png';
 delete from document_types where name = 'NOC' and id not in (select document_type_id from employee_documents);
 
+-- Step 2.2: punches the browser test makes (by the test employee or added by HR for them), and the branch rule it
+-- switches on and off again (a row that says "no GPS, computers anywhere" is the same as having no row).
+create temp table test_punches as select id from punches where employee_id in (select id from test_employees);
+delete from punch_exemptions where employee_id in (select id from test_employees);
+delete from punches where id in (select id from test_punches);
+create temp table test_punch_rules as select id from punch_rules where not gps_required and computer_allowed and office_networks = '';
+delete from punch_rules where id in (select id from test_punch_rules);
+delete from audit_events where entity_id in (select id from test_punches union all select id from test_punch_rules)
+   or (entity_type = 'Punching rules' and at > now() - interval '30 minutes');
+
 delete from employee_records where employee_id in (select id from test_employees);
 delete from employee_pay where employee_id in (select id from test_employees);
 delete from employee_jobs where employee_id in (select id from test_employees);

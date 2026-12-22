@@ -33,7 +33,7 @@ function Menu_({ close }: { close?: () => void }) {
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4 overflow-y-auto p-3">
       {navGroups.map((group, index) => {
         if (group.platform && !platformUser) return null
-        const items = group.items.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.needsCompany || hasCompany) && (!item.anyPermission || item.anyPermission.some((p) => permissions.includes(p))) && (!item.platformAdminOnly || me?.platformAdmin) && (!item.needsTeam || hasTeam) && (!item.needsEmployee || hasEmployee))
+        const items = group.items.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.needsCompany || hasCompany) && (!item.anyPermission || item.anyPermission.some((p) => permissions.includes(p)) || (item.orTeam && hasTeam)) && (!item.platformAdminOnly || me?.platformAdmin) && (!item.needsTeam || hasTeam) && (!item.needsEmployee || hasEmployee))
         if (items.length === 0) return null
         return (
           <div key={index} className="flex flex-col gap-0.5">

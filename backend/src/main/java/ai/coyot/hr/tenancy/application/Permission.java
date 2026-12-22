@@ -41,6 +41,10 @@ public enum Permission {
     // the employee permissions, by the person's current job).
     ATTENDANCE_SETUP("attendance.setup", true),
     ATTENDANCE_ASSIGN("attendance.assign", false),
+    // Punching: see other people's punches, and add or cancel them (both limited like the employee permissions, by the
+    // person's current job). Punching for yourself needs no permission, as with the other Me pages.
+    ATTENDANCE_VIEW("attendance.view", false),
+    ATTENDANCE_MANAGE("attendance.manage", false),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;

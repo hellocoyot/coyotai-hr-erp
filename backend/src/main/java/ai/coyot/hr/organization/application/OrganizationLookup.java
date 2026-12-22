@@ -27,6 +27,15 @@ public class OrganizationLookup {
     public record Branch(UUID id, String name, boolean active, UUID legalEntityId, String currency) {
     }
 
+    /** Where a branch is: its time zone, its map point (empty when none was set) and the allowed distance in metres. */
+    public record BranchPlace(UUID id, String name, boolean active, String timeZone, java.math.BigDecimal latitude,
+            java.math.BigDecimal longitude, int radiusMetres) {
+
+        public boolean hasPoint() {
+            return latitude != null && longitude != null;
+        }
+    }
+
     /** What a letterhead needs from a legal entity. */
     public record LegalEntityInfo(UUID id, String name, String address, String letterhead) {
     }
@@ -62,6 +71,24 @@ public class OrganizationLookup {
     /** The branch's time zone, when it exists in the current company. */
     public Optional<String> timeZoneOf(UUID locationId) {
         return locations.findById(locationId).map(l -> l.getTimeZone());
+    }
+
+    /** The place of one branch of the current company. */
+    public Optional<BranchPlace> place(UUID locationId) {
+        return locations.findById(locationId).map(OrganizationLookup::place);
+    }
+
+    /** The place of every branch of the current company, by name. */
+    public java.util.List<BranchPlace> places() {
+        return locations.findAll().stream().map(OrganizationLookup::place)
+                .sorted(java.util.Comparator.comparing((BranchPlace b) -> b.name().toLowerCase())
+                        .thenComparing(BranchPlace::id))
+                .toList();
+    }
+
+    private static BranchPlace place(ai.coyot.hr.organization.domain.Location l) {
+        return new BranchPlace(l.getId(), l.getName(), l.isActive(), l.getTimeZone(), l.getLatitude(),
+                l.getLongitude(), l.getRadiusM());
     }
 
     public boolean hasAllBranches(Collection<UUID> ids) {

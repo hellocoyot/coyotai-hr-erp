@@ -421,7 +421,9 @@ An **Access tab** on the employee profile (invite to sign in, send again, link t
 - Mobile attendance (phone web app)
 - GPS-based attendance (if required) — allowed only within the branch's radius; exceptions for field staff
 - Face recognition attendance (optional) — Phase 2 takes a selfie with each punch for HR to check; automatic face matching later (needs employee consent; face data needs careful handling under privacy laws)
+  - **Owner's decision 2026-12-22:** the selfie with each punch and face recognition both move to a later step; 2.2 is built without them (no selfie, no consent screen, no keeping time).
 - Biometric attendance integration — punches from office machines (brands to confirm; many ZKTeco/eSSL machines can send punches straight to a server, otherwise we sync from their PC software)
+  - **Owner's decision 2026-12-22:** left out of 2.2; it becomes step **2.2b** once the machine brand and model are known. The punch record already has a "machine" source.
 - **(added)** Web punch from a computer, optionally only from the office network
 - **(added)** Manual entry by HR with a reason (audited)
 - Note: a phone web app cannot fully stop "fake GPS" apps; the Android app in Phase 7 makes this stronger.
@@ -476,7 +478,7 @@ Attendance report · Monthly attendance reports · Branch-wise attendance report
 
 ★ **Pilot go-live** with 1–2 client companies (invoiced by hand until Phase 4).
 
-**Questions for you:** the pilot clients' shifts, grace time, half-day and overtime rules; GPS radius and whether selfies are compulsory; biometric machine brands and models; their leave policies and approval chains; leave year (January–December or April–March).
+**Questions for you:** the pilot clients' shifts, grace time, half-day and overtime rules; GPS radius (selfies come later); biometric machine brands and models; their leave policies and approval chains; leave year (January–December or April–March).
 
 **Done when:** pilot employees punch in every day (phone, web or biometric machine); managers approve leave and corrections; HR gets correct monthly attendance and leave reports; the month-end lock works.
 
@@ -817,7 +819,7 @@ The live status of each item is in STATUS.md.
 | Laws change | Rates and rules are dated settings, not code |
 | Every country's tax law is huge | Country packs only when a client needs them |
 | Personal data protection (India's DPDP Act, Europe's GDPR, Gulf data laws) | Encryption, masking, access logs, consent, data export and deletion, contracts with clients |
-| Fake GPS punches | Geofence plus selfie; stronger checks in the Android app |
+| Fake GPS punches | Geofence now (accuracy and distance kept with each punch); selfie later; stronger checks in the Android app |
 | Some client staff have no email address | Add mobile OTP or employee-code login when a client needs it |
 | Only one person on the business side | Clear docs, STATUS.md, simple hosting |
 

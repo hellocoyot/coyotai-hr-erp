@@ -328,6 +328,26 @@
       "year": "The date must be in the year of the calendar.",
       "date-taken": "There is already a holiday on this date.",
       "too-many": "A calendar can hold up to 100 holidays."
+    },
+    "punch": {
+      "kind": "Choose Punch in or Punch out.",
+      "fields": "Fill in the person, in or out, the day and the time.",
+      "reason": "Give a reason of at least 3 characters.",
+      "future": "That time has not happened yet.",
+      "range": "Choose at most 31 days, with the first day before the last.",
+      "page": "That page of the list does not exist.",
+      "no-branch": "There is no job or branch for this person on that day, so there is no branch clock to punch on.",
+      "not-active": "You have left the company, so you cannot punch.",
+      "no-time-zone": "This branch has no time zone set. Ask HR to set it under Branches.",
+      "computer-not-allowed": "This branch does not allow punching from a computer. Use your phone.",
+      "network": "From a computer you can punch only from the office network. This computer is not on it.",
+      "location-needed": "This branch needs to know where you are. Allow location access and try again.",
+      "outside-area": "You are too far from the branch to punch. Move closer and try again.",
+      "location-invalid": "The location your phone gave could not be read. Try again.",
+      "branch-no-place": "The branch has no map point yet, so its location cannot be checked. Ask HR to set it under Branches.",
+      "already-cancelled": "That punch is already cancelled.",
+      "network-many": "The office network list has too many entries (50 at most).",
+      "network-invalid": "One entry in the list is not an internet address. Use addresses such as 203.0.113.7 or 198.51.100.0/24, one to a line."
     }
   },
   "company": {
@@ -429,7 +449,8 @@
       "approval-chains": "Who approves each kind of request",
       "notification-messages": "The wording of messages people receive",
       "shifts": "Working hours, grace time and each branch's default shift",
-      "holidays": "Holiday calendars and which branches follow them"
+      "holidays": "Holiday calendars and which branches follow them",
+      "punch-rules": "GPS, computer punching and office networks for each branch"
     },
     "back": "Back to home",
     "add": "Add",
@@ -464,7 +485,8 @@
       "policies": "Policies",
       "announcements": "Announcements",
       "shifts": "Shifts",
-      "holidays": "Holidays"
+      "holidays": "Holidays",
+      "punch-rules": "Punching rules"
     },
     "legal": {
       "country": "Country",
@@ -628,7 +650,9 @@
     "announcements": "Announcements",
     "myRequests": "My requests",
     "hrDashboard": "HR dashboard",
-    "myTime": "Holidays and time"
+    "myTime": "Holidays and time",
+    "myPunch": "Punch in and out",
+    "punches": "Punches"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -1852,6 +1876,105 @@
       "onWeeklyOff": "Weekly off anyway",
       "previousYear": "Previous year",
       "nextYear": "Next year"
+    },
+    "punch": {
+      "title": "Punch in and out",
+      "about": "Your punch is saved with the company's time, not your phone's.",
+      "timeNow": "Time now",
+      "noClock": "You have no branch yet, so there is no clock to show.",
+      "in": "Punch in",
+      "out": "Punch out",
+      "savedIn": "Punched in at {{time}}",
+      "savedOut": "Punched out at {{time}}",
+      "saving": "Saving…",
+      "locating": "Finding your location…",
+      "gpsNeeded": "This branch checks where you are. Allow location access when your phone asks. You must be within {{metres}} m of the branch.",
+      "blockedTitle": "You cannot punch now",
+      "todayTitle": "Today's punches",
+      "none": "No punches yet.",
+      "recentTitle": "Earlier days",
+      "warning": {
+        "punch": {
+          "already-in": "You already punched in at {{time}}. Both punches are kept.",
+          "already-out": "You already punched out at {{time}}. Both punches are kept."
+        }
+      },
+      "kind": {
+        "IN": "In",
+        "OUT": "Out"
+      },
+      "source": {
+        "PHONE": "Phone",
+        "COMPUTER": "Computer",
+        "HR": "Added by HR",
+        "MACHINE": "Machine"
+      },
+      "cancelled": "Cancelled",
+      "addedBecause": "Reason: {{reason}}",
+      "cancelledBecause": "Cancelled because: {{reason}}",
+      "distance": "{{metres}} m from the branch",
+      "accuracy": "location accurate to {{metres}} m",
+      "personSearch": "Type a name or number",
+      "personChoose": "Choose",
+      "gps": {
+        "denied": "Location access is blocked. Allow it for this site in your phone settings, then try again.",
+        "unavailable": "Your phone could not find its location. Try again outside or near a window.",
+        "timeout": "Finding your location took too long. Try again.",
+        "unsupported": "This device cannot share its location."
+      },
+      "hr": {
+        "title": "Punches",
+        "about": "Who punched when, for the people you may see. Times are on each branch's clock.",
+        "from": "From day",
+        "to": "Up to day",
+        "branch": "Branch",
+        "department": "Department",
+        "person": "Person",
+        "allBranches": "All branches",
+        "allDepartments": "All departments",
+        "everyone": "Everyone",
+        "rangeHint": "Choose at most 31 days, with the first day before the last.",
+        "none": "No punches for these days.",
+        "count_one": "{{count}} punch",
+        "count_other": "{{count}} punches",
+        "page": "Page {{page}} of {{pages}}",
+        "add": "Add a punch",
+        "addTitle": "Add a punch for someone",
+        "addAbout": "For when a phone died or someone forgot. The punch is marked \"Added by HR\" with your reason, and the change is written to the audit log.",
+        "kind": "In or out",
+        "date": "Day",
+        "time": "Time",
+        "timeHint": "The time on the branch's clock.",
+        "reason": "Reason",
+        "added": "Punch added",
+        "cancel": "Cancel punch",
+        "cancelTitle": "Cancel a punch",
+        "cancelAbout": "The punch of {{name}} stays in the list, struck out, with your reason.",
+        "cancelSave": "Cancel this punch",
+        "cancelDone": "Punch cancelled",
+        "problem": {
+          "person": "Choose the person.",
+          "when": "Fill in the day and the time."
+        }
+      },
+      "rules": {
+        "about": "What each branch asks for when someone punches. Without a rule a branch asks for no location and allows computers from anywhere.",
+        "noBranches": "Add a branch first (Setup → Branches).",
+        "gps": "Check the location when punching (within {{metres}} m of the branch)",
+        "gpsHint": "The phone must share its location and be inside the branch radius. The radius is set on the branch.",
+        "noPlace": "This branch has no map point yet. Set its latitude and longitude under Branches to use this.",
+        "computer": "People may punch from a computer",
+        "computerHint": "A computer cannot show where it is as well as a phone. Switch this off to allow phones only.",
+        "networks": "Office network addresses (optional)",
+        "networksHint": "If you list addresses, a computer can punch only from them. Leave empty to allow any network. Phones are not held to this list.",
+        "saved": "Saved",
+        "exemptTitle": "Exempt from the location check",
+        "exemptAbout": "Field staff who work away from the branch can punch from anywhere. Everyone else follows their branch.",
+        "exemptNone": "Nobody is exempt.",
+        "exemptRemove": "Remove",
+        "exemptAdd": "Add a person",
+        "exemptAddButton": "Make exempt"
+      }
     }
   }
 }
