@@ -1,5 +1,6 @@
 package ai.coyot.hr.employee.application;
 
+import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.employee.domain.Employee;
 import ai.coyot.hr.employee.domain.EmployeeJob;
 import ai.coyot.hr.employee.infrastructure.EmployeeJobRepository;
@@ -35,11 +36,13 @@ class EmployeeAccess {
     private final EmployeeRepository employees;
     private final EmployeeJobRepository jobs;
     private final Clock clock;
+    private final AuditLog audit;
 
-    EmployeeAccess(EmployeeRepository employees, EmployeeJobRepository jobs, Clock clock) {
+    EmployeeAccess(EmployeeRepository employees, EmployeeJobRepository jobs, Clock clock, AuditLog audit) {
         this.employees = employees;
         this.jobs = jobs;
         this.clock = clock;
+        this.audit = audit;
     }
 
     LocalDate today() {
@@ -56,12 +59,43 @@ class EmployeeAccess {
         return new Rights(own,
                 own || reaches(Permission.EMPLOYEE_VIEW, employee, job),
                 own || reaches(Permission.EMPLOYEE_VIEW_SENSITIVE, employee, job),
-                reaches(Permission.EMPLOYEE_EDIT, employee, job),
+                !ownBlocked(own) && reaches(Permission.EMPLOYEE_EDIT, employee, job),
                 own || reaches(Permission.EMPLOYEE_HISTORY_VIEW, employee, job),
-                reaches(Permission.EMPLOYEE_RECORDS_MANAGE, employee, job));
+                !ownBlocked(own) && reaches(Permission.EMPLOYEE_RECORDS_MANAGE, employee, job));
     }
 
-    /** Whether the signed-in person holds {@code permission} over this employee (their own record does not count). */
+    /**
+     * The own-record rule: on their own record everyone except a Company admin acts as an ordinary employee, so an HR
+     * permission (change details, job, pay, ID numbers, bank, records, documents, punches, shifts) does not apply to it.
+     */
+    private static boolean ownBlocked(boolean own) {
+        return own && !TenantContext.current().companyAdmin();
+    }
+
+    /** Whether the own-record rule stops the signed-in person from using an HR permission on this employee. */
+    boolean ownBlocked(Employee employee) {
+        return ownBlocked(isOwn(employee));
+    }
+
+    /**
+     * Refuses with the own-record message when the signed-in person holds {@code permission} over this employee only
+     * because it is their own record. A Company admin passes (the change is then marked with {@link #noteOwnChange}).
+     */
+    void requireNotOwn(Permission permission, Employee employee) {
+        if (isOwn(employee) && !TenantContext.current().companyAdmin() && reaches(permission, employee)) {
+            throw new OwnRecordException();
+        }
+    }
+
+    /** A Company admin changing their own record is allowed, but the audit log says so in plain words. */
+    void noteOwnChange(Employee employee) {
+        if (isOwn(employee) && TenantContext.current().companyAdmin()) {
+            audit.record("UPDATE", "Employee", employee.getId(),
+                    "Changed own record (as Company admin): " + employee.getName());
+        }
+    }
+
+    /** Whether the signed-in person holds {@code permission} over this employee (their own record counts only for views). */
     boolean reaches(Permission permission, Employee employee) {
         return reaches(permission, employee, currentJob(employee.getId()));
     }
@@ -135,6 +169,8 @@ class EmployeeAccess {
     Employee editable(UUID id) {
         TenantContext.require(Permission.EMPLOYEE_EDIT);
         var employee = employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        requireNotOwn(Permission.EMPLOYEE_EDIT, employee);
+        noteOwnChange(employee);
         if (!rights(employee).edit()) {
             throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_EDIT.code());
         }
@@ -152,6 +188,8 @@ class EmployeeAccess {
 
     Employee recordsManageable(UUID id) {
         var employee = employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        requireNotOwn(Permission.EMPLOYEE_RECORDS_MANAGE, employee);
+        noteOwnChange(employee);
         if (!rights(employee).records()) {
             throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_RECORDS_MANAGE.code());
         }

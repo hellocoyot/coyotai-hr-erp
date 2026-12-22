@@ -398,6 +398,9 @@ Employee master report · New joining report · Department-wise employee report 
 #### 1.12 Employee sign-in access — (added, owner's request 2026-12-19; not in the requirements)
 An **Access tab** on the employee profile (invite to sign in, send again, link to an existing sign-in after confirmation, roles, remove access), a **Sign-in** filter on the Employees list, and a **bulk invite** (up to 200 at a time) for imported people. Closes the gap that imported people, and anyone added without the invitation tick, cannot get a working self-service sign-in. Setup → Users and access stays. Spec: docs/specs/1.12-employee-sign-in-access.md.
 
+#### 1.13 Own-record rule — (added, owner's request 2026-12-22; not in the requirements)
+On their **own** record everyone except a Company admin acts as an ordinary employee: an HR permission does not let a person change their own details, job, pay, ID numbers, bank accounts, disciplinary or performance records, documents (add, replace, check, withdraw), punches (add, cancel) or shift. They use Me → My profile (changes approved by someone else) or ask another HR person. A Company admin may still change their own record; the audit log says "Changed own record (as Company admin)". Closes the gap found on 2026-12-22 that the reach check never asked "is this person you?". Spec: docs/specs/1.13-own-record-rule.md.
+
 **Questions for you:** which personal details employees may change themselves; mandatory documents per employee type; the employment types and statuses you want; your current letter formats; the default probation period.
 
 **Done when:** HR can add or import employees, manage their documents and generate letters as PDFs; employees can sign in, see their profile, request changes and download letters; the dashboard shows live numbers.

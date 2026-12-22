@@ -296,7 +296,7 @@ public class ShiftService {
     /** Gives a person a shift from a date (no shift: the branch's default). Same date again corrects that row. */
     public void assign(UUID employeeId, UUID shiftId, LocalDate validFrom) {
         var scope = TenantContext.require(Permission.ATTENDANCE_ASSIGN);
-        people.requireReach(Permission.ATTENDANCE_ASSIGN, employeeId);
+        people.requireReachForChange(Permission.ATTENDANCE_ASSIGN, employeeId);
         try {
             transaction.executeWithoutResult(tx -> assignInside(scope.userId(), employeeId, shiftId, validFrom));
         } catch (DataIntegrityViolationException e) {
@@ -323,7 +323,7 @@ public class ShiftService {
                     out.add(new AssignResult(employeeId, false, "not-found"));
                     continue;
                 }
-                people.requireReach(Permission.ATTENDANCE_ASSIGN, employeeId);
+                people.requireReachForChange(Permission.ATTENDANCE_ASSIGN, employeeId);
                 transaction.executeWithoutResult(tx -> assignInside(scope.userId(), employeeId, shiftId, validFrom));
                 out.add(new AssignResult(employeeId, true, null));
             } catch (AccessDeniedException e) {
@@ -351,7 +351,7 @@ public class ShiftService {
 
     private boolean mayAssign(UUID employeeId) {
         try {
-            people.requireReach(Permission.ATTENDANCE_ASSIGN, employeeId);
+            people.requireReachForChange(Permission.ATTENDANCE_ASSIGN, employeeId);
             return true;
         } catch (AccessDeniedException e) {
             return false;

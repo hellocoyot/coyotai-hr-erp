@@ -197,7 +197,7 @@ public class DocumentService {
         try {
             return transaction.execute(tx -> {
                 var employee = find(employeeId);
-                var rights = rights(employee);
+                var rights = writeRights(employee);
                 var type = usableType(in.typeId(), rights);
                 check(in, type);
                 var document = new PersonDocument(employeeId, type.getId());
@@ -321,7 +321,7 @@ public class DocumentService {
         var scope = TenantContext.require(Permission.EMPLOYEE_DOCUMENTS_MANAGE);
         run(() -> transaction.executeWithoutResult(tx -> {
             var employee = find(employeeId);
-            var rights = rights(employee);
+            var rights = writeRights(employee);
             var document = findActive(employeeId, id, version);
             var type = types.all().get(document.getDocumentTypeId());
             requireConfidentialAccess(type, rights);
@@ -339,7 +339,7 @@ public class DocumentService {
         try {
             run(() -> transaction.executeWithoutResult(tx -> {
                 var employee = find(employeeId);
-                var rights = rights(employee);
+                var rights = writeRights(employee);
                 var document = findActive(employeeId, id, version);
                 var type = types.all().get(document.getDocumentTypeId());
                 requireConfidentialAccess(type, rights);
@@ -375,12 +375,12 @@ public class DocumentService {
         var scope = TenantContext.require(Permission.EMPLOYEE_DOCUMENTS_MANAGE);
         transaction.executeWithoutResult(tx -> {
             var employee = find(employeeId);
-            var rights = rights(employee);
+            var rights = writeRights(employee);
             var document = documents.findById(id).filter(d -> d.getEmployeeId().equals(employeeId))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             requireConfidentialAccess(types.all().get(document.getDocumentTypeId()), rights);
             if (!rights.manage()) {
-                throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_DOCUMENTS_MANAGE.code());
+                throw denied(rights, Permission.EMPLOYEE_DOCUMENTS_MANAGE);
             }
             if (!document.isActive()) {
                 return;
@@ -399,12 +399,12 @@ public class DocumentService {
         var scope = TenantContext.require(Permission.EMPLOYEE_DOCUMENTS_VERIFY);
         transaction.executeWithoutResult(tx -> {
             var employee = find(employeeId);
-            var rights = rights(employee);
+            var rights = writeRights(employee);
             var document = documents.findById(id).filter(d -> d.getEmployeeId().equals(employeeId))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             requireConfidentialAccess(types.all().get(document.getDocumentTypeId()), rights);
             if (!rights.verify()) {
-                throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_DOCUMENTS_VERIFY.code());
+                throw denied(rights, Permission.EMPLOYEE_DOCUMENTS_VERIFY);
             }
             if (!document.isActive()) {
                 throw new EmployeeException("document.withdrawn");
@@ -445,12 +445,20 @@ public class DocumentService {
         return employees.findById(employeeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
+    /** For changes: a Company admin changing their own documents is allowed, and the audit log says so. */
+    private Rights writeRights(Employee employee) {
+        access.noteOwnChange(employee);
+        return rights(employee);
+    }
+
+    /** On their own record everyone except a Company admin is an ordinary employee: no HR rights over the files. */
     private Rights rights(Employee employee) {
         var own = access.isOwn(employee);
+        var blocked = access.ownBlocked(employee);
         return new Rights(own, own || access.reaches(Permission.EMPLOYEE_DOCUMENTS_VIEW, employee),
-                access.reaches(Permission.EMPLOYEE_DOCUMENTS_MANAGE, employee),
-                access.reaches(Permission.EMPLOYEE_DOCUMENTS_VERIFY, employee),
-                access.reaches(Permission.EMPLOYEE_DOCUMENTS_CONFIDENTIAL, employee));
+                !blocked && access.reaches(Permission.EMPLOYEE_DOCUMENTS_MANAGE, employee),
+                !blocked && access.reaches(Permission.EMPLOYEE_DOCUMENTS_VERIFY, employee),
+                !blocked && access.reaches(Permission.EMPLOYEE_DOCUMENTS_CONFIDENTIAL, employee));
     }
 
     /** A person who may see this file only because it is their own: no older files, no withdrawn documents. */
@@ -473,7 +481,7 @@ public class DocumentService {
 
     private DocumentType usableType(UUID typeId, Rights rights) {
         if (!rights.manage()) {
-            throw new AccessDeniedException("Missing permission " + Permission.EMPLOYEE_DOCUMENTS_MANAGE.code());
+            throw denied(rights, Permission.EMPLOYEE_DOCUMENTS_MANAGE);
         }
         var type = typeId == null ? null : types.all().get(typeId);
         if (type == null || !type.isActive()) {
@@ -481,6 +489,12 @@ public class DocumentService {
         }
         requireConfidentialAccess(type, rights);
         return type;
+    }
+
+    /** The refusal: the own-record message when the person is on their own record, otherwise the missing permission. */
+    private static AccessDeniedException denied(Rights rights, Permission permission) {
+        return rights.own() ? new OwnRecordException()
+                : new AccessDeniedException("Missing permission " + permission.code());
     }
 
     private static void requireConfidentialAccess(DocumentType type, Rights rights) {

@@ -288,7 +288,7 @@ public class PunchService {
         if (why.length() < REASON_MIN || why.length() > REASON_MAX) {
             throw new AttendanceException("punch.reason");
         }
-        people.requireReach(Permission.ATTENDANCE_MANAGE, employeeId);
+        people.requireReachForChange(Permission.ATTENDANCE_MANAGE, employeeId);
         var now = clock.instant();
         return transaction.execute(tx -> {
             var branchId = people.branchByDay(employeeId, date, date).get(date);
@@ -319,7 +319,7 @@ public class PunchService {
         var now = clock.instant();
         transaction.executeWithoutResult(tx -> {
             var punch = punches.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-            people.requireReach(Permission.ATTENDANCE_MANAGE, punch.getEmployeeId());
+            people.requireReachForChange(Permission.ATTENDANCE_MANAGE, punch.getEmployeeId());
             if (punch.isCancelled()) {
                 throw new AttendanceException("punch.already-cancelled");
             }

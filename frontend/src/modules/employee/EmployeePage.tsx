@@ -24,6 +24,7 @@ import { RecordsTab } from './RecordsTab'
 import { SignInTab } from './SignInTab'
 import { useCustomFields } from './useCustomFields'
 import { useCompanies } from '../tenancy/useCompanies'
+import { OwnRecordNote } from './OwnRecordNote'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
 
@@ -119,6 +120,7 @@ export function EmployeePage() {
             {e.hasLogin && <p className="text-sm text-muted-foreground">{t('employees.hasLogin')}</p>}
           </div>
         </div>
+        <OwnRecordNote own={e.own} canEdit={e.canEdit} holdsEdit={permissions.includes('employee.edit')} />
         {e.canEdit && (
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setEditing(true)}>

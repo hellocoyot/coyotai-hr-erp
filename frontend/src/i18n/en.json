@@ -43,6 +43,9 @@
     "noCompany": "Your company is not available right now. It may be suspended. Please contact your administrator."
   },
   "error": {
+    "own": {
+      "record": "You cannot change your own record. Ask another HR person or your Company admin."
+    },
     "unknown": "Something went wrong. Please try again.",
     "file": {
       "type": "That kind of file is not allowed here. Use a PNG, JPEG or WebP picture.",
@@ -1110,6 +1113,7 @@
     "no": "No",
     "notGiven": "Not given",
     "notFound": "This employee was not found.",
+    "ownRecord": "This is your own record. You cannot change it yourself: ask another HR person or your Company admin. To change your phone or address, use Me → My profile.",
     "back": "All employees",
     "edit": "Edit details",
     "changeTitle": "Change {{name}}",

@@ -63,15 +63,27 @@ public class PeopleLookup {
 
     /**
      * Refuses unless the signed-in person holds {@code permission} over this employee (a role limited to a branch or
-     * department only reaches people whose job is there). Another company's person is simply not found.
+     * department only reaches people whose job is there) and the employee is not themself (the own-record rule; a
+     * Company admin is the exception). Another company's person is simply not found.
      */
     public void requireReach(Permission permission, UUID employeeId) {
         TenantContext.require(permission);
         var employee = employees.findById(employeeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        access.requireNotOwn(permission, employee);
         if (!access.reaches(permission, employee)) {
             throw new AccessDeniedException("Missing permission " + permission.code());
         }
+    }
+
+    /**
+     * {@link #requireReach} for a change: the same checks, and when a Company admin changes their own record the audit
+     * log says so. Runs in a write transaction because of that entry.
+     */
+    @Transactional
+    public void requireReachForChange(Permission permission, UUID employeeId) {
+        requireReach(permission, employeeId);
+        employees.findById(employeeId).ifPresent(access::noteOwnChange);
     }
 
     /** Whether the signed-in person may see this employee's record (or is that employee). */
