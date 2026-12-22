@@ -213,6 +213,22 @@ class ApprovalsApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.events[1].action").value("TO_ADMINS"));
     }
 
+    @Test
+    void aRoleHeldOnlyByTheRequesterSendsTheStepToTheAdminsAndNamesTheRole() throws Exception {
+        // The HR person is the only HR manager, so their own request has no one else to decide it.
+        send(adminA, put(API + "/chains/general.request"), chain("{\"kind\":\"ROLE\",\"builtin\":\"HR_MANAGER\"}"))
+                .andExpect(status().isNoContent());
+        var created = send(hr, post(API + "/requests"), "{\"type\":\"general.request\",\"title\":\"My desk\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var id = UUID.fromString(JsonPath.read(created, "$.id"));
+        assertThat(inboxIds(adminA)).containsExactly(id);
+        assertThat(inboxIds(hr)).isEmpty();
+        mvc.perform(get(API + "/" + id).cookie(adminA.session()))
+                .andExpect(jsonPath("$.steps[0].resolveNote").value("role.empty:b:HR_MANAGER"))
+                .andExpect(jsonPath("$.events[1].action").value("TO_ADMINS"))
+                .andExpect(jsonPath("$.events[1].note").value("role.empty:b:HR_MANAGER"));
+    }
+
     // ----- deciding -----
 
     @Test

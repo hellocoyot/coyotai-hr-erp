@@ -12,6 +12,20 @@ export function approverText(t: TFunction, step: Step): string {
   return t('approvals.nobody')
 }
 
+/**
+ * Why a step went to the Company admins, in words. The server writes a code such as "manager.missing", or
+ * "role.empty:b:HR_MANAGER" (a ready-made role) / "role.empty:c:Some role" (the company's own role) when no one except
+ * the requester holds the role the step was meant for.
+ */
+export function resolveText(t: TFunction, note: string): string {
+  const [code, kind, ...rest] = note.split(':')
+  if (code === 'role.empty' && kind && rest.length > 0) {
+    const name = rest.join(':')
+    return t('approvals.resolve.roleEmpty', { role: kind === 'b' ? t(`access.builtin.${name}`, name) : name })
+  }
+  return t(`approvals.resolve.${note}`, note)
+}
+
 /** The badge look for a request's status. */
 export const STATUS_STYLE: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   PENDING: 'secondary',

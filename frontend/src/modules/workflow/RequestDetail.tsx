@@ -10,7 +10,7 @@ import type { components } from '../../api/schema'
 import { Field, TextareaField } from '../../components/Form'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
-import { approverText, STATUS_STYLE } from './who'
+import { approverText, resolveText, STATUS_STYLE } from './who'
 
 type Action = 'approve' | 'reject' | 'send-back' | 'cancel' | 'comment' | 'resubmit'
 type Step = components['schemas']['ApprovalStep']
@@ -73,7 +73,7 @@ export function RequestDetail({ id }: { id: string }) {
     return `${formatDate(date, settings?.dateFormat ?? 'DAY_MONTH_YEAR')}, ${formatTime(date, settings?.timeFormat ?? 'H12')}`
   }
   const stepText = (step: Step) =>
-    `${approverText(t, step)}${step.resolveNote ? ` (${t(`approvals.resolve.${step.resolveNote}`, step.resolveNote)})` : ''}`
+    `${approverText(t, step)}${step.resolveNote ? ` (${resolveText(t, step.resolveNote)})` : ''}`
   const open = request.status === 'PENDING'
   const busy = act.isPending
 
@@ -129,7 +129,7 @@ export function RequestDetail({ id }: { id: string }) {
                 <span className="text-muted-foreground"> — “{event.note}”</span>
               )}
               {event.action === 'TO_ADMINS' && event.note && (
-                <span className="text-muted-foreground"> ({t(`approvals.resolve.${event.note}`, event.note)})</span>
+                <span className="text-muted-foreground"> ({resolveText(t, event.note)})</span>
               )}
             </li>
           ))}

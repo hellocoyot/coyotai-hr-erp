@@ -509,7 +509,7 @@ public class Approvals {
             case ROLE -> {
                 var holders = new HashSet<>(roles.holders(step.builtin(), step.roleId()));
                 holders.retainAll(active);
-                yield holders.isEmpty() ? toAdmins("role.empty")
+                yield holders.isEmpty() ? toAdmins(emptyRoleNote(step))
                         : new Resolution(null, step.builtin(), step.roleId(), false, null);
             }
             case REPORTING_MANAGER -> person(manager(requester), active, "manager.missing");
@@ -517,6 +517,22 @@ public class Approvals {
             case DEPARTMENT_HEAD -> person(chart().flatMap(c -> c.departmentHead(requester)), active, "head.missing");
             case COMPANY_ADMINS -> new Resolution(null, null, null, true, null);
         };
+    }
+
+    /**
+     * Says which role had no one to decide (apart from the requester), so the screen can write "no one else holds the
+     * HR manager role". {@code b:} is a ready-made role, {@code c:} a role the company made.
+     */
+    private String emptyRoleNote(Step step) {
+        if (step.builtin() != null) {
+            return "role.empty:b:" + step.builtin();
+        }
+        var name = step.roleId() == null ? null : roleNames().get(step.roleId());
+        if (name == null) {
+            return "role.empty";
+        }
+        var cut = name.length() > 100 ? name.substring(0, 100) : name;
+        return "role.empty:c:" + cut;
     }
 
     private Resolution person(Optional<UUID> found, Set<UUID> active, String missing) {

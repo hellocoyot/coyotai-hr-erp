@@ -899,7 +899,8 @@
       "head.missing": "no department head found",
       "org.unavailable": "reporting lines are not set up yet",
       "person.unavailable": "the chosen person is not available",
-      "role.empty": "nobody holds that role"
+      "role.empty": "no one else holds that role",
+      "roleEmpty": "no one else holds the {{role}} role"
     },
     "yourDecision": "Your decision",
     "note": "Note (needed to reject or send back)",
