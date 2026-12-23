@@ -16,4 +16,6 @@ public interface PunchRepository extends JpaRepository<Punch, UUID>, JpaSpecific
 
     List<Punch> findByEmployeeIdInAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(Collection<UUID> employeeIds,
             LocalDate from, LocalDate to);
+
+    java.util.Optional<Punch> findFirstByEmployeeIdAndCancelledFalseOrderByBusinessDateAscPunchedAtAsc(UUID employeeId);
 }

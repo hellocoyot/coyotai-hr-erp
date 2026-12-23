@@ -63,6 +63,12 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
           <Field label={t('time.shifts.earlyGrace')} type="number" inputMode="numeric" min={0} max={240} value={values.earlyGrace} onChange={(e) => set('earlyGrace', e.target.value)} />
         </div>
       )}
+      {mode.kind === 'edit' && (
+        <div className="flex flex-col gap-1">
+          <Field label={t('time.shifts.appliesFrom')} type="date" value={values.appliesFrom} onChange={(e) => set('appliesFrom', e.target.value)} />
+          <p className="text-sm text-muted-foreground">{t('time.shifts.appliesFromHint')}</p>
+        </div>
+      )}
       {(problem || save.isError) && (
         <p role="alert" className="text-sm text-destructive">
           {problem || t(`error.${save.error?.message}`, t('error.check'))}

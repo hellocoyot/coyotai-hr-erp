@@ -8,6 +8,7 @@ import { AuditPage } from '../audit/AuditPage'
 import { CustomFields } from '../employee/CustomFields'
 import { DocumentTypes } from '../employee/DocumentTypes'
 import { HolidaySetup } from '../attendance/HolidaySetup'
+import { AttendanceRulesSetup } from '../attendance/AttendanceRulesSetup'
 import { PunchRulesSetup } from '../attendance/PunchRulesSetup'
 import { ShiftSetup } from '../attendance/ShiftSetup'
 import { AnnouncementSetup } from '../selfservice/AnnouncementSetup'
@@ -25,6 +26,7 @@ const sections = {
   shifts: { permission: 'attendance.setup', element: <ShiftSetup /> },
   holidays: { permission: 'attendance.setup', element: <HolidaySetup /> },
   'punch-rules': { permission: 'attendance.setup', element: <PunchRulesSetup /> },
+  'attendance-rules': { permission: 'attendance.setup', element: <AttendanceRulesSetup /> },
   'approval-chains': { permission: 'workflow.manage', element: <ChainsPage /> },
   'notification-messages': { permission: 'notifications.manage', element: <WordingPage /> },
   'custom-fields': { permission: 'customfields.manage', element: <CustomFields /> },

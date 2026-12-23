@@ -1,0 +1,188 @@
+package ai.coyot.hr.attendance.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ai.coyot.hr.attendance.application.DayCalculator.Entry;
+import ai.coyot.hr.attendance.application.DayCalculator.OvertimeRule;
+import ai.coyot.hr.attendance.application.DayCalculator.Status;
+import ai.coyot.hr.attendance.application.WorkCalendar.Kind;
+import ai.coyot.hr.attendance.application.WorkCalendar.ShiftRules;
+import ai.coyot.hr.attendance.application.WorkCalendar.ShiftSource;
+import ai.coyot.hr.attendance.application.WorkCalendar.WorkDay;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** Known-answer tests: each case is a worked example from docs/specs/2.3-daily-attendance.md. */
+class DayCalculatorTest {
+
+    static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
+    static final OvertimeRule OT = new OvertimeRule(30, 240);
+    // 09:00-18:00, 60 min break, full day 8h, half day 4h, 10 min grace both ways
+    static final ShiftRules OFFICE = new ShiftRules(UUID.randomUUID(), "Office", false, LocalTime.of(9, 0),
+            LocalTime.of(18, 0), false, 60, 480, 240, 10, 10);
+    static final ShiftRules NIGHT = new ShiftRules(UUID.randomUUID(), "Night", false, LocalTime.of(22, 0),
+            LocalTime.of(6, 0), true, 30, 450, 225, 0, 0);
+    static final ShiftRules FLEX = new ShiftRules(UUID.randomUUID(), "Flex", true, null, null, false, 0, 480, 240, 0, 0);
+
+    static WorkDay day(Kind kind, boolean halfOff, ShiftRules shift) {
+        return new WorkDay(MONDAY, kind, halfOff, kind == Kind.HOLIDAY ? "Founders day" : null, null, UUID.randomUUID(),
+                shift == null ? ShiftSource.NONE : ShiftSource.OWN, shift);
+    }
+
+    static Entry in(int h, int m) {
+        return new Entry(true, MONDAY.atTime(h, m));
+    }
+
+    static Entry out(int h, int m) {
+        return new Entry(false, MONDAY.atTime(h, m));
+    }
+
+    static DayCalculator.Result calc(WorkDay d, List<Entry> e, boolean closed) {
+        return DayCalculator.calculate(d, true, e, closed, OT);
+    }
+
+    @Test
+    void fullDayOnTimeIsPresentWithNoMarks() {
+        var r = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(18, 0)), true);
+        assertThat(r.status()).isEqualTo(Status.PRESENT);
+        assertThat(r.workedMinutes()).isEqualTo(480);
+        assertThat(r.lateMinutes()).isZero();
+        assertThat(r.earlyMinutes()).isZero();
+        assertThat(r.overtimeMinutes()).isZero();
+    }
+
+    @Test
+    void lateWithinGraceIsNotLateButBeyondGraceCountsFromShiftStart() {
+        var within = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 10), out(18, 10)), true);
+        assertThat(within.lateMinutes()).isZero();
+        var beyond = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 11), out(18, 11)), true);
+        assertThat(beyond.lateMinutes()).isEqualTo(11);
+    }
+
+    @Test
+    void leavingEarlyBeyondGraceIsMarked() {
+        var r = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(16, 30)), true);
+        assertThat(r.earlyMinutes()).isEqualTo(90);
+        assertThat(r.workedMinutes()).isEqualTo(390);
+        assertThat(r.status()).isEqualTo(Status.HALF_DAY);
+        var near = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(17, 50)), true);
+        assertThat(near.earlyMinutes()).isZero();
+    }
+
+    @Test
+    void halfDayAtHalfDayHoursAndAbsentBelow() {
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(14, 0)), true).status())
+                .isEqualTo(Status.HALF_DAY); // 5h - 1h break = 4h
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(13, 59)), true).status())
+                .isEqualTo(Status.ABSENT);
+    }
+
+    @Test
+    void breakIsTakenOnlyOnceAndNeverMakesTimeNegative() {
+        var r = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(9, 20)), true);
+        assertThat(r.workedMinutes()).isZero();
+    }
+
+    @Test
+    void noPunchesOnWorkingDayIsAbsentOnlyOnceClosed() {
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(), true).status()).isEqualTo(Status.ABSENT);
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(), false).status()).isEqualTo(Status.IN_PROGRESS);
+    }
+
+    @Test
+    void inWithoutOutIsMissingPunchOnceClosed() {
+        var closed = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0)), true);
+        assertThat(closed.status()).isEqualTo(Status.MISSING_PUNCH);
+        assertThat(closed.workedMinutes()).isZero();
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0)), false).status())
+                .isEqualTo(Status.IN_PROGRESS);
+    }
+
+    @Test
+    void lastPunchBeingInIsMissingPunchEvenAfterAnEarlierPair() {
+        var r = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(13, 0), in(14, 0)), true);
+        assertThat(r.status()).isEqualTo(Status.MISSING_PUNCH);
+    }
+
+    @Test
+    void onlyAnOutIsMissingPunch() {
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(out(18, 0)), true).status())
+                .isEqualTo(Status.MISSING_PUNCH);
+    }
+
+    @Test
+    void severalPairsUseFirstInToLastOut() {
+        var r = calc(day(Kind.WORKING, false, OFFICE), List.of(out(18, 0), in(9, 0), out(12, 0), in(13, 0)), true);
+        assertThat(r.status()).isEqualTo(Status.PRESENT);
+        assertThat(r.workedMinutes()).isEqualTo(480);
+    }
+
+    @Test
+    void weeklyOffAndHolidayStayAndNoteWork() {
+        assertThat(calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(), true).status()).isEqualTo(Status.WEEKLY_OFF);
+        assertThat(calc(day(Kind.HOLIDAY, false, OFFICE), List.of(), true).status()).isEqualTo(Status.HOLIDAY);
+        var worked = calc(day(Kind.HOLIDAY, false, OFFICE), List.of(in(10, 0), out(14, 0)), true);
+        assertThat(worked.status()).isEqualTo(Status.HOLIDAY);
+        assertThat(worked.workedOnOffDay()).isTrue();
+        assertThat(worked.workedMinutes()).isEqualTo(180);
+        assertThat(worked.overtimeMinutes()).isZero();
+        assertThat(worked.lateMinutes()).isZero();
+    }
+
+    @Test
+    void halfDayWeeklyOffHalvesTheHoursAndHasNoLateOrEarlyMarks() {
+        var r = calc(day(Kind.WORKING, true, OFFICE), List.of(in(9, 0), out(14, 0)), true); // worked 4h
+        assertThat(r.status()).isEqualTo(Status.PRESENT);
+        assertThat(r.lateMinutes()).isZero();
+        assertThat(r.earlyMinutes()).isZero();
+        var short_ = calc(day(Kind.WORKING, true, OFFICE), List.of(in(9, 0), out(12, 0)), true); // worked 2h
+        assertThat(short_.status()).isEqualTo(Status.HALF_DAY);
+    }
+
+    @Test
+    void overtimeNeedsTheMinimumAndIsCappedAtTheDailyLimit() {
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(18, 29)), true).overtimeMinutes()).isZero();
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(18, 30)), true).overtimeMinutes()).isEqualTo(30);
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(23, 59)), true).overtimeMinutes()).isEqualTo(240);
+    }
+
+    @Test
+    void flexibleShiftHasNoLateOrEarlyAndOvertimeIsBeyondFullDay() {
+        var r = calc(day(Kind.WORKING, false, FLEX), List.of(in(11, 0), out(19, 45)), true); // 525 min
+        assertThat(r.status()).isEqualTo(Status.PRESENT);
+        assertThat(r.lateMinutes()).isZero();
+        assertThat(r.earlyMinutes()).isZero();
+        assertThat(r.overtimeMinutes()).isEqualTo(45);
+    }
+
+    @Test
+    void noShiftIsNoShiftWhetherOrNotThePersonPunched() {
+        assertThat(calc(day(Kind.WORKING, false, null), List.of(), true).status()).isEqualTo(Status.NO_SHIFT);
+        var punched = calc(day(Kind.WORKING, false, null), List.of(in(9, 0), out(17, 0)), true);
+        assertThat(punched.status()).isEqualTo(Status.NO_SHIFT);
+        assertThat(punched.workedMinutes()).isEqualTo(480);
+    }
+
+    @Test
+    void notEmployedBeatsEverything() {
+        var r = DayCalculator.calculate(day(Kind.HOLIDAY, false, OFFICE), false, List.of(in(9, 0), out(17, 0)), true, OT);
+        assertThat(r.status()).isEqualTo(Status.NOT_EMPLOYED);
+    }
+
+    @Test
+    void nightShiftEndsTheNextMorning() {
+        var d = day(Kind.WORKING, false, NIGHT);
+        var r = calc(d, List.of(new Entry(true, MONDAY.atTime(22, 0)),
+                new Entry(false, MONDAY.plusDays(1).atTime(6, 45))), true);
+        assertThat(r.status()).isEqualTo(Status.PRESENT); // 525 - 30 = 495
+        assertThat(r.workedMinutes()).isEqualTo(495);
+        assertThat(r.overtimeMinutes()).isEqualTo(45);
+        var early = calc(d, List.of(new Entry(true, MONDAY.atTime(22, 0)),
+                new Entry(false, MONDAY.plusDays(1).atTime(4, 0))), true);
+        assertThat(early.earlyMinutes()).isEqualTo(120);
+    }
+}

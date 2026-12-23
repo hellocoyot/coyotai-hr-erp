@@ -45,6 +45,8 @@ public enum Permission {
     // person's current job). Punching for yourself needs no permission, as with the other Me pages.
     ATTENDANCE_VIEW("attendance.view", false),
     ATTENDANCE_MANAGE("attendance.manage", false),
+    // Locking a month of attendance (company-wide). Unlocking is for the Company admin only, with a reason.
+    ATTENDANCE_LOCK("attendance.lock", true),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;

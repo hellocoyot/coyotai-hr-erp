@@ -1,0 +1,142 @@
+package ai.coyot.hr.attendance.application;
+
+import ai.coyot.hr.attendance.application.WorkCalendar.Kind;
+import ai.coyot.hr.attendance.application.WorkCalendar.ShiftRules;
+import ai.coyot.hr.attendance.application.WorkCalendar.WorkDay;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * The attendance rules for one person on one day, as plain arithmetic with no database. Times are on the branch's
+ * clock. See docs/specs/2.3-daily-attendance.md.
+ *
+ * <p>Worked time = first IN to last OUT, minus the shift's break. A working day is Present at the full-day hours, Half
+ * day at the half-day hours, otherwise Absent. Weekly offs and holidays keep their status and only note that the
+ * person worked. An IN without a closing OUT is a missing punch once the day is closed (before that: in progress).
+ * Late and early marks and overtime exist only for fixed shifts on ordinary working days.
+ */
+final class DayCalculator {
+
+    enum Status { PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, MISSING_PUNCH, NO_SHIFT, NOT_EMPLOYED, IN_PROGRESS }
+
+    /** A punch on the branch's clock. */
+    record Entry(boolean in, LocalDateTime at) {
+    }
+
+    /** Company overtime rule: nothing below {@code minMinutes} counts, and at most {@code dailyLimitMinutes} a day. */
+    record OvertimeRule(int minMinutes, int dailyLimitMinutes) {
+    }
+
+    record Result(Status status, int workedMinutes, int lateMinutes, int earlyMinutes, int overtimeMinutes,
+            boolean workedOnOffDay, LocalDateTime firstIn, LocalDateTime lastOut) {
+    }
+
+    private DayCalculator() {
+    }
+
+    /**
+     * @param entries the day's punches (not cancelled), in any order
+     * @param employed whether the person was employed on this date
+     * @param closed whether the day is over (the person can no longer punch for it)
+     */
+    static Result calculate(WorkDay day, boolean employed, List<Entry> entries, boolean closed, OvertimeRule overtime) {
+        if (!employed) {
+            return new Result(Status.NOT_EMPLOYED, 0, 0, 0, 0, false, null, null);
+        }
+        var sorted = entries.stream().sorted(java.util.Comparator.comparing(Entry::at)).toList();
+        var shift = day.shift();
+        var offDay = day.kind() != Kind.WORKING;
+        var offStatus = day.kind() == Kind.WEEKLY_OFF ? Status.WEEKLY_OFF : Status.HOLIDAY;
+
+        var firstIn = sorted.stream().filter(Entry::in).findFirst().map(Entry::at).orElse(null);
+        if (sorted.isEmpty() || firstIn == null) {
+            if (offDay) {
+                return new Result(offStatus, 0, 0, 0, 0, false, null, null);
+            }
+            if (shift == null) {
+                return new Result(Status.NO_SHIFT, 0, 0, 0, 0, false, null, null);
+            }
+            if (!sorted.isEmpty()) { // only OUT punches
+                return new Result(closed ? Status.MISSING_PUNCH : Status.IN_PROGRESS, 0, 0, 0, 0, false, null, null);
+            }
+            return new Result(closed ? Status.ABSENT : Status.IN_PROGRESS, 0, 0, 0, 0, false, null, null);
+        }
+
+        var late = lateMinutes(day, shift, firstIn);
+        var last = sorted.getLast();
+        if (last.in()) { // the day does not end with an OUT
+            if (offDay) {
+                return new Result(offStatus, 0, 0, 0, 0, false, firstIn, null);
+            }
+            if (shift == null) {
+                return new Result(Status.NO_SHIFT, 0, 0, 0, 0, false, firstIn, null);
+            }
+            return new Result(closed ? Status.MISSING_PUNCH : Status.IN_PROGRESS, 0, late, 0, 0, false, firstIn, null);
+        }
+        var lastOut = last.at();
+        var gross = (int) Duration.between(firstIn, lastOut).toMinutes();
+        var breakMinutes = shift == null ? 0 : shift.breakMinutes();
+        var worked = Math.max(0, gross - breakMinutes);
+
+        if (offDay) {
+            return new Result(offStatus, worked, 0, 0, 0, worked > 0, firstIn, lastOut);
+        }
+        if (shift == null) {
+            return new Result(Status.NO_SHIFT, worked, 0, 0, 0, false, firstIn, lastOut);
+        }
+        var full = shift.fullDayMinutes();
+        var half = shift.halfDayMinutes();
+        if (day.halfDayOff()) {
+            full = full / 2;
+            half = half / 2;
+        }
+        var status = worked >= full ? Status.PRESENT : worked >= half ? Status.HALF_DAY : Status.ABSENT;
+        return new Result(status, worked, late, earlyMinutes(day, shift, lastOut),
+                overtimeMinutes(day, shift, lastOut, worked, overtime), false, firstIn, lastOut);
+    }
+
+    private static boolean fixed(WorkDay day, ShiftRules shift) {
+        return shift != null && !shift.flexible() && !day.halfDayOff();
+    }
+
+    private static int lateMinutes(WorkDay day, ShiftRules shift, LocalDateTime firstIn) {
+        if (!fixed(day, shift) || day.kind() != Kind.WORKING) {
+            return 0;
+        }
+        var start = day.date().atTime(shift.startTime());
+        if (firstIn.isAfter(start.plusMinutes(shift.lateGraceMinutes()))) {
+            return (int) Duration.between(start, firstIn).toMinutes();
+        }
+        return 0;
+    }
+
+    private static int earlyMinutes(WorkDay day, ShiftRules shift, LocalDateTime lastOut) {
+        if (!fixed(day, shift)) {
+            return 0;
+        }
+        var end = shiftEnd(day, shift);
+        if (lastOut.isBefore(end.minusMinutes(shift.earlyGraceMinutes()))) {
+            return (int) Duration.between(lastOut, end).toMinutes();
+        }
+        return 0;
+    }
+
+    private static int overtimeMinutes(WorkDay day, ShiftRules shift, LocalDateTime lastOut, int worked, OvertimeRule rule) {
+        if (day.halfDayOff()) {
+            return 0;
+        }
+        int raw = shift.flexible()
+                ? worked - shift.fullDayMinutes()
+                : (int) Duration.between(shiftEnd(day, shift), lastOut).toMinutes();
+        if (raw <= 0 || raw < rule.minMinutes()) {
+            return 0;
+        }
+        return Math.min(raw, rule.dailyLimitMinutes());
+    }
+
+    private static LocalDateTime shiftEnd(WorkDay day, ShiftRules shift) {
+        var end = day.date().atTime(shift.endTime());
+        return shift.crossesMidnight() ? end.plusDays(1) : end;
+    }
+}

@@ -5,7 +5,9 @@ import ai.coyot.hr.attendance.domain.LocationDefaultShift;
 import ai.coyot.hr.attendance.domain.Shift;
 import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.LocationDefaultShiftRepository;
+import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.ShiftVersionRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
@@ -39,7 +41,14 @@ public class ShiftService {
 
     /** What HR types about a shift. Times are the branch's local clock times. */
     public record Details(String name, String code, boolean flexible, LocalTime startTime, LocalTime endTime,
-            int breakMinutes, int fullDayMinutes, int halfDayMinutes, int lateGraceMinutes, int earlyGraceMinutes) {
+            int breakMinutes, int fullDayMinutes, int halfDayMinutes, int lateGraceMinutes, int earlyGraceMinutes,
+            LocalDate appliesFrom) {
+
+        public Details(String name, String code, boolean flexible, LocalTime startTime, LocalTime endTime,
+                int breakMinutes, int fullDayMinutes, int halfDayMinutes, int lateGraceMinutes, int earlyGraceMinutes) {
+            this(name, code, flexible, startTime, endTime, breakMinutes, fullDayMinutes, halfDayMinutes,
+                    lateGraceMinutes, earlyGraceMinutes, null);
+        }
     }
 
     @Schema(name = "ShiftView")
@@ -106,12 +115,19 @@ public class ShiftService {
     private final LocationDefaultShiftRepository defaults;
     private final PeopleLookup people;
     private final OrganizationLookup organization;
+    private final ShiftVersionRepository versions;
+    private final AttendanceLocks locks;
+    private final DailyAttendance daily;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     ShiftService(ShiftRepository shifts, EmployeeShiftRepository employeeShifts,
             LocationDefaultShiftRepository defaults, PeopleLookup people, OrganizationLookup organization,
+            ShiftVersionRepository versions, AttendanceLocks locks, DailyAttendance daily,
             TransactionTemplate transaction, Clock clock) {
+        this.versions = versions;
+        this.locks = locks;
+        this.daily = daily;
         this.shifts = shifts;
         this.employeeShifts = employeeShifts;
         this.defaults = defaults;
@@ -161,6 +177,9 @@ public class ShiftService {
                         throw new AttendanceException("record.changed");
                     }
                 }
+                if (id != null) {
+                    saveVersions(scope.userId(), shift, details);
+                }
                 shift.setName(name);
                 shift.setCode(code);
                 shift.setFlexible(details.flexible());
@@ -173,11 +192,62 @@ public class ShiftService {
                 shift.setLateGraceMinutes(details.flexible() ? 0 : details.lateGraceMinutes());
                 shift.setEarlyGraceMinutes(details.flexible() ? 0 : details.earlyGraceMinutes());
                 shift.touch(scope.userId(), clock.instant());
-                return shifts.saveAndFlush(shift).getId();
+                var saved = shifts.saveAndFlush(shift).getId();
+                if (id != null && details.appliesFrom() != null) {
+                    daily.recalculateShiftUsers(saved, details.appliesFrom());
+                }
+                return saved;
             });
         } catch (DataIntegrityViolationException e) {
             throw new AttendanceException("shift.name-taken");
         }
+    }
+
+    /**
+     * Hours that change from a date keep the days before it as they were. The first dated change also writes a "base"
+     * version holding the hours as they are now; later changes only add a version.
+     */
+    private void saveVersions(UUID by, Shift shift, Details d) {
+        var graceLate = d.flexible() ? 0 : d.lateGraceMinutes();
+        var graceEarly = d.flexible() ? 0 : d.earlyGraceMinutes();
+        var same = shift.isFlexible() == d.flexible() && shift.getStartTime().equals(d.startTime())
+                && shift.getEndTime().equals(d.endTime()) && shift.getBreakMinutes() == d.breakMinutes()
+                && shift.getFullDayMinutes() == d.fullDayMinutes() && shift.getHalfDayMinutes() == d.halfDayMinutes()
+                && shift.getLateGraceMinutes() == graceLate && shift.getEarlyGraceMinutes() == graceEarly;
+        var existing = versions.findByShiftIdOrderByValidFromAsc(shift.getId());
+        if (same) {
+            return;
+        }
+        if (d.appliesFrom() == null) {
+            if (!existing.isEmpty()) {
+                throw new AttendanceException("shift.applies-from");
+            }
+            return;
+        }
+        if (locks.anyLocked(d.appliesFrom())) {
+            throw new AttendanceException("month.locked");
+        }
+        var now = clock.instant();
+        if (existing.isEmpty()) {
+            var base = new ShiftVersion(shift.getId(), ShiftVersion.BEGINNING);
+            base.copyHours(shift);
+            base.touch(by, now);
+            versions.save(base);
+        }
+        var version = versions.findByShiftIdAndValidFrom(shift.getId(), d.appliesFrom())
+                .orElseGet(() -> new ShiftVersion(shift.getId(), d.appliesFrom()));
+        var copy = new Shift();
+        copy.setFlexible(d.flexible());
+        copy.setStartTime(d.startTime());
+        copy.setEndTime(d.endTime());
+        copy.setBreakMinutes(d.breakMinutes());
+        copy.setFullDayMinutes(d.fullDayMinutes());
+        copy.setHalfDayMinutes(d.halfDayMinutes());
+        copy.setLateGraceMinutes(graceLate);
+        copy.setEarlyGraceMinutes(graceEarly);
+        version.copyHours(copy);
+        version.touch(by, now);
+        versions.save(version);
     }
 
     /** The checks that need no database. */
@@ -328,6 +398,8 @@ public class ShiftService {
                 out.add(new AssignResult(employeeId, true, null));
             } catch (AccessDeniedException e) {
                 out.add(new AssignResult(employeeId, false, "not-allowed"));
+            } catch (AttendanceException e) {
+                out.add(new AssignResult(employeeId, false, e.code()));
             } catch (DataIntegrityViolationException e) {
                 out.add(new AssignResult(employeeId, false, "record.changed"));
             }
@@ -342,11 +414,13 @@ public class ShiftService {
         if (shiftId != null) {
             requireActive(shiftId);
         }
+        locks.requireOpen(employeeId, validFrom);
         var row = employeeShifts.findByEmployeeIdAndValidFrom(employeeId, validFrom)
                 .orElseGet(() -> new EmployeeShift(employeeId, validFrom));
         row.setShiftId(shiftId);
         row.touch(by, clock.instant());
         employeeShifts.saveAndFlush(row);
+        daily.recalculateFrom(employeeId, validFrom);
     }
 
     private boolean mayAssign(UUID employeeId) {

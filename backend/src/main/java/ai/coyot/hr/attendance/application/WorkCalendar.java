@@ -2,9 +2,11 @@ package ai.coyot.hr.attendance.application;
 
 import ai.coyot.hr.attendance.domain.EmployeeShift;
 import ai.coyot.hr.attendance.domain.Shift;
+import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.LocationDefaultShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.ShiftVersionRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.organization.application.WeeklyOffHistory;
@@ -59,15 +61,18 @@ public class WorkCalendar {
     private final ShiftRepository shifts;
     private final EmployeeShiftRepository employeeShifts;
     private final LocationDefaultShiftRepository defaults;
+    private final ShiftVersionRepository versions;
 
     WorkCalendar(PeopleLookup people, OrganizationLookup organization, HolidayService holidays,
-            ShiftRepository shifts, EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults) {
+            ShiftRepository shifts, EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults,
+            ShiftVersionRepository versions) {
         this.people = people;
         this.organization = organization;
         this.holidays = holidays;
         this.shifts = shifts;
         this.employeeShifts = employeeShifts;
         this.defaults = defaults;
+        this.versions = versions;
     }
 
     public WorkDay day(UUID employeeId, LocalDate date) {
@@ -91,6 +96,9 @@ public class WorkCalendar {
         var own = employeeShifts.findByEmployeeIdOrderByValidFromAsc(employeeId);
         var shiftsById = new HashMap<UUID, Shift>();
         shifts.findAll().forEach(s -> shiftsById.put(s.getId(), s));
+        var versionsByShift = new HashMap<UUID, List<ShiftVersion>>();
+        versions.findAll(org.springframework.data.domain.Sort.by("validFrom"))
+                .forEach(v -> versionsByShift.computeIfAbsent(v.getShiftId(), k -> new ArrayList<>()).add(v));
 
         var out = new ArrayList<WorkDay>();
         for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
@@ -118,7 +126,8 @@ public class WorkCalendar {
                 shift = shiftsById.get(defaultShift.get(branch));
                 source = ShiftSource.BRANCH_DEFAULT;
             }
-            out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source, rules(shift)));
+            out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source,
+                    rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date)));
         }
         return out;
     }
@@ -134,9 +143,27 @@ public class WorkCalendar {
         return found;
     }
 
-    private static ShiftRules rules(Shift s) {
-        return s == null ? null : new ShiftRules(s.getId(), s.getName(), s.isFlexible(), s.getStartTime(),
-                s.getEndTime(), s.crossesMidnight(), s.getBreakMinutes(), s.getFullDayMinutes(), s.getHalfDayMinutes(),
-                s.getLateGraceMinutes(), s.getEarlyGraceMinutes());
+    /** The shift's hours on a date: the latest dated version up to then, else the shift as it is now. */
+    private static ShiftRules rules(Shift s, List<ShiftVersion> dated, LocalDate date) {
+        if (s == null) {
+            return null;
+        }
+        ShiftVersion v = null;
+        if (dated != null) {
+            for (var candidate : dated) { // oldest first
+                if (candidate.getValidFrom().isAfter(date)) {
+                    break;
+                }
+                v = candidate;
+            }
+        }
+        if (v == null) {
+            return new ShiftRules(s.getId(), s.getName(), s.isFlexible(), s.getStartTime(), s.getEndTime(),
+                    s.crossesMidnight(), s.getBreakMinutes(), s.getFullDayMinutes(), s.getHalfDayMinutes(),
+                    s.getLateGraceMinutes(), s.getEarlyGraceMinutes());
+        }
+        return new ShiftRules(s.getId(), s.getName(), v.isFlexible(), v.getStartTime(), v.getEndTime(),
+                v.crossesMidnight(), v.getBreakMinutes(), v.getFullDayMinutes(), v.getHalfDayMinutes(),
+                v.getLateGraceMinutes(), v.getEarlyGraceMinutes());
     }
 }

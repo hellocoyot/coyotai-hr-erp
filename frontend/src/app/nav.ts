@@ -1,4 +1,4 @@
-import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck, CalendarDays, LogIn, Clock } from 'lucide-react'
+import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck, CalendarDays, LogIn, Clock, CalendarCheck } from 'lucide-react'
 import { allSetupPermissions } from '../modules/organization/setupSections'
 
 /** The menu. An item shows only when the person holds its permission. */
@@ -21,6 +21,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/me/policies', label: 'nav.policies', icon: BookOpen, needsCompany: true, needsEmployee: true },
       { to: '/me/announcements', label: 'nav.announcements', icon: Megaphone, needsCompany: true, needsEmployee: true },
       { to: '/me/punch', label: 'nav.myPunch', icon: LogIn, needsCompany: true, needsEmployee: true },
+      { to: '/me/attendance', label: 'nav.myAttendance', icon: CalendarCheck, needsCompany: true, needsEmployee: true },
       { to: '/me/time', label: 'nav.myTime', icon: CalendarDays, needsCompany: true, needsEmployee: true },
       { to: '/me/requests', label: 'nav.myRequests', icon: ClipboardList, needsCompany: true, needsEmployee: true },
     ],
@@ -31,6 +32,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/people/dashboard', label: 'nav.hrDashboard', icon: LayoutDashboard, permission: 'employee.view' },
       { to: '/people/employees', label: 'nav.employees', icon: Contact, permission: 'employee.view' },
       { to: '/people/punches', label: 'nav.punches', icon: Clock, needsCompany: true, anyPermission: ['attendance.view'], orTeam: true },
+      { to: '/people/attendance', label: 'nav.attendance', icon: CalendarCheck, needsCompany: true, anyPermission: ['attendance.view'], orTeam: true },
       { to: '/people/letters', label: 'nav.letters', icon: Files, permission: 'letters.generate' },
       { to: '/people/team', label: 'nav.myTeam', icon: UsersRound, needsCompany: true, needsTeam: true },
     ],

@@ -118,16 +118,21 @@ public class PunchService {
     private final PeopleLookup people;
     private final OrganizationLookup organization;
     private final WorkCalendar calendar;
+    private final DailyAttendance daily;
+    private final AttendanceLocks locks;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     PunchService(PunchRepository punches, PunchRuleService rules, PeopleLookup people, OrganizationLookup organization,
-            WorkCalendar calendar, TransactionTemplate transaction, Clock clock) {
+            WorkCalendar calendar, DailyAttendance daily, AttendanceLocks locks, TransactionTemplate transaction,
+            Clock clock) {
         this.punches = punches;
         this.rules = rules;
         this.people = people;
         this.organization = organization;
         this.calendar = calendar;
+        this.daily = daily;
+        this.locks = locks;
         this.transaction = transaction;
         this.clock = clock;
     }
@@ -188,6 +193,7 @@ public class PunchService {
             }
             punch.touch(scope.userId(), now);
             var saved = punches.saveAndFlush(punch);
+            daily.recalculate(me, businessDate, businessDate);
             var repeat = earlier.filter(p -> p.getKind() == kind);
             return new Result(views(List.of(saved)).getFirst(),
                     repeat.map(p -> kind == Punch.Kind.IN ? "punch.already-in" : "punch.already-out").orElse(null),
@@ -243,7 +249,7 @@ public class PunchService {
     }
 
     /** The people whose punches the signed-in person may see; empty means everyone in the company. */
-    private Optional<Set<UUID>> visible(UUID branch, UUID department, UUID employee) {
+    Optional<Set<UUID>> visible(UUID branch, UUID department, UUID employee) {
         var scope = TenantContext.current();
         if (scope.tenantId() == null) {
             throw new AccessDeniedException("No active company");
@@ -305,7 +311,10 @@ public class PunchService {
                     businessDate(employeeId, at.toLocalDateTime()), Punch.Source.HR);
             punch.setReason(why);
             punch.touch(scope.userId(), now);
-            return punches.saveAndFlush(punch).getId();
+            locks.requireOpen(employeeId, punch.getBusinessDate());
+            var id = punches.saveAndFlush(punch).getId();
+            daily.recalculate(employeeId, punch.getBusinessDate(), punch.getBusinessDate());
+            return id;
         });
     }
 
@@ -323,8 +332,11 @@ public class PunchService {
             if (punch.isCancelled()) {
                 throw new AttendanceException("punch.already-cancelled");
             }
+            locks.requireOpen(punch.getEmployeeId(), punch.getBusinessDate());
             punch.cancel(scope.userId(), now, why);
             punch.touch(scope.userId(), now);
+            punches.flush();
+            daily.recalculate(punch.getEmployeeId(), punch.getBusinessDate(), punch.getBusinessDate());
         });
     }
 

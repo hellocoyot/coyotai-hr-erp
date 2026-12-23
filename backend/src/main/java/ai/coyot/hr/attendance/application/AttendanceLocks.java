@@ -1,0 +1,166 @@
+package ai.coyot.hr.attendance.application;
+
+import ai.coyot.hr.attendance.domain.AttendanceLock;
+import ai.coyot.hr.attendance.infrastructure.AttendanceLockRepository;
+import ai.coyot.hr.audit.AuditLog;
+import ai.coyot.hr.employee.application.PeopleLookup;
+import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.TenantContext;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Month locks, one per legal company and month. A locked month cannot change: no punch, shift or weekly-off change may
+ * touch its days and it is not recalculated. HR managers and Company admins lock; only a Company admin unlocks, with
+ * a reason, and the audit log keeps both.
+ */
+@Service
+public class AttendanceLocks {
+
+    @Schema(name = "AttendanceMonth")
+    public record Month(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID legalEntityId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String legalEntityName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate monthStart,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean locked,
+            String reason) {
+    }
+
+    @Schema(name = "AttendanceLockList")
+    public record Overview(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Month> months,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canUnlock) {
+    }
+
+    private final AttendanceLockRepository locks;
+    private final PeopleLookup people;
+    private final OrganizationLookup organization;
+    private final AuditLog audit;
+    private final TransactionTemplate transaction;
+    private final Clock clock;
+
+    AttendanceLocks(AttendanceLockRepository locks, PeopleLookup people, OrganizationLookup organization,
+            AuditLog audit, TransactionTemplate transaction, Clock clock) {
+        this.locks = locks;
+        this.people = people;
+        this.organization = organization;
+        this.audit = audit;
+        this.transaction = transaction;
+        this.clock = clock;
+    }
+
+    // ----- used by the other attendance services (no permission check) -----
+
+    /** The legal company the person belonged to on that day, if they had a job. */
+    java.util.Optional<UUID> legalEntityOn(UUID employeeId, LocalDate day) {
+        return people.placementOn(employeeId, day).map(p -> p.branchId())
+                .flatMap(b -> b == null ? java.util.Optional.empty() : organization.branch(b))
+                .map(OrganizationLookup.Branch::legalEntityId);
+    }
+
+    boolean isLockedFor(UUID employeeId, LocalDate day) {
+        return legalEntityOn(employeeId, day).map(e -> isLocked(e, day)).orElse(false);
+    }
+
+    boolean isLocked(UUID legalEntityId, LocalDate day) {
+        return locks.findByLegalEntityIdAndMonthStart(legalEntityId, YearMonth.from(day).atDay(1))
+                .map(AttendanceLock::isLocked).orElse(false);
+    }
+
+    /** Whether any legal company has this day's month locked. */
+    boolean anyLocked(LocalDate day) {
+        var start = YearMonth.from(day).atDay(1);
+        return locks.findByMonthStartBetweenOrderByMonthStartDesc(start, start).stream().anyMatch(AttendanceLock::isLocked);
+    }
+
+    /** Refuses a change to a locked day. */
+    void requireOpen(UUID employeeId, LocalDate day) {
+        if (isLockedFor(employeeId, day)) {
+            throw new AttendanceException("month.locked");
+        }
+    }
+
+    // ----- Setup → Attendance rules -----
+
+    public Overview overview(int year) {
+        var scope = TenantContext.require(Permission.ATTENDANCE_SETUP);
+        if (year < 2000 || year > 2100) {
+            throw new AttendanceException("lock.year");
+        }
+        return transaction.execute(tx -> {
+            var entities = organization.legalEntitiesByName().values().stream()
+                    .sorted(Comparator.comparing(OrganizationLookup.Entry::name)).toList();
+            var rows = locks.findByMonthStartBetweenOrderByMonthStartDesc(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 1));
+            var out = new ArrayList<Month>();
+            for (var entity : entities) {
+                for (var m = 1; m <= 12; m++) {
+                    var start = LocalDate.of(year, m, 1);
+                    var row = rows.stream().filter(r -> r.getLegalEntityId().equals(entity.id())
+                            && r.getMonthStart().equals(start)).findFirst().orElse(null);
+                    out.add(new Month(entity.id(), entity.name(), start, row != null && row.isLocked(),
+                            row == null ? null : row.getReason()));
+                }
+            }
+            return new Overview(out, scope.companyAdmin());
+        });
+    }
+
+    /** Locks a finished month. The current month and future months cannot be locked. */
+    public void lock(UUID legalEntityId, LocalDate month) {
+        var scope = TenantContext.require(Permission.ATTENDANCE_LOCK);
+        var start = YearMonth.from(month).atDay(1);
+        var today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate();
+        if (!YearMonth.from(start).atEndOfMonth().isBefore(today.minusDays(1))) {
+            throw new AttendanceException("lock.not-finished");
+        }
+        transaction.executeWithoutResult(tx -> {
+            var entity = organization.legalEntitiesByName().values().stream()
+                    .filter(e -> e.id().equals(legalEntityId)).findFirst()
+                    .orElseThrow(() -> new AttendanceException("lock.entity"));
+            var row = locks.findByLegalEntityIdAndMonthStart(legalEntityId, start)
+                    .orElseGet(() -> new AttendanceLock(legalEntityId, start));
+            if (row.isLocked()) {
+                throw new AttendanceException("lock.already");
+            }
+            row.setLocked(true);
+            row.setReason(null);
+            row.touch(scope.userId(), clock.instant());
+            locks.saveAndFlush(row);
+            audit.record("UPDATE", "Attendance month", row.getId(), "Locked " + start.getMonth() + " " + start.getYear()
+                    + " for " + entity.name());
+        });
+    }
+
+    /** Opens a locked month again. Company admin only; the reason is kept in the audit log. */
+    public void unlock(UUID legalEntityId, LocalDate month, String reason) {
+        var scope = TenantContext.require(Permission.ATTENDANCE_LOCK);
+        if (!scope.companyAdmin()) {
+            throw new AttendanceException("lock.admin-only");
+        }
+        var why = reason == null ? "" : reason.strip();
+        if (why.length() < 5 || why.length() > 500) {
+            throw new AttendanceException("lock.reason");
+        }
+        var start = YearMonth.from(month).atDay(1);
+        transaction.executeWithoutResult(tx -> {
+            var row = locks.findByLegalEntityIdAndMonthStart(legalEntityId, start)
+                    .filter(AttendanceLock::isLocked).orElseThrow(() -> new AttendanceException("lock.not-locked"));
+            row.setLocked(false);
+            row.setReason(why);
+            row.touch(scope.userId(), clock.instant());
+            locks.saveAndFlush(row);
+            audit.record("UPDATE", "Attendance month", row.getId(), "Unlocked " + start.getMonth() + " " + start.getYear()
+                    + ": " + why);
+        });
+    }
+}

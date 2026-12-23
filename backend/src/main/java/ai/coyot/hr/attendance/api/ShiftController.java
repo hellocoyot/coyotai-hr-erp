@@ -33,11 +33,12 @@ class ShiftController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int halfDayMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lateGraceMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int earlyGraceMinutes,
-            Long version) {
+            Long version,
+            LocalDate appliesFrom) {
 
         ShiftService.Details details() {
             return new ShiftService.Details(name, code, flexible, startTime, endTime, breakMinutes, fullDayMinutes,
-                    halfDayMinutes, lateGraceMinutes, earlyGraceMinutes);
+                    halfDayMinutes, lateGraceMinutes, earlyGraceMinutes, appliesFrom);
         }
     }
 

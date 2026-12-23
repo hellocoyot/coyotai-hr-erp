@@ -63,6 +63,11 @@ describe('shift values', () => {
     expect(shiftBody(day({ flexible: true, lateGrace: '15', earlyGrace: '15' })).lateGraceMinutes).toBe(0)
   })
 
+  it('sends the day new hours start from only when one was chosen', () => {
+    expect(shiftBody(day({ appliesFrom: '2027-01-05' }), 2).appliesFrom).toBe('2027-01-05')
+    expect(shiftBody(day(), 2).appliesFrom).toBeUndefined()
+  })
+
   it('fills the form from a shift, cutting seconds off the times', () => {
     const form = fromShift({ id: 'a', version: 1, name: 'Night', code: 'N', flexible: false, startTime: '22:00:00', endTime: '06:00', crossesMidnight: true, breakMinutes: 30, fullDayMinutes: 450, halfDayMinutes: 225, lateGraceMinutes: 10, earlyGraceMinutes: 5, active: true })
     expect(form).toMatchObject({ startTime: '22:00', endTime: '06:00', fullHours: '7.5', halfHours: '3.75', earlyGrace: '5' })

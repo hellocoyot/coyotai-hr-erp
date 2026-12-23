@@ -2,6 +2,7 @@ package ai.coyot.hr.access.domain;
 
 import static ai.coyot.hr.tenancy.application.Permission.ANNOUNCEMENTS_MANAGE;
 import static ai.coyot.hr.tenancy.application.Permission.ATTENDANCE_ASSIGN;
+import static ai.coyot.hr.tenancy.application.Permission.ATTENDANCE_LOCK;
 import static ai.coyot.hr.tenancy.application.Permission.ATTENDANCE_MANAGE;
 import static ai.coyot.hr.tenancy.application.Permission.ATTENDANCE_SETUP;
 import static ai.coyot.hr.tenancy.application.Permission.ATTENDANCE_VIEW;
@@ -31,7 +32,7 @@ public enum BuiltinRole {
             EMPLOYEE_HISTORY_VIEW, EMPLOYEE_RECORDS_MANAGE, EMPLOYEE_DOCUMENTS_VIEW, EMPLOYEE_DOCUMENTS_MANAGE,
             EMPLOYEE_DOCUMENTS_VERIFY, EMPLOYEE_DOCUMENTS_CONFIDENTIAL, LETTERS_GENERATE, LETTERS_TEMPLATES_MANAGE,
             POLICIES_MANAGE, ANNOUNCEMENTS_MANAGE, ATTENDANCE_SETUP, ATTENDANCE_ASSIGN, ATTENDANCE_VIEW,
-            ATTENDANCE_MANAGE)),
+            ATTENDANCE_MANAGE, ATTENDANCE_LOCK)),
     HR_EXECUTIVE(Set.of(ORGANIZATION_VIEW, EMPLOYEE_VIEW, EMPLOYEE_CREATE, EMPLOYEE_EDIT, EMPLOYEE_HISTORY_VIEW,
             EMPLOYEE_DOCUMENTS_VIEW, EMPLOYEE_DOCUMENTS_MANAGE, LETTERS_GENERATE, ATTENDANCE_ASSIGN, ATTENDANCE_VIEW,
             ATTENDANCE_MANAGE)),

@@ -93,6 +93,11 @@ public class PeopleLookup {
         return access.isOwn(employee) || access.reaches(Permission.EMPLOYEE_VIEW, employee);
     }
 
+    /** The sign-in (user) behind an employee, when they have one. */
+    public Optional<UUID> userIdOf(UUID employeeId) {
+        return employees.findById(employeeId).map(Employee::getUserId);
+    }
+
     /** Whether an employee of the current company exists. */
     public boolean exists(UUID employeeId) {
         return employees.existsById(employeeId);
@@ -126,6 +131,29 @@ public class PeopleLookup {
         return jobs.applying(List.of(employeeId), day).stream().findFirst()
                 .map(j -> new Placement(j.getLocationId(), j.getDepartmentId(),
                         j.getEmploymentStatus() == ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED));
+    }
+
+    /** The days of {@code from} to {@code to} on which the person has a job that is not an exit (employed that day). */
+    public java.util.Set<LocalDate> employedDays(UUID employeeId, LocalDate from, LocalDate to) {
+        var out = new java.util.HashSet<LocalDate>();
+        var rows = jobs.findByEmployeeIdOrderByValidFromAsc(employeeId);
+        for (var day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            for (var row : rows) {
+                if (row.appliesOn(day)) {
+                    if (row.getEmploymentStatus() == ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED) {
+                        out.remove(day);
+                    } else {
+                        out.add(day);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Every employee of the current company. For jobs that work through everyone. */
+    public List<UUID> allEmployeeIds() {
+        return employees.findAll().stream().map(Employee::getId).toList();
     }
 
     /** Name and employee number of each of these people (those of another company are left out). */

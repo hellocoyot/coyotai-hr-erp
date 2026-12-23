@@ -1,0 +1,162 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import '../../i18n'
+import { AttendancePage } from './AttendancePage'
+import { AttendanceRulesSetup } from './AttendanceRulesSetup'
+import { MyAttendancePage } from './MyAttendancePage'
+import { currentMonth } from './attendanceValues'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+type Call = { method: string; path: string; body: unknown }
+
+/** Renders a page with the server's answers replaced and remembers what the page sent. Not listed means "not found". */
+function show(page: React.ReactNode, replies: Record<string, unknown>) {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url)
+      const body = request.method === 'GET' ? undefined : await request.clone().json().catch(() => undefined)
+      calls.push({ method: request.method, path: url.pathname, body })
+      const reply = replies[`${request.method} ${url.pathname}`] ?? (request.method === 'GET' ? replies[url.pathname] : undefined)
+      if (reply === undefined) return new Response(null, { status: 404 })
+      if (reply instanceof Response) return reply
+      return Response.json(reply, { status: request.method === 'POST' ? 201 : 200 })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>{page}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return calls
+}
+
+const month = currentMonth()
+const settings = { '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', timeFormat: 'H24' } }
+
+const day = (date: string, over: Record<string, unknown> = {}) => ({
+  employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', date, status: 'PRESENT', branchName: 'Kochi', shiftName: 'Day shift',
+  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false,
+  firstIn: `${date}T03:30:00Z`, lastOut: `${date}T13:00:00Z`, timeZone: 'Asia/Kolkata', ...over,
+})
+
+test('my attendance shows the month summary, the calendar and each day with its marks', async () => {
+  show(<MyAttendancePage />, {
+    ...settings,
+    '/api/v1/me/attendance': [
+      day(`${month}-02`, { overtimeMinutes: 30, overtimeStatus: 'APPROVED' }),
+      day(`${month}-03`, { status: 'HALF_DAY', lateMinutes: 25, workedMinutes: 240 }),
+      day(`${month}-04`, { status: 'ABSENT', workedMinutes: 0, firstIn: null, lastOut: null }),
+      day(`${month}-05`, { status: 'NOT_EMPLOYED', workedMinutes: 0, firstIn: null, lastOut: null }),
+    ],
+  })
+  expect(await screen.findByText('Late 0h 25m')).toBeDefined()
+  expect(screen.getByText('Overtime 0h 30m approved')).toBeDefined()
+  // Counted in the summary: one present, one half day, one absent, 30 minutes of approved overtime.
+  const summary = screen.getByText('Overtime (approved)').parentElement?.textContent
+  expect(summary).toContain('0h 30m')
+  expect(screen.getAllByText('Present').length).toBeGreaterThan(1)
+  // 03:30 UTC is 09:00 in Kolkata; the person who is not employed that day is not listed.
+  expect(screen.getAllByText(/09:00 → 18:30/).length).toBeGreaterThan(0)
+  expect(screen.queryByText('Not employed')).toBeNull()
+  expect(screen.getByLabelText('Previous month')).toBeDefined()
+})
+
+test('my attendance says so when there is nothing yet', async () => {
+  show(<MyAttendancePage />, { ...settings, '/api/v1/me/attendance': [] })
+  expect(await screen.findByText('No days to show for this month yet.')).toBeDefined()
+})
+
+const hr = (canManage: boolean) => ({
+  ...settings,
+  '/api/v1/companies/mine': { permissions: ['attendance.view', ...(canManage ? ['attendance.manage'] : [])], companies: [] },
+  '/api/v1/attendance/totals': [
+    { employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', present: 18, halfDays: 1, absent: 2, weeklyOffs: 4, holidays: 1, missingPunch: 1, noShift: 0, lateDays: 3, earlyDays: 0, workedOffDays: 0, workedMinutes: 9000, overtimeApprovedMinutes: 90, overtimePendingMinutes: 30 },
+  ],
+  '/api/v1/attendance/days': { canManage, total: 1, items: [day(`${month}-02`, { status: 'MISSING_PUNCH', lastOut: null, workedMinutes: 0 })] },
+})
+
+test('HR sees the month totals of each person, then the days, and may calculate again only with the right', async () => {
+  const calls = show(<AttendancePage />, { ...hr(true), 'POST /api/v1/attendance/recalculate': { changed: 4 } })
+  expect(await screen.findByText('Asha Nair')).toBeDefined()
+  expect(screen.getByText('18 present · 1 half days · 2 absent · 5 days off')).toBeDefined()
+  expect(screen.getByText(/Late on 3 days · worked 150h 00m · overtime approved 1h 30m/)).toBeDefined()
+  expect(screen.getByText(/1 missing punches/)).toBeDefined()
+  expect(screen.getByText(/overtime waiting 0h 30m/)).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Day by day' }))
+  expect(await screen.findByText('Missing punch')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate again' }))
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/attendance/recalculate')).toBe(true))
+  const sent = calls.find((c) => c.method === 'POST')?.body as { from: string; to: string; employeeId?: string }
+  expect(sent.from).toBe(`${month}-01`)
+  expect(sent.employeeId).toBeUndefined()
+})
+
+test('a manager without the manage right cannot calculate again', async () => {
+  show(<AttendancePage />, hr(false))
+  expect(await screen.findByText('Asha Nair')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Calculate again' })).toBeNull()
+})
+
+const rules = { overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, overtimeRateOffDay: 2, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4 }
+const months = (canUnlock: boolean) => ({
+  canUnlock,
+  months: Array.from({ length: 12 }, (_, i) => ({
+    legalEntityId: 'le1', legalEntityName: 'Alpha Pvt', monthStart: `${new Date().getFullYear()}-${String(i + 1).padStart(2, '0')}-01`, locked: i === 0,
+  })),
+})
+
+test('the rules are saved with their version, and a bad number is not sent', async () => {
+  const calls = show(<AttendanceRulesSetup />, {
+    '/api/v1/companies/mine': { permissions: ['attendance.setup'], companies: [] },
+    '/api/v1/attendance/rules': rules,
+    'PUT /api/v1/attendance/rules': new Response(null, { status: 204 }),
+  })
+  const limit = await screen.findByLabelText('Most overtime in a day (hours)')
+  expect((limit as HTMLInputElement).value).toBe('4')
+  fireEvent.change(screen.getByLabelText('Rate on a working day'), { target: { value: '0.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/Check the numbers/)).toBeDefined()
+  expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  fireEvent.change(screen.getByLabelText('Rate on a working day'), { target: { value: '1.75' } })
+  fireEvent.change(limit, { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ overtimeDailyLimitMinutes: 180, overtimeRateWorking: 1.75, overtimeNeedsApproval: true, version: 4 })
+})
+
+test('only a Company admin sees Unlock, and it asks for a reason first', async () => {
+  const calls = show(<AttendanceRulesSetup />, {
+    '/api/v1/companies/mine': { permissions: ['attendance.setup', 'attendance.lock'], companies: [] },
+    '/api/v1/attendance/rules': rules,
+    '/api/v1/attendance/months': months(true),
+    'POST /api/v1/attendance/months/unlock': new Response(null, { status: 204 }),
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Unlock' }))
+  const unlock = screen.getAllByRole('button', { name: 'Unlock' }).at(-1) as HTMLButtonElement
+  expect(unlock.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText(/Reason for unlocking/), { target: { value: 'Payroll found a mistake' } })
+  expect(unlock.disabled).toBe(false)
+  fireEvent.click(unlock)
+  await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/attendance/months/unlock')).toBe(true))
+  expect(calls.find((c) => c.path === '/api/v1/attendance/months/unlock')?.body).toMatchObject({ legalEntityId: 'le1', reason: 'Payroll found a mistake' })
+})
+
+test('an HR manager can lock a finished month but sees no Unlock', async () => {
+  show(<AttendanceRulesSetup />, {
+    '/api/v1/companies/mine': { permissions: ['attendance.setup', 'attendance.lock'], companies: [] },
+    '/api/v1/attendance/rules': rules,
+    '/api/v1/attendance/months': months(false),
+  })
+  expect(await screen.findByText('Lock a month')).toBeDefined()
+  await screen.findByText('Alpha Pvt')
+  expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Lock' }).length).toBeGreaterThan(0)
+})

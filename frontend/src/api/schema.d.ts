@@ -500,6 +500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rules"];
+        put: operations["saveRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/chains/{type}": {
         parameters: {
             query?: never;
@@ -1620,6 +1636,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recalculate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/months/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/months/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/{id}/send-back": {
         parameters: {
             query?: never;
@@ -2075,7 +2139,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["rules"];
+        get: operations["rules_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2316,6 +2380,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["changeOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2571,7 +2651,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_3"];
+        get: operations["mine_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2644,6 +2724,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["totals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["months"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_15"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/{id}": {
         parameters: {
             query?: never;
@@ -2699,7 +2827,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_4"];
+        get: operations["mine_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2827,7 +2955,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_5"];
+        get: operations["mine_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2923,7 +3051,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3004,6 +3132,8 @@ export interface components {
             earlyGraceMinutes: number;
             /** Format: int64 */
             version?: number;
+            /** Format: date */
+            appliesFrom?: string;
         };
         ShiftSwitchRequest: {
             active?: boolean;
@@ -3222,6 +3352,21 @@ export interface components {
             employeeIdPrefix: string;
             /** Format: int32 */
             employeeIdDigits?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        RulesRequest: {
+            /** Format: int32 */
+            overtimeMinMinutes?: number;
+            /** Format: int32 */
+            overtimeDailyLimitMinutes?: number;
+            overtimeNeedsApproval?: boolean;
+            overtimeRateWorking: number;
+            overtimeRateOffDay: number;
+            /** Format: int32 */
+            missingInAlertMinutes?: number;
+            /** Format: int32 */
+            missingOutAlertMinutes?: number;
             /** Format: int64 */
             version?: number;
         };
@@ -3576,6 +3721,31 @@ export interface components {
             fullName: string;
             platformAdmin: boolean;
             platformSupport: boolean;
+        };
+        RecalculateRequest: {
+            /** Format: uuid */
+            employeeId?: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
+        Recalculated: {
+            /** Format: int32 */
+            changed: number;
+        };
+        UnlockRequest: {
+            /** Format: uuid */
+            legalEntityId: string;
+            /** Format: date */
+            month: string;
+            reason: string;
+        };
+        LockRequest: {
+            /** Format: uuid */
+            legalEntityId: string;
+            /** Format: date */
+            month: string;
         };
         Note: {
             note?: string;
@@ -4118,6 +4288,34 @@ export interface components {
             /** Format: uuid */
             openRequestId?: string;
         };
+        AttendanceDayView: {
+            /** Format: uuid */
+            employeeId: string;
+            employeeNumber: string;
+            employeeName: string;
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            status: "PRESENT" | "HALF_DAY" | "ABSENT" | "WEEKLY_OFF" | "HOLIDAY" | "MISSING_PUNCH" | "NO_SHIFT" | "NOT_EMPLOYED" | "IN_PROGRESS";
+            branchName?: string;
+            shiftName?: string;
+            /** Format: int32 */
+            workedMinutes: number;
+            /** Format: int32 */
+            lateMinutes: number;
+            /** Format: int32 */
+            earlyMinutes: number;
+            /** Format: int32 */
+            overtimeMinutes: number;
+            /** @enum {string} */
+            overtimeStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+            workedOnOffDay: boolean;
+            /** Format: date-time */
+            firstIn?: string;
+            /** Format: date-time */
+            lastOut?: string;
+            timeZone?: string;
+        };
         Extra: {
             key: string;
             date: boolean;
@@ -4564,6 +4762,72 @@ export interface components {
                 };
             };
             ipAddress?: string;
+        };
+        AttendanceTotals: {
+            /** Format: uuid */
+            employeeId: string;
+            employeeNumber: string;
+            employeeName: string;
+            /** Format: int32 */
+            present: number;
+            /** Format: int32 */
+            halfDays: number;
+            /** Format: int32 */
+            absent: number;
+            /** Format: int32 */
+            weeklyOffs: number;
+            /** Format: int32 */
+            holidays: number;
+            /** Format: int32 */
+            missingPunch: number;
+            /** Format: int32 */
+            noShift: number;
+            /** Format: int32 */
+            lateDays: number;
+            /** Format: int32 */
+            earlyDays: number;
+            /** Format: int32 */
+            workedOffDays: number;
+            /** Format: int32 */
+            workedMinutes: number;
+            /** Format: int32 */
+            overtimeApprovedMinutes: number;
+            /** Format: int32 */
+            overtimePendingMinutes: number;
+        };
+        AttendanceRulesView: {
+            /** Format: int32 */
+            overtimeMinMinutes: number;
+            /** Format: int32 */
+            overtimeDailyLimitMinutes: number;
+            overtimeNeedsApproval: boolean;
+            overtimeRateWorking: number;
+            overtimeRateOffDay: number;
+            /** Format: int32 */
+            missingInAlertMinutes: number;
+            /** Format: int32 */
+            missingOutAlertMinutes: number;
+            /** Format: int64 */
+            version: number;
+        };
+        AttendanceLockList: {
+            months: components["schemas"]["AttendanceMonth"][];
+            canUnlock: boolean;
+        };
+        AttendanceMonth: {
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** Format: date */
+            monthStart: string;
+            locked: boolean;
+            reason?: string;
+        };
+        AttendanceDayPage: {
+            items: components["schemas"]["AttendanceDayView"][];
+            /** Format: int64 */
+            total: number;
+            canManage: boolean;
         };
         ApprovalDetail: {
             request: components["schemas"]["ApprovalRequest"];
@@ -5700,6 +5964,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceRulesView"];
+                };
+            };
+        };
+    };
+    saveRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesRequest"];
             };
         };
         responses: {
@@ -8138,6 +8444,74 @@ export interface operations {
             };
         };
     };
+    recalculate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecalculateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Recalculated"];
+                };
+            };
+        };
+    };
+    unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LockRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     sendBack: {
         parameters: {
             query?: never;
@@ -8926,7 +9300,7 @@ export interface operations {
             };
         };
     };
-    rules: {
+    rules_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -9259,6 +9633,29 @@ export interface operations {
             };
         };
     };
+    mine_3: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceDayView"][];
+                };
+            };
+        };
+    };
     list_13: {
         parameters: {
             query?: {
@@ -9580,7 +9977,7 @@ export interface operations {
             };
         };
     };
-    mine_3: {
+    mine_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -9687,6 +10084,81 @@ export interface operations {
             };
         };
     };
+    totals: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                branchId?: string;
+                departmentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceTotals"][];
+                };
+            };
+        };
+    };
+    months: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceLockList"];
+                };
+            };
+        };
+    };
+    list_15: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                branchId?: string;
+                departmentId?: string;
+                employeeId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceDayPage"];
+                };
+            };
+        };
+    };
     detail_1: {
         parameters: {
             query?: never;
@@ -9749,7 +10221,7 @@ export interface operations {
             };
         };
     };
-    mine_4: {
+    mine_5: {
         parameters: {
             query?: {
                 page?: number;
@@ -9922,7 +10394,7 @@ export interface operations {
             };
         };
     };
-    mine_5: {
+    mine_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -10048,7 +10520,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_16: {
         parameters: {
             query?: never;
             header?: never;

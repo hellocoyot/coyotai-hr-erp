@@ -1,0 +1,55 @@
+import type { components } from '../../api/schema'
+import { addDays, todayText } from './punchValues'
+
+export type DayView = components['schemas']['AttendanceDayView']
+export type Totals = components['schemas']['AttendanceTotals']
+export type DayStatus = DayView['status']
+
+/** 485 minutes as "8h 05m". */
+export function minutesText(minutes: number): string {
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+}
+
+/** The month a date is in, written 2026-12. */
+export const monthOf = (date: string) => date.slice(0, 7)
+
+export const currentMonth = (now: Date = new Date()) => monthOf(todayText(now))
+
+/** A month moved by some months, written 2026-12. */
+export function moveMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number)
+  const moved = new Date(Date.UTC(y, m - 1 + by, 1))
+  return moved.toISOString().slice(0, 7)
+}
+
+/** First and last day of a month. */
+export function monthRange(month: string): { from: string; to: string } {
+  const from = `${month}-01`
+  return { from, to: addDays(`${moveMonth(month, 1)}-01`, -1) }
+}
+
+export type Cell = { date: string; day?: DayView } | null
+
+/** The month as weeks starting on Monday: empty cells before the 1st, then each date with its calculated day. */
+export function calendarCells(month: string, days: DayView[]): Cell[] {
+  const { from, to } = monthRange(month)
+  const byDate = new Map(days.map((d) => [d.date, d]))
+  const [y, m] = month.split('-').map(Number)
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7
+  const cells: Cell[] = Array.from({ length: lead }, () => null)
+  for (let date = from; date <= to; date = addDays(date, 1)) cells.push({ date, day: byDate.get(date) })
+  return cells
+}
+
+/** How a status looks: one short letter group for the calendar, and a badge style. */
+export const statusLook: Record<DayStatus, { short: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
+  PRESENT: { short: 'P', variant: 'default' },
+  HALF_DAY: { short: 'H', variant: 'secondary' },
+  ABSENT: { short: 'A', variant: 'destructive' },
+  WEEKLY_OFF: { short: 'WO', variant: 'outline' },
+  HOLIDAY: { short: 'HOL', variant: 'outline' },
+  MISSING_PUNCH: { short: '?', variant: 'destructive' },
+  NO_SHIFT: { short: '–', variant: 'outline' },
+  NOT_EMPLOYED: { short: '', variant: 'outline' },
+  IN_PROGRESS: { short: '…', variant: 'secondary' },
+}

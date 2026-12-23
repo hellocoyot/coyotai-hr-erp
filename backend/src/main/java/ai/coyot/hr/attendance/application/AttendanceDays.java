@@ -1,0 +1,246 @@
+package ai.coyot.hr.attendance.application;
+
+import ai.coyot.hr.attendance.domain.AttendanceDay;
+import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
+import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
+import ai.coyot.hr.employee.application.PeopleLookup;
+import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.tenancy.application.Permission;
+import ai.coyot.hr.tenancy.application.TenantContext;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Reads the calculated days: my own month (Me → My attendance) and the list HR and managers see (People → Attendance),
+ * who sees whom being the same as for punches. Also HR's "calculate again" for a stretch of days.
+ */
+@Service
+public class AttendanceDays {
+
+    static final int MOST_DAYS_LISTED = 62;
+    static final int MOST_PER_PAGE = 200;
+    static final int MOST_SUMMARY = 1000;
+
+    @Schema(name = "AttendanceDayView")
+    public record View(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID employeeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeNumber,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate date,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.Status status,
+            String branchName,
+            String shiftName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lateMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int earlyMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimeMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.OvertimeStatus overtimeStatus,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean workedOnOffDay,
+            Instant firstIn,
+            Instant lastOut,
+            String timeZone) {
+    }
+
+    @Schema(name = "AttendanceDayPage")
+    public record Page(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<View> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long total,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canManage) {
+    }
+
+    @Schema(name = "AttendanceTotals")
+    public record Totals(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID employeeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeNumber,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int present,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int halfDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int absent,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int weeklyOffs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int holidays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingPunch,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int noShift,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int lateDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int earlyDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedOffDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimeApprovedMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimePendingMinutes) {
+    }
+
+    private final AttendanceDayRepository days;
+    private final ShiftRepository shifts;
+    private final PunchService punches;
+    private final DailyAttendance daily;
+    private final PeopleLookup people;
+    private final OrganizationLookup organization;
+    private final TransactionTemplate transaction;
+
+    AttendanceDays(AttendanceDayRepository days, ShiftRepository shifts, PunchService punches, DailyAttendance daily,
+            PeopleLookup people, OrganizationLookup organization, TransactionTemplate transaction) {
+        this.days = days;
+        this.shifts = shifts;
+        this.punches = punches;
+        this.daily = daily;
+        this.people = people;
+        this.organization = organization;
+        this.transaction = transaction;
+    }
+
+    // ----- Me → My attendance -----
+
+    /** My own days from {@code from} to {@code to} (at most 62 days), oldest first. */
+    public List<View> mine(LocalDate from, LocalDate to) {
+        checkRange(from, to);
+        var me = people.myEmployeeId().orElseThrow(() -> new AttendanceException("attendance.no-record"));
+        return transaction.execute(tx -> views(days.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(me, from, to)));
+    }
+
+    // ----- People → Attendance -----
+
+    public Page list(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int page, int size) {
+        checkRange(from, to);
+        if (page < 0 || size < 1 || size > MOST_PER_PAGE) {
+            throw new AttendanceException("punch.page");
+        }
+        var visible = punches.visible(branch, department, employee);
+        var canManage = TenantContext.current().permissions().contains(Permission.ATTENDANCE_MANAGE);
+        return transaction.execute(tx -> {
+            var found = days.findAll(matching(from, to, visible), PageRequest.of(page, size,
+                    Sort.by(Sort.Order.desc("workDate"), Sort.Order.asc("employeeId"))));
+            return new Page(views(found.getContent()), found.getTotalElements(), canManage);
+        });
+    }
+
+    /** One line of totals for each person (at most 1000), for a month or any stretch of up to 62 days. */
+    public List<Totals> totals(LocalDate from, LocalDate to, UUID branch, UUID department) {
+        checkRange(from, to);
+        var visible = punches.visible(branch, department, null);
+        return transaction.execute(tx -> {
+            var rows = days.findAll(matching(from, to, visible), Sort.by("employeeId", "workDate"));
+            var labels = people.labels(rows.stream().map(AttendanceDay::getEmployeeId).distinct().toList());
+            var byPerson = new HashMap<UUID, List<AttendanceDay>>();
+            rows.forEach(d -> byPerson.computeIfAbsent(d.getEmployeeId(), k -> new ArrayList<>()).add(d));
+            var out = new ArrayList<Totals>();
+            for (var entry : byPerson.entrySet()) {
+                var label = labels.get(entry.getKey());
+                out.add(total(entry.getKey(), label, entry.getValue()));
+            }
+            out.sort(Comparator.comparing(Totals::employeeName, String.CASE_INSENSITIVE_ORDER));
+            return out.size() > MOST_SUMMARY ? out.subList(0, MOST_SUMMARY) : out;
+        });
+    }
+
+    /** Every day of the list's filters, for the Excel file. */
+    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, int most) {
+        TenantContext.require(Permission.ATTENDANCE_VIEW);
+        checkRange(from, to);
+        var visible = punches.visible(branch, department, null);
+        return transaction.execute(tx -> views(days.findAll(matching(from, to, visible),
+                PageRequest.of(0, most, Sort.by(Sort.Order.asc("workDate"), Sort.Order.asc("employeeId")))).getContent()));
+    }
+
+    // ----- HR: calculate again -----
+
+    /**
+     * Calculates the days again for one person, or (no person) for everyone HR may reach, for up to 62 days. Locked
+     * months are left alone. Returns how many days changed.
+     */
+    public int recalculate(UUID employeeId, LocalDate from, LocalDate to) {
+        TenantContext.require(Permission.ATTENDANCE_MANAGE);
+        checkRange(from, to);
+        List<UUID> ids;
+        if (employeeId != null) {
+            people.requireReachForChange(Permission.ATTENDANCE_MANAGE, employeeId);
+            ids = List.of(employeeId);
+        } else {
+            var visible = punches.visible(null, null, null);
+            ids = visible.map(set -> (List<UUID>) new ArrayList<>(set)).orElseGet(people::allEmployeeIds);
+        }
+        var count = new int[1];
+        for (var id : ids) {
+            transaction.executeWithoutResult(tx -> count[0] += daily.recalculate(id, from, to));
+        }
+        return count[0];
+    }
+
+    // ----- helpers -----
+
+    private static void checkRange(LocalDate from, LocalDate to) {
+        if (from == null || to == null || to.isBefore(from) || from.plusDays(MOST_DAYS_LISTED - 1L).isBefore(to)) {
+            throw new AttendanceException("attendance.range");
+        }
+    }
+
+    private static Specification<AttendanceDay> matching(LocalDate from, LocalDate to, Optional<Set<UUID>> visible) {
+        return (root, query, cb) -> {
+            var all = new ArrayList<Predicate>();
+            all.add(cb.between(root.get("workDate"), from, to));
+            all.add(cb.notEqual(root.get("status"), AttendanceDay.Status.NOT_EMPLOYED));
+            visible.ifPresent(ids -> all.add(ids.isEmpty() ? cb.disjunction() : root.get("employeeId").in(ids)));
+            return cb.and(all.toArray(Predicate[]::new));
+        };
+    }
+
+    private List<View> views(List<AttendanceDay> rows) {
+        var labels = people.labels(rows.stream().map(AttendanceDay::getEmployeeId).distinct().toList());
+        var places = new HashMap<UUID, OrganizationLookup.BranchPlace>();
+        organization.places().forEach(p -> places.put(p.id(), p));
+        var shiftNames = new HashMap<UUID, String>();
+        shifts.findAll().forEach(s -> shiftNames.put(s.getId(), s.getName()));
+        var out = new ArrayList<View>();
+        for (var d : rows) {
+            var label = labels.get(d.getEmployeeId());
+            var place = d.getLocationId() == null ? null : places.get(d.getLocationId());
+            out.add(new View(d.getEmployeeId(), label == null ? "" : label.number(), label == null ? "" : label.name(),
+                    d.getWorkDate(), d.getStatus(), place == null ? null : place.name(),
+                    d.getShiftId() == null ? null : shiftNames.get(d.getShiftId()), d.getWorkedMinutes(),
+                    d.getLateMinutes(), d.getEarlyMinutes(), d.getOvertimeMinutes(), d.getOvertimeStatus(),
+                    d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone()));
+        }
+        return out;
+    }
+
+    private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows) {
+        int present = 0, half = 0, absent = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
+                workedOff = 0, worked = 0, otApproved = 0, otPending = 0;
+        for (var d : rows) {
+            switch (d.getStatus()) {
+                case PRESENT -> present++;
+                case HALF_DAY -> half++;
+                case ABSENT -> absent++;
+                case WEEKLY_OFF -> off++;
+                case HOLIDAY -> holiday++;
+                case MISSING_PUNCH -> missing++;
+                case NO_SHIFT -> noShift++;
+                default -> { }
+            }
+            late += d.getLateMinutes() > 0 ? 1 : 0;
+            early += d.getEarlyMinutes() > 0 ? 1 : 0;
+            workedOff += d.isWorkedOnOffDay() ? 1 : 0;
+            worked += d.getWorkedMinutes();
+            if (d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.APPROVED) {
+                otApproved += d.getOvertimeMinutes();
+            } else if (d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING) {
+                otPending += d.getOvertimeMinutes();
+            }
+        }
+        return new Totals(id, label == null ? "" : label.number(), label == null ? "" : label.name(), present, half,
+                absent, off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending);
+    }
+}

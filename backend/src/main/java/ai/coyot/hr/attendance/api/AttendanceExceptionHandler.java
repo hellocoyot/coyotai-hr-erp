@@ -16,7 +16,7 @@ class AttendanceExceptionHandler {
     @ExceptionHandler
     ProblemDetail handle(AttendanceException error) {
         var problem = ProblemDetail.forStatus(CONFLICTS.contains(error.code()) ? HttpStatus.CONFLICT
-                : HttpStatus.BAD_REQUEST);
+                : "lock.admin-only".equals(error.code()) ? HttpStatus.FORBIDDEN : HttpStatus.BAD_REQUEST);
         problem.setProperty("code", error.code());
         return problem;
     }

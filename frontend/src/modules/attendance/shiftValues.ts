@@ -14,6 +14,8 @@ export type ShiftFormValues = {
   halfHours: string
   lateGrace: string
   earlyGrace: string
+  /** The day changed hours start to count from (a change of an existing shift); empty for none. */
+  appliesFrom: string
 }
 
 export const blankShift = (): ShiftFormValues => ({
@@ -27,6 +29,7 @@ export const blankShift = (): ShiftFormValues => ({
   halfHours: '4',
   lateGrace: '10',
   earlyGrace: '10',
+  appliesFrom: '',
 })
 
 /** A time from the server ("09:00:00" or "09:00") as the "HH:mm" a time box needs. */
@@ -47,6 +50,7 @@ export function fromShift(s: ShiftView): ShiftFormValues {
     halfHours: hoursText(s.halfDayMinutes),
     lateGrace: String(s.lateGraceMinutes),
     earlyGrace: String(s.earlyGraceMinutes),
+    appliesFrom: '',
   }
 }
 
@@ -107,6 +111,7 @@ export function shiftBody(v: ShiftFormValues, version?: number) {
     lateGraceMinutes: v.flexible ? 0 : Number(v.lateGrace),
     earlyGraceMinutes: v.flexible ? 0 : Number(v.earlyGrace),
     version,
+    appliesFrom: v.appliesFrom || undefined,
   }
 }
 

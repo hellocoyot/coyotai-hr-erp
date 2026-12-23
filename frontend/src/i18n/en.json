@@ -310,7 +310,8 @@
       "unknown": "This shift was not found.",
       "switched-off": "This shift is switched off. Choose another.",
       "date": "Choose the date it starts.",
-      "too-many-people": "Choose between 1 and 200 people."
+      "too-many-people": "Choose between 1 and 200 people.",
+      "applies-from": "Choose the day the new hours start from. Days before it keep the old hours."
     },
     "calendar": {
       "name": "Enter a name (up to 100 characters).",
@@ -351,6 +352,29 @@
       "already-cancelled": "That punch is already cancelled.",
       "network-many": "The office network list has too many entries (50 at most).",
       "network-invalid": "One entry in the list is not an internet address. Use addresses such as 203.0.113.7 or 198.51.100.0/24, one to a line."
+    },
+    "month": {
+      "locked": "That month is locked, so it cannot be changed. A Company admin can unlock it."
+    },
+    "lock": {
+      "year": "Choose a year between 2000 and 2100.",
+      "not-finished": "Only a month that has ended can be locked.",
+      "already": "That month is already locked.",
+      "not-locked": "That month is not locked.",
+      "entity": "That legal company was not found.",
+      "admin-only": "Only a Company admin can unlock a month.",
+      "reason": "Write the reason for unlocking (at least 5 characters)."
+    },
+    "rules": {
+      "overtime-min": "The shortest overtime that counts must be between 0 and 600 minutes.",
+      "overtime-limit": "The daily overtime limit must be between 30 minutes and 16 hours, and not less than the shortest overtime.",
+      "rate": "Each overtime rate must be between 1 and 5.",
+      "alert": "Each alert time must be between 5 and 480 minutes.",
+      "check": "Check the numbers: whole minutes, hours as 2 or 2.5, rates such as 1.5."
+    },
+    "attendance": {
+      "range": "Choose at most 62 days, with the first day before the last.",
+      "no-record": "You have no employee record, so there is no attendance to show."
     }
   },
   "company": {
@@ -453,7 +477,8 @@
       "notification-messages": "The wording of messages people receive",
       "shifts": "Working hours, grace time and each branch's default shift",
       "holidays": "Holiday calendars and which branches follow them",
-      "punch-rules": "GPS, computer punching and office networks for each branch"
+      "punch-rules": "GPS, computer punching and office networks for each branch",
+      "attendance-rules": "Overtime, missing-punch alerts and locking finished months"
     },
     "back": "Back to home",
     "add": "Add",
@@ -489,7 +514,8 @@
       "announcements": "Announcements",
       "shifts": "Shifts",
       "holidays": "Holidays",
-      "punch-rules": "Punching rules"
+      "punch-rules": "Punching rules",
+      "attendance-rules": "Attendance rules"
     },
     "legal": {
       "country": "Country",
@@ -655,7 +681,9 @@
     "hrDashboard": "HR dashboard",
     "myTime": "Holidays and time",
     "myPunch": "Punch in and out",
-    "punches": "Punches"
+    "punches": "Punches",
+    "myAttendance": "My attendance",
+    "attendance": "Attendance"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -1789,7 +1817,9 @@
       "dialog": {
         "add": "Add shift",
         "edit": "Change shift"
-      }
+      },
+      "appliesFrom": "New hours count from",
+      "appliesFromHint": "Needed when you change the hours. Days before this day keep the old hours. Leave empty when you only change the name or code."
     },
     "holidays": {
       "about": "A calendar is a list of holidays for one year. Each branch follows one calendar a year.",
@@ -1979,6 +2009,86 @@
         "exemptRemove": "Remove",
         "exemptAdd": "Add a person",
         "exemptAddButton": "Make exempt"
+      }
+    },
+    "attendance": {
+      "previous": "Previous month",
+      "next": "Next month",
+      "legend": "P present · H half day · A absent · WO weekly off · HOL holiday · ? missing punch · – no shift · … day not over",
+      "status": {
+        "PRESENT": "Present",
+        "HALF_DAY": "Half day",
+        "ABSENT": "Absent",
+        "WEEKLY_OFF": "Weekly off",
+        "HOLIDAY": "Holiday",
+        "MISSING_PUNCH": "Missing punch",
+        "NO_SHIFT": "No shift",
+        "NOT_EMPLOYED": "Not employed",
+        "IN_PROGRESS": "Day not over"
+      },
+      "late": "Late {{time}}",
+      "early": "Left early {{time}}",
+      "workedOff": "Worked on a day off",
+      "worked": "Worked {{time}}",
+      "overtime": {
+        "NONE": "Overtime {{time}}",
+        "PENDING": "Overtime {{time}} waiting for approval",
+        "APPROVED": "Overtime {{time}} approved",
+        "REJECTED": "Overtime {{time}} not approved"
+      },
+      "my": {
+        "title": "My attendance",
+        "about": "Your days, worked out from your punches, your shift and the calendar. The day you punch on is worked out after it ends.",
+        "none": "No days to show for this month yet."
+      },
+      "summary": {
+        "present": "Present",
+        "half": "Half days",
+        "absent": "Absent",
+        "overtime": "Overtime (approved)"
+      },
+      "hr": {
+        "title": "Attendance",
+        "about": "Each person's days of a month, worked out from their punches. You see the people your role reaches, or your team.",
+        "view": "View",
+        "totals": "Month totals",
+        "daily": "Day by day",
+        "none": "No days to show for this month.",
+        "line": "{{present}} present · {{half}} half days · {{absent}} absent · {{off}} days off",
+        "more": "Late on {{late}} days · worked {{worked}} · overtime approved {{overtime}}",
+        "missing": "{{count}} missing punches",
+        "pending": "overtime waiting {{time}}",
+        "recalculate": "Calculate again",
+        "recalculateHint": "Calculate again works out this month again for the person chosen below, or for everyone you reach. Locked months are not changed.",
+        "recalculated": "Done. {{count}} days were updated."
+      },
+      "rules": {
+        "about": "How overtime is counted and when people are told they forgot to punch.",
+        "overtimeTitle": "Overtime",
+        "overtimeAbout": "Overtime is the time worked after the shift ends. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
+        "min": "Shortest overtime that counts (minutes)",
+        "limit": "Most overtime in a day (hours)",
+        "rateWorking": "Rate on a working day",
+        "rateOff": "Rate on a weekly off or holiday",
+        "rateHint": "The rates are kept for payroll. Nothing is paid from here.",
+        "approval": "Overtime must be approved by the reporting manager",
+        "approvalHint": "Overtime that is not approved is shown but not counted. When this is off, overtime counts at once.",
+        "alertsTitle": "Missing punch alerts",
+        "alertIn": "Tell a person they have not punched in after (minutes past the shift start)",
+        "alertOut": "Tell a person they have not punched out after (minutes past the shift end)",
+        "alertsHint": "The person gets an in-app message once a day. They can switch on email in their notification settings.",
+        "saved": "Saved."
+      },
+      "lock": {
+        "title": "Lock a month",
+        "about": "Once a month has ended and HR has fixed the missing punches, lock it so nothing in it can change. Only a Company admin can open it again, with a reason.",
+        "lock": "Lock",
+        "unlock": "Unlock",
+        "locked": "Month locked.",
+        "unlocked": "Month unlocked.",
+        "isLocked": "locked",
+        "isOpen": "open",
+        "reason": "Reason for unlocking {{month}} of {{company}}"
       }
     }
   }

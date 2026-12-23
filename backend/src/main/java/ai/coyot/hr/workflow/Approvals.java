@@ -173,6 +173,22 @@ public class Approvals {
     /** Sends a new request for approval. The signed-in person is the requester. Returns the request's id. */
     public UUID submit(Submission submission) {
         var scope = signedIn();
+        return submit(scope.tenantId(), scope.userId(), submission);
+    }
+
+    /**
+     * Sends a request for someone else, for work done by the system with no one signed in (a job). The company is the
+     * one the job is running in; {@code requesterUserId} is the person the request is about and who may withdraw it.
+     */
+    public UUID submitFor(UUID requesterUserId, Submission submission) {
+        var scope = TenantContext.current();
+        if (scope.tenantId() == null || requesterUserId == null) {
+            throw new org.springframework.security.access.AccessDeniedException("No company or requester");
+        }
+        return submit(scope.tenantId(), requesterUserId, submission);
+    }
+
+    private UUID submit(UUID tenantId, UUID requesterUserId, Submission submission) {
         var type = chains.type(submission.type());
         checkText(submission.title(), submission.summary());
         var id = UuidVersion7Strategy.INSTANCE.generateUuid(null);
@@ -183,10 +199,10 @@ public class Approvals {
                     insert into approval_requests (id, tenant_id, type, title, summary, requester_id, subject_ref,
                                                    payload, status, round, created_at, updated_at)
                     values (?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'PENDING', 1, ?, ?)
-                    """, id, scope.tenantId(), type.code(), submission.title().strip(), blankToNull(submission.summary()),
-                    scope.userId(), submission.subjectRef(), JSON.writeValueAsString(payload),
+                    """, id, tenantId, type.code(), submission.title().strip(), blankToNull(submission.summary()),
+                    requesterUserId, submission.subjectRef(), JSON.writeValueAsString(payload),
                     Timestamp.from(now), Timestamp.from(now));
-            event(id, null, scope.userId(), "SUBMITTED", null);
+            event(id, null, requesterUserId, "SUBMITTED", null);
             audit.record("CREATE", "Approval request", id, "Request “" + submission.title().strip() + "” sent");
             start(request(id), true);
             return id;
@@ -288,6 +304,20 @@ public class Approvals {
             audit.record("UPDATE", "Approval request", id, "Cancelled “" + req.title() + "”");
             skipOpenSteps(req);
             finish(req, "CANCELLED", me, null);
+        });
+    }
+
+    /** Withdraws an open request on the system's own initiative (a job found it out of date). */
+    public void cancelBySystem(UUID id) {
+        transaction.executeWithoutResult(tx -> {
+            var req = lock(id);
+            if (!(req.status().equals("PENDING") || req.status().equals("SENT_BACK"))) {
+                return;
+            }
+            event(id, null, req.requesterId(), "CANCELLED", null);
+            audit.record("UPDATE", "Approval request", id, "Withdrawn by the system: “" + req.title() + "”");
+            skipOpenSteps(req);
+            finish(req, "CANCELLED", req.requesterId(), null);
         });
     }
 
