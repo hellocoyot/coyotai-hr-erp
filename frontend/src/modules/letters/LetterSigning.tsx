@@ -15,6 +15,8 @@ import { EmptyState } from '../../components/EmptyState'
 
 type Signing = components['schemas']['LetterSigningView']
 type Picture = 'signature' | 'stamp'
+/** What is typed and not saved yet, with the saved details it was typed over. */
+type Draft = { name: string; title: string; over: Signing }
 
 /** Setup → Letter signing: who signs the letters of each legal company, with the signature and stamp pictures. */
 export function LetterSigning() {
@@ -33,7 +35,7 @@ export function LetterSigning() {
       {signing.isPending && <Skeleton className="h-40 w-full" />}
       {signing.isError && <p role="alert">{t('error.unknown')}</p>}
       {signing.isSuccess && signing.data.length === 0 && <EmptyState icon={Building2}>{t('letters.noLegalCompany')}</EmptyState>}
-      {signing.isSuccess && signing.data.map((x) => <SigningCard key={`${x.legalEntityId}-${x.version}`} signing={x} />)}
+      {signing.isSuccess && signing.data.map((x) => <SigningCard key={x.legalEntityId} signing={x} />)}
     </>
   )
 }
@@ -41,16 +43,22 @@ export function LetterSigning() {
 function SigningCard({ signing }: { signing: Signing }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [name, setName] = useState(signing.signerName ?? '')
-  const [title, setTitle] = useState(signing.signerTitle ?? '')
+  // Kept apart from the saved details: a picture is saved at once, and must not wipe what is being typed.
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const name = draft?.name ?? signing.signerName ?? ''
+  const title = draft?.title ?? signing.signerTitle ?? ''
+  const type = (typed: { name?: string; title?: string }) => setDraft({ name, title, over: draft?.over ?? signing, ...typed })
   const [problem, setProblem] = useState('')
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['letter-signing'] })
   const fail = (error: { code: string }) => setProblem(t(`error.${error.code}`, t('error.unknown')))
   const save = useMutation({
     mutationFn: async () => {
+      // A picture also raises the version. Only a signer changed by someone else since the typing began is a clash.
+      const over = draft?.over ?? signing
+      const same = over.signerName === signing.signerName && over.signerTitle === signing.signerTitle
       const { error, response } = await api.PUT('/api/v1/letter-signing/{legalEntityId}', {
         params: { path: { legalEntityId: signing.legalEntityId } },
-        body: { version: signing.version, signerName: name.trim(), signerTitle: title.trim() },
+        body: { version: same ? signing.version : over.version, signerName: name.trim(), signerTitle: title.trim() },
       })
       if (!response.ok) throw letterError(error)
     },
@@ -58,6 +66,7 @@ function SigningCard({ signing }: { signing: Signing }) {
       setProblem('')
       toast.success(t('setup.saved'))
       await refresh()
+      setDraft(null)
     },
     onError: fail,
   })
@@ -71,8 +80,8 @@ function SigningCard({ signing }: { signing: Signing }) {
           save.mutate()
         }}
       >
-        <Field label={t('letters.signerName')} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
-        <Field label={t('letters.signerTitle')} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
+        <Field label={t('letters.signerName')} value={name} maxLength={120} readOnly={save.isPending} onChange={(event) => type({ name: event.target.value })} />
+        <Field label={t('letters.signerTitle')} value={title} maxLength={120} readOnly={save.isPending} onChange={(event) => type({ title: event.target.value })} />
         <div className="sm:col-span-2">
           <Button busy={save.isPending}>{t('setup.save')}</Button>
         </div>
@@ -93,7 +102,6 @@ function SigningCard({ signing }: { signing: Signing }) {
 function PictureBox(props: { signing: Signing; which: Picture; has: boolean; onChanged: () => void; onProblem: (text: string) => void }) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
-  const [stamp, setStamp] = useState(0)
   const path = { legalEntityId: props.signing.legalEntityId, picture: props.which }
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -108,7 +116,6 @@ function PictureBox(props: { signing: Signing; which: Picture; has: boolean; onC
     },
     onSuccess: () => {
       props.onProblem('')
-      setStamp(Date.now())
       props.onChanged()
     },
     onError: (error: { code: string }) => props.onProblem(t(`error.${error.code}`, t('letters.pictureProblem'))),
@@ -127,7 +134,7 @@ function PictureBox(props: { signing: Signing; which: Picture; has: boolean; onC
         <img
           alt={t(`letters.${props.which}`)}
           className="max-h-24 max-w-48 rounded border bg-white object-contain p-1"
-          src={`/api/v1/letter-signing/${props.signing.legalEntityId}/${props.which}?v=${stamp || props.signing.version}`}
+          src={`/api/v1/letter-signing/${props.signing.legalEntityId}/${props.which}?v=${props.signing.version}`}
         />
       ) : (
         <p className="text-sm text-muted-foreground">{t('letters.noPicture')}</p>

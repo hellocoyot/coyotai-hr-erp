@@ -161,7 +161,7 @@ test('add an employee with a custom field, ID number, bank account, job and pay,
   await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'e2e-doc.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
   await expect(page.getByText('Use a PDF, PNG, JPEG or WebP file.')).toBeVisible()
   await page.getByLabel('File', { exact: true }).setInputFiles(pdf('e2e-doc.pdf'))
-  const soon = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
+  const soon = new Date(Date.now() + 10 * 86_400_000).toLocaleDateString('sv-SE') // the local day, as YYYY-MM-DD
   await page.getByLabel('Expiry date').fill(soon)
   await page.getByLabel('Remark').fill('Original copy')
   await save()
