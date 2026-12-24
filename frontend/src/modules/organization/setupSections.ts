@@ -21,6 +21,7 @@ export const setupGroups: { key: string; sections: SetupSectionInfo[] }[] = [
       { key: 'grades', icon: Layers, permission: 'organization.view' },
       { key: 'categories', icon: Tags, permission: 'organization.view' },
       { key: 'employment-types', icon: UserCheck, permission: 'organization.view' },
+      { key: 'document-types', icon: FileText, permission: 'documents.types_manage' },
       { key: 'custom-fields', icon: ListPlus, permission: 'customfields.manage' },
     ],
   },
@@ -28,11 +29,26 @@ export const setupGroups: { key: string; sections: SetupSectionInfo[] }[] = [
     key: 'time',
     sections: [
       { key: 'shifts', icon: Clock, permission: 'attendance.setup' },
-      { key: 'holidays', icon: CalendarDays, permission: 'attendance.setup' },
-      { key: 'punch-rules', icon: LogIn, permission: 'attendance.setup' },
       { key: 'attendance-rules', icon: CalendarCheck, permission: 'attendance.setup' },
+      { key: 'punch-rules', icon: LogIn, permission: 'attendance.setup' },
+    ],
+  },
+  {
+    key: 'leave',
+    sections: [
       { key: 'leave-types', icon: CalendarHeart, permission: 'leave.setup' },
       { key: 'leave-policies', icon: CalendarRange, permission: 'leave.setup' },
+      { key: 'holidays', icon: CalendarDays, permission: 'attendance.setup' },
+    ],
+  },
+  {
+    key: 'communication',
+    sections: [
+      { key: 'letter-templates', icon: Mail, permission: 'letters.templates_manage' },
+      { key: 'letter-signing', icon: PenLine, permission: 'letters.templates_manage' },
+      { key: 'policies', icon: BookOpen, permission: 'policies.manage' },
+      { key: 'announcements', icon: Megaphone, permission: 'announcements.manage' },
+      { key: 'notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
     ],
   },
   {
@@ -40,24 +56,8 @@ export const setupGroups: { key: string; sections: SetupSectionInfo[] }[] = [
     sections: [
       { key: 'people', icon: Users, permission: 'members.view' },
       { key: 'roles', icon: ShieldCheck, permission: 'roles.manage' },
-      { key: 'audit', icon: History, permission: 'audit.view' },
-    ],
-  },
-  {
-    key: 'documents',
-    sections: [
-      { key: 'document-types', icon: FileText, permission: 'documents.types_manage' },
-      { key: 'policies', icon: BookOpen, permission: 'policies.manage' },
-      { key: 'announcements', icon: Megaphone, permission: 'announcements.manage' },
-      { key: 'letter-templates', icon: Mail, permission: 'letters.templates_manage' },
-      { key: 'letter-signing', icon: PenLine, permission: 'letters.templates_manage' },
-    ],
-  },
-  {
-    key: 'approvals',
-    sections: [
       { key: 'approval-chains', icon: Workflow, permission: 'workflow.manage' },
-      { key: 'notification-messages', icon: MessageSquareText, permission: 'notifications.manage' },
+      { key: 'audit', icon: History, permission: 'audit.view' },
     ],
   },
 ]

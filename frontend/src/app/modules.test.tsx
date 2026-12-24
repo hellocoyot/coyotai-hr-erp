@@ -68,6 +68,22 @@ test('with every module on, every screen is in the menu', async () => {
   for (const [, screens] of SCREENS) expect(shown).toEqual(expect.arrayContaining(screens))
 })
 
+test('the menu is in sections, in a fixed order', async () => {
+  open('/', ALL)
+  await menu()
+  const sections = Array.from(screen.getByRole('navigation').children).map((section) => [
+    section.querySelector('p')?.textContent ?? '',
+    ...within(section as HTMLElement).getAllByRole('link').map((a) => a.textContent),
+  ])
+  expect(sections).toEqual([
+    ['', 'Home', 'Approvals'],
+    ['People', 'HR dashboard', 'Employees', 'Letters'],
+    ['Time and attendance', 'Attendance', 'Punches'],
+    ['Administration', 'Reports', 'Setup'],
+    ['Me', 'My profile', 'Punch in and out', 'My attendance', 'Holidays and time', 'My requests', 'My documents', 'My letters', 'Policies', 'Announcements'],
+  ])
+})
+
 test.each(SCREENS)('with %s off, only its screens leave the menu', async (module, screens) => {
   open('/', ALL)
   const before = await menu()

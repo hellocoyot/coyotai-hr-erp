@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { goTo } from './menu'
 
 // Runs after login.spec.ts, which sets the sample admin's password. The request it makes is cancelled and then
-// removed by `npm run e2e:clean`; the sample request waiting for the admin is only looked at.
+// removed by `npm run e2e:clean`; the first request waiting for the admin is only looked at (there must be one).
 const shots = process.env.SCREENSHOT_DIR
 
 test('approvals: the inbox, sending a request, cancelling it, and the chain settings', async ({ page }) => {
@@ -18,7 +18,7 @@ test('approvals: the inbox, sending a request, cancelling it, and the chain sett
   await page.getByRole('button', { name: 'Open menu' }).click()
   await page.getByRole('dialog').getByRole('link', { name: /^Approvals/ }).click()
   await expect(page.getByRole('heading', { name: 'Approvals', level: 1 })).toBeVisible()
-  const sample = page.getByRole('button', { name: /Replace the waiting room chairs/ })
+  const sample = page.getByRole('main').getByRole('listitem').getByRole('button').first()
   await expect(sample).toBeVisible()
   await page.waitForTimeout(400)
   await shot('19-approvals')

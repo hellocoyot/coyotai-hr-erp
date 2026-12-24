@@ -518,11 +518,11 @@
     "backToSetup": "Back to Setup",
     "groups": {
       "company": "Company",
-      "employee": "Employee details",
-      "access": "People and access",
-      "documents": "Documents, letters and news",
-      "approvals": "Approvals and messages",
-      "time": "Time, attendance and leave"
+      "employee": "Employee records",
+      "time": "Time and attendance",
+      "leave": "Leave and holidays",
+      "communication": "Letters and communication",
+      "access": "Access and approvals"
     },
     "hint": {
       "settings": "Company name, dates, language and employee numbers",
@@ -756,7 +756,9 @@
     "myPunch": "Punch in and out",
     "punches": "Punches",
     "myAttendance": "My attendance",
-    "attendance": "Attendance"
+    "attendance": "Attendance",
+    "time": "Time and attendance",
+    "admin": "Administration"
   },
   "modules": {
     "dashboard": "HR dashboard",

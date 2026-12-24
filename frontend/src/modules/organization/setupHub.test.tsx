@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -37,7 +37,7 @@ test('screens and headings the person has no permission for are not shown', asyn
   await screen.findByRole('link', { name: 'Branches' })
   expect(screen.queryByRole('link', { name: 'Roles' })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Letter templates' })).toBeNull()
-  expect(screen.queryByRole('heading', { name: 'People and access' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Access and approvals' })).toBeNull()
 })
 
 const SETUP = ['organization.view', 'attendance.setup', 'leave.setup', 'documents.types_manage', 'policies.manage', 'announcements.manage', 'letters.templates_manage']
@@ -49,13 +49,30 @@ test('the cards of a module that is off are gone, and come back with it', async 
   for (const gone of ['shifts', 'holidays', 'punch-rules', 'attendance-rules', 'leave-types', 'leave-policies', 'document-types', 'policies', 'announcements', 'letter-templates', 'letter-signing']) {
     expect(cards()).not.toContain(gone)
   }
-  expect(screen.queryByRole('heading', { name: 'Time, attendance and leave' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Time and attendance' })).toBeNull()
   cleanup()
   show(SETUP)
   await screen.findByRole('link', { name: 'Branches' })
   for (const back of ['shifts', 'holidays', 'punch-rules', 'attendance-rules', 'leave-types', 'leave-policies', 'document-types', 'policies', 'announcements', 'letter-templates', 'letter-signing']) {
     expect(cards()).toContain(back)
   }
+})
+
+test('the sections come in a fixed order, each with its own screens', async () => {
+  show([...SETUP, 'customfields.manage', 'notifications.manage', 'members.view', 'roles.manage', 'workflow.manage', 'audit.view'])
+  await screen.findByRole('link', { name: 'Branches' })
+  const sections = screen.getAllByRole('region').map((region) => [
+    within(region).getByRole('heading').textContent,
+    within(region).getAllByRole('link').map((a) => a.getAttribute('aria-label')),
+  ])
+  expect(sections).toEqual([
+    ['Company', ['Profile and settings', 'Legal companies', 'Branches', 'Departments']],
+    ['Employee records', ['Job titles', 'Grades', 'Categories', 'Employment types', 'Document types', 'Custom fields']],
+    ['Time and attendance', ['Shifts', 'Attendance rules', 'Punching rules']],
+    ['Leave and holidays', ['Leave types', 'Leave policies', 'Holidays']],
+    ['Letters and communication', ['Letter templates', 'Letter signing', 'Policies', 'Announcements', 'Notification messages']],
+    ['Access and approvals', ['Users and access', 'Roles', 'Approval chains', 'Audit log']],
+  ])
 })
 
 test('holidays stay while leave is on, the rest of attendance does not', async () => {

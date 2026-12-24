@@ -199,7 +199,8 @@ test('add an employee with a custom field, ID number, bank account, job and pay,
   await goTo(page, 'Letter signing')
   await page.getByLabel("Signer's name").first().fill(`E2E Signer ${stamp}`)
   await page.getByLabel("Signer's title").first().fill('HR Manager')
-  await save()
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click() // one Save per legal company
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible() // before the picture, as a person would
   await page.getByLabel('Signature picture file').first().setInputFiles({ name: 'e2e-sign.png', mimeType: 'image/png', buffer: png })
   await expect(page.getByRole('img', { name: 'Signature picture' }).first()).toBeVisible()
   await page.reload()
