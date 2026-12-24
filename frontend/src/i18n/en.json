@@ -1150,7 +1150,17 @@
   "reports": {
     "title": "Reports",
     "about": "Look at your data, choose the columns, and download it as an Excel or CSV file.",
-    "choose": "Report",
+    "all": "All reports",
+    "group": {
+      "people": "People",
+      "attendance": "Attendance",
+      "files": "Documents and letters",
+      "access": "Access and security",
+      "company": "Company setup"
+    },
+    "columnsOf": "{{shown}} of {{all}}",
+    "shown": "Shown, in this order",
+    "notShown": "Not shown",
     "noneAllowed": "No reports are available to you.",
     "def": {
       "people": "Users and access",

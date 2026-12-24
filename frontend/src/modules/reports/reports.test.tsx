@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -17,9 +17,9 @@ const columns = [
 ]
 const info = { code: 'branch-wise', label: 'Employees by branch', columns, filters: [] }
 
-function show(run: Record<string, unknown>) {
+function show(run: Record<string, unknown>, address = '/reports/branch-wise', list: unknown[] = [info]) {
   const replies: Record<string, unknown> = {
-    '/api/v1/reports': [info],
+    '/api/v1/reports': list,
     '/api/v1/reports/branch-wise': info,
     '/api/v1/reports/branch-wise/run': run,
     '/api/v1/reports/branch-wise/saved': [],
@@ -34,7 +34,7 @@ function show(run: Record<string, unknown>) {
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/reports/branch-wise']}>
+      <MemoryRouter initialEntries={[address]}>
         <Routes>
           <Route path="/reports/:code?" element={<ReportsPage />} />
         </Routes>
@@ -56,4 +56,15 @@ test('a report without a total line shows none', async () => {
   show({ columns, rows: [['Kochi', 2, 66.7]], total: 1, cutOff: false })
   await screen.findByText('Kochi')
   expect(screen.queryByTestId('report-total')).toBeNull()
+})
+
+test('the reports stand by subject, and one the app does not know yet is not lost', async () => {
+  const named = (code: string, label: string) => ({ ...info, code, label })
+  show({ columns, rows: [], total: 0, cutOff: false }, '/reports', [named('audit-log', 'Audit log'), info, named('brand-new', 'Brand new report'), named('employees', 'Employees')])
+  expect(await screen.findByRole('link', { name: 'Employees by branch' })).toBeDefined()
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['People', 'Access and security', 'Company setup'])
+  expect(screen.getByRole('link', { name: 'Brand new report' }).getAttribute('href')).toBe('/reports/brand-new')
+  fireEvent.click(screen.getByRole('link', { name: 'Employees by branch' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Employees by branch' })).toBeDefined()
+  expect(screen.getByRole('link', { name: 'All reports' }).getAttribute('href')).toBe('/reports')
 })

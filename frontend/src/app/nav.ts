@@ -29,7 +29,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
   {
     label: 'nav.admin',
     items: [
-      { to: '/reports', label: 'nav.reports', icon: ChartColumn, anyPermission: ['organization.view', 'members.view', 'audit.view', 'employee.documents_view'] },
+      { to: '/reports', prefix: true, label: 'nav.reports', icon: ChartColumn, anyPermission: ['organization.view', 'members.view', 'audit.view', 'employee.documents_view'] },
       { to: '/setup', label: 'setup.menu', icon: Settings2, needsSetup: true, needsCompany: true, prefix: true },
     ],
   },
