@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, CalendarClock, ChevronRight, ClipboardList, Download, FileCheck, FileClock, FileX, FolderOpen, Megaphone, UserRound, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { BookOpen, CalendarClock, ClipboardList, FileCheck, FileClock, FileX, FolderOpen, Megaphone, UserRound, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import { meets, screenNeeds } from '../../app/moduleNeeds'
+import { IconLine } from '../../components/IconLine'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { useCompanies, useModulesOn } from '../tenancy/useCompanies'
@@ -20,39 +20,6 @@ const PAGES: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/me/announcements', label: 'nav.announcements', icon: Megaphone },
   { to: '/me/requests', label: 'nav.myRequests', icon: ClipboardList },
 ]
-
-const TONES = {
-  plain: 'bg-accent text-accent-foreground',
-  new: 'bg-highlight text-highlight-foreground',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-}
-
-function Line({ icon: Icon, tone = 'plain', to, file, children }: { icon: LucideIcon; tone?: keyof typeof TONES; to?: string; file?: string; children: ReactNode }) {
-  const look = 'flex items-center gap-3.5 px-5 py-3 font-medium transition-colors hover:bg-accent/50'
-  const inside = (
-    <>
-      <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-lg ${TONES[tone]}`}>
-        <Icon className="size-[1.125rem]" />
-      </span>
-      <span className="min-w-0 flex-1 break-words">{children}</span>
-      {file ? <Download aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />}
-    </>
-  )
-  return (
-    <li>
-      {file ? (
-        <a className={look} href={file} download>
-          {inside}
-        </a>
-      ) : (
-        <Link className={look} to={to ?? '/'}>
-          {inside}
-        </Link>
-      )}
-    </li>
-  )
-}
 
 /** The short summary on an employee's home page, with what needs them first. Not shown to someone without an employee record. */
 export function MySummary() {
@@ -79,32 +46,32 @@ export function MySummary() {
         <h2 className="border-b px-5 py-4 text-[1.0625rem] leading-snug font-semibold">{t('me.summary.title')}</h2>
         <ul className="divide-y text-sm">
           {s.documentsRejected > 0 && (
-            <Line icon={FileX} tone="danger" to="/me/documents">
+            <IconLine icon={FileX} tone="danger" to="/me/documents">
               {t('me.summary.rejected', { count: s.documentsRejected })}
-            </Line>
+            </IconLine>
           )}
           {s.expiringDocuments.map((d) => (
-            <Line key={d.id} icon={CalendarClock} tone={d.daysLeft < 0 ? 'danger' : 'warning'} to="/me/documents">
+            <IconLine key={d.id} icon={CalendarClock} tone={d.daysLeft < 0 ? 'danger' : 'warning'} to="/me/documents">
               {t(d.daysLeft < 0 ? 'me.summary.expired' : 'me.summary.expiring', { name: d.name, date: formatDate(d.expiryDate, dateFormat) })}
-            </Line>
+            </IconLine>
           ))}
           {s.unreadAnnouncements > 0 && (
-            <Line icon={Megaphone} tone="new" to="/me/announcements">
+            <IconLine icon={Megaphone} tone="new" to="/me/announcements">
               {t('me.summary.announcements', { count: s.unreadAnnouncements })}
-            </Line>
+            </IconLine>
           )}
-          <Line icon={ClipboardList} to="/me/requests">
+          <IconLine icon={ClipboardList} to="/me/requests">
             {t('me.summary.requests', { count: s.openRequests })}
-          </Line>
+          </IconLine>
           {s.documentsWaiting > 0 && (
-            <Line icon={FileClock} to="/me/documents">
+            <IconLine icon={FileClock} to="/me/documents">
               {t('me.summary.waiting', { count: s.documentsWaiting })}
-            </Line>
+            </IconLine>
           )}
           {s.recentLetters.map((l) => (
-            <Line key={l.id} icon={FileCheck} file={`/api/v1/me/letters/${l.id}/file`}>
+            <IconLine key={l.id} icon={FileCheck} file={`/api/v1/me/letters/${l.id}/file`}>
               {t('me.summary.letter', { kind: t(`letters.kind.${l.kind}`), reference: l.reference })}
-            </Line>
+            </IconLine>
           ))}
         </ul>
       </Card>

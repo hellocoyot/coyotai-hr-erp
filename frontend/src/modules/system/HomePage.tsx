@@ -14,6 +14,7 @@ import { Avatar } from '../employee/Avatar'
 import { MySummary } from '../selfservice/MySummary'
 import { useOwnEmployee } from '../selfservice/useOwnEmployee'
 import { useCan, useModulesOn } from '../tenancy/useCompanies'
+import { WaitingApprovals } from '../workflow/WaitingApprovals'
 
 /** How many sign-ins show before "Show all". */
 const FIRST = 5
@@ -49,12 +50,13 @@ export function HomePage({ name, email }: { name: string; email: string }) {
         </div>
       </header>
       {/* With nothing to show on the left, the sign-ins take the whole width. */}
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-col gap-6 empty:hidden lg:flex-[999_1_0]">
+      <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+        <div className="flex min-w-0 flex-col gap-6 empty:hidden xl:flex-[999_1_0]">
+          <WaitingApprovals />
           <SetupChecklist />
           <MySummary />
         </div>
-        <div className="min-w-0 lg:flex-[1_1_23rem]">
+        <div className="min-w-0 xl:flex-[1_1_23rem]">
           <SignIns />
         </div>
       </div>

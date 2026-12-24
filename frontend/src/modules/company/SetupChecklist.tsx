@@ -67,7 +67,7 @@ export function SetupChecklist() {
       >
         <div className="h-full bg-primary transition-all" style={{ width: `${(done / items.length) * 100}%` }} />
       </div>
-      <ol className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-3">
+      <ol className="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
         {items.map((item, index) => (
           <li key={item.code}>
             <Link

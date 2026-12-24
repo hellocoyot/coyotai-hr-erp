@@ -969,6 +969,10 @@
     "sent": "Request sent",
     "request": "Request",
     "waitingCount": "{{count}} waiting for you",
+    "home": {
+      "title": "Waiting for your approval",
+      "all": "See all ({{count}})"
+    },
     "waitingOn": "Waiting for {{who}}",
     "tab": {
       "inbox": "Waiting for me",

@@ -241,6 +241,7 @@ Most of your 20 modules repeat the same few patterns. Each pattern is built once
 - Approve, reject or send back with comments; full history kept.
 - Reminders and escalation when a step waits too long; delegation when an approver is away.
 - One "My approvals" inbox for every kind of request.
+- **(added, owner's request 2026-12-24)** a "Waiting for your approval" box on Home with the first five requests waiting for that person.
 - Used by: profile change requests, attendance corrections, leave, overtime, payroll approval, manpower requisitions, offers, probation confirmation, promotions, transfers, salary revisions, resignations, clearances, asset requests, training nominations.
 
 ### 4.2 Letter and document templates — engine in Phase 1, letters added by phase
