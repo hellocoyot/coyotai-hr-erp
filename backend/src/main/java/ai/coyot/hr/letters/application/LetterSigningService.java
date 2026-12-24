@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -48,14 +49,16 @@ public class LetterSigningService {
     private final OrganizationLookup organization;
     private final FileStorage files;
     private final TransactionTemplate transaction;
+    private final JdbcTemplate jdbc;
     private final Clock clock;
 
     LetterSigningService(LetterSigningRepository signing, OrganizationLookup organization, FileStorage files,
-            TransactionTemplate transaction, Clock clock) {
+            TransactionTemplate transaction, JdbcTemplate jdbc, Clock clock) {
         this.signing = signing;
         this.organization = organization;
         this.files = files;
         this.transaction = transaction;
+        this.jdbc = jdbc;
         this.clock = clock;
     }
 
@@ -123,17 +126,20 @@ public class LetterSigningService {
 
     public void removePicture(UUID legalEntityId, Picture which) {
         var scope = TenantContext.require(Permission.LETTERS_TEMPLATES_MANAGE);
-        var old = transaction.execute(tx -> signing.findByLegalEntityId(legalEntityId).map(row -> {
-            var before = which == Picture.SIGNATURE ? row.getSignatureFileId() : row.getStampFileId();
-            if (which == Picture.SIGNATURE) {
-                row.setSignatureFileId(null);
-            } else {
-                row.setStampFileId(null);
-            }
-            row.touch(scope.userId(), clock.instant());
-            signing.saveAndFlush(row);
-            return before;
-        }).orElse(null));
+        var old = transaction.execute(tx -> {
+            oneAtATime(legalEntityId);
+            return signing.findByLegalEntityId(legalEntityId).map(row -> {
+                var before = which == Picture.SIGNATURE ? row.getSignatureFileId() : row.getStampFileId();
+                if (which == Picture.SIGNATURE) {
+                    row.setSignatureFileId(null);
+                } else {
+                    row.setStampFileId(null);
+                }
+                row.touch(scope.userId(), clock.instant());
+                signing.saveAndFlush(row);
+                return before;
+            }).orElse(null);
+        });
         if (old != null) {
             files.delete(old);
         }
@@ -164,7 +170,16 @@ public class LetterSigningService {
         if (!organization.hasAllLegalEntities(List.of(legalEntityId))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+        oneAtATime(legalEntityId);
         return signing.findByLegalEntityId(legalEntityId).orElseGet(() -> new LetterSigning(legalEntityId));
+    }
+
+    /**
+     * The name, the signature and the stamp share one row but are saved by separate requests. Until this transaction
+     * ends, the next change for the same legal company waits, so two together neither both add the row nor clash on it.
+     */
+    private void oneAtATime(UUID legalEntityId) {
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext(?))", "letter-signing:" + legalEntityId);
     }
 
     private static String clean(String value) {

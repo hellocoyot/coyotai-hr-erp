@@ -26,15 +26,21 @@ import ai.coyot.hr.tenancy.application.CompanyService;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import javax.sql.DataSource;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -49,6 +55,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -297,6 +304,52 @@ class LettersApiTest extends IntegrationTest {
         mvc.perform(delete("/api/v1/letter-signing/" + a.entity + "/stamp").cookie(managerA.session()).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(JsonPath.<Boolean>read(mvcGet(managerA, "/api/v1/letter-signing"), "$[0].hasStamp")).isFalse();
+    }
+
+    @Test
+    void savingTheSignerAndAddingBothPicturesAtTheSameMomentKeepsAllThree() throws Exception {
+        // The first time there is no signing record yet, the second time there is; several companies, to meet the bad timing.
+        for (var round = 0; round < 6; round++) {
+            var entity = created(adminA, ORG + "/legal-entities", "{\"name\":\"Together " + round
+                    + "\",\"countryCode\":\"IN\",\"currency\":\"INR\",\"fiscalYearStartMonth\":4,\"registrations\":{\"PAN\":\"AAAAA0000A\",\"TAN\":\"\"}}");
+            var url = "/api/v1/letter-signing/" + entity;
+            assertThat(together(
+                    put(url).contentType(MediaType.APPLICATION_JSON).content("{\"signerName\":\"R. Menon\",\"signerTitle\":\"HR Manager\"}"),
+                    pictureOf(url + "/signature"), pictureOf(url + "/stamp"))).as("first time").containsOnly(204);
+            var row = "$[?(@.legalEntityId=='" + entity + "')]";
+            var now = mvcGet(managerA, "/api/v1/letter-signing");
+            assertThat(JsonPath.<List<String>>read(now, row + ".signerName")).containsExactly("R. Menon");
+            assertThat(JsonPath.<List<Boolean>>read(now, row + ".hasSignature")).containsExactly(true);
+            assertThat(JsonPath.<List<Boolean>>read(now, row + ".hasStamp")).containsExactly(true);
+            assertThat(together(pictureOf(url + "/signature"), delete(url + "/stamp"))).as("later").containsOnly(204);
+            now = mvcGet(managerA, "/api/v1/letter-signing");
+            assertThat(JsonPath.<List<Boolean>>read(now, row + ".hasSignature")).containsExactly(true);
+            assertThat(JsonPath.<List<Boolean>>read(now, row + ".hasStamp")).containsExactly(false);
+        }
+    }
+
+    private static AbstractMockHttpServletRequestBuilder<?> pictureOf(String url) throws Exception {
+        return multipart(url).file(new MockMultipartFile("file", "picture.png", "image/png", png()));
+    }
+
+    /** Sends the HR manager's requests at the same moment; the status of each, 500 when it broke. */
+    private List<Integer> together(AbstractMockHttpServletRequestBuilder<?>... requests) throws Exception {
+        var start = new CyclicBarrier(requests.length);
+        try (var pool = Executors.newFixedThreadPool(requests.length)) {
+            var sent = Stream.of(requests).map(request -> pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                try {
+                    return mvc.perform(request.cookie(managerA.session()).with(csrf())).andReturn().getResponse().getStatus();
+                } catch (ServletException e) {
+                    return 500;
+                }
+            })).toList();
+            var statuses = new ArrayList<Integer>();
+            for (var one : sent) {
+                statuses.add(one.get(30, TimeUnit.SECONDS));
+            }
+            return statuses;
+        }
     }
 
     @Test
