@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 2: Attendance + Leave** in progress. Steps 2.1 and 2.2 done; the extra step 1.13 (own-record rule) done; step 2.3 (daily attendance) done |
-| **Next step** | Step 2.4 (attendance corrections): spec written; build after the owner answers its 13 questions |
+| **Next step** | Step 2.4 (attendance corrections): spec written; build after the owner answers its 21 questions |
 | **Blocked by** | Owner's answers to the 2.4 questions (item 42) |
 
 ## Phases
@@ -104,7 +104,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 39 | Ask the pilot clients how they handle a **double shift** (one person working two shifts in a row, for example a day shift then a night shift that ends after midnight): paid as overtime on one shift, or a separate second shift with its own pay? Also ask which of their shifts cross midnight, and how late people usually punch out after a night shift. Today the app keeps one shift per person and the 4-hour night-shift rule only; the answer goes into the step 2.3 spec | Before the step 2.3 spec | ⏳ Open (not blocking) |
 | 37 | Try the own-record rule (step 1.13): restart the app, sign in as `anjali.menon@sample-clinic.example.test` (HR manager) and open People → Employees → Anjali Menon (own record: no Edit, Add job or Set pay, and a note), then open someone else (all buttons there); try `admin@example.test` as a Company admin. Say if it is done | Step 1.13 | ✅ Owner said it is done 2026-12-23 |
 | 38 | Decide later: should creating a company also make its first admin an employee record, so they get the Me menu (punching and self-service)? And should Meera, Arun and Fathima get made-up employee records in Sample Clinic? (not in the requirements) | Not blocking | ⏳ Owner will decide later |
-| 42 | Answers to the 13 questions in the 2.4 spec (docs/specs/2.4-attendance-corrections.md). Question 11 finishes a gap left from 2.3 | Step 2.4 | ⏳ |
+| 42 | Answers to the 21 questions in the 2.4 spec (docs/specs/2.4-attendance-corrections.md). Question 11 finishes a gap left from 2.3 | Step 2.4 | ⏳ |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
 | 6 | Pilot clients' leave policies and attendance rules | Phase 2 | ⏳ |
@@ -201,6 +201,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-23 | Technical choices in step 2.3 (logged, not the owner's rules): the approval engine got two small additions for work done by a job with nobody signed in (`submitFor`, `cancelBySystem`); the "reporting manager" step now works because the employee module provides the reporting line (it was missing, so those steps had gone to the Company admins); a new permission `attendance.lock` (HR manager and Company admin); the alert email switch was left out of the company settings because each person already chooses email in their notification settings; the jobs are `attendance.calculate` (hourly) and `attendance.alerts` (every 15 minutes) | Claude's choice |
 | 2026-12-23 | Step 2.2: computer punching stays allowed by default for every branch until someone switches it off (the office network list is optional). All three choices at the end of the 2.2 spec are now answered; only trying the step and saying it is done is left | Owner's choice |
 | 2026-12-24 | Step 2.4 will show **Missing punch** on a weekly off or holiday that has only an in or only an out punch (today it shows the day off with 0 hours). Replaces that part of the 2.3 rule | Owner's choice |
+| 2026-12-24 | Added to step 2.4: what work on a holiday or weekly off earns (nothing, extra pay or a day off), manager approval that can be switched on or off, and fixes for the days-off gaps of 2.3 | Owner's request |
 
 ## Development machine (checked 2026-12-16)
 
@@ -323,3 +324,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-24 | Owner asked whether the lunch break counts as paid (answered: the app subtracts the break from worked time; payroll rules are later and the owner's call) and what "overtime stays waiting for people with no sign-in" means (explained with three options; nothing changed). Owner said step 2.3 is done. Next: step 2.4 spec. |
 | 2026-12-24 | Wrote the step 2.4 spec (attendance corrections) with 13 questions. Found the 2.3 gap on missing punches at month lock (Known issues). No code changed. |
 | 2026-12-24 | Owner asked how work on weekly offs and holidays is handled. Found that a forgotten punch on such a day gives 0 hours and no warning; owner said yes to showing Missing punch there too. Added to the 2.4 spec; not built yet. |
+| 2026-12-24 | Checked work on days off (25 calculation and API tests pass) and found gaps by reading the code. Owner asked to add them, plus the reward and approval settings, to the 2.4 spec (now 21 questions) and PLAN.md. No app code changed. |
