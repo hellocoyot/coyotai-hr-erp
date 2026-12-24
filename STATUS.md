@@ -206,6 +206,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-24 | Added to step 2.4: what work on a holiday or weekly off earns (nothing, extra pay or a day off), manager approval that can be switched on or off, and fixes for the days-off gaps of 2.3 | Owner's request |
 | 2026-12-24 | Step 2.4 answers ("go with your suggestions" for all 21): see the spec | Owner's choice |
 | 2026-12-24 | Work on a day off: the break only comes out of the time beyond the half-day hours, so staying longer never counts for less (replaces the 2.4 answer 20) | Owner asked for the fix |
+| 2026-12-24 | Old days are not redone every night after a program change. They change when something on them changes, when HR presses Calculate again, or when the month is locked | Owner's choice |
 | 2026-12-24 | Technical choices in step 2.4 (not the owner's rules): requests use the shared approval engine with two types (attendance correction, work on a day off); holiday and weekly-off changes are announced as events so attendance can recalculate; the local test-data clean-up now also removes the browser test's punches, days and requests | Claude |
 
 ## Development machine (checked 2026-12-16)
