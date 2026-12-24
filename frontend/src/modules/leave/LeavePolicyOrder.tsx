@@ -33,7 +33,7 @@ export function LeavePolicyOrder({ legalEntityId, policies, close }: { legalEnti
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate()
@@ -42,7 +42,7 @@ export function LeavePolicyOrder({ legalEntityId, policies, close }: { legalEnti
       <p className="text-sm text-muted-foreground">{t('leave.policy.orderAbout')}</p>
       <ol className="flex flex-col gap-2">
         {order.map((p, i) => (
-          <li key={p.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+          <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
             <span className="min-w-0 break-words">
               {i + 1}. {p.name}
             </span>

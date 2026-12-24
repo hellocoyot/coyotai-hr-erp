@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Download, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChartColumn, Download, Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -13,6 +13,7 @@ import { Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { EmptyState } from '../../components/EmptyState'
 
 type Info = components['schemas']['ReportInfo']
 type Saved = components['schemas']['SavedReport']
@@ -119,9 +120,9 @@ function Report({ info }: { info: Info }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="gap-3 p-4">
-        <h2 className="font-semibold">{t('reports.filters')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="gap-4 p-4 sm:p-5">
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('reports.filters')}</h2>
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {info.filters.map((filter) =>
             filter.type === 'SELECT' ? (
               <SelectField
@@ -211,7 +212,7 @@ function Report({ info }: { info: Info }) {
         {saved.data && saved.data.length > 0 && (
           <ul className="flex flex-wrap gap-2" aria-label={t('reports.mySaved')}>
             {saved.data.map((entry) => (
-              <li key={entry.id} className="flex items-center rounded-full border bg-background ps-3 text-sm">
+              <li key={entry.id} className="flex items-center rounded-lg border bg-background ps-3 text-sm font-medium">
                 <button type="button" className="py-1" onClick={() => apply(entry)}>
                   {entry.name}
                 </button>
@@ -232,12 +233,12 @@ function Report({ info }: { info: Info }) {
             {t('reports.count', { count: result.data.total })}
             {result.data.cutOff && ` ${t('reports.cutOff')}`}
           </p>
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-[0_1px_2px_oklch(0.27_0.04_200/0.05)]">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b bg-muted/50 text-start">
+                <tr className="border-b bg-muted text-start">
                   {result.data.columns.map((column) => (
-                    <th key={column.key} scope="col" className="px-3 py-2 text-start font-medium whitespace-nowrap" aria-sort={sort === column.key ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    <th key={column.key} scope="col" className="px-4 py-3 text-start text-xs font-semibold whitespace-nowrap text-muted-foreground" aria-sort={sort === column.key ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                       <button
                         type="button"
                         className="inline-flex items-center gap-1"
@@ -263,18 +264,18 @@ function Report({ info }: { info: Info }) {
                   </tr>
                 )}
                 {result.data.rows.map((row, index) => (
-                  <tr key={index} className="border-b last:border-0">
+                  <tr key={index} className="border-b transition-colors last:border-0 hover:bg-accent/40">
                     {row.map((value, c) => (
-                      <td key={c} className={`px-3 py-2 ${result.data.columns[c].type === 'NUMBER' ? 'text-end tabular-nums' : ''}`}>
+                      <td key={c} className={`px-4 py-3 whitespace-nowrap ${result.data.columns[c].type === 'NUMBER' ? 'text-end tabular-nums' : ''}`}>
                         {show(value, result.data.columns[c].type)}
                       </td>
                     ))}
                   </tr>
                 ))}
                 {result.data.totalRow && (
-                  <tr className="border-t-2 bg-muted/50 font-semibold" data-testid="report-total">
+                  <tr className="border-t-2 bg-muted font-semibold" data-testid="report-total">
                     {result.data.totalRow.map((value, c) => (
-                      <td key={c} className={`px-3 py-2 ${result.data.columns[c].type === 'NUMBER' ? 'text-end tabular-nums' : ''}`}>
+                      <td key={c} className={`px-4 py-3 whitespace-nowrap ${result.data.columns[c].type === 'NUMBER' ? 'text-end tabular-nums' : ''}`}>
                         {c === 0 && value === 'Total' ? t('reports.totalLine') : show(value, result.data.columns[c].type)}
                       </td>
                     ))}
@@ -313,16 +314,18 @@ export function ReportsPage() {
     <>
       <PageHeader title={t('reports.title')} description={t('reports.about')} />
       {reports.isPending && <Skeleton className="h-24 w-full" />}
-      {reports.data && reports.data.length === 0 && <Card className="p-5 text-sm text-muted-foreground">{t('reports.noneAllowed')}</Card>}
+      {reports.data && reports.data.length === 0 && <EmptyState icon={ChartColumn}>{t('reports.noneAllowed')}</EmptyState>}
       {current && (
         <>
-          <SelectField label={t('reports.choose')} value={current.code} onChange={(e) => navigate(`/reports/${e.target.value}`)}>
-            {reports.data?.map((report) => (
-              <option key={report.code} value={report.code}>
-                {t(`reports.def.${report.code}`, report.label)}
-              </option>
-            ))}
-          </SelectField>
+          <div className="max-w-md">
+            <SelectField label={t('reports.choose')} value={current.code} onChange={(e) => navigate(`/reports/${e.target.value}`)}>
+              {reports.data?.map((report) => (
+                <option key={report.code} value={report.code}>
+                  {t(`reports.def.${report.code}`, report.label)}
+                </option>
+              ))}
+            </SelectField>
+          </div>
           {/* A new key starts each report with its own filters and columns. */}
           <Report key={current.code} info={current} />
         </>

@@ -14,7 +14,7 @@ export function LetterList({ items, showPerson }: { items: LetterView[]; showPer
   return (
     <ul className="divide-y">
       {items.map((l) => (
-        <li key={l.id} className="flex items-start justify-between gap-3 px-4 py-3">
+        <li key={l.id} className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
             <p className="font-medium break-words">
               {l.reference} <span className="font-normal text-muted-foreground">· {t(`letters.kind.${l.kind}`)}</span>
@@ -26,7 +26,7 @@ export function LetterList({ items, showPerson }: { items: LetterView[]; showPer
             </p>
             {showPerson && (
               <p className="text-sm">
-                <Link className="underline-offset-2 hover:underline" to={`/people/employees/${l.employeeId}?tab=letters`}>
+                <Link className="underline-offset-4 hover:underline" to={`/people/employees/${l.employeeId}?tab=letters`}>
                   {l.employeeName}
                 </Link>{' '}
                 <span className="text-muted-foreground">({l.employeeNumber})</span>

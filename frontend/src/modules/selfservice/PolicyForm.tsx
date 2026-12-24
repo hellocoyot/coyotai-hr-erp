@@ -72,7 +72,7 @@ export function PolicyForm({ mode, close }: { mode: PolicyMode; close: () => voi
     if (!found && (!needsFile || file)) save.mutate()
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       {mode.kind === 'replace' && <p className="text-sm font-medium">{mode.policy.title}</p>}
       {mode.kind !== 'replace' && (
         <>

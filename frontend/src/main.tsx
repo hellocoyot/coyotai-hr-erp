@@ -6,7 +6,10 @@ import App from './App'
 import './i18n'
 import './index.css'
 
-const queryClient = new QueryClient()
+// The server's "no" (400 to 499) stays "no": asking again only keeps the loading block on screen for longer.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: (failures, error) => !/^4\d\d$/.test(error.message) && failures < 2 } },
+})
 
 // Makes the app installable. Only in the real build, so it never gets in the way of development.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

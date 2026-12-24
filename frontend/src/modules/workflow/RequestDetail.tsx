@@ -78,7 +78,7 @@ export function RequestDetail({ id }: { id: string }) {
   const busy = act.isPending
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto p-4 pt-0">
+    <div className="flex flex-col gap-4 overflow-y-auto px-5 pb-6">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={STATUS_STYLE[request.status]}>{t(`approvals.status.${request.status}`)}</Badge>
         <span className="text-sm text-muted-foreground">
@@ -101,12 +101,12 @@ export function RequestDetail({ id }: { id: string }) {
         <h3 className="mb-1 text-sm font-semibold">{t('approvals.steps')}</h3>
         <ol className="flex flex-col gap-1.5">
           {steps.map((step) => (
-            <li key={step.position} className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2 text-sm">
-              <Badge variant={step.status === 'APPROVED' ? 'default' : step.status === 'REJECTED' ? 'destructive' : 'outline'}>
+            <li key={step.position} className="flex flex-wrap items-center gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm">
+              <Badge variant={step.status === 'APPROVED' ? 'success' : step.status === 'REJECTED' ? 'destructive' : 'outline'}>
                 {t(`approvals.stepStatus.${step.status}`)}
               </Badge>
               <span>{stepText(step)}</span>
-              {step.escalated && <Badge variant="secondary">{t('approvals.escalated')}</Badge>}
+              {step.escalated && <Badge variant="warning">{t('approvals.escalated')}</Badge>}
               {step.actedByName && step.actedAt && (
                 <span className="text-xs text-muted-foreground">
                   {step.actedByName}, {when(step.actedAt)}
@@ -143,7 +143,7 @@ export function RequestDetail({ id }: { id: string }) {
       )}
 
       {request.canDecide && (
-        <section className="flex flex-col gap-2 rounded-md border bg-background p-3" aria-label={t('approvals.yourDecision')}>
+        <section className="flex flex-col gap-2 rounded-xl border bg-muted p-4" aria-label={t('approvals.yourDecision')}>
           <TextareaField label={t('approvals.note')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => act.mutate('approve')}>
@@ -164,7 +164,7 @@ export function RequestDetail({ id }: { id: string }) {
       )}
 
       {detail.data.canResubmit && (
-        <section className="flex flex-col gap-2 rounded-md border bg-background p-3" aria-label={t('approvals.change')}>
+        <section className="flex flex-col gap-2 rounded-xl border bg-muted p-4" aria-label={t('approvals.change')}>
           <h3 className="text-sm font-semibold">{t('approvals.change')}</h3>
           <Field label={t('approvals.titleField')} value={title ?? request.title} onChange={(e) => setTitle(e.target.value)} />
           <TextareaField label={t('approvals.details')} value={note || (request.summary ?? '')} onChange={(e) => setNote(e.target.value)} />

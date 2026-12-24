@@ -56,7 +56,7 @@ export function ChangeRequestForm({ current, close }: { current: Record<string, 
     if (Object.keys(found).length === 0) send.mutate(changes)
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       <p className="text-sm text-muted-foreground">{t('me.profile.change.about')}</p>
       {CHANGE_FIELDS.map((field) => {
         const label = t(LABEL[field])

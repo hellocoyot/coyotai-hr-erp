@@ -32,7 +32,7 @@ export function LetterTemplates() {
         <Card className="gap-0 overflow-hidden py-0">
           <ul className="divide-y">
             {templates.data.map((x) => (
-              <li key={x.kind} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={x.kind} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                 <div className="min-w-0">
                   <p className="font-medium break-words">{x.name}</p>
                   <p className="text-sm text-muted-foreground">{t('letters.templateLine', { kind: t(`letters.kind.${x.kind}`), version: x.templateVersion })}</p>
@@ -108,7 +108,7 @@ function TemplateForm({ template, close }: { template: TemplateView; close: () =
   })
   const canEdit = template.canEdit
   return (
-    <div className="flex flex-col gap-4 px-4 pb-6">
+    <div className="flex flex-col gap-4 px-5 pb-6">
       {template.name.includes('SAMPLE') && <p className="rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950/20">{t('letters.sampleNote')}</p>}
       <Field label={t('letters.name')} value={name} maxLength={120} disabled={!canEdit} onChange={(event) => setName(event.target.value)} />
       <div className="flex flex-col gap-1.5">

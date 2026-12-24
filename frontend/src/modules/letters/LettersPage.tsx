@@ -12,6 +12,8 @@ import { ExportButton } from '../dataio/ExportButton'
 import { BulkLetters } from './BulkLetters'
 import { LetterList } from './LetterList'
 import { KINDS, type Kind } from './letterValues'
+import { FileText } from 'lucide-react'
+import { EmptyState } from '../../components/EmptyState'
 
 const SIZE = 25
 
@@ -66,7 +68,7 @@ export function LettersPage() {
         </div>
       )}
       {letters.isError && <p role="alert">{t('error.unknown')}</p>}
-      {letters.isSuccess && letters.data.items.length === 0 && <p className="text-sm text-muted-foreground">{t('letters.none')}</p>}
+      {letters.isSuccess && letters.data.items.length === 0 && <EmptyState icon={FileText}>{t('letters.none')}</EmptyState>}
       {letters.isSuccess && letters.data.items.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
           <LetterList items={letters.data.items} showPerson />

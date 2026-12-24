@@ -25,7 +25,7 @@ export function LeaveCheckCard({ dateFormat }: { dateFormat: DateFormat }) {
   return (
     <Card className="gap-4 p-5">
       <div>
-        <h2 className="font-semibold">{t('leave.check.title')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('leave.check.title')}</h2>
         <p className="text-sm text-muted-foreground">{t('leave.check.about')}</p>
       </div>
       <PersonSearch label={t('leave.check.person')} value={person.id} valueLabel={person.label} onChange={(id, label) => setPerson({ id, label })} />
@@ -45,7 +45,7 @@ export function LeaveCheckCard({ dateFormat }: { dateFormat: DateFormat }) {
             {check.data.policyName ? t('leave.check.policy', { name: check.data.policyName }) : t('leave.check.noPolicy')}
             <span className="block text-muted-foreground">{t('leave.year.running', { from: formatDate(check.data.yearStart, dateFormat), to: formatDate(check.data.yearEnd, dateFormat) })}</span>
           </p>
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y rounded-lg border">
             {check.data.lines.map((line) => (
               <li key={line.leaveType} className="flex flex-col gap-1 px-3 py-2 text-sm">
                 <span className="flex flex-wrap justify-between gap-2">

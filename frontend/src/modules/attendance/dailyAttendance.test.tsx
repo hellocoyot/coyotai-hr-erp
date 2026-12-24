@@ -86,9 +86,9 @@ const hr = (canManage: boolean) => ({
 test('HR sees the month totals of each person, then the days, and may calculate again only with the right', async () => {
   const calls = show(<AttendancePage />, { ...hr(true), 'POST /api/v1/attendance/recalculate': { changed: 4 } })
   expect(await screen.findByText('Asha Nair')).toBeDefined()
-  expect(screen.getByText('18 present · 1 half days · 2 absent · 5 days off')).toBeDefined()
-  expect(screen.getByText(/Late on 3 days · worked 150h 00m · overtime approved 1h 30m/)).toBeDefined()
-  expect(screen.getByText(/1 missing punches/)).toBeDefined()
+  expect(screen.getByText('Present 18 · Half days 1 · Absent 2 · Days off 5')).toBeDefined()
+  expect(screen.getByText(/Days late 3 · worked 150h 00m · overtime approved 1h 30m/)).toBeDefined()
+  expect(screen.getByText(/1 missing punch/)).toBeDefined()
   expect(screen.getByText(/overtime waiting 0h 30m/)).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Day by day' }))
   expect(await screen.findByText('Missing punch')).toBeDefined()

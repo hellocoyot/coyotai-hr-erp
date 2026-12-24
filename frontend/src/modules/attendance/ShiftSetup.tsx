@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Clock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -15,6 +15,8 @@ import { useJobChoices } from '../employee/useJobChoices'
 import { ShiftForm, type ShiftMode } from './ShiftForm'
 import { describeShift, hoursText } from './shiftValues'
 import { useShifts } from './useShifts'
+import { cn } from 'cn'
+import { EmptyState } from '../../components/EmptyState'
 
 /** Setup → Shifts: the company's shifts, and the default shift of each branch. */
 export function ShiftSetup() {
@@ -70,12 +72,12 @@ export function ShiftSetup() {
         </div>
       )}
       {shifts.isError && <p role="alert">{t('error.unknown')}</p>}
-      {shifts.isSuccess && shifts.data.length === 0 && <p className="text-sm text-muted-foreground">{t('time.shifts.none')}</p>}
+      {shifts.isSuccess && shifts.data.length === 0 && <EmptyState icon={Clock}>{t('time.shifts.none')}</EmptyState>}
       {shifts.isSuccess &&
         shifts.data.map((s) => (
           <Card key={s.id} className={`gap-2 p-5 ${s.active ? '' : 'opacity-60'}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-semibold break-words">{s.name}</h2>
+              <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{s.name}</h2>
               <Badge variant="secondary">{s.code}</Badge>
               {s.flexible && <Badge variant="outline">{t('time.shifts.flexibleBadge')}</Badge>}
               {!s.active && <Badge variant="outline">{t('setup.off')}</Badge>}
@@ -98,20 +100,20 @@ export function ShiftSetup() {
       {shifts.isSuccess && (choices.data?.branches.length ?? 0) > 0 && (
         <Card className="gap-3 p-5">
           <div>
-            <h2 className="font-semibold">{t('time.shifts.defaultTitle')}</h2>
+            <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.shifts.defaultTitle')}</h2>
             <p className="text-sm text-muted-foreground">{t('time.shifts.defaultAbout')}</p>
           </div>
           <Field label={t('time.countsFrom')} type="date" value={countsFrom} onChange={(e) => setCountsFrom(e.target.value)} />
           <p className="text-sm text-muted-foreground">{t('time.countsFromHint')}</p>
           <ul className="flex flex-col gap-3">
             {(choices.data?.branches ?? []).filter((b) => b.active).map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                 <label htmlFor={`default-${b.id}`} className="text-sm font-medium">
                   {b.name}
                 </label>
                 <select
                   id={`default-${b.id}`}
-                  className={`${controlClass} w-auto min-w-48`}
+                  className={cn(controlClass, 'w-full sm:w-80')}
                   disabled={setDefault.isPending}
                   value={defaultOf(b.id)}
                   onChange={(e) => setDefault.mutate({ branchId: b.id, shiftId: e.target.value })}

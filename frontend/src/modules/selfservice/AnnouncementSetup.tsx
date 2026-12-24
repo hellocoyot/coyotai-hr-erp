@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Megaphone, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -15,6 +15,7 @@ import { useCompanySettings } from '../company/useCompanySettings'
 import { useJobChoices } from '../employee/useJobChoices'
 import { AnnouncementForm, type AnnouncementMode } from './AnnouncementForm'
 import type { AnnouncementView } from './announcementValues'
+import { EmptyState } from '../../components/EmptyState'
 
 /** Who it is meant for and who has opened it. */
 function Readers({ announcement }: { announcement: AnnouncementView }) {
@@ -46,7 +47,7 @@ function Readers({ announcement }: { announcement: AnnouncementView }) {
     </section>
   )
   return (
-    <div className="flex flex-col gap-5 px-4 pb-6">
+    <div className="flex flex-col gap-5 px-5 pb-6">
       {list(t('me.announcements.readBy', { count: readers.data.read.length }), readers.data.read)}
       {list(t('me.announcements.notReadBy', { count: readers.data.notRead.length }), readers.data.notRead)}
     </div>
@@ -100,12 +101,12 @@ export function AnnouncementSetup() {
         </div>
       )}
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
-      {list.isSuccess && list.data.length === 0 && <p className="text-sm text-muted-foreground">{t('me.announcements.setupNone')}</p>}
+      {list.isSuccess && list.data.length === 0 && <EmptyState icon={Megaphone}>{t('me.announcements.setupNone')}</EmptyState>}
       {list.isSuccess &&
         list.data.map((a) => (
           <Card key={a.id} className={`gap-2 p-5 ${a.active ? '' : 'opacity-60'}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-semibold break-words">{a.title}</h2>
+              <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{a.title}</h2>
               {!a.active && <Badge variant="outline">{t('me.announcements.off')}</Badge>}
             </div>
             <p className="line-clamp-3 text-sm break-words whitespace-pre-line">{a.body}</p>
@@ -116,7 +117,7 @@ export function AnnouncementSetup() {
               {a.fileName && (
                 <>
                   {' · '}
-                  <a className="underline-offset-2 hover:underline" href={`/api/v1/announcements/${a.id}/file`} download>
+                  <a className="underline-offset-4 hover:underline" href={`/api/v1/announcements/${a.id}/file`} download>
                     {a.fileName}
                   </a>
                 </>

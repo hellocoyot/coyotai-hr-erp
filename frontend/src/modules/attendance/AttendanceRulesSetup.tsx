@@ -87,7 +87,7 @@ function RulesForm({ rules }: { rules: Rules }) {
   })
   return (
     <Card className="gap-4 p-5">
-      <h2 className="font-semibold">{t('time.attendance.rules.overtimeTitle')}</h2>
+      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.attendance.rules.overtimeTitle')}</h2>
       <p className="text-sm text-muted-foreground">{t('time.attendance.rules.overtimeAbout')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('time.attendance.rules.min')} type="number" inputMode="numeric" min={0} max={600} value={min} onChange={(e) => setMin(e.target.value)} />
@@ -96,7 +96,7 @@ function RulesForm({ rules }: { rules: Rules }) {
       </div>
       <p className="text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
         <span>
           {t('time.attendance.rules.approval')}
           <span className="block text-muted-foreground">{t('time.attendance.rules.approvalHint')}</span>
@@ -171,7 +171,7 @@ function MonthLocks() {
   const entities = [...new Set((months.data?.months ?? []).map((m) => m.legalEntityId))]
   return (
     <Card className="gap-4 p-5">
-      <h2 className="font-semibold">{t('time.attendance.lock.title')}</h2>
+      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.attendance.lock.title')}</h2>
       <p className="text-sm text-muted-foreground">{t('time.attendance.lock.about')}</p>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => setYear(year - 1)}>
@@ -194,7 +194,7 @@ function MonthLocks() {
                 {own.map((m) => {
                   const name = new Date(`${m.monthStart}T00:00:00`).toLocaleDateString(undefined, { month: 'long' })
                   return (
-                    <li key={m.monthStart} className="flex items-center justify-between gap-2 rounded-md border p-2">
+                    <li key={m.monthStart} className="flex items-center justify-between gap-2 rounded-lg border p-2">
                       <span className="flex items-center gap-2 text-sm">
                         {m.locked ? <Lock aria-hidden className="size-4" /> : <LockOpen aria-hidden className="size-4 text-muted-foreground" />}
                         {name}
@@ -219,7 +219,7 @@ function MonthLocks() {
           )
         })}
       {unlocking && (
-        <div className="flex flex-col gap-3 rounded-md border p-3">
+        <div className="flex flex-col gap-3 rounded-lg border p-3">
           <Field label={t('time.attendance.lock.reason', { month: unlocking.monthStart.slice(0, 7), company: unlocking.legalEntityName })} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="flex gap-2">
             <Button disabled={change.isPending || reason.trim().length < 5} onClick={() => change.mutate({ month: unlocking, unlock: true })}>

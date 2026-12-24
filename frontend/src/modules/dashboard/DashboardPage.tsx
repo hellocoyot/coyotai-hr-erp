@@ -17,17 +17,17 @@ function Bars({ title, bars }: { title: string; bars: DashboardBar[] }) {
   const { t } = useTranslation()
   const most = Math.max(0, ...bars.map((b) => b.count))
   return (
-    <Card className="gap-3 p-5">
-      <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+    <Card className="gap-3 p-4 max-sm:col-span-2 sm:p-5">
+      <h2 className="font-sans text-sm font-medium text-muted-foreground">{title}</h2>
       {bars.length === 0 && <p className="text-sm text-muted-foreground">{t('dashboard.nobody')}</p>}
       <ul className="flex flex-col gap-3">
         {bars.map((b) => (
           <li key={b.id} className="text-sm">
             <div className="flex justify-between gap-3">
               <span className="break-words">{b.name}</span>
-              <span className="font-medium">{b.count}</span>
+              <span className="font-semibold tabular-nums">{b.count}</span>
             </div>
-            <div className="mt-1 h-2 rounded-full bg-muted">
+            <div className="mt-1.5 h-2 rounded-full bg-secondary">
               <div className="h-2 rounded-full bg-primary" style={{ width: `${barPercent(b.count, most)}%` }} />
             </div>
           </li>
@@ -58,14 +58,14 @@ export function DashboardPage() {
   const number = (label: string, value: number, testId: string, to?: string) => {
     const body = (
       <>
-        <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
-        <p className="text-3xl font-semibold">{value}</p>
+        <h2 className="font-sans text-sm font-medium text-muted-foreground">{label}</h2>
+        <p className="mt-1 font-display text-4xl font-bold tracking-tight tabular-nums">{value}</p>
       </>
     )
     return (
-      <Card className="gap-1 p-5" data-testid={testId}>
+      <Card className={`relative gap-1 p-4 sm:p-5 ${to ? 'transition-colors hover:border-primary/40 hover:bg-accent/40' : ''}`} data-testid={testId}>
         {to ? (
-          <Link className="underline-offset-2 hover:underline" to={to}>
+          <Link className="after:absolute after:inset-0" to={to}>
             {body}
           </Link>
         ) : (
@@ -75,10 +75,10 @@ export function DashboardPage() {
     )
   }
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader title={t('dashboard.title')} description={t('dashboard.about')} />
       {choices.data && (
-        <div className="grid max-w-xl gap-3 sm:grid-cols-2">
+        <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
           <SelectField label={t('dashboard.legalEntity')} value={legalEntityId} onChange={(e) => setLegalEntityId(e.target.value)}>
             <option value="">{t('dashboard.all')}</option>
             {choices.data.legalEntities.filter((x) => x.active).map((x) => (
@@ -104,7 +104,7 @@ export function DashboardPage() {
       )}
       {dashboard.isError && <p role="alert">{t('error.unknown')}</p>}
       {d && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {number(t('dashboard.total'), d.total, 'card-total')}
           {number(t('dashboard.active'), d.active, 'card-active')}
           {LIST_WIDGETS.map((w) => (

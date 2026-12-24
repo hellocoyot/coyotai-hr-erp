@@ -39,7 +39,7 @@ export function PreferencesPage() {
         <Card className="gap-0 overflow-hidden py-0">
           <ul className="divide-y">
             {prefs.data.map((pref) => (
-              <li key={pref.type} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+              <li key={pref.type} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-sm">
                 <span className="font-medium">{pref.label}</span>
                 <span className="flex gap-4">
                   <label className="flex items-center gap-2">

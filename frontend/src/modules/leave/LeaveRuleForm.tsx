@@ -10,7 +10,7 @@ type Props = { policy: LeavePolicy; type: LeaveType; rule?: LeaveRule; close: ()
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-4 rounded-md border p-4">
+    <fieldset className="flex flex-col gap-4 rounded-lg border p-4">
       <legend className="px-1 text-sm font-semibold">{title}</legend>
       {children}
     </fieldset>
@@ -20,7 +20,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 function Tick({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {label}
         {hint && <span className="block text-muted-foreground">{hint}</span>}
@@ -59,7 +59,7 @@ export function LeaveRuleForm({ policy, type, rule, close }: Props) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         const found = ruleProblem(values)
@@ -183,7 +183,7 @@ export function LeaveRuleRemove({ policy, type, close }: Omit<Props, 'rule'>) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate()

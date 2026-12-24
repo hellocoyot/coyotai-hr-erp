@@ -122,7 +122,7 @@ export function SignInTab({ employeeId, name }: { employeeId: string; name: stri
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           {t('employees.signIn.title')}
-          <Badge variant="outline">{t(`employees.signIn.states.${v.state}`)}</Badge>
+          <Badge variant={v.state === 'ACTIVE' ? 'success' : v.state === 'INVITED' ? 'warning' : 'outline'}>{t(`employees.signIn.states.${v.state}`)}</Badge>
         </CardTitle>
         <CardDescription>{t('employees.signIn.about')}</CardDescription>
       </CardHeader>

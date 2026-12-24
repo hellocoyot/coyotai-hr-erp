@@ -45,10 +45,10 @@ export function SetupChecklist() {
   const complete = done === items.length
 
   return (
-    <Card className="max-w-xl gap-3 p-5">
+    <Card className="gap-3 p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">{complete ? t('company.checklist.complete') : t('company.checklist.title')}</h2>
+          <h2 className="text-[1.0625rem] leading-snug font-semibold">{complete ? t('company.checklist.complete') : t('company.checklist.title')}</h2>
           <p className="text-sm text-muted-foreground">
             {complete ? t('company.checklist.completeAbout') : t('company.checklist.about', { done, total: items.length })}
           </p>

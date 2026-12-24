@@ -66,8 +66,8 @@ export function SetupPage() {
   if (!current) return <SetupHub />
   // A new key drops any half-filled form when the section changes.
   return (
-    <div key={current} className="flex flex-col gap-5">
-      <Link to="/setup" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <div key={current} className="flex flex-col gap-6">
+      <Link to="/setup" className="-mb-2 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
         {t('setup.backToSetup')}
       </Link>

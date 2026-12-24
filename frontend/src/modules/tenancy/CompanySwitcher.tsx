@@ -19,10 +19,10 @@ export function CompanySwitcher() {
     onSettled: () => queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'me' }),
   })
 
-  if (mine.data?.viewAs) return <p className="truncate font-medium">{mine.data.viewAs.companyName}</p>
+  if (mine.data?.viewAs) return <p className="truncate font-semibold">{mine.data.viewAs.companyName}</p>
   if (!mine.data || mine.data.companies.length === 0) return null
   if (mine.data.companies.length === 1) {
-    return <p className="truncate font-medium">{mine.data.companies[0].name}</p>
+    return <p className="truncate font-semibold">{mine.data.companies[0].name}</p>
   }
   return (
     <div className="flex items-center gap-2">
@@ -31,7 +31,7 @@ export function CompanySwitcher() {
       </label>
       <select
         id={id}
-        className="w-full max-w-56 truncate rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium"
+        className="h-10 w-full max-w-60 truncate rounded-lg border border-input bg-background px-3 text-sm font-semibold outline-none hover:border-primary/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
         value={mine.data.activeId ?? ''}
         onChange={(event) => choose.mutate(event.target.value)}
       >

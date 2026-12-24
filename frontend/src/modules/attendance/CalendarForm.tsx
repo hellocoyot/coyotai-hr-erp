@@ -43,7 +43,7 @@ export function CalendarForm({ mode, close }: { mode: CalendarMode; close: () =>
   }
   const editing = mode.kind === 'edit'
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       {mode.kind === 'sample' && <p className="text-sm text-muted-foreground">{t('time.holidays.sampleAbout')}</p>}
       {mode.kind !== 'sample' && <Field label={`${t('setup.name')} *`} maxLength={100} value={values.name} onChange={(e) => set('name', e.target.value)} />}
       <Field label={`${t('time.holidays.year')} *`} type="number" inputMode="numeric" disabled={editing} value={values.year} onChange={(e) => set('year', e.target.value)} />

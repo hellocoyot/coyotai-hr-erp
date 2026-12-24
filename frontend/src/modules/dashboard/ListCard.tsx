@@ -21,10 +21,10 @@ export function ListCard({ widget, data, dateFormat }: { widget: ListWidget; dat
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const people = (items: DashboardPerson[]) => (
-    <ul className="flex flex-col gap-2 text-sm">
+    <ul className="flex flex-col gap-2.5 text-sm">
       {items.map((p) => (
         <li key={`${p.employeeId}`}>
-          <Link className="font-medium underline-offset-2 hover:underline" to={`/people/employees/${p.employeeId}`}>
+          <Link className="font-medium underline-offset-4 hover:underline" to={`/people/employees/${p.employeeId}`}>
             {p.name}
           </Link>
           <span className="block text-muted-foreground">{detail(widget, p, dateFormat, t)}</span>
@@ -33,10 +33,10 @@ export function ListCard({ widget, data, dateFormat }: { widget: ListWidget; dat
     </ul>
   )
   return (
-    <Card className="gap-3 p-5" data-testid={`card-${widget}`}>
+    <Card className="gap-3 p-4 sm:p-5" data-testid={`card-${widget}`}>
       <div>
-        <h2 className="text-sm font-medium text-muted-foreground">{t(`dashboard.${widget}`)}</h2>
-        <p className="text-3xl font-semibold">{data.count}</p>
+        <h2 className="font-sans text-sm font-medium text-muted-foreground">{t(`dashboard.${widget}`)}</h2>
+        <p className="mt-1 font-display text-4xl font-bold tracking-tight tabular-nums">{data.count}</p>
       </div>
       {data.items.length === 0 ? <p className="text-sm text-muted-foreground">{t('dashboard.nobody')}</p> : people(data.items.slice(0, PREVIEW))}
       {data.count > PREVIEW && (
@@ -49,7 +49,7 @@ export function ListCard({ widget, data, dateFormat }: { widget: ListWidget; dat
           <SheetHeader>
             <SheetTitle>{t(`dashboard.${widget}`)}</SheetTitle>
           </SheetHeader>
-          <div className="px-4 pb-6">
+          <div className="px-5 pb-6">
             {people(data.items)}
             {data.count > data.items.length && <p className="pt-3 text-xs text-muted-foreground">{t('dashboard.firstOnly', { count: data.items.length })}</p>}
           </div>

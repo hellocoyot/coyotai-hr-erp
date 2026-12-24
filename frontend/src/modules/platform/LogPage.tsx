@@ -33,7 +33,7 @@ export function LogPage() {
           {log.data.items.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('setup.empty')}</p>}
           <ul className="divide-y">
             {log.data.items.map((entry, index) => (
-              <li key={`${entry.at}-${index}`} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
+              <li key={`${entry.at}-${index}`} className="flex flex-col gap-0.5 px-4 py-3.5 sm:px-5 text-sm">
                 <p className="font-medium">
                   {t(`platform.action.${entry.action}`, entry.action)}
                   {entry.company && <span className="font-normal text-muted-foreground"> · {entry.company}</span>}

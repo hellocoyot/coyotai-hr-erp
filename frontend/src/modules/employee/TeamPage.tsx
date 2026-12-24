@@ -1,10 +1,11 @@
-import { Mail, Phone } from 'lucide-react'
+import { Mail, Phone, UsersRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from './Avatar'
 import { useTeam } from './useTeam'
+import { EmptyState } from '../../components/EmptyState'
 
 /** My team: the people who report to the signed-in person, with only name, photo, job title, email and phone. */
 export function TeamPage() {
@@ -21,12 +22,12 @@ export function TeamPage() {
         </div>
       )}
       {team.isError && <p role="alert">{t('error.unknown')}</p>}
-      {team.isSuccess && (
+      {team.isSuccess && team.data.length === 0 && <EmptyState icon={UsersRound}>{t('employees.team.empty')}</EmptyState>}
+      {team.isSuccess && team.data.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
-          {team.data.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('employees.team.empty')}</p>}
           <ul className="divide-y">
             {team.data.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-3">
+              <li key={m.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
                 <Avatar id={m.id} name={m.name} photoFileId={m.photoFileId} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{m.name}</p>

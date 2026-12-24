@@ -68,7 +68,7 @@ export function BulkLetters({ close }: { close: () => void }) {
   if (results) {
     const failed = results.filter((r) => !r.ok)
     return (
-      <div className="flex flex-col gap-4 px-4 pb-6">
+      <div className="flex flex-col gap-4 px-5 pb-6">
         <p className="font-medium">{t('letters.bulkDone', { made: results.length - failed.length, failed: failed.length })}</p>
         <ul className="flex flex-col gap-1.5 text-sm">
           {results.map((r) => (
@@ -85,7 +85,7 @@ export function BulkLetters({ close }: { close: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -111,11 +111,11 @@ export function BulkLetters({ close }: { close: () => void }) {
         <legend className="mb-1 text-sm font-medium">{t('letters.people', { count: ids.length, most: MOST_AT_ONCE })}</legend>
         <Field label={t('employees.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
         {people.isPending && <p className="text-sm text-muted-foreground">{t('app.loading')}</p>}
-        <ul className="max-h-64 overflow-y-auto rounded-md border">
+        <ul className="max-h-64 overflow-y-auto rounded-lg border">
           {(people.data?.items ?? []).map((p) => (
             <li key={p.id}>
               <label className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted">
-                <input type="checkbox" className="size-4" checked={p.id in picked} onChange={() => toggle(p.id, p.name)} />
+                <input type="checkbox" checked={p.id in picked} onChange={() => toggle(p.id, p.name)} />
                 <span className="min-w-0 break-words">
                   {p.name} <span className="text-muted-foreground">({p.employeeNumber})</span>
                 </span>
@@ -133,7 +133,7 @@ export function BulkLetters({ close }: { close: () => void }) {
         </div>
       </fieldset>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" className="size-4" checked={email} onChange={(event) => setEmail(event.target.checked)} />
+        <input type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} />
         {t('letters.emailIt')}
       </label>
       {problem && (

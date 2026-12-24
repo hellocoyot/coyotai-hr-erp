@@ -7,6 +7,8 @@ import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { useModulesOn } from '../tenancy/useCompanies'
 import { useOwnEmployee } from './useOwnEmployee'
+import { ChevronRight, Download } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 /** The short summary on an employee's home page. Not shown to someone without an employee record. */
 export function MySummary() {
@@ -28,65 +30,72 @@ export function MySummary() {
   if (!selfService || !own.data || !summary.data) return null
   const s = summary.data
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
-  const link = 'underline-offset-2 hover:underline'
+  const link = 'flex items-center justify-between gap-3 py-2.5 font-medium hover:text-primary'
+  const more = <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
   return (
-    <Card className="max-w-xl gap-3 p-5" data-testid="my-summary">
-      <h2 className="font-semibold">{t('me.summary.title')}</h2>
-      <ul className="flex flex-col gap-2 text-sm">
+    <Card className="gap-4 p-5" data-testid="my-summary">
+      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('me.summary.title')}</h2>
+      <ul className="divide-y text-sm">
         <li>
           <Link className={link} to="/me/requests">
-            {t('me.summary.requests', { count: s.openRequests })}
+            <span className="min-w-0 break-words">{t('me.summary.requests', { count: s.openRequests })}</span>
+            {more}
           </Link>
         </li>
         {s.unreadAnnouncements > 0 && (
           <li>
             <Link className={link} to="/me/announcements">
-              {t('me.summary.announcements', { count: s.unreadAnnouncements })}
+              <span className="min-w-0 break-words">{t('me.summary.announcements', { count: s.unreadAnnouncements })}</span>
+              {more}
             </Link>
           </li>
         )}
         {s.documentsWaiting > 0 && (
           <li>
             <Link className={link} to="/me/documents">
-              {t('me.summary.waiting', { count: s.documentsWaiting })}
+              <span className="min-w-0 break-words">{t('me.summary.waiting', { count: s.documentsWaiting })}</span>
+              {more}
             </Link>
           </li>
         )}
         {s.documentsRejected > 0 && (
           <li>
             <Link className={`${link} text-destructive`} to="/me/documents">
-              {t('me.summary.rejected', { count: s.documentsRejected })}
+              <span className="min-w-0 break-words">{t('me.summary.rejected', { count: s.documentsRejected })}</span>
+              {more}
             </Link>
           </li>
         )}
         {s.expiringDocuments.map((d) => (
           <li key={d.id}>
             <Link className={link} to="/me/documents">
-              {d.daysLeft < 0 ? t('me.summary.expired', { name: d.name, date: formatDate(d.expiryDate, dateFormat) }) : t('me.summary.expiring', { name: d.name, date: formatDate(d.expiryDate, dateFormat) })}
+              <span className="min-w-0 break-words">{d.daysLeft < 0 ? t('me.summary.expired', { name: d.name, date: formatDate(d.expiryDate, dateFormat) }) : t('me.summary.expiring', { name: d.name, date: formatDate(d.expiryDate, dateFormat) })}</span>
+              {more}
             </Link>
           </li>
         ))}
         {s.recentLetters.map((l) => (
           <li key={l.id}>
             <a className={link} href={`/api/v1/me/letters/${l.id}/file`} download>
-              {t('me.summary.letter', { kind: t(`letters.kind.${l.kind}`), reference: l.reference })}
+              <span className="min-w-0 break-words">{t('me.summary.letter', { kind: t(`letters.kind.${l.kind}`), reference: l.reference })}</span>
+              <Download aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </a>
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <Link className={link} to="/me/profile">
-          {t('nav.myProfile')}
-        </Link>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link to="/me/profile">{t('nav.myProfile')}</Link>
+        </Button>
         {hasLetters && (
-          <Link className={link} to="/me/letters">
-            {t('nav.myLetters')}
-          </Link>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/me/letters">{t('nav.myLetters')}</Link>
+          </Button>
         )}
         {hasPolicies && (
-          <Link className={link} to="/me/policies">
-            {t('nav.policies')}
-          </Link>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/me/policies">{t('nav.policies')}</Link>
+          </Button>
         )}
       </div>
     </Card>

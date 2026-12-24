@@ -14,6 +14,7 @@ import { errorCode } from '../../api/client'
 import { Button, Field, SelectField, TextareaField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useCan } from '../tenancy/useCompanies'
+import { EmptyState } from '../../components/EmptyState'
 
 export type FieldSpec = {
   name: string
@@ -117,7 +118,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
       )}
       {items.isError && <p role="alert">{t('error.unknown')}</p>}
       {items.isSuccess && items.data.length === 0 && props.emptyText && (
-        <p className="text-sm text-muted-foreground">{props.emptyText}</p>
+        <EmptyState>{props.emptyText}</EmptyState>
       )}
       {items.isSuccess && items.data.length > 0 && props.listTitle && (
         <h2 className="-mb-2 text-sm font-semibold">{props.listTitle}</h2>
@@ -127,7 +128,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
           {items.data.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('setup.empty')}</p>}
           <ul className="divide-y">
             {items.data.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                 <div className={`min-w-0 ${item.active ? '' : 'text-muted-foreground'}`}>
                   <p className="font-medium break-words">
                     {item.name}
@@ -140,7 +141,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
                   {props.describe?.(item) && <p className="text-sm text-muted-foreground">{props.describe(item)}</p>}
                 </div>
                 {canChange && (
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 max-sm:-me-2 max-sm:[&>button]:px-2 sm:gap-1">
                     <PlainButton variant="ghost" size="sm" onClick={() => show(item)}>
                       {t('setup.edit')}
                     </PlainButton>
@@ -185,7 +186,7 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-4 pb-6"
+      className="flex flex-col gap-4 px-5 pb-6"
       onSubmit={form.handleSubmit((values) => save.mutate(values))}
     >
       {fields.map((field) => {

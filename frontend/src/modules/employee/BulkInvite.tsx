@@ -85,9 +85,9 @@ export function BulkInvite({ selected, filters, total, clearSelection }: { selec
             </SheetDescription>
           </SheetHeader>
           {result && (
-            <div className="flex flex-col gap-3 px-4 pb-4">
+            <div className="flex flex-col gap-3 px-5 pb-6">
               {result.moreMatched && <p role="status" className="text-sm">{t('employees.signIn.bulk.more', { limit: BULK_LIMIT })}</p>}
-              <ul className="divide-y rounded-md border">
+              <ul className="divide-y rounded-lg border">
                 {result.rows.map((row) => (
                   <li key={row.employeeId} className="flex flex-col gap-0.5 px-3 py-2 text-sm">
                     <span className="font-medium">{row.name ? `${row.name}${row.employeeNumber ? ` (${row.employeeNumber})` : ''}` : t('employees.signIn.bulk.reasons.not-found')}</span>

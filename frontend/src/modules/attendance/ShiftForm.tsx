@@ -37,17 +37,17 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
     if (!found) save.mutate()
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       <Field label={`${t('setup.name')} *`} maxLength={100} value={values.name} onChange={(e) => set('name', e.target.value)} />
       <Field label={`${t('time.shifts.code')} *`} maxLength={20} value={values.code} onChange={(e) => set('code', e.target.value)} />
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4" checked={values.flexible} onChange={(e) => set('flexible', e.target.checked)} />
+        <input type="checkbox" className="mt-0.5" checked={values.flexible} onChange={(e) => set('flexible', e.target.checked)} />
         <span>
           {t('time.shifts.flexible')}
           <span className="block text-muted-foreground">{t('time.shifts.flexibleHint')}</span>
         </span>
       </label>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <Field label={t(values.flexible ? 'time.shifts.earliest' : 'time.shifts.start')} type="time" value={values.startTime} onChange={(e) => set('startTime', e.target.value)} />
         <Field label={t(values.flexible ? 'time.shifts.latest' : 'time.shifts.end')} type="time" value={values.endTime} onChange={(e) => set('endTime', e.target.value)} />
       </div>
@@ -56,12 +56,12 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
         <Field label={t('time.shifts.break')} aria-describedby="break-hint" type="number" inputMode="numeric" min={0} max={240} value={values.breakMinutes} onChange={(e) => set('breakMinutes', e.target.value)} />
         <p id="break-hint" className="text-sm text-muted-foreground">{t('time.shifts.breakHint')}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <Field label={t('time.shifts.fullDay')} type="number" inputMode="decimal" step="0.25" min={0} value={values.fullHours} onChange={(e) => set('fullHours', e.target.value)} />
         <Field label={t('time.shifts.halfDay')} type="number" inputMode="decimal" step="0.25" min={0} value={values.halfHours} onChange={(e) => set('halfHours', e.target.value)} />
       </div>
       {!values.flexible && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <Field label={t('time.shifts.lateGrace')} type="number" inputMode="numeric" min={0} max={240} value={values.lateGrace} onChange={(e) => set('lateGrace', e.target.value)} />
           <Field label={t('time.shifts.earlyGrace')} type="number" inputMode="numeric" min={0} max={240} value={values.earlyGrace} onChange={(e) => set('earlyGrace', e.target.value)} />
         </div>

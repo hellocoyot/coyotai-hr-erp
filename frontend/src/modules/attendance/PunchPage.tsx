@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { addDays, clockText, nextKind, whereAmI, type Place, type PunchView } from './punchValues'
+import { MonthGrid } from '../../components/MonthGrid'
 
 /** Me → Punch in and out: the time now at my branch, one big button, and today's punches. */
 export function PunchPage() {
@@ -83,7 +84,7 @@ export function PunchPage() {
   const busy = send.isPending
   const earlier = (recent.data ?? []).filter((p) => !punches.some((q) => q.id === p.id))
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader title={t('time.punch.title')} description={t('time.punch.about')} />
       {today.isPending && (
         <div role="status" aria-label={t('app.loading')}>
@@ -93,23 +94,24 @@ export function PunchPage() {
       {today.isError && <p role="alert">{t('error.unknown')}</p>}
       {data && (
         <>
-          <Card className="items-center gap-1 p-6 text-center">
+          <Card className="relative items-center gap-2 overflow-hidden border-0 bg-rail px-6 py-10 text-center text-white sm:py-12">
+            <MonthGrid today={false} className="absolute -end-6 -top-4 h-[180%] sm:end-4" />
             {data.timeZone ? (
               <>
-                <p className="text-5xl font-semibold tabular-nums" aria-label={t('time.punch.timeNow')}>
+                <p className="relative font-display text-[min(3rem,12.5vw)] font-bold tracking-tight tabular-nums sm:text-6xl" aria-label={t('time.punch.timeNow')}>
                   {clockText(new Date(tick + skew), data.timeZone, timeFormat, true)}
                 </p>
-                <p className="text-sm text-muted-foreground">
+                <p className="relative text-sm text-rail-foreground">
                   {formatDate(data.date, dateFormat)} · {data.branchName}
                 </p>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">{t('time.punch.noClock')}</p>
+              <p className="relative text-sm text-rail-foreground">{t('time.punch.noClock')}</p>
             )}
           </Card>
           {data.blocked ? (
-            <Card className="gap-1 p-5" role="alert">
-              <h2 className="font-semibold">{t('time.punch.blockedTitle')}</h2>
+            <Card className="gap-1 border-warning/25 bg-warning-soft p-5 text-warning" role="alert">
+              <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.punch.blockedTitle')}</h2>
               <p className="text-sm">{t(`error.${data.blocked}`, t('error.unknown'))}</p>
             </Card>
           ) : (
@@ -121,11 +123,11 @@ export function PunchPage() {
                 </p>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
-                <Button size="lg" className="h-16 text-lg" variant={expected === 'IN' ? 'default' : 'outline'} disabled={busy} onClick={() => send.mutate('IN')}>
+                <Button size="lg" className="h-16 text-lg pointer-coarse:h-16 [&_svg]:size-5!" variant={expected === 'IN' ? 'default' : 'outline'} disabled={busy} onClick={() => send.mutate('IN')}>
                   <LogIn aria-hidden />
                   {t('time.punch.in')}
                 </Button>
-                <Button size="lg" className="h-16 text-lg" variant={expected === 'OUT' ? 'default' : 'outline'} disabled={busy} onClick={() => send.mutate('OUT')}>
+                <Button size="lg" className="h-16 text-lg pointer-coarse:h-16 [&_svg]:size-5!" variant={expected === 'OUT' ? 'default' : 'outline'} disabled={busy} onClick={() => send.mutate('OUT')}>
                   <LogOut aria-hidden />
                   {t('time.punch.out')}
                 </Button>
@@ -133,19 +135,19 @@ export function PunchPage() {
               {status === 'locating' && <p role="status" className="text-sm text-muted-foreground">{t('time.punch.locating')}</p>}
               {busy && status !== 'locating' && <p role="status" className="text-sm text-muted-foreground">{t('time.punch.saving')}</p>}
               {note && (
-                <p role={note.warning ? 'alert' : 'status'} className="text-sm font-medium">
+                <p role={note.warning ? 'alert' : 'status'} className={`rounded-lg px-4 py-3 text-sm font-medium ${note.warning ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
                   {note.text}
                 </p>
               )}
             </div>
           )}
           <Card className="gap-3 p-5">
-            <h2 className="font-semibold">{t('time.punch.todayTitle')}</h2>
+            <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.punch.todayTitle')}</h2>
             {punches.length === 0 ? <p className="text-sm text-muted-foreground">{t('time.punch.none')}</p> : <PunchList punches={punches} timeFormat={timeFormat} />}
           </Card>
           {earlier.length > 0 && (
             <Card className="gap-3 p-5">
-              <h2 className="font-semibold">{t('time.punch.recentTitle')}</h2>
+              <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.punch.recentTitle')}</h2>
               <PunchList punches={earlier} timeFormat={timeFormat} withDay dateFormat={dateFormat} />
             </Card>
           )}
@@ -162,7 +164,7 @@ export function PunchList({ punches, timeFormat, withDay, dateFormat }: { punche
     <ul className="flex flex-col divide-y">
       {punches.map((p) => (
         <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${p.cancelled ? 'text-muted-foreground' : ''}`}>
-          <Badge variant={p.kind === 'IN' ? 'default' : 'secondary'}>{t(`time.punch.kind.${p.kind}`)}</Badge>
+          <Badge variant={p.kind === 'IN' ? 'success' : 'info'}>{t(`time.punch.kind.${p.kind}`)}</Badge>
           <span className={`font-medium tabular-nums ${p.cancelled ? 'line-through' : ''}`}>
             {withDay && dateFormat ? `${formatDate(p.businessDate, dateFormat)} · ` : ''}
             {clockText(p.punchedAt, p.timeZone, timeFormat)}

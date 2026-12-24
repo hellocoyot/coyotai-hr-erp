@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
 import { BUILTIN_ROLES, SCOPES, type Scope } from './roleOptions'
+import { controlClass } from '../../components/Form'
+import { cn } from 'cn'
 
 type Person = components['schemas']['Person']
 type Choice = { scopeType: Scope; scopeIds: string[] }
@@ -27,7 +29,7 @@ function Parts({ scope, chosen, change }: { scope: keyof typeof paths; chosen: s
     },
   })
   return (
-    <div className="flex flex-col gap-1 ps-6 text-sm">
+    <div className="flex flex-col gap-1 ps-7 text-sm">
       {parts.data?.map((part) => (
         <label key={part.id} className="flex items-center gap-2">
           <input
@@ -92,7 +94,7 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
   }
 
   return (
-    <div className="flex flex-col gap-3 px-4 pb-4">
+    <div className="flex flex-col gap-3 px-5 pb-6">
       <p className="text-sm text-muted-foreground">{t('access.everyoneNote')}</p>
       {options.map((option) => {
         const choice = chosen[option.id]
@@ -105,7 +107,7 @@ export function RoleEditor({ person, close }: { person: Person; close: () => voi
             {choice && option.id !== 'COMPANY_ADMIN' && (
               <select
                 aria-label={`${t('access.reach')}: ${option.name}`}
-                className="ms-6 rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                className={cn(controlClass, 'ms-7 w-auto')}
                 value={choice.scopeType}
                 onChange={(e) =>
                   setChosen({ ...chosen, [option.id]: { scopeType: e.target.value as Scope, scopeIds: [] } })

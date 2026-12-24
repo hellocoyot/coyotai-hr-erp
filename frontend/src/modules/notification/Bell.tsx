@@ -54,12 +54,12 @@ export function Bell() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={t('notifications.open', { count: unread })}>
+        <Button variant="ghost" size="icon" className="relative text-foreground" aria-label={t('notifications.open', { count: unread })}>
           <BellIcon />
           {unread > 0 && (
             <span
               aria-hidden
-              className="absolute -end-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+              className="absolute -end-0.5 -top-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-highlight px-1 text-[0.6875rem] leading-4.5 font-bold text-highlight-foreground"
             >
               {unread > 99 ? '99+' : unread}
             </span>
@@ -71,11 +71,11 @@ export function Bell() {
           <SheetTitle>{t('notifications.title')}</SheetTitle>
           <SheetDescription className="sr-only">{t('notifications.about')}</SheetDescription>
         </SheetHeader>
-        <div className="flex items-center justify-between border-b px-4 py-2 text-sm">
-          <Button variant="ghost" size="sm" disabled={unread === 0 || readAll.isPending} onClick={() => readAll.mutate()}>
+        <div className="flex items-center justify-between border-b px-5 py-2 text-sm">
+          <Button variant="ghost" size="sm" className="-ms-3" disabled={unread === 0 || readAll.isPending} onClick={() => readAll.mutate()}>
             {t('notifications.readAll')}
           </Button>
-          <Link to="/notifications/settings" onClick={() => setOpen(false)} className="text-primary underline">
+          <Link to="/notifications/settings" onClick={() => setOpen(false)} className="text-sm font-semibold text-primary underline-offset-4 hover:underline">
             {t('notifications.settings')}
           </Link>
         </div>
@@ -89,7 +89,7 @@ export function Bell() {
               <li key={item.id}>
                 <button
                   type="button"
-                  className="flex w-full flex-col gap-0.5 px-4 py-3 text-start text-sm hover:bg-secondary"
+                  className="flex w-full flex-col gap-0.5 px-5 py-3.5 text-start text-sm outline-none hover:bg-accent/60 focus-visible:bg-accent"
                   onClick={() => {
                     if (!item.read) read.mutate(item.id)
                     if (item.link) {
@@ -102,7 +102,7 @@ export function Bell() {
                     {!item.read && <span aria-label={t('notifications.unread')} className="size-2 shrink-0 rounded-full bg-primary" />}
                     {item.title}
                   </span>
-                  <span className="text-muted-foreground">{item.body}</span>
+                  <span className="whitespace-pre-line text-muted-foreground">{item.body.replace(/\n{2,}/g, '\n')}</span>
                   <span className="text-xs text-muted-foreground">{when(item.createdAt)}</span>
                 </button>
               </li>

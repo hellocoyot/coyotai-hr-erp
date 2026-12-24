@@ -11,7 +11,7 @@ export function InviteForm({ done }: { done: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-4 pb-4"
+      className="flex flex-col gap-4 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         invite.mutate({ email, fullName })

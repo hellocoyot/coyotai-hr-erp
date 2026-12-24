@@ -67,18 +67,18 @@ function RuleCard({ rule }: { rule: Rule }) {
   return (
     <Card className={`gap-3 p-5 ${rule.active ? '' : 'opacity-60'}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold break-words">{rule.name}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{rule.name}</h2>
         {!rule.active && <Badge variant="outline">{t('setup.off')}</Badge>}
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4" checked={gps} disabled={!rule.hasPlace && !gps} onChange={(e) => setGps(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5" checked={gps} disabled={!rule.hasPlace && !gps} onChange={(e) => setGps(e.target.checked)} />
         <span>
           {t('time.punch.rules.gps', { metres: rule.radiusMetres })}
           <span className="block text-muted-foreground">{rule.hasPlace ? t('time.punch.rules.gpsHint') : t('time.punch.rules.noPlace')}</span>
         </span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4" checked={computer} onChange={(e) => setComputer(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5" checked={computer} onChange={(e) => setComputer(e.target.checked)} />
         <span>
           {t('time.punch.rules.computer')}
           <span className="block text-muted-foreground">{t('time.punch.rules.computerHint')}</span>
@@ -134,7 +134,7 @@ function Exemptions() {
   return (
     <Card className="gap-3 p-5">
       <div>
-        <h2 className="font-semibold">{t('time.punch.rules.exemptTitle')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.punch.rules.exemptTitle')}</h2>
         <p className="text-sm text-muted-foreground">{t('time.punch.rules.exemptAbout')}</p>
       </div>
       {exempt.isSuccess && exempt.data.length === 0 && <p className="text-sm text-muted-foreground">{t('time.punch.rules.exemptNone')}</p>}

@@ -7,6 +7,7 @@ import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import type { FormValues } from './RecordPanel'
 import { DAYS, WEEKS } from './weeklyOffs'
+import { cn } from 'cn'
 
 export function WeeklyOffFields({ form, branch }: { form: UseFormReturn<FormValues>; branch?: components['schemas']['BranchView'] | null }) {
   const { t } = useTranslation()
@@ -15,7 +16,7 @@ export function WeeklyOffFields({ form, branch }: { form: UseFormReturn<FormValu
   const id = useId()
   const values = useWatch({ control: form.control }) as FormValues
   return (
-    <fieldset className="flex flex-col gap-3 rounded-md border p-3">
+    <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
       <legend className="px-1 text-sm font-semibold">{t('setup.branch.weeklyOffs')}</legend>
       {DAYS.map((day) => {
         const weeks = values[`weeks${day}`] ?? ''
@@ -27,7 +28,7 @@ export function WeeklyOffFields({ form, branch }: { form: UseFormReturn<FormValu
               </label>
               <select
                 id={`${id}-${day}`}
-                className={`${controlClass} w-auto py-1.5`}
+                className={cn(controlClass, 'w-auto py-1.5')}
                 {...form.register(`off${day}`)}
               >
                 <option value="">{t('setup.branch.working')}</option>

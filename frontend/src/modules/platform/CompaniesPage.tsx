@@ -11,21 +11,16 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
-import { Button, Field, SelectField } from '../../components/Form'
+import { Button, controlClass, Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useMe } from '../identity/useMe'
 import { failure, usePlans } from './usePlatform'
+import { cn } from 'cn'
 
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation()
-  const style =
-    status === 'ACTIVE'
-      ? 'border-primary/30 text-primary'
-      : status === 'SUSPENDED'
-        ? 'border-amber-500/40 text-amber-700'
-        : 'text-muted-foreground'
   return (
-    <Badge variant="outline" className={style}>
+    <Badge variant={status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'warning' : 'outline'}>
       {t(`platform.status.${status}`)}
     </Badge>
   )
@@ -69,7 +64,7 @@ function NewCompany({ done }: { done: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-4 pb-6"
+      className="flex flex-col gap-4 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         if (chosenPlan) create.mutate()
@@ -136,7 +131,7 @@ export function CompaniesPage() {
       <div className="flex flex-wrap gap-2">
         <Input
           type="search"
-          className="max-w-sm bg-background"
+          className="max-w-sm"
           aria-label={t('platform.search')}
           placeholder={t('platform.search')}
           value={search}
@@ -144,7 +139,7 @@ export function CompaniesPage() {
         />
         <select
           aria-label={t('platform.statusFilter')}
-          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className={cn(controlClass, 'w-auto')}
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
@@ -173,7 +168,7 @@ export function CompaniesPage() {
           <ul className="divide-y">
             {companies.data.items.map((company) => (
               <li key={company.id}>
-                <Link to={`/platform/companies/${company.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-secondary">
+                <Link to={`/platform/companies/${company.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 hover:bg-secondary">
                   <div className="min-w-0">
                     <p className="font-medium break-words">{company.name}</p>
                     <p className="text-sm text-muted-foreground">

@@ -49,7 +49,7 @@ export function RecordForm({ employeeId, kind, entry, close }: Props) {
   })
   const performance = kind === 'PERFORMANCE'
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
       <Field label={`${t('employees.records.date')} *`} type="date" error={err('date')} {...register('date')} />
       <Field label={`${t('employees.records.titleField')} *`} maxLength={200} error={err('title')} {...register('title')} />
       {performance && <Field label={t('employees.records.period')} maxLength={100} error={err('reviewPeriod')} {...register('reviewPeriod')} />}

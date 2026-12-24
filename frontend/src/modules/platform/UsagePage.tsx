@@ -28,11 +28,11 @@ export function UsagePage() {
       <PageHeader title={t('platform.usage')} description={t('platform.usageAbout')} />
       {usage.isPending && <Skeleton className="h-24 w-full" />}
       {usage.isError && <p role="alert">{t('error.unknown')}</p>}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {figures?.map(([key, value]) => (
           <Card key={key} className="gap-1 p-5">
             <p className="text-sm text-muted-foreground">{t(`platform.usageLabel.${key}`)}</p>
-            <p className="text-3xl font-semibold tracking-tight">{value}</p>
+            <p className="mt-1 font-display text-4xl font-bold tracking-tight tabular-nums">{value}</p>
           </Card>
         ))}
       </div>

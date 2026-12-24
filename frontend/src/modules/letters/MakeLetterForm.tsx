@@ -74,7 +74,7 @@ export function MakeLetterForm({ employeeId, close }: { employeeId: string; clos
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         if (check()) make.mutate()
@@ -97,7 +97,7 @@ export function MakeLetterForm({ employeeId, close }: { employeeId: string; clos
       </SelectField>
       <ExtraFields extras={extras} values={values} errors={errors} onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))} />
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" className="size-4" checked={email} onChange={(event) => setEmail(event.target.checked)} />
+        <input type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} />
         {t('letters.emailIt')}
       </label>
       {problem && (

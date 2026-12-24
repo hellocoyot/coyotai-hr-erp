@@ -24,7 +24,7 @@ export function ForgotPasswordPage({ product }: { product: string }) {
   return (
     <Page product={product} title={t('forgot.title')}>
       {send.isSuccess ? (
-        <p role="status" className="text-center">
+        <p role="status" className="rounded-lg bg-success-soft px-4 py-3.5 sm:px-5 text-sm text-success">
           {t('forgot.sent')}
         </p>
       ) : (
@@ -37,14 +37,14 @@ export function ForgotPasswordPage({ product }: { product: string }) {
             {...register('email')}
           />
           {send.isError && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-destructive">
               {t('error.unknown')}
             </p>
           )}
           <Button busy={send.isPending}>{t('forgot.submit')}</Button>
         </form>
       )}
-      <Link to="/" className="text-center text-teal-700 underline">
+      <Link to="/" className="w-fit text-sm font-semibold text-primary underline-offset-4 hover:underline">
         {t('forgot.back')}
       </Link>
     </Page>

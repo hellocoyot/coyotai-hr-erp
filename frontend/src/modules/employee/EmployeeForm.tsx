@@ -116,7 +116,7 @@ export function EmployeeForm({ employee, canInvite, close, created }: Props) {
   const err = (name: keyof FormValues) => say(formState.errors[name]?.message as string | undefined)
 
   return (
-    <form noValidate className="flex flex-col gap-6 px-4 pb-6" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <form noValidate className="flex flex-col gap-6 px-5 pb-6" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
       <Section title={t('employees.sections.basic')}>
         <Field label={`${t('employees.firstName')} *`} autoComplete="given-name" error={err('firstName')} {...register('firstName')} />
         <Field label={t('employees.middleName')} error={err('middleName')} {...register('middleName')} />
@@ -155,7 +155,7 @@ export function EmployeeForm({ employee, canInvite, close, created }: Props) {
         <Field label={t('employees.personalEmail')} type="email" error={err('personalEmail')} {...register('personalEmail')} />
         {!employee && canInvite && (
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1 size-4" {...register('sendInvitation')} />
+            <input type="checkbox" className="mt-1" {...register('sendInvitation')} />
             <span>
               {t('employees.sendInvitation')}
               <span className="block text-muted-foreground">{t('employees.sendInvitationHint')}</span>

@@ -50,10 +50,10 @@ export function ShiftChoice({ people, close }: { people: string[]; close: () => 
   if (results) {
     const failed = results.filter((r) => !r.done)
     return (
-      <div className="flex flex-col gap-3 px-4 pb-6">
+      <div className="flex flex-col gap-3 px-5 pb-6">
         <p role="status">{t('time.assign.summary', { done: results.length - failed.length, failed: failed.length })}</p>
         {failed.length > 0 && (
-          <ul className="divide-y rounded-md border text-sm">
+          <ul className="divide-y rounded-lg border text-sm">
             {failed.map((r) => (
               <li key={r.employeeId} className="px-3 py-2">
                 {t(`time.assign.reasons.${r.code ?? 'failed'}`, t(`error.${r.code}`, t('time.assign.reasons.failed')))}
@@ -66,7 +66,7 @@ export function ShiftChoice({ people, close }: { people: string[]; close: () => 
     )
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       {people.length > 1 && <p className="text-sm text-muted-foreground">{t('time.assign.people', { count: people.length })}</p>}
       <SelectField label={t('time.assign.shift')} value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
         <option value="">{t('time.assign.branchDefault')}</option>
@@ -111,7 +111,7 @@ export function ShiftCard({ employeeId, name }: { employeeId: string; name: stri
     <Card className="gap-3 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold">{t('time.card.title')}</h2>
+          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.card.title')}</h2>
           <p className="text-sm text-muted-foreground">{t(`time.card.source.${source}`)}</p>
         </div>
         {canAssign && (

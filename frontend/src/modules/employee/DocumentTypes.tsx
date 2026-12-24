@@ -49,7 +49,7 @@ export function DocumentTypes() {
           <p className="text-xs text-muted-foreground">{t('documentTypes.mandatoryHint')}</p>
           {employmentTypes.map((e) => (
             <label key={e.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4" {...form.register(`m_${e.id}`)} />
+              <input type="checkbox" {...form.register(`m_${e.id}`)} />
               {e.name}
             </label>
           ))}

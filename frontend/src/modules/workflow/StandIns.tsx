@@ -68,7 +68,7 @@ export function StandIns() {
   return (
     <Card className="gap-3 p-5">
       <div>
-        <h2 className="font-semibold">{t('approvals.standIn.title')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('approvals.standIn.title')}</h2>
         <p className="text-sm text-muted-foreground">{t('approvals.standIn.about')}</p>
       </div>
       {mine.data && mine.data.given.length > 0 && (
@@ -105,7 +105,7 @@ export function StandIns() {
             {problem}
           </p>
         )}
-        <Button type="submit" variant="outline" className="self-start" disabled={add.isPending || !person || !from || !until}>
+        <Button type="submit" variant="outline" className="w-fit" disabled={add.isPending || !person || !from || !until}>
           {t('approvals.standIn.add')}
         </Button>
       </form>

@@ -86,7 +86,7 @@ function RecordList(props: {
     <Card className="gap-3 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold">{t(`employees.records.sections.${props.kind}`)}</h2>
+          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t(`employees.records.sections.${props.kind}`)}</h2>
           <p className="text-sm text-muted-foreground">{t(`employees.records.about.${props.kind}`)}</p>
         </div>
         <Button onClick={props.onAdd}>

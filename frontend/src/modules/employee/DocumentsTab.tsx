@@ -72,7 +72,7 @@ export function DocumentsTab({ employeeId, name }: { employeeId: string; name: s
       ) : (
         [...groups.entries()].map(([typeId, group]) => (
           <Card key={typeId} className="gap-3 p-5">
-            <h2 className="font-semibold">{group.typeName}</h2>
+            <h2 className="text-[1.0625rem] leading-snug font-semibold">{group.typeName}</h2>
             <ul className="flex flex-col gap-4">
               {group.items.map((d) => (
                 <DocumentRow key={d.id} employeeId={employeeId} document={d} canManage={canManage} canVerify={canVerify} onMode={setMode} />
@@ -125,15 +125,15 @@ function DocumentRow(props: { employeeId: string; document: DocumentView; canMan
   return (
     <li className={`flex flex-col gap-1 border-s-2 ps-4 ${d.active ? 'border-primary/30' : 'border-muted opacity-60'}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <a className="font-medium break-all underline-offset-2 hover:underline" href={fileUrl(props.employeeId, d.id)} download>
+        <a className="font-medium break-all underline-offset-4 hover:underline" href={fileUrl(props.employeeId, d.id)} download>
           {d.title || d.fileName}
         </a>
-        {d.active && <Badge variant={d.status === 'VERIFIED' ? 'default' : d.status === 'REJECTED' ? 'destructive' : 'secondary'}>{t(`employees.docs.status.${d.status}`)}</Badge>}
+        {d.active && <Badge variant={d.status === 'VERIFIED' ? 'success' : d.status === 'REJECTED' ? 'destructive' : 'warning'}>{t(`employees.docs.status.${d.status}`)}</Badge>}
         {!d.active && <Badge variant="outline">{t('employees.docs.withdrawnTag')}</Badge>}
         {d.confidential && <Badge variant="outline">{t('employees.docs.confidential')}</Badge>}
         {d.active && expiry.kind === 'expired' && <Badge variant="destructive">{t('employees.docs.expired', { count: expiry.days })}</Badge>}
         {d.active && expiry.kind === 'today' && <Badge variant="destructive">{t('employees.docs.expiresToday')}</Badge>}
-        {d.active && expiry.kind === 'soon' && <Badge className="bg-amber-500 text-white hover:bg-amber-500">{t('employees.docs.expiresSoon', { count: expiry.days })}</Badge>}
+        {d.active && expiry.kind === 'soon' && <Badge variant="warning">{t('employees.docs.expiresSoon', { count: expiry.days })}</Badge>}
       </div>
       <p className="text-sm text-muted-foreground">
         {[d.title ? d.fileName : '', d.issueDate && t('employees.docs.issued', { date: date(d.issueDate) }), d.expiryDate && t('employees.docs.expires', { date: date(d.expiryDate) })].filter(Boolean).join(' · ')}
@@ -150,7 +150,7 @@ function DocumentRow(props: { employeeId: string; document: DocumentView; canMan
           <ul className="mt-1 flex flex-col gap-1 ps-2">
             {d.olderFiles.map((f) => (
               <li key={f.id}>
-                <a className="underline-offset-2 hover:underline" href={fileUrl(props.employeeId, d.id, f.id)} download>
+                <a className="underline-offset-4 hover:underline" href={fileUrl(props.employeeId, d.id, f.id)} download>
                   {f.fileName}
                 </a>{' '}
                 <span className="text-muted-foreground">{t('employees.docs.replacedOn', { date: date(f.replacedAt.slice(0, 10)) })}</span>

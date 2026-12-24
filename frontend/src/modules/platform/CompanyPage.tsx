@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye } from 'lucide-react'
+import { ArrowLeft, Eye } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -83,7 +83,7 @@ function EditForm({ detail, done }: { detail: Detail; done: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-4 pb-6"
+      className="flex flex-col gap-4 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate()
@@ -170,7 +170,8 @@ export function CompanyPage() {
         description={t('platform.createdOn', { date: created })}
         action={<StatusBadge status={company.status} />}
       />
-      <Link to="/platform/companies" className="-mt-3 text-sm text-primary underline">
+      <Link to="/platform/companies" className="-order-1 -mb-2 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
         {t('platform.backToCompanies')}
       </Link>
 
@@ -202,7 +203,7 @@ export function CompanyPage() {
           </PlainButton>
         )}
       </div>
-      {company.status === 'SUSPENDED' && <p className="text-sm text-amber-700">{t('platform.suspendedNote')}</p>}
+      {company.status === 'SUSPENDED' && <p className="text-sm text-warning">{t('platform.suspendedNote')}</p>}
       {closed && <p className="text-sm text-muted-foreground">{t('platform.closedNote')}</p>}
 
       <Card className="gap-3 p-5">
@@ -234,17 +235,17 @@ export function CompanyPage() {
       </Card>
 
       <Card className="gap-0 overflow-hidden py-0">
-        <h2 className="border-b bg-secondary px-4 py-2 text-xs font-semibold text-muted-foreground">
+        <h2 className="border-b bg-muted px-4 py-2.5 font-sans text-xs font-semibold text-muted-foreground sm:px-5">
           {t('platform.peopleLabel')}
         </h2>
         <ul className="divide-y">
           {detail.data.people.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={person.id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
               <div className="min-w-0">
                 <p className="font-medium">{person.fullName}</p>
                 <p className="truncate text-sm text-muted-foreground">{person.email}</p>
               </div>
-              <Badge variant="outline" className={person.status === 'ACTIVE' ? 'border-primary/30 text-primary' : ''}>
+              <Badge variant={person.status === 'ACTIVE' ? 'success' : 'outline'}>
                 {t(person.status === 'ACTIVE' ? 'access.active' : 'access.removed')}
               </Badge>
             </li>
@@ -269,7 +270,7 @@ export function CompanyPage() {
           </SheetHeader>
           <form
             noValidate
-            className="flex flex-col gap-4 px-4 pb-6"
+            className="flex flex-col gap-4 px-5 pb-6"
             onSubmit={(event) => {
               event.preventDefault()
               startViewing.mutate()

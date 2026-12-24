@@ -49,6 +49,6 @@ test('approvals: the inbox, sending a request, cancelling it, and the chain sett
   await goTo(page, 'Approval chains')
   await expect(page.getByRole('heading', { name: 'General request' })).toBeVisible()
   // The company may or may not have saved its own chain, so accept either line.
-  await expect(page.getByText(/Using (the standard|your own) chain\./)).toBeVisible()
+  await expect(page.getByText(/Using (the standard|your own) chain\./).first()).toBeVisible()
   await shot('21-chains')
 })

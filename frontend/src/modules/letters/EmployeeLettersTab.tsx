@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { LetterList } from './LetterList'
 import { MakeLetterForm } from './MakeLetterForm'
+import { EmptyState } from '../../components/EmptyState'
 
 /** The letters made for one person, and the button to make another. */
 export function EmployeeLettersTab({ employeeId, name }: { employeeId: string; name: string }) {
@@ -37,7 +38,7 @@ export function EmployeeLettersTab({ employeeId, name }: { employeeId: string; n
         </div>
       )}
       {letters.isError && <p role="alert">{t('error.unknown')}</p>}
-      {letters.isSuccess && letters.data.items.length === 0 && <p className="text-sm text-muted-foreground">{t('letters.none')}</p>}
+      {letters.isSuccess && letters.data.items.length === 0 && <EmptyState icon={FileText}>{t('letters.none')}</EmptyState>}
       {letters.isSuccess && letters.data.items.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
           <LetterList items={letters.data.items} showPerson={false} />

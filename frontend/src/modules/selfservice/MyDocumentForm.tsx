@@ -58,7 +58,7 @@ export function MyDocumentForm({ close }: { close: () => void }) {
     if (typeId && file) save.mutate()
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       <p className="text-sm text-muted-foreground">{t('me.docs.formAbout')}</p>
       <SelectField label={`${t('employees.docs.kind')} *`} error={typeError} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
         <option value="" />

@@ -8,7 +8,7 @@ export function OwnRecordNote({ own, canEdit, holdsEdit }: { own: boolean; canEd
   const { t } = useTranslation()
   if (!own || canEdit || !holdsEdit) return null
   return (
-    <p role="note" className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+    <p role="note" className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
       {t('employees.ownRecord')}
     </p>
   )

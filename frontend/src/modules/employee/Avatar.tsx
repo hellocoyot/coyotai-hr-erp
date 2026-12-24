@@ -8,7 +8,7 @@ export function Avatar({ id, name, photoFileId, size = 'md' }: { id: string; nam
     return <img src={`/api/v1/employees/${id}/photo?v=${photoFileId}`} alt="" className={`${box} shrink-0 rounded-full object-cover`} />
   }
   return (
-    <span aria-hidden className={`${box} grid shrink-0 place-items-center rounded-full bg-secondary font-semibold text-secondary-foreground`}>
+    <span aria-hidden className={`${box} grid shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground`}>
       {initials(name)}
     </span>
   )

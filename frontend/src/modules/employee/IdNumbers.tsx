@@ -66,7 +66,7 @@ export function IdNumbers({ employeeId, canEdit }: { employeeId: string; canEdit
   return (
     <Card className="gap-3 p-5">
       <div>
-        <h2 className="font-semibold">{t('employees.ids.title')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.ids.title')}</h2>
         <p className="text-sm text-muted-foreground">{t(masked ? 'employees.ids.maskedAbout' : 'employees.ids.about')}</p>
       </div>
       {saved.isError && <p role="alert">{t('error.unknown')}</p>}

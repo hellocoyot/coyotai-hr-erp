@@ -61,7 +61,7 @@ export function LeavePolicyForm({ policy, copyOf, legalEntityId, settings, polic
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate()
@@ -88,7 +88,7 @@ export function LeavePolicyForm({ policy, copyOf, legalEntityId, settings, polic
             <legend className="mb-2 text-sm font-medium">{t('leave.policy.startFrom')}</legend>
             {starts.map((s) => (
               <label key={s} className="flex items-start gap-2 text-sm">
-                <input type="radio" name="start" className="mt-0.5 size-4 shrink-0" checked={start === s} onChange={() => setChosenStart(s)} />
+                <input type="radio" name="start" className="mt-0.5" checked={start === s} onChange={() => setChosenStart(s)} />
                 <span>
                   {t(`leave.policy.start.${s}`)}
                   <span className="block text-muted-foreground">{t(`leave.policy.startHint.${s}`)}</span>
@@ -110,7 +110,7 @@ export function LeavePolicyForm({ policy, copyOf, legalEntityId, settings, polic
       <WhoFor entity={entity} who={who} change={setWho} />
       {policy && (
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={active} onChange={(e) => setActive(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5" checked={active} onChange={(e) => setActive(e.target.checked)} />
           <span>
             {t('leave.policy.active')}
             <span className="block text-muted-foreground">{t('leave.policy.activeHint')}</span>
@@ -168,14 +168,14 @@ function PickList({ title, items, chosen, change }: { title: string; items: { id
   const { t } = useTranslation()
   const [open, setOpen] = useState(chosen.length > 0)
   return (
-    <details className="rounded-md border px-3 py-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="rounded-lg border px-3 py-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-sm">
         {title}: <span className="text-muted-foreground">{chosen.length === 0 ? t('leave.history.all') : t('leave.policy.chosen', { number: chosen.length })}</span>
       </summary>
       <div className="flex flex-col gap-2 pt-3">
         {items.map((i) => (
           <label key={i.id} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4" checked={chosen.includes(i.id)} onChange={(e) => change(e.target.checked ? [...chosen, i.id] : chosen.filter((id) => id !== i.id))} />
+            <input type="checkbox" checked={chosen.includes(i.id)} onChange={(e) => change(e.target.checked ? [...chosen, i.id] : chosen.filter((id) => id !== i.id))} />
             {i.name}
           </label>
         ))}

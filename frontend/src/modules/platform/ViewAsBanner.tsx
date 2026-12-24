@@ -35,7 +35,7 @@ export function ViewAsBanner() {
   const until = new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }).format(new Date(viewing.expiresAt))
 
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-amber-100 px-4 py-2 text-sm text-amber-950">
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-highlight px-4 py-2 text-sm text-highlight-foreground">
       <p className="min-w-0 flex-1">
         <strong>{t('platform.viewingBanner', { name: viewing.companyName })}</strong> {t('platform.viewingDetail', { time: until })}
       </p>

@@ -38,5 +38,5 @@ test('HR adds a shift and a holiday calendar with a holiday, and see it listed',
   await page.getByRole('button', { name: 'Add holiday', exact: true }).click()
   await expect(page.getByText('E2E Founders day')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(card).toContainText('1 holidays')
+  await expect(card).toContainText('1 holiday ·')
 })

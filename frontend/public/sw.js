@@ -5,7 +5,7 @@
 // fetched live from the server and is never put in the cache. Only the app's own
 // files (pages, scripts, styles, icons) are cached.
 
-const CACHE = 'jolimate-shell-v1'
+const CACHE = 'jolimate-shell-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])))

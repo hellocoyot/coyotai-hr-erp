@@ -35,7 +35,7 @@ type Person = components['schemas']['Person']
 // One row on a computer, a stacked card on a phone.
 // On a phone the status sits top right beside the name, so nothing is stacked needlessly.
 const columns =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] @2xl:items-center @2xl:gap-4'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] @2xl:items-center @2xl:gap-4'
 
 export function People() {
   const { t } = useTranslation()
@@ -109,7 +109,7 @@ export function People() {
       />
       <Input
         type="search"
-        className="max-w-sm bg-background"
+        className="max-w-sm"
         aria-label={t('access.search')}
         placeholder={t('access.search')}
         value={search}
@@ -154,7 +154,7 @@ export function People() {
                     )}
                   </div>
                   <div className="order-2 @2xl:order-3">
-                    <Badge variant="outline" className={active ? 'border-primary/30 text-primary' : 'text-muted-foreground'}>
+                    <Badge variant={active ? 'success' : 'outline'}>
                       {t(active ? 'access.active' : 'access.removed')}
                     </Badge>
                   </div>

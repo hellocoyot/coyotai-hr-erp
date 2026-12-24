@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { CalendarDays, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -15,6 +15,7 @@ import { CalendarBranches } from './CalendarBranches'
 import { CalendarForm, type CalendarMode } from './CalendarForm'
 import { HolidaysSheet } from './HolidaysSheet'
 import type { CalendarView } from './holidayValues'
+import { EmptyState } from '../../components/EmptyState'
 
 type Open = { kind: 'form'; mode: CalendarMode } | { kind: 'holidays' | 'branches'; calendar: CalendarView }
 
@@ -86,15 +87,15 @@ export function HolidaySetup() {
         </div>
       )}
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
-      {list.isSuccess && list.data.length === 0 && <p className="text-sm text-muted-foreground">{t('time.holidays.none')}</p>}
+      {list.isSuccess && list.data.length === 0 && <EmptyState icon={CalendarDays}>{t('time.holidays.none')}</EmptyState>}
       {list.isSuccess &&
         list.data.map((c) => (
           <Card key={c.id} className={`gap-2 p-5 ${c.active ? '' : 'opacity-60'}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-semibold break-words">{c.name}</h2>
+              <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{c.name}</h2>
               <Badge variant="secondary">{c.year}</Badge>
               {c.country && <Badge variant="outline">{c.country}</Badge>}
-              {c.sample && <Badge variant="destructive">{t('time.holidays.sampleBadge')}</Badge>}
+              {c.sample && <Badge variant="warning">{t('time.holidays.sampleBadge')}</Badge>}
               {!c.active && <Badge variant="outline">{t('setup.off')}</Badge>}
             </div>
             <p className="text-sm text-muted-foreground">

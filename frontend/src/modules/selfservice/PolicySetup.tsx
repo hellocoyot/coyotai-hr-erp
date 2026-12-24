@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { BookOpen, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -14,6 +14,7 @@ import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { useJobChoices } from '../employee/useJobChoices'
 import { PolicyForm, type PolicyMode } from './PolicyForm'
+import { EmptyState } from '../../components/EmptyState'
 
 /** Setup → Policies: the files employees read under Me → Policies, and who sees each one. */
 export function PolicySetup() {
@@ -62,12 +63,12 @@ export function PolicySetup() {
         </div>
       )}
       {policies.isError && <p role="alert">{t('error.unknown')}</p>}
-      {policies.isSuccess && policies.data.length === 0 && <p className="text-sm text-muted-foreground">{t('me.policies.setupNone')}</p>}
+      {policies.isSuccess && policies.data.length === 0 && <EmptyState icon={BookOpen}>{t('me.policies.setupNone')}</EmptyState>}
       {policies.isSuccess &&
         policies.data.map((p) => (
           <Card key={p.id} className={`gap-2 p-5 ${p.active ? '' : 'opacity-60'}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <a className="font-semibold break-words underline-offset-2 hover:underline" href={`/api/v1/policies/${p.id}/file`} download>
+              <a className="font-semibold break-words underline-offset-4 hover:underline" href={`/api/v1/policies/${p.id}/file`} download>
                 {p.title}
               </a>
               {!p.active && <Badge variant="outline">{t('me.policies.off')}</Badge>}
@@ -83,7 +84,7 @@ export function PolicySetup() {
                 <ul className="mt-1 flex flex-col gap-1 ps-2">
                   {p.olderFiles.map((f) => (
                     <li key={f.id}>
-                      <a className="underline-offset-2 hover:underline" href={`/api/v1/policies/${p.id}/file?older=${f.id}`} download>
+                      <a className="underline-offset-4 hover:underline" href={`/api/v1/policies/${p.id}/file?older=${f.id}`} download>
                         {f.fileName}
                       </a>{' '}
                       <span className="text-muted-foreground">{t('employees.docs.replacedOn', { date: formatDate(f.replacedAt.slice(0, 10), dateFormat) })}</span>

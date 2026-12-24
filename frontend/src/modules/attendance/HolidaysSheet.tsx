@@ -62,13 +62,13 @@ export function HolidaysSheet({ calendar }: { calendar: CalendarView }) {
     if (!found) save.mutate()
   }
   return (
-    <div className="flex flex-col gap-5 px-4 pb-6">
-      <form noValidate className="flex flex-col gap-4 rounded-md border p-3" onSubmit={submit} aria-label={t(editing ? 'time.holidays.changeHoliday' : 'time.holidays.addHoliday')}>
+    <div className="flex flex-col gap-5 px-5 pb-6">
+      <form noValidate className="flex flex-col gap-4 rounded-lg border p-3" onSubmit={submit} aria-label={t(editing ? 'time.holidays.changeHoliday' : 'time.holidays.addHoliday')}>
         <h3 className="font-medium">{t(editing ? 'time.holidays.changeHoliday' : 'time.holidays.addHoliday')}</h3>
         <Field label={`${t('time.holidays.date')} *`} type="date" min={`${calendar.year}-01-01`} max={`${calendar.year}-12-31`} value={values.date} onChange={(e) => setValues((v) => ({ ...v, date: e.target.value }))} />
         <Field label={`${t('setup.name')} *`} maxLength={100} value={values.name} onChange={(e) => setValues((v) => ({ ...v, name: e.target.value }))} />
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4" checked={values.optional} onChange={(e) => setValues((v) => ({ ...v, optional: e.target.checked }))} />
+          <input type="checkbox" className="mt-0.5" checked={values.optional} onChange={(e) => setValues((v) => ({ ...v, optional: e.target.checked }))} />
           <span>
             {t('time.holidays.optional')}
             <span className="block text-muted-foreground">{t('time.holidays.optionalHint', { count: calendar.optionalLimit })}</span>
@@ -92,7 +92,7 @@ export function HolidaysSheet({ calendar }: { calendar: CalendarView }) {
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
       {list.isSuccess && list.data.length === 0 && <p className="text-sm text-muted-foreground">{t('time.holidays.noHolidays')}</p>}
       {list.isSuccess && list.data.length > 0 && (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-lg border">
           {list.data.map((h) => (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <span className="flex min-w-0 flex-col">

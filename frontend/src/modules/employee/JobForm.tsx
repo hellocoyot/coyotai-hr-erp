@@ -69,7 +69,7 @@ export function JobForm({ employeeId, details, close }: Props) {
   const worked = months === undefined ? '' : confirmationFrom(values.dateOfJoining, months)
 
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
       <Field label={`${t('employees.job.dateOfJoining')} *`} type="date" error={err('dateOfJoining')} {...register('dateOfJoining')} />
       <Field label={`${t('employees.job.effectiveFrom')} *`} type="date" error={err('effectiveFrom')} {...register('effectiveFrom')} />
       <p className="-mt-3 text-sm text-muted-foreground">{t(first ? 'employees.job.effectiveFirstHint' : 'employees.job.effectiveHint')}</p>

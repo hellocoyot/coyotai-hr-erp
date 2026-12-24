@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { CircleCheckBig, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
@@ -19,6 +18,8 @@ import { RequestDetail } from './RequestDetail'
 import { StandIns } from './StandIns'
 import { useInboxCount } from './useInboxCount'
 import { approverText, STATUS_STYLE } from './who'
+import { Tabs } from '../../components/Tabs'
+import { EmptyState } from '../../components/EmptyState'
 
 type Request = components['schemas']['ApprovalRequest']
 type Tab = 'inbox' | 'mine' | 'decided'
@@ -53,7 +54,7 @@ function NewRequest({ onDone }: { onDone: (id: string) => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-3 p-4 pt-0"
+      className="flex flex-col gap-3 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         if (!title.trim()) {
@@ -93,10 +94,10 @@ function Row({ request, tab, onOpen }: { request: Request; tab: Tab; onOpen: () 
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full flex-col gap-1 rounded-lg border bg-card p-3 text-start hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full flex-col gap-1 rounded-xl border bg-card px-4 py-3.5 text-start shadow-[0_1px_2px_oklch(0.27_0.04_200/0.05)] outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring sm:px-5"
       >
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{request.title}</span>
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold break-words">{request.title}</span>
           <Badge variant={STATUS_STYLE[request.status]}>{t(`approvals.status.${request.status}`)}</Badge>
         </span>
         <span className="text-sm text-muted-foreground">
@@ -141,7 +142,7 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
   return (
     <>
       <PageHeader
-        title={t('approvals.title')}
+        title={t(firstTab === 'mine' ? 'nav.myRequests' : 'approvals.title')}
         description={t('approvals.about')}
         action={
           <PlainButton onClick={() => setCreating(true)}>
@@ -150,27 +151,27 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
           </PlainButton>
         }
       />
-      <div role="tablist" aria-label={t('approvals.title')} className="flex flex-wrap gap-1">
-        {tabs.map((key) => (
-          <PlainButton
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            variant={tab === key ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setTab(key)
-              setPage(0)
-            }}
-          >
-            {t(`approvals.tab.${key}`)}
-            {key === 'inbox' && count > 0 && <Badge className="ms-1">{count}</Badge>}
-          </PlainButton>
-        ))}
-      </div>
+      <Tabs
+        label={t('approvals.title')}
+        value={tab}
+        onChange={(key) => {
+          setTab(key)
+          setPage(0)
+        }}
+        items={tabs.map((key) => ({
+          key,
+          label: (
+            <>
+              {t(`approvals.tab.${key}`)}
+              {key === 'inbox' && count > 0 && <Badge className="rounded-full">{count}</Badge>}
+            </>
+          ),
+        }))}
+      />
       {list.isPending && <Skeleton className="h-32 w-full" />}
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
       {list.data && list.data.items.length === 0 && (
-        <Card className="p-5 text-sm text-muted-foreground">{t(`approvals.empty.${tab}`)}</Card>
+        <EmptyState icon={CircleCheckBig}>{t(`approvals.empty.${tab}`)}</EmptyState>
       )}
       <ul className="flex flex-col gap-2">
         {list.data?.items.map((request) => (
@@ -191,7 +192,7 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
       <StandIns />
 
       <Sheet open={!!id} onOpenChange={(open) => !open && navigate(base)}>
-        <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
+        <SheetContent side="right" className="w-full sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>{t('approvals.request')}</SheetTitle>
             <SheetDescription className="sr-only">{t('approvals.about')}</SheetDescription>
@@ -200,7 +201,7 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
         </SheetContent>
       </Sheet>
       <Sheet open={creating} onOpenChange={setCreating}>
-        <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
+        <SheetContent side="right" className="w-full sm:max-w-md">
           <SheetHeader>
             <SheetTitle>{t('approvals.new')}</SheetTitle>
             <SheetDescription>{t('approvals.newAbout')}</SheetDescription>

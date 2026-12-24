@@ -12,12 +12,12 @@ export function DayFacts({ day, timeFormat }: { day: DayView; timeFormat: TimeFo
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={statusLook[day.status].variant}>{t(`time.attendance.status.${day.status}`)}</Badge>
-        {day.lateMinutes > 0 && <Badge variant="outline">{t('time.attendance.late', { time: minutesText(day.lateMinutes) })}</Badge>}
-        {day.earlyMinutes > 0 && <Badge variant="outline">{t('time.attendance.early', { time: minutesText(day.earlyMinutes) })}</Badge>}
+        {day.lateMinutes > 0 && <Badge variant="warning">{t('time.attendance.late', { time: minutesText(day.lateMinutes) })}</Badge>}
+        {day.earlyMinutes > 0 && <Badge variant="warning">{t('time.attendance.early', { time: minutesText(day.earlyMinutes) })}</Badge>}
         {day.workedOnOffDay && <Badge variant="outline">{t('time.attendance.workedOff')}</Badge>}
         {day.markedAbsent && <Badge variant="outline">{t('time.attendance.markedAbsent')}</Badge>}
         {day.regularized && <Badge variant="outline">{t('time.attendance.regularized')}</Badge>}
-        {day.requestWaiting && <Badge variant="secondary">{t('time.attendance.requestWaiting')}</Badge>}
+        {day.requestWaiting && <Badge variant="warning">{t('time.attendance.requestWaiting')}</Badge>}
         {day.overtimeMinutes > 0 && (
           <Badge variant="outline">{t(`time.attendance.overtime.${day.overtimeStatus}`, { time: minutesText(day.overtimeMinutes) })}</Badge>
         )}

@@ -34,14 +34,14 @@ export function AddPunchForm({ day, close }: { day: string; close: () => void })
     if (!found) save.mutate()
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       <p className="text-sm text-muted-foreground">{t('time.punch.hr.addAbout')}</p>
       <PersonSearch label={`${t('time.punch.hr.person')} *`} value={values.employeeId} valueLabel={label} onChange={(id, name) => { set('employeeId', id); setLabel(name) }} />
       <fieldset className="flex gap-4">
         <legend className="mb-1.5 text-sm font-medium">{t('time.punch.hr.kind')}</legend>
         {(['IN', 'OUT'] as const).map((kind) => (
           <label key={kind} className="flex items-center gap-2 text-sm">
-            <input type="radio" name="punch-kind" className="size-4" checked={values.kind === kind} onChange={() => set('kind', kind)} />
+            <input type="radio" name="punch-kind" checked={values.kind === kind} onChange={() => set('kind', kind)} />
             {t(`time.punch.kind.${kind}`)}
           </label>
         ))}
@@ -87,7 +87,7 @@ export function CancelPunchForm({ punch, close }: { punch: PunchView; close: () 
     if (!found) save.mutate()
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       <p className="text-sm text-muted-foreground">{t('time.punch.hr.cancelAbout', { name: punch.employeeName })}</p>
       <TextareaField label={`${t('time.punch.hr.reason')} *`} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       {problem && (

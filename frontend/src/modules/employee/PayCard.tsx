@@ -43,7 +43,7 @@ export function PayCard({ employeeId, hasJob }: { employeeId: string; hasJob: bo
     <Card className="gap-3 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold">{t('employees.pay.title')}</h2>
+          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.pay.title')}</h2>
           <p className="text-sm text-muted-foreground">{t(pay.data?.masked ? 'employees.pay.hidden' : 'employees.pay.about')}</p>
         </div>
         {pay.data?.canSet && hasJob && (

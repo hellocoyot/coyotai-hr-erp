@@ -20,10 +20,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Button, Field, SelectField } from '../../components/Form'
+import { Button, controlClass, Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useMe } from '../identity/useMe'
 import { failure } from './usePlatform'
+import { cn } from 'cn'
 
 type Role = components['schemas']['PlatformPerson']['role']
 type Person = components['schemas']['PlatformPerson']
@@ -50,7 +51,7 @@ function AddPerson({ done }: { done: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-4 pb-6"
+      className="flex flex-col gap-4 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         add.mutate()
@@ -140,7 +141,7 @@ export function TeamPage() {
             {team.data.map((person) => {
               const mine = person.email === me?.email
               return (
-                <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                   <div className="min-w-0">
                     <p className="font-medium">
                       {person.fullName}
@@ -156,7 +157,7 @@ export function TeamPage() {
                       <>
                         <select
                           aria-label={t('platform.team.roleOf', { name: person.fullName })}
-                          className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                          className={cn(controlClass, 'w-auto')}
                           value={person.role}
                           disabled={change.isPending}
                           onChange={(e) => change.mutate({ id: person.id, role: e.target.value as Role })}

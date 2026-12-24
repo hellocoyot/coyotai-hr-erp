@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,17 @@ import { CorrectionForm } from './CorrectionForm'
 import { DayFacts } from './DayLine'
 import { todayText } from './punchValues'
 import { calendarCells, currentMonth, minutesText, monthRange, moveMonth, statusLook } from './attendanceValues'
+import { EmptyState } from '../../components/EmptyState'
+
+/** A day in the month view takes the colours of its status. */
+const CELL = {
+  success: 'bg-success-soft text-success',
+  warning: 'bg-warning-soft text-warning',
+  info: 'bg-info-soft text-info',
+  destructive: 'bg-danger-soft text-danger',
+  secondary: 'bg-secondary text-muted-foreground',
+  outline: 'bg-muted text-muted-foreground',
+} as const
 
 /** Me → My attendance: my days of a month, calculated from my punches. */
 export function MyAttendancePage() {
@@ -38,7 +49,7 @@ export function MyAttendancePage() {
   const weekdays = [1, 2, 3, 4, 5, 6, 0].map((d) => new Date(2023, 0, 1 + d).toLocaleDateString(undefined, { weekday: 'narrow' }))
   const shown = rows.filter((d) => d.status !== 'NOT_EMPLOYED')
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t('time.attendance.my.title')}
         description={t('time.attendance.my.about')}
@@ -62,14 +73,14 @@ export function MyAttendancePage() {
       {days.isError && <p role="alert">{t('error.unknown')}</p>}
       {days.isSuccess && (
         <>
-          <Card className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
+          <Card className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-4">
             <Summary label={t('time.attendance.summary.present')} value={String(count('PRESENT'))} />
             <Summary label={t('time.attendance.summary.half')} value={String(count('HALF_DAY'))} />
             <Summary label={t('time.attendance.summary.absent')} value={String(count('ABSENT'))} />
             <Summary label={t('time.attendance.summary.overtime')} value={minutesText(overtime)} />
           </Card>
           <Card className="gap-2 p-3 sm:p-5">
-            <div role="grid" aria-label={monthName} className="grid grid-cols-7 gap-1 text-center text-xs">
+            <div role="grid" aria-label={monthName} className="grid grid-cols-7 gap-1 text-center text-xs sm:gap-2">
               {weekdays.map((w, i) => (
                 <div key={i} className="py-1 font-medium text-muted-foreground" aria-hidden>
                   {w}
@@ -79,7 +90,7 @@ export function MyAttendancePage() {
                 cell === null ? (
                   <div key={i} />
                 ) : (
-                  <div key={cell.date} role="gridcell" className="flex min-h-12 flex-col items-center rounded-md border p-1">
+                  <div key={cell.date} role="gridcell" className={`flex min-h-13 flex-col items-center justify-center rounded-lg p-1 sm:min-h-16 sm:text-sm ${cell.day ? CELL[statusLook[cell.day.status].variant] : 'bg-muted text-muted-foreground'}`}>
                     <span className="tabular-nums">{Number(cell.date.slice(8))}</span>
                     <span className="text-[11px] font-semibold" title={cell.day ? t(`time.attendance.status.${cell.day.status}`) : undefined}>
                       {cell.day ? statusLook[cell.day.status].short : ''}
@@ -90,16 +101,16 @@ export function MyAttendancePage() {
             </div>
             <p className="text-xs text-muted-foreground">{t('time.attendance.legend')}</p>
           </Card>
-          {shown.length === 0 && <p className="text-sm text-muted-foreground">{t('time.attendance.my.none')}</p>}
+          {shown.length === 0 && <EmptyState icon={CalendarDays}>{t('time.attendance.my.none')}</EmptyState>}
           {shown.length > 0 && (
-            <Card className="p-5">
+            <Card className="gap-0 overflow-hidden py-0">
               <ul className="flex flex-col divide-y">
                 {[...shown].reverse().map((d) => (
-                  <li key={d.date} className="flex flex-col gap-1 py-3">
-                    <span className="font-medium">{formatDate(d.date, dateFormat)}</span>
+                  <li key={d.date} className="grid items-center gap-x-6 gap-y-1.5 px-4 py-3.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:px-5">
+                    <span className="font-semibold tabular-nums">{formatDate(d.date, dateFormat)}</span>
                     <DayFacts day={d} timeFormat={timeFormat} />
                     <div>
-                      <Button variant="ghost" size="sm" onClick={() => { setAsking(d.date); window.scrollTo?.({ top: 0 }) }}>
+                      <Button variant="ghost" size="sm" className="max-sm:-ms-3" onClick={() => { setAsking(d.date); window.scrollTo?.({ top: 0 }) }}>
                         {t('time.correction.ask')}
                       </Button>
                     </div>
@@ -118,7 +129,7 @@ function Summary({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-xl font-semibold tabular-nums">{value}</span>
+      <span className="mt-0.5 font-display text-3xl font-bold tracking-tight tabular-nums">{value}</span>
     </div>
   )
 }

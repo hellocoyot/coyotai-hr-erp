@@ -51,12 +51,12 @@ export function LeaveTypeSetup() {
         <Card className="gap-0 py-0">
           <ul className="divide-y">
             {types.data.map((type) => (
-              <li key={type.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <li key={type.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
                 <div className={`flex min-w-0 flex-col gap-1 ${type.active ? '' : 'opacity-60'}`}>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-medium break-words">{type.name}</span>
                     <Badge variant="secondary">{type.shortCode}</Badge>
-                    <Badge variant="outline">{t(type.paid ? 'leave.types.paid' : 'leave.types.unpaid')}</Badge>
+                    <Badge variant={type.paid ? 'success' : 'outline'}>{t(type.paid ? 'leave.types.paid' : 'leave.types.unpaid')}</Badge>
                     {!type.active && <Badge variant="outline">{t('setup.off')}</Badge>}
                   </span>
                   {type.kind !== 'STANDARD' && <span className="text-sm text-muted-foreground">{t(`leave.types.kind.${type.kind}`)}</span>}
@@ -116,7 +116,7 @@ function TypeForm({ type, close }: { type?: LeaveType; close: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate()
@@ -126,7 +126,7 @@ function TypeForm({ type, close }: { type?: LeaveType; close: () => void }) {
       <Field label={`${t('leave.types.code')} *`} maxLength={10} value={shortCode} onChange={(e) => setShortCode(e.target.value)} />
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" checked={paid} disabled={fixed} onChange={(e) => setPaid(e.target.checked)} />
+          <input type="checkbox" checked={paid} disabled={fixed} onChange={(e) => setPaid(e.target.checked)} />
           {t('leave.types.isPaid')}
         </label>
         {fixed && <p className="text-sm text-muted-foreground">{t('leave.types.paidFixed')}</p>}

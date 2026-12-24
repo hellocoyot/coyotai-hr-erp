@@ -25,6 +25,7 @@ import { SignInTab } from './SignInTab'
 import { useCustomFields } from './useCustomFields'
 import { useCompanies, useModulesOn } from '../tenancy/useCompanies'
 import { OwnRecordNote } from './OwnRecordNote'
+import { Tabs } from '../../components/Tabs'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
 
@@ -113,16 +114,15 @@ export function EmployeePage() {
   return (
     <div className="flex flex-col gap-5">
       <BackLink />
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-4">
+      <header className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
           <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{e.name}</h1>
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words">{e.name}</h1>
             <p className="text-sm text-muted-foreground">{e.employeeNumber}</p>
             {e.hasLogin && <p className="text-sm text-muted-foreground">{t('employees.hasLogin')}</p>}
           </div>
         </div>
-        <OwnRecordNote own={e.own} canEdit={e.canEdit} holdsEdit={permissions.includes('employee.edit')} />
         {e.canEdit && (
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setEditing(true)}>
@@ -152,21 +152,14 @@ export function EmployeePage() {
           </div>
         )}
       </header>
+      <OwnRecordNote own={e.own} canEdit={e.canEdit} holdsEdit={permissions.includes('employee.edit')} />
 
-      <div role="tablist" aria-label={t('employees.tabs.label')} className="flex gap-1 overflow-x-auto border-b">
-        {tabs.map((name) => (
-          <button
-            key={name}
-            role="tab"
-            type="button"
-            aria-selected={tab === name}
-            className={`-mb-px shrink-0 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap ${tab === name ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            onClick={() => setParams(name === 'personal' ? {} : { tab: name }, { replace: true })}
-          >
-            {t(`employees.tabs.${name}`)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label={t('employees.tabs.label')}
+        value={tab}
+        onChange={(name) => setParams(name === 'personal' ? {} : { tab: name }, { replace: true })}
+        items={tabs.map((name) => ({ key: name, label: t(`employees.tabs.${name}`) }))}
+      />
 
       {tab === 'job' && <JobTab employeeId={e.id} name={e.name} />}
       {tab === 'history' && <HistoryTab employeeId={e.id} />}
@@ -230,7 +223,7 @@ export function EmployeePage() {
 function BackLink() {
   const { t } = useTranslation()
   return (
-    <Link to="/people/employees" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <Link to="/people/employees" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
       <ArrowLeft className="size-4 rtl:rotate-180" />
       {t('employees.back')}
     </Link>

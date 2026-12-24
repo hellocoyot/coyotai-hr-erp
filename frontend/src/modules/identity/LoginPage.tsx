@@ -31,7 +31,7 @@ export function LoginPage({ product }: { product: string }) {
 
   return (
     <Page product={product} title={t('signIn.title')}>
-      {passwordSaved && <p role="status">{t('signIn.passwordSaved')}</p>}
+      {passwordSaved && <p role="status" className="rounded-lg bg-success-soft px-4 py-3.5 sm:px-5 text-sm text-success">{t('signIn.passwordSaved')}</p>}
       <form noValidate className="flex flex-col gap-4" onSubmit={handleSubmit((values) => login.mutate(values))}>
         <Field
           label={t('fields.email')}
@@ -48,13 +48,13 @@ export function LoginPage({ product }: { product: string }) {
           {...register('password')}
         />
         {login.isError && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-destructive">
             {t(`error.${login.error.message}`, t('error.unknown'))}
           </p>
         )}
         <Button busy={login.isPending}>{t('signIn.submit')}</Button>
       </form>
-      <Link to="/forgot-password" className="text-center text-teal-700 underline">
+      <Link to="/forgot-password" className="w-fit text-sm font-semibold text-primary underline-offset-4 hover:underline">
         {t('signIn.forgot')}
       </Link>
     </Page>

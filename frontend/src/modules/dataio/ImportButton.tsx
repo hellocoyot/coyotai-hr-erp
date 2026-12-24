@@ -76,7 +76,7 @@ function Content({ kind, refresh, onDone }: { kind: string; refresh: string[]; o
   const toAdd = batch ? batch.rows - batch.notes : 0
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto p-4 pt-0">
+    <div className="flex flex-col gap-4 overflow-y-auto px-5 pb-6">
       <ol className="flex list-decimal flex-col gap-3 ps-5 text-sm">
         <li>
           <p>{t('import.step1')}</p>
@@ -126,7 +126,7 @@ function Content({ kind, refresh, onDone }: { kind: string; refresh: string[]; o
       )}
 
       {batch && (
-        <section aria-label={t('import.result')} className="flex flex-col gap-3 rounded-md border bg-background p-3">
+        <section aria-label={t('import.result')} className="flex flex-col gap-3 rounded-lg border bg-background p-3">
           <p className="text-sm font-medium">{t('import.summary', { file: batch.fileName, rows: batch.rows })}</p>
           <div className="flex flex-wrap gap-2">
             <Badge variant={batch.errors > 0 ? 'destructive' : 'default'}>{t('import.errors', { count: batch.errors })}</Badge>
@@ -183,7 +183,7 @@ export function ImportButton({
           {t('import.button')}
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
+      <SheetContent side="right" className="w-full sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>{t('import.title', { what: label })}</SheetTitle>
           <SheetDescription>{t('import.about')}</SheetDescription>

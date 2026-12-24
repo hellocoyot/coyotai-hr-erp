@@ -37,7 +37,7 @@ export function LeaveYearForm({ settings }: { settings: LeaveSettings }) {
     onSuccess: done,
   })
   return (
-    <div className="flex flex-col gap-8 px-4 pb-6">
+    <div className="flex flex-col gap-8 px-5 pb-6">
       <form
         noValidate
         aria-label={t('leave.year.title')}
@@ -80,7 +80,7 @@ export function LeaveYearForm({ settings }: { settings: LeaveSettings }) {
           <legend className="mb-2 text-sm font-medium">{t('leave.joiner.title')}</legend>
           {RULES.map((r) => (
             <label key={r} className="flex items-start gap-2 text-sm">
-              <input type="radio" name="joiner" className="mt-0.5 size-4 shrink-0" checked={rule === r} onChange={() => setRule(r)} />
+              <input type="radio" name="joiner" className="mt-0.5" checked={rule === r} onChange={() => setRule(r)} />
               <span>
                 {t(`leave.joiner.${r}`)}
                 <span className="block text-muted-foreground">{t(`leave.joiner.hint.${r}`)}</span>

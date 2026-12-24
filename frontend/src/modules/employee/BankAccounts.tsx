@@ -52,7 +52,7 @@ export function BankAccounts({ employeeId, canEdit, holderName }: { employeeId: 
     <Card className="gap-3 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold">{t('employees.bank.title')}</h2>
+          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.bank.title')}</h2>
           <p className="text-sm text-muted-foreground">{t(masked ? 'employees.bank.maskedAbout' : 'employees.bank.about')}</p>
         </div>
         {canEdit && (
@@ -160,7 +160,7 @@ function BankForm({ employeeId, account, holderName, close, done }: { employeeId
     },
   })
   return (
-    <form noValidate className="flex flex-col gap-4 px-4 pb-6" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+    <form noValidate className="flex flex-col gap-4 px-5 pb-6" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
       <Field label={`${t('employees.bank.holder')} *`} error={required.holderName ? t('fields.required') : undefined} {...register('holderName', { required: true })} />
       <Field label={`${t('employees.bank.bankName')} *`} error={required.bankName ? t('fields.required') : undefined} {...register('bankName', { required: true })} />
       <Field

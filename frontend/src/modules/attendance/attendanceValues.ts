@@ -42,12 +42,12 @@ export function calendarCells(month: string, days: DayView[]): Cell[] {
 }
 
 /** How a status looks: one short letter group for the calendar, and a badge style. */
-export const statusLook: Record<DayStatus, { short: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  PRESENT: { short: 'P', variant: 'default' },
-  HALF_DAY: { short: 'H', variant: 'secondary' },
+export const statusLook: Record<DayStatus, { short: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'destructive' | 'outline' }> = {
+  PRESENT: { short: 'P', variant: 'success' },
+  HALF_DAY: { short: 'H', variant: 'warning' },
   ABSENT: { short: 'A', variant: 'destructive' },
-  WEEKLY_OFF: { short: 'WO', variant: 'outline' },
-  HOLIDAY: { short: 'HOL', variant: 'outline' },
+  WEEKLY_OFF: { short: 'WO', variant: 'secondary' },
+  HOLIDAY: { short: 'HOL', variant: 'info' },
   MISSING_PUNCH: { short: '?', variant: 'destructive' },
   NO_SHIFT: { short: '–', variant: 'outline' },
   NOT_EMPLOYED: { short: '', variant: 'outline' },

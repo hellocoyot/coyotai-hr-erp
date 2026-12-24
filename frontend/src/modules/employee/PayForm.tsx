@@ -37,7 +37,7 @@ export function PayForm({ employeeId, close }: { employeeId: string; close: () =
   return (
     <form
       noValidate
-      className="flex flex-col gap-5 px-4 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         setProblem(undefined)

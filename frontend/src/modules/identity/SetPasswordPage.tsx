@@ -35,7 +35,7 @@ export function SetPasswordPage({ product }: { product: string }) {
           save.mutate()
         }}
       >
-        <p className="text-sm text-gray-600">{t('setPassword.hint')}</p>
+        <p className="text-sm text-muted-foreground">{t('setPassword.hint')}</p>
         <Field
           label={t('fields.newPassword')}
           type={visible ? 'text' : 'password'}
@@ -48,13 +48,13 @@ export function SetPasswordPage({ product }: { product: string }) {
           {t('fields.showPassword')}
         </label>
         {save.isError && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-destructive">
             {t(`error.${save.error.message}`, t('error.unknown'))}
           </p>
         )}
         <Button busy={save.isPending}>{t('setPassword.submit')}</Button>
       </form>
-      <Link to="/forgot-password" className="text-center text-teal-700 underline">
+      <Link to="/forgot-password" className="w-fit text-sm font-semibold text-primary underline-offset-4 hover:underline">
         {t('signIn.forgot')}
       </Link>
     </Page>

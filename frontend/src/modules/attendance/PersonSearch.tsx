@@ -34,7 +34,7 @@ export function PersonSearch({ label, value, valueLabel, emptyLabel, onChange }:
   })
   const choices = found.data ?? []
   return (
-    <div className="flex flex-col gap-2">
+    <div className="grid items-start gap-3 sm:grid-cols-2">
       <Field label={label} type="search" value={typed} placeholder={t('time.punch.personSearch')} onChange={(event) => setTyped(event.target.value)} />
       <SelectField
         label={t('time.punch.personChoose')}
@@ -53,7 +53,7 @@ export function PersonSearch({ label, value, valueLabel, emptyLabel, onChange }:
           </option>
         ))}
       </SelectField>
-      {search.length >= 2 && found.isSuccess && choices.length === 0 && <p className="text-sm text-muted-foreground">{t('employees.noMatch')}</p>}
+      {search.length >= 2 && found.isSuccess && choices.length === 0 && <p className="text-sm text-muted-foreground sm:col-span-2">{t('employees.noMatch')}</p>}
     </div>
   )
 }

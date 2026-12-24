@@ -4,12 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { PageHeader } from '../../components/PageHeader'
-import { controlClass } from '../../components/Form'
+import { Field, SelectField } from '../../components/Form'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { formatDate, formatTime } from '../company/format'
 
@@ -98,31 +97,19 @@ export function AuditPage() {
   return (
     <>
       <PageHeader title={t('audit.title')} description={t('audit.about')} />
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <select
-          aria-label={t('audit.type')}
-          className={controlClass}
-          value={entityType}
-          onChange={(e) => reset(setEntityType)(e.target.value)}
-        >
+      <Card className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+        <SelectField label={t('audit.type')} value={entityType} onChange={(e) => reset(setEntityType)(e.target.value)}>
           <option value="">{t('audit.allTypes')}</option>
           {types.data?.map((type) => (
             <option key={type} value={type}>
               {type}
             </option>
           ))}
-        </select>
-        <Input
-          type="search"
-          className="bg-background"
-          aria-label={t('audit.person')}
-          placeholder={t('audit.person')}
-          value={actor}
-          onChange={(e) => reset(setActor)(e.target.value)}
-        />
-        <Input type="date" className="bg-background" aria-label={t('audit.from')} value={from} onChange={(e) => reset(setFrom)(e.target.value)} />
-        <Input type="date" className="bg-background" aria-label={t('audit.to')} value={to} onChange={(e) => reset(setTo)(e.target.value)} />
-      </div>
+        </SelectField>
+        <Field label={t('audit.person')} type="search" value={actor} onChange={(e) => reset(setActor)(e.target.value)} />
+        <Field label={t('audit.from')} type="date" value={from} onChange={(e) => reset(setFrom)(e.target.value)} />
+        <Field label={t('audit.to')} type="date" value={to} onChange={(e) => reset(setTo)(e.target.value)} />
+      </Card>
 
       {log.isPending && <Skeleton className="h-40 w-full" />}
       {log.isError && <p role="alert">{t('error.unknown')}</p>}
@@ -131,9 +118,9 @@ export function AuditPage() {
           {log.data.items.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('audit.none')}</p>}
           <ul className="divide-y">
             {log.data.items.map((entry) => (
-              <li key={entry.id} className="px-4 py-3 text-sm">
+              <li key={entry.id} className="px-4 py-3.5 sm:px-5 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={entry.action === 'DELETE' ? 'destructive' : 'secondary'}>{t(`audit.action.${entry.action}`)}</Badge>
+                  <Badge variant={entry.action === 'DELETE' ? 'destructive' : entry.action === 'CREATE' ? 'success' : 'secondary'}>{t(`audit.action.${entry.action}`)}</Badge>
                   <span className="font-medium">{entry.summary ?? entry.entityType}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">

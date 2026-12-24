@@ -29,7 +29,7 @@ export function CalendarBranches({ calendar, others, close }: { calendar: Calend
   })
   const branches = (choices.data?.branches ?? []).filter((b) => b.active || chosen.includes(b.id))
   return (
-    <div className="flex flex-col gap-4 px-4 pb-6">
+    <div className="flex flex-col gap-4 px-5 pb-6">
       <p className="text-sm text-muted-foreground">{t('time.holidays.branchesAbout', { year: calendar.year })}</p>
       {branches.length === 0 && <p className="text-sm">{t('time.holidays.noBranches')}</p>}
       <ul className="flex flex-col gap-3">
@@ -38,7 +38,7 @@ export function CalendarBranches({ calendar, others, close }: { calendar: Calend
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4"
+                className="mt-0.5"
                 checked={chosen.includes(b.id)}
                 onChange={(e) => setChosen(e.target.checked ? [...chosen, b.id] : chosen.filter((id) => id !== b.id))}
               />

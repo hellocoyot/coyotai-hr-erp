@@ -26,7 +26,7 @@ function Section({ title, about, children }: { title: string; about: string; chi
   return (
     <Card className="gap-4 p-5">
       <div>
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">{about}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
@@ -226,11 +226,11 @@ function LogoCard({ logoId, canEdit }: { logoId?: string; canEdit: boolean }) {
   return (
     <Card className="gap-4 p-5">
       <div>
-        <h2 className="font-semibold">{t('company.logo')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('company.logo')}</h2>
         <p className="text-sm text-muted-foreground">{t('company.logoAbout')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        <div className="grid h-16 w-40 place-items-center rounded-md border bg-background p-2">
+        <div className="grid h-16 w-40 place-items-center rounded-lg border bg-background p-2">
           {logoId ? (
             <img src={`/api/v1/company/logo?v=${logoId}`} alt={t('company.logoAlt')} className="max-h-full max-w-full object-contain" />
           ) : (

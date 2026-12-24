@@ -8,6 +8,7 @@ import { api } from '../../api/client'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { FILTERS, type Filter, type HistoryLine, matches } from './historyValues'
+import { Segments } from '../../components/Tabs'
 
 /** A timeline of every change to the person, newest first, worked out from the job and pay records. */
 export function HistoryTab({ employeeId }: { employeeId: string }) {
@@ -38,31 +39,24 @@ export function HistoryTab({ employeeId }: { employeeId: string }) {
   return (
     <Card className="gap-4 p-5">
       <div>
-        <h2 className="font-semibold">{t('employees.history.title')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.history.title')}</h2>
         <p className="text-sm text-muted-foreground">{t('employees.history.about')}</p>
       </div>
-      <div role="group" aria-label={t('employees.history.filter')} className="flex flex-wrap gap-2">
-        {FILTERS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={filter === name}
-            className={`rounded-full border px-3 py-1 text-sm ${filter === name ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-            onClick={() => setFilter(name)}
-          >
-            {t(`employees.history.filters.${name}`)}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label={t('employees.history.filter')}
+        value={filter}
+        onChange={(key) => setFilter(key)}
+        items={FILTERS.map((name) => ({ key: name, label: t(`employees.history.filters.${name}`) }))}
+      />
       {lines.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('employees.history.empty')}</p>
       ) : (
         <ol className="flex flex-col">
           {lines.map((line, index) => (
-            <li key={`${line.kind}-${line.date}-${index}`} className="flex flex-col gap-0.5 border-s-2 border-primary/30 pb-4 ps-4 last:pb-0">
+            <li key={`${line.kind}-${line.date}-${index}`} className="relative flex flex-col gap-0.5 border-s-2 border-border ps-5 pb-6 before:absolute before:-start-[0.4375rem] before:top-1 before:size-3 before:rounded-full before:border-2 before:border-card before:bg-primary last:border-transparent last:pb-0">
               <p className="text-sm text-muted-foreground">
                 {formatDate(line.date, dateFormat)}
-                {line.upcoming && <span className="ms-2 font-medium text-amber-700">{t('employees.history.upcoming')}</span>}
+                {line.upcoming && <span className="ms-2 font-medium text-warning">{t('employees.history.upcoming')}</span>}
               </p>
               <p className="font-medium break-words">{describe(line, t)}</p>
               {line.reason && <p className="text-sm break-words">{t('employees.history.reasonLine', { reason: line.reason })}</p>}

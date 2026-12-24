@@ -47,7 +47,7 @@ function One({ wording }: { wording: Wording }) {
   return (
     <Card className="gap-3 p-5">
       <div>
-        <h2 className="font-semibold">{wording.label}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{wording.label}</h2>
         <p className="text-sm text-muted-foreground">
           {t('notifications.canUse')} {wording.placeholders.map((name) => `{${name}}`).join(', ')}
         </p>

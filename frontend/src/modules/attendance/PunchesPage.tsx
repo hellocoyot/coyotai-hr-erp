@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Clock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +18,7 @@ import { useJobChoices } from '../employee/useJobChoices'
 import { PersonSearch } from './PersonSearch'
 import { AddPunchForm, CancelPunchForm } from './PunchForms'
 import { clockText, rangeOk, todayText, type PunchView } from './punchValues'
+import { EmptyState } from '../../components/EmptyState'
 
 const PAGE = 25
 
@@ -55,7 +56,7 @@ export function PunchesPage() {
   }
   const total = list.data?.total ?? 0
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t('time.punch.hr.title')}
         description={t('time.punch.hr.about')}
@@ -114,7 +115,7 @@ export function PunchesPage() {
         </div>
       )}
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
-      {list.data && list.data.items.length === 0 && <p className="text-sm text-muted-foreground">{t('time.punch.hr.none')}</p>}
+      {list.data && list.data.items.length === 0 && <EmptyState icon={Clock}>{t('time.punch.hr.none')}</EmptyState>}
       {list.data && list.data.items.length > 0 && (
         <Card className="gap-2 p-5">
           <p className="text-sm text-muted-foreground">{t('time.punch.hr.count', { count: total })}</p>
@@ -122,9 +123,9 @@ export function PunchesPage() {
             {list.data.items.map((p) => (
               <li key={p.id} className={`flex flex-col gap-1 py-3 ${p.cancelled ? 'text-muted-foreground' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-medium break-words">{p.employeeName}</span>
+                  <span className="font-semibold break-words">{p.employeeName}</span>
                   <span className="text-sm text-muted-foreground">{p.employeeNumber}</span>
-                  <Badge variant={p.kind === 'IN' ? 'default' : 'secondary'}>{t(`time.punch.kind.${p.kind}`)}</Badge>
+                  <Badge variant={p.kind === 'IN' ? 'success' : 'info'}>{t(`time.punch.kind.${p.kind}`)}</Badge>
                   <span className={`tabular-nums ${p.cancelled ? 'line-through' : ''}`}>
                     {formatDate(p.businessDate, dateFormat)} · {clockText(p.punchedAt, p.timeZone, timeFormat)}
                   </span>

@@ -27,10 +27,10 @@ export function resolveText(t: TFunction, note: string): string {
 }
 
 /** The badge look for a request's status. */
-export const STATUS_STYLE: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  PENDING: 'secondary',
-  APPROVED: 'default',
+export const STATUS_STYLE: Record<string, 'success' | 'warning' | 'info' | 'destructive' | 'outline'> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
   REJECTED: 'destructive',
-  SENT_BACK: 'outline',
+  SENT_BACK: 'info',
   CANCELLED: 'outline',
 }

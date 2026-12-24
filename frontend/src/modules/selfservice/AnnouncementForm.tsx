@@ -70,7 +70,7 @@ export function AnnouncementForm({ mode, close }: { mode: AnnouncementMode; clos
     if (!found) save.mutate()
   }
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
       <Field label={`${t('me.announcements.fieldTitle')} *`} maxLength={200} value={values.title} onChange={(e) => set('title', e.target.value)} />
       <TextareaField label={`${t('me.announcements.fieldBody')} *`} maxLength={4000} rows={6} value={values.body} onChange={(e) => set('body', e.target.value)} />
       <SelectField label={t('me.announcements.fieldWho')} value={values.scopeType} onChange={(e) => setValues((v) => ({ ...v, scopeType: e.target.value as AnnouncementScope, scopeId: '' }))}>
@@ -119,7 +119,7 @@ export function AnnouncementForm({ mode, close }: { mode: AnnouncementMode; clos
             )}
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4" checked={values.alsoEmail} onChange={(event) => set('alsoEmail', event.target.checked)} />
+            <input type="checkbox" checked={values.alsoEmail} onChange={(event) => set('alsoEmail', event.target.checked)} />
             {t('me.announcements.alsoEmail')}
           </label>
         </>

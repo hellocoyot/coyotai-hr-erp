@@ -26,7 +26,7 @@ export function CorrectionForm({ date: start, close }: { date: string; close: ()
   })
   return (
     <Card className="gap-4 p-5">
-      <h2 className="font-semibold">{t('time.correction.title')}</h2>
+      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.correction.title')}</h2>
       <Field label={t('time.correction.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       {day.isError && <p role="alert">{t(`error.${day.error.message}`, t('error.unknown'))}</p>}
       {day.data && <DayForm key={`${date}-${day.data.open?.id ?? ''}`} day={day.data} close={close} />}
@@ -110,7 +110,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                 <input
                   type="radio"
                   name="correction-type"
-                  className="mt-0.5 size-4"
+                  className="mt-0.5"
                   checked={values.type === type}
                   disabled={type === 'REGULARIZATION' && !day.canRegularize}
                   onChange={() => set('type', type)}
@@ -136,7 +136,6 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                 <label key={p.id} className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    className="size-4"
                     checked={values.remove.includes(p.id)}
                     onChange={(e) => set('remove', e.target.checked ? [...values.remove, p.id] : values.remove.filter((id) => id !== p.id))}
                   />
@@ -146,7 +145,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
               {values.add.map((row, i) => {
                 const change = (patch: Partial<typeof row>) => set('add', values.add.map((r, j) => (j === i ? { ...r, ...patch } : r)))
                 return (
-                  <div key={i} className="flex flex-col gap-2 rounded-md border p-3">
+                  <div key={i} className="flex flex-col gap-2 rounded-lg border p-3">
                     <div className="grid grid-cols-2 gap-3">
                       <SelectField label={t('time.punch.hr.kind')} value={row.kind} onChange={(e) => change({ kind: e.target.value as 'IN' | 'OUT' })}>
                         <option value="IN">{t('time.punch.kind.IN')}</option>

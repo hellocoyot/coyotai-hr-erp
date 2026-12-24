@@ -75,7 +75,7 @@ export function LeavePolicyPage({ id, settings, policies, dateFormat, back, open
       <Card className="gap-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold break-words">{policy.name}</h1>
-          {policy.sample && <Badge>{t('leave.policy.sample')}</Badge>}
+          {policy.sample && <Badge variant="warning">{t('leave.policy.sample')}</Badge>}
           {!policy.active && <Badge variant="outline">{t('setup.off')}</Badge>}
         </div>
         <p className="text-sm text-muted-foreground">
@@ -99,7 +99,7 @@ export function LeavePolicyPage({ id, settings, policies, dateFormat, back, open
         </div>
       </Card>
       <section className="flex flex-col gap-3">
-        <h2 className="font-semibold">{t('leave.policy.types')}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('leave.policy.types')}</h2>
         {given.map((type) => {
           const r = ruleOf(type)!
           return (
@@ -172,7 +172,7 @@ function History({ lines, dateFormat }: { lines: HistoryLine[]; dateFormat: Date
   const { t } = useTranslation()
   return (
     <Card className="gap-3 p-5">
-      <h2 className="font-semibold">{t('leave.history.title')}</h2>
+      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('leave.history.title')}</h2>
       <ul className="flex flex-col gap-3 text-sm">
         {lines.map((line, i) => (
           <li key={i}>

@@ -85,17 +85,17 @@ function Editor({ chain, choices }: { chain: Chain; choices: Choice[] }) {
   return (
     <Card className="gap-3 p-5">
       <div>
-        <h2 className="font-semibold">{chain.label}</h2>
+        <h2 className="text-[1.0625rem] leading-snug font-semibold">{chain.label}</h2>
         <p className="text-sm text-muted-foreground">
           {chain.customised ? t('approvals.chain.custom') : t('approvals.chain.default')}
         </p>
       </div>
       <ol className="flex flex-col gap-3">
         {rows.map((row, index) => (
-          <li key={index} className="flex flex-col gap-2 rounded-md border bg-background p-3">
-            <div className="flex items-end gap-2">
-              <span className="pb-2 text-sm font-semibold">{index + 1}.</span>
-              <div className="flex-1">
+          <li key={index} className="flex flex-col gap-2 rounded-lg bg-background max-sm:not-first:border-t max-sm:not-first:pt-3 sm:border sm:p-3">
+            <div className="flex flex-wrap items-center gap-2 sm:items-end">
+              <span className="text-sm font-semibold sm:pb-2.5">{index + 1}.</span>
+              <div className="min-w-0 max-sm:order-1 max-sm:basis-full sm:flex-1">
                 <SelectField label={t('approvals.chain.who')} value={row.kind} onChange={(e) => change(index, { kind: e.target.value as Kind })}>
                   {KINDS.map((kind) => (
                     <option key={kind} value={kind}>
@@ -104,15 +104,17 @@ function Editor({ chain, choices }: { chain: Chain; choices: Choice[] }) {
                   ))}
                 </SelectField>
               </div>
-              <Button type="button" variant="ghost" size="icon" aria-label={t('approvals.chain.up')} disabled={index === 0} onClick={() => move(index, -1)}>
-                <ArrowUp />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" aria-label={t('approvals.chain.down')} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
-                <ArrowDown />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" aria-label={t('approvals.chain.removeStep')} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, i) => i !== index))}>
-                <Trash2 />
-              </Button>
+              <div className="ms-auto flex gap-1">
+                <Button type="button" variant="ghost" size="icon" aria-label={t('approvals.chain.up')} disabled={index === 0} onClick={() => move(index, -1)}>
+                  <ArrowUp />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={t('approvals.chain.down')} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
+                  <ArrowDown />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={t('approvals.chain.removeStep')} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, i) => i !== index))}>
+                  <Trash2 />
+                </Button>
+              </div>
             </div>
             {row.kind === 'ROLE' && (
               <SelectField label={t('approvals.chain.role')} value={row.role} onChange={(e) => change(index, { role: e.target.value })}>

@@ -15,7 +15,7 @@ export function ModuleChecklist({
 }) {
   const { t } = useTranslation()
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border p-3">
+    <fieldset className="flex flex-col gap-2 rounded-lg border p-3">
       <legend className="px-1 text-sm font-semibold">{t('platform.modules')}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {codes.map((code) => (

@@ -10,6 +10,8 @@ import type { components } from '../../api/schema'
 import { Button, Field } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { letterError } from './letterValues'
+import { Building2 } from 'lucide-react'
+import { EmptyState } from '../../components/EmptyState'
 
 type Signing = components['schemas']['LetterSigningView']
 type Picture = 'signature' | 'stamp'
@@ -30,7 +32,7 @@ export function LetterSigning() {
       <PageHeader title={t('setup.tabs.letter-signing')} description={t('setup.about.letter-signing')} />
       {signing.isPending && <Skeleton className="h-40 w-full" />}
       {signing.isError && <p role="alert">{t('error.unknown')}</p>}
-      {signing.isSuccess && signing.data.length === 0 && <p className="text-sm text-muted-foreground">{t('letters.noLegalCompany')}</p>}
+      {signing.isSuccess && signing.data.length === 0 && <EmptyState icon={Building2}>{t('letters.noLegalCompany')}</EmptyState>}
       {signing.isSuccess && signing.data.map((x) => <SigningCard key={`${x.legalEntityId}-${x.version}`} signing={x} />)}
     </>
   )
@@ -61,7 +63,7 @@ function SigningCard({ signing }: { signing: Signing }) {
   })
   return (
     <Card className="gap-4 p-5">
-      <h2 className="font-semibold">{signing.legalEntityName}</h2>
+      <h2 className="text-[1.0625rem] leading-snug font-semibold">{signing.legalEntityName}</h2>
       <form
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={(event) => {

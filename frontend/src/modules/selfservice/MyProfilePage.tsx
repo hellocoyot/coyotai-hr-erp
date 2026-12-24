@@ -75,13 +75,13 @@ export function MyProfilePage() {
   const open = options.data?.openRequestId
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader title={t('me.profile.title')} description={t('me.profile.about')} />
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-4">
+      <header className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
           <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-2xl font-semibold tracking-tight break-words">{e.name}</h2>
+            <h2 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words">{e.name}</h2>
             <p className="text-sm text-muted-foreground">{e.employeeNumber}</p>
           </div>
         </div>
@@ -112,9 +112,9 @@ export function MyProfilePage() {
           )}
         </div>
         {open && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/20" data-testid="change-waiting">
+          <p className="rounded-lg bg-warning-soft px-4 py-3.5 sm:px-5 text-sm text-warning" data-testid="change-waiting">
             {t('me.profile.change.waiting')}{' '}
-            <Link className="underline-offset-2 hover:underline" to={`/me/requests/${open}`}>
+            <Link className="underline-offset-4 hover:underline" to={`/me/requests/${open}`}>
               {t('me.profile.change.open')}
             </Link>
           </p>

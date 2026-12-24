@@ -1,30 +1,52 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Both fonts are under the SIL Open Font License 1.1 (free to use in a paid product). */
+@import "@fontsource-variable/instrument-sans/index.css";
+@import "@fontsource-variable/bricolage-grotesque/index.css";
 
 /* The product's colours. Change them here and every screen follows. */
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0.02 255);
+  --foreground: oklch(0.235 0.022 205);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.51 0.096 186.4);
+  --primary: oklch(0.47 0.088 188);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.965 0.006 240);
-  --secondary-foreground: var(--foreground);
-  --muted: oklch(0.975 0.004 240);
-  --muted-foreground: oklch(0.52 0.02 255);
-  --accent: oklch(0.96 0.02 185);
-  --accent-foreground: oklch(0.38 0.07 188);
-  --destructive: oklch(0.55 0.2 27);
-  --border: oklch(0.92 0.006 255);
-  --input: oklch(0.87 0.01 255);
-  --ring: oklch(0.6 0.11 185);
+  --secondary: oklch(0.958 0.008 195);
+  --secondary-foreground: oklch(0.33 0.028 205);
+  /* The page behind the white cards. */
+  --muted: oklch(0.972 0.006 190);
+  --muted-foreground: oklch(0.485 0.022 210);
+  --accent: oklch(0.955 0.022 188);
+  --accent-foreground: oklch(0.38 0.072 190);
+  --destructive: oklch(0.53 0.19 26);
+  --border: oklch(0.912 0.009 200);
+  --input: oklch(0.845 0.013 205);
+  --ring: oklch(0.58 0.1 188);
+  /* The dark menu and the sign-in panel. */
+  --rail: oklch(0.265 0.04 200);
+  --rail-foreground: oklch(0.87 0.018 190);
+  --rail-muted: oklch(0.7 0.028 195);
+  /* Marigold: "you are here" and "this needs you". Used sparingly. */
+  --highlight: oklch(0.8 0.155 76);
+  --highlight-foreground: oklch(0.27 0.05 70);
+  /* What a status means: a soft background and a dark text of the same colour. */
+  --success: oklch(0.42 0.095 155);
+  --success-soft: oklch(0.95 0.04 158);
+  --warning: oklch(0.46 0.1 65);
+  --warning-soft: oklch(0.96 0.05 85);
+  --danger: oklch(0.47 0.17 26);
+  --danger-soft: oklch(0.955 0.025 22);
+  --info: oklch(0.44 0.09 245);
+  --info-soft: oklch(0.955 0.022 240);
 }
 
 @theme inline {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -43,22 +65,187 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-rail: var(--rail);
+  --color-rail-foreground: var(--rail-foreground);
+  --color-rail-muted: var(--rail-muted);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
 }
 
 @layer base {
   * {
     border-color: var(--border);
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     background: var(--background);
     color: var(--foreground);
+    font-family: var(--font-sans);
+    word-spacing: 0.06em; /* this typeface's own space is narrow */
+    -webkit-font-smoothing: antialiased;
   }
-  input[type="checkbox"] {
-    accent-color: var(--primary);
-    width: 1rem;
-    height: 1rem;
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
   }
-  button:not(:disabled) {
+  button:not(:disabled),
+  summary,
+  select:not(:disabled) {
     cursor: pointer;
+  }
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  /* Tick boxes and round choices, drawn the same in every browser. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    flex-shrink: 0;
+    display: inline-block;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1.5px solid oklch(0.66 0.02 205);
+    border-radius: 0.3rem;
+    background: var(--background) center / 0.8rem no-repeat;
+    transition:
+      background-color 120ms,
+      border-color 120ms;
+  }
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  input[type="checkbox"]:hover:not(:disabled),
+  input[type="radio"]:hover:not(:disabled) {
+    border-color: var(--primary);
+  }
+  input[type="checkbox"]:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 4.8'/%3E%3C/svg%3E");
+  }
+  input[type="radio"]:checked {
+    border-color: var(--primary);
+    border-width: 0.33rem;
+  }
+  input[type="checkbox"]:focus-visible,
+  input[type="radio"]:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
+    outline-offset: 1px;
+  }
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    opacity: 0.5;
+  }
+}
+
+/*
+ * Not in a layer on purpose, so these win over the padding classes on each list.
+ * The browser's own arrow sits on the edge of the box; this one lines up with the text.
+ */
+select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23516468' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6.25 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  padding-inline-end: 2.25rem;
+  text-overflow: ellipsis;
+}
+[dir="rtl"] select:not([multiple]) {
+  background-position: left 0.7rem center;
+}
+
+/* The arrow of a part that opens and closes. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:not(.no-arrow)::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline: 0.15rem 0.6rem;
+  border-inline-end: 1.75px solid currentColor;
+  border-block-end: 1.75px solid currentColor;
+  transform: translateY(-0.12rem) rotate(-45deg);
+  transition: transform 150ms;
+}
+[dir="rtl"] summary:not(.no-arrow)::before {
+  transform: translateY(-0.12rem) rotate(45deg);
+}
+details[open] > summary:not(.no-arrow)::before {
+  transform: translateY(-0.2rem) rotate(45deg);
+}
+
+/* Date, time and search boxes: the browser's small icons in our colours. */
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.55;
+}
+input::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.9;
+}
+input[type="date"],
+input[type="time"] {
+  /* iPhones otherwise centre the value and let the box grow past its column. */
+  appearance: none;
+  min-width: 0;
+  text-align: start;
+}
+input::-webkit-date-and-time-value {
+  text-align: start;
+}
+
+/* "Something went wrong" in place of a whole list. Messages inside forms have their own classes. */
+p[role="alert"]:not([class]) {
+  border: 1px solid color-mix(in oklab, var(--danger) 25%, transparent);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--danger);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+}
+
+.rail-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--rail-muted) 45%, transparent) transparent;
+}
+
+@media (forced-colors: active) {
+  input[type="checkbox"],
+  input[type="radio"],
+  select:not([multiple]) {
+    appearance: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -20,6 +20,7 @@ import { useJobChoices } from './useJobChoices'
 import { EmployeeForm } from './EmployeeForm'
 import { BulkShift } from '../attendance/ShiftCard'
 import { BulkInvite } from './BulkInvite'
+import { Badge } from '@/components/ui/badge'
 
 const SIGN_INS = ['NONE', 'INVITED', 'ACTIVE', 'REMOVED'] as const
 
@@ -80,45 +81,47 @@ export function EmployeesPage() {
           </div>
         }
       />
-      <Input
-        type="search"
-        className="max-w-sm bg-background"
-        aria-label={t('employees.search')}
-        placeholder={t('employees.search')}
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-      />
-      {choices.isSuccess && (
-        <div className="grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <SelectField label={t('employees.filters.department')} value={department} onChange={(e) => { setDepartment(e.target.value); setPage(0); setSelected([]) }}>
-            <option value="">{t('employees.filters.all')}</option>
-            {choices.data.departments.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </SelectField>
-          <SelectField label={t('employees.filters.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0); setSelected([]) }}>
-            <option value="">{t('employees.filters.all')}</option>
-            {choices.data.branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </SelectField>
-          <SelectField label={t('employees.filters.status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); setSelected([]) }}>
-            <option value="">{t('employees.filters.all')}</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>{t(`employees.job.statuses.${s}`)}</option>
-            ))}
-          </SelectField>
-          <SelectField label={t('employees.filters.signIn')} value={signIn} onChange={(e) => { setSignIn(e.target.value); setPage(0); setSelected([]) }}>
-            <option value="">{t('employees.filters.all')}</option>
-            {SIGN_INS.map((s) => (
-              <option key={s} value={s}>{t(`employees.signIn.states.${s}`)}</option>
-            ))}
-          </SelectField>
-        </div>
-      )}
+      <Card className="gap-4 p-4 sm:p-5">
+        <Input
+          type="search"
+          className="sm:max-w-md"
+          aria-label={t('employees.search')}
+          placeholder={t('employees.search')}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        {choices.isSuccess && (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <SelectField label={t('employees.filters.department')} value={department} onChange={(e) => { setDepartment(e.target.value); setPage(0); setSelected([]) }}>
+              <option value="">{t('employees.filters.all')}</option>
+              {choices.data.departments.map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </SelectField>
+            <SelectField label={t('employees.filters.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0); setSelected([]) }}>
+              <option value="">{t('employees.filters.all')}</option>
+              {choices.data.branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </SelectField>
+            <SelectField label={t('employees.filters.status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); setSelected([]) }}>
+              <option value="">{t('employees.filters.all')}</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>{t(`employees.job.statuses.${s}`)}</option>
+              ))}
+            </SelectField>
+            <SelectField label={t('employees.filters.signIn')} value={signIn} onChange={(e) => { setSignIn(e.target.value); setPage(0); setSelected([]) }}>
+              <option value="">{t('employees.filters.all')}</option>
+              {SIGN_INS.map((s) => (
+                <option key={s} value={s}>{t(`employees.signIn.states.${s}`)}</option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+      </Card>
       {canSelect && list.isSuccess && list.data.total > 0 && (
-        <div className="flex flex-col gap-2">
-          <label className="flex w-fit items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <label className="flex w-fit items-center gap-2.5 text-sm font-medium sm:me-auto sm:ps-5">
             <input
               type="checkbox"
               className="size-4"
@@ -158,19 +161,27 @@ export function EmployeesPage() {
                 {canSelect && (
                   <input
                     type="checkbox"
-                    className="ms-4 size-4 shrink-0"
+                    className="ms-4"
                     aria-label={t('employees.signIn.bulk.selectOne', { name: e.name })}
                     checked={selected.includes(e.id)}
                     onChange={(event) => setSelected(event.target.checked ? [...selected, e.id] : selected.filter((id) => id !== e.id))}
                   />
                 )}
-                <Link to={`/people/employees/${e.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-secondary/60 focus-visible:bg-secondary/60 focus-visible:outline-none">
+                <Link to={`/people/employees/${e.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 sm:px-5 hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none">
                   <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{e.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">{[e.employeeNumber, e.designation, e.department, e.branch].filter(Boolean).join(' · ') || [e.employeeNumber, e.workEmail, e.contactNumber].filter(Boolean).join(' · ')}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[e.status ? t(`employees.job.statuses.${e.status}`) : t('employees.noJobYet'), t(`employees.signIn.states.${e.signIn}`)].join(' · ')}
+                  <div className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_8.5rem]">
+                    <p className="min-w-0">
+                      <span className="block truncate font-semibold">{e.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{e.employeeNumber}</span>
+                    </p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {[e.designation, e.department, e.branch].filter(Boolean).join(' · ') || [e.workEmail, e.contactNumber].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground lg:flex-col lg:items-start">
+                      <Badge variant={e.status === 'ACTIVE' ? 'success' : e.status === 'ON_NOTICE' ? 'warning' : 'outline'}>
+                        {e.status ? t(`employees.job.statuses.${e.status}`) : t('employees.noJobYet')}
+                      </Badge>
+                      {t(`employees.signIn.states.${e.signIn}`)}
                     </p>
                   </div>
                 </Link>

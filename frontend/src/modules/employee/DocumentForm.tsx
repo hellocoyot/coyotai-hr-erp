@@ -93,7 +93,7 @@ export function DocumentForm({ employeeId, mode, close }: Props) {
   })
 
   return (
-    <form noValidate className="flex flex-col gap-5 px-4 pb-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
       {mode.kind === 'add' && (
         <SelectField label={`${t('employees.docs.kind')} *`} error={err('typeId')} {...register('typeId')}>
           <option value="" />

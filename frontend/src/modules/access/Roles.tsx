@@ -15,7 +15,7 @@ function PermissionBoxes({ form }: { form: UseFormReturn<FormValues> }) {
   const { t } = useTranslation()
   const values = useWatch({ control: form.control }) as FormValues
   return (
-    <fieldset className="flex flex-col gap-3 rounded-md border p-3">
+    <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
       <legend className="px-1 text-sm font-semibold">{t('access.allows')}</legend>
       {PERMISSIONS.map((permission) => (
         <label key={permission} className="flex items-center gap-2">
@@ -46,12 +46,12 @@ export function Roles() {
       emptyText={t('access.noOwnRoles')}
       intro={
         <Card className="gap-0 overflow-hidden py-0">
-          <h2 className="border-b bg-secondary px-4 py-2 text-xs font-semibold text-muted-foreground">
+          <h2 className="border-b bg-muted px-4 py-2.5 font-sans text-xs font-semibold text-muted-foreground sm:px-5">
             {t('access.readyMade')}
           </h2>
           <ul className="divide-y">
             {BUILTIN_ROLES.map((role) => (
-              <li key={role} className="px-4 py-3">
+              <li key={role} className="px-4 py-3.5 sm:px-5">
                 <p className="font-medium">{t(`access.builtin.${role}`)}</p>
                 <p className="text-sm text-muted-foreground">{t(`access.builtinAbout.${role}`)}</p>
               </li>

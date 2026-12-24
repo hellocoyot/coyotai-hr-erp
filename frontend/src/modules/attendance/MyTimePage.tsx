@@ -28,7 +28,7 @@ export function MyTimePage() {
   })
   const weekText = (weeks: number[]) => (weeks.length === 5 ? t('time.my.everyWeek') : t('time.my.weeks', { weeks: weeks.join(', ') }))
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader title={t('time.my.title')} description={t('time.my.about')} />
       {time.isPending && (
         <div role="status" aria-label={t('app.loading')}>
@@ -39,7 +39,7 @@ export function MyTimePage() {
       {time.isSuccess && (
         <>
           <Card className="gap-2 p-5">
-            <h2 className="font-semibold">{t('time.my.shift')}</h2>
+            <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.my.shift')}</h2>
             {time.data.shift ? (
               <>
                 <p>
@@ -58,7 +58,7 @@ export function MyTimePage() {
             {time.data.branchName && <p className="text-sm text-muted-foreground">{time.data.branchName}</p>}
           </Card>
           <Card className="gap-2 p-5">
-            <h2 className="font-semibold">{t('time.my.weeklyOffs')}</h2>
+            <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.my.weeklyOffs')}</h2>
             {time.data.weeklyOffs.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('time.my.noWeeklyOffs')}</p>
             ) : (
@@ -75,7 +75,7 @@ export function MyTimePage() {
           <Card className="gap-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-semibold">{t('time.my.holidays', { year })}</h2>
+                <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.my.holidays', { year })}</h2>
                 {time.data.calendarName && <p className="text-sm text-muted-foreground">{time.data.calendarName}</p>}
               </div>
               <div className="flex items-center gap-1">
@@ -93,7 +93,7 @@ export function MyTimePage() {
             ) : (
               <>
                 {time.data.optionalLimit > 0 && time.data.holidays.some((h) => h.optional) && <p className="text-sm">{t('time.my.optionalLimit', { count: time.data.optionalLimit })}</p>}
-                <ul className="divide-y rounded-md border">
+                <ul className="divide-y rounded-lg border">
                   {time.data.holidays.map((h) => (
                     <li key={h.date} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <span className="flex min-w-0 flex-col">

@@ -74,7 +74,7 @@ export function LeavePolicySetup() {
       {settings.data.map((s) => (
         <Card key={s.legalEntityId} className="gap-4 p-5">
           <div className="flex flex-col gap-1">
-            <h2 className="font-semibold break-words">{s.legalEntityName}</h2>
+            <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{s.legalEntityName}</h2>
             <p className="text-sm text-muted-foreground">
               {t('leave.year.running', { from: formatDate(s.yearStart, dateFormat), to: formatDate(s.yearEnd, dateFormat) })}
               <span className="block">{t('leave.joiner.now', { rule: t(`leave.joiner.${s.joinerRule}`) })}</span>
@@ -86,12 +86,12 @@ export function LeavePolicySetup() {
           {of(s.legalEntityId).length > 0 && (
             <ol className="flex flex-col gap-3">
               {of(s.legalEntityId).map((p, i) => (
-                <li key={p.id} className={`flex flex-col gap-2 rounded-md border p-3 ${p.active ? '' : 'opacity-60'}`}>
+                <li key={p.id} className={`flex flex-col gap-2 rounded-lg border p-3 ${p.active ? '' : 'opacity-60'}`}>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-medium break-words">
                       {i + 1}. {p.name}
                     </span>
-                    {p.sample && <Badge>{t('leave.policy.sample')}</Badge>}
+                    {p.sample && <Badge variant="warning">{t('leave.policy.sample')}</Badge>}
                     {!p.active && <Badge variant="outline">{t('setup.off')}</Badge>}
                   </span>
                   <WhoText people={p.people} />
