@@ -1825,6 +1825,7 @@
       "latest": "Latest end",
       "nightHint": "This shift runs past midnight. It belongs to the day it starts.",
       "break": "Unpaid break (minutes)",
+      "breakHint": "Enter 0 if the break counts as working time.",
       "fullDay": "Hours for a full day",
       "halfDay": "Hours for a half day",
       "lateGrace": "Late grace (minutes)",

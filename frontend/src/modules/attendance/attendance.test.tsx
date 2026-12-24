@@ -6,6 +6,7 @@ import '../../i18n'
 import { HolidaySetup } from './HolidaySetup'
 import { MyTimePage } from './MyTimePage'
 import { ShiftCard } from './ShiftCard'
+import { ShiftForm } from './ShiftForm'
 import { ShiftSetup } from './ShiftSetup'
 
 afterEach(() => {
@@ -54,6 +55,13 @@ test('shifts show their times, a night shift says it ends the next day, and each
   const picker = (await screen.findByRole('combobox', { name: 'Kochi' })) as HTMLSelectElement
   expect(picker.value).toBe('s1')
   expect(within(picker).getByRole('option', { name: /Night/ })).toBeDefined()
+})
+
+test('the shift form says that a break of 0 counts as working time', () => {
+  show(<ShiftForm mode={{ kind: 'add' }} close={() => {}} />, {})
+  const field = screen.getByLabelText('Unpaid break (minutes)')
+  const note = screen.getByText('Enter 0 if the break counts as working time.')
+  expect(field.getAttribute('aria-describedby')).toBe(note.id)
 })
 
 test('a sample calendar is marked SAMPLE and can be confirmed', async () => {

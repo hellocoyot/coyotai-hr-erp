@@ -52,7 +52,10 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
         <Field label={t(values.flexible ? 'time.shifts.latest' : 'time.shifts.end')} type="time" value={values.endTime} onChange={(e) => set('endTime', e.target.value)} />
       </div>
       {crossesMidnight(values) && <p className="-mt-3 text-sm text-muted-foreground">{t('time.shifts.nightHint')}</p>}
-      <Field label={t('time.shifts.break')} type="number" inputMode="numeric" min={0} max={240} value={values.breakMinutes} onChange={(e) => set('breakMinutes', e.target.value)} />
+      <div className="flex flex-col gap-1">
+        <Field label={t('time.shifts.break')} aria-describedby="break-hint" type="number" inputMode="numeric" min={0} max={240} value={values.breakMinutes} onChange={(e) => set('breakMinutes', e.target.value)} />
+        <p id="break-hint" className="text-sm text-muted-foreground">{t('time.shifts.breakHint')}</p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('time.shifts.fullDay')} type="number" inputMode="decimal" step="0.25" min={0} value={values.fullHours} onChange={(e) => set('fullHours', e.target.value)} />
         <Field label={t('time.shifts.halfDay')} type="number" inputMode="decimal" step="0.25" min={0} value={values.halfHours} onChange={(e) => set('halfHours', e.target.value)} />
