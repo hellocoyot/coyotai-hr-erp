@@ -359,7 +359,8 @@ public class AttendanceCorrections {
                 throw new AttendanceException("punch.future");
             }
             if (!punchService.businessDate(me, local, addedIns, remove).equals(date)) {
-                throw new AttendanceException("correction.other-day");
+                // A next-morning time is only refused on a weekly off with no punch-in for that night.
+                throw new AttendanceException(local.toLocalDate().isAfter(date) ? "correction.off-night-in" : "correction.other-day");
             }
             lineRows.add(new AttendanceCorrectionLine(saved.getId(), AttendanceCorrectionLine.Action.ADD, p.kind(), local, null));
         }

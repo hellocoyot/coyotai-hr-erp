@@ -527,12 +527,12 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(JsonPath.<String>read(mvcGet(nina, CORRECTIONS + "/day?date=" + day), "$.nextMorningUntil")).isEqualTo("10:00");
         // With no punch-in for the night, the morning belongs to the next day.
         send(nina, post(CORRECTIONS), correction(day, "I forgot to punch", out)).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("correction.other-day"));
+                .andExpect(jsonPath("$.code").value("correction.off-night-in"));
         // A punch-in the same request takes away does not count either.
         var wrong = created(hrA, PUNCHES, add(ninaId, "IN", day, "21:00", "Phone died"));
         var body = correction(day, "I forgot to punch", out);
         send(nina, post(CORRECTIONS), body.substring(0, body.length() - 1) + ",\"remove\":[\"" + wrong + "\"]}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.other-day"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.off-night-in"));
         send(hrA, post(PUNCHES + "/" + wrong + "/cancel"), "{\"reason\":\"Wrong time entered\"}").andExpect(status().isNoContent());
         // Both punches in one request, whichever comes first.
         send(nina, post(CORRECTIONS), correction(day, "I forgot to punch", out + "," + in)).andExpect(status().isCreated());
@@ -540,6 +540,19 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var row = oneDay(hrA, ninaId, day);
         assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("WEEKLY_OFF");
         assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(450);
+    }
+
+    @Test
+    void aTimeOfTheNightBeforeIsRefusedAsAnotherDays() throws Exception {
+        var day = TODAY.minusDays(3);
+        var night = created(hrA, SHIFTS, shiftJson("Night shift", "NIGHT", "22:00", "06:00", 30, 450, 225, null, null));
+        send(hrA, put(SHIFTS + "/branch-defaults/" + kochi), "{\"shiftId\":\"" + night + "\",\"validFrom\":\"" + day.minusDays(1) + "\"}")
+                .andExpect(status().isNoContent());
+        var morning = created(hrA, SHIFTS, shiftJson("Day shift", "DAY", "09:00", "18:00", 60, 480, 240, null, null));
+        send(hrA, put(SHIFTS + "/branch-defaults/" + kochi), "{\"shiftId\":\"" + morning + "\",\"validFrom\":\"" + day + "\"}")
+                .andExpect(status().isNoContent());
+        send(asha, post(CORRECTIONS), correction(day, "I forgot to punch out", "{\"kind\":\"OUT\",\"time\":\"06:00\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.other-day"));
     }
 
     /** Nina works nights (22:00 to 06:00) at a branch that is closed on this weekday. */

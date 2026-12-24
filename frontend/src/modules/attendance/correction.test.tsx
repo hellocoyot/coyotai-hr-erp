@@ -86,6 +86,18 @@ test('the date of a time is picked from the shift and shown beside it', async ()
   expect((calls.find((c) => c.method === 'POST')?.body as { add: unknown }).add).toEqual([{ kind: 'OUT', time: '06:00' }])
 })
 
+test('a morning punch-out alone on a weekly off says what to add', async () => {
+  show(<CorrectionForm date="2026-12-01" close={() => {}} />, {
+    'GET /api/v1/me/corrections/day': { ...forDay, punches: [], status: 'WEEKLY_OFF', canRegularize: false, nextMorningUntil: '10:00' },
+    'POST /api/v1/me/corrections': Response.json({ code: 'correction.off-night-in' }, { status: 400 }),
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:00' } })
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I forgot to punch out' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
+  expect(await screen.findByText('This was your weekly off. Add the evening punch-in too.')).toBeDefined()
+})
+
 test('a waiting request can only be withdrawn', async () => {
   show(<CorrectionForm date="2026-12-01" close={() => {}} />, {
     'GET /api/v1/me/corrections/day': { ...forDay, open: { id: 'c1', date: '2026-12-01', type: 'CORRECTION', reason: 'I forgot to punch out', status: 'PENDING', add: [], remove: [] } },

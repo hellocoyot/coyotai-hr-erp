@@ -392,6 +392,7 @@
       "no-change": "That would not change anything on this day.",
       "punch": "That punch is no longer on this day.",
       "other-day": "That time counts for another day.",
+      "off-night-in": "This was your weekly off. Add the evening punch-in too.",
       "not-sent-back": "Only a request that was sent back can be changed.",
       "closed": "This request is already finished."
     },
