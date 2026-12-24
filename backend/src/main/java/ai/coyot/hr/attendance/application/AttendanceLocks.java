@@ -97,6 +97,18 @@ public class AttendanceLocks {
         return locks.findByMonthStartBetweenOrderByMonthStartDesc(start, start).stream().anyMatch(AttendanceLock::isLocked);
     }
 
+    /** Whether this legal company has the month of {@code day}, or any later month, locked. For other modules too. */
+    public boolean isLockedSince(UUID legalEntityId, LocalDate day) {
+        return !openFrom(legalEntityId, day).equals(day);
+    }
+
+    /** The first day from {@code day} on with no locked month in it or after it. For other modules too. */
+    public LocalDate openFrom(UUID legalEntityId, LocalDate day) {
+        return locks.findByLegalEntityIdAndMonthStartBetween(legalEntityId, YearMonth.from(day).atDay(1),
+                        LocalDate.of(2200, 1, 1)).stream().filter(AttendanceLock::isLocked)
+                .map(l -> l.getMonthStart().plusMonths(1)).max(LocalDate::compareTo).orElse(day);
+    }
+
     /** Refuses a change to a locked day. */
     void requireOpen(UUID employeeId, LocalDate day) {
         if (isLockedFor(employeeId, day)) {

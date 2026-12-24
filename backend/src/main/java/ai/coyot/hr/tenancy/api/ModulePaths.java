@@ -53,6 +53,10 @@ final class ModulePaths {
             Map.entry("/api/v1/me/time",
                     new Need(List.of(Set.of("attendance", "leave"), Set.of("self_service")))),
 
+            Map.entry("/api/v1/leave-types", all("leave")),
+            Map.entry("/api/v1/leave-settings", all("leave")),
+            Map.entry("/api/v1/leave-policies", all("leave")),
+
             Map.entry("/api/v1/document-types", all("documents")),
             Map.entry("/api/v1/employees/{}/documents", all("documents")),
             Map.entry("/api/v1/me/documents", all("documents", "self_service")),

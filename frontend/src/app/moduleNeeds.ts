@@ -26,6 +26,8 @@ export const screenNeeds: Record<string, ModuleNeed> = {
   '/setup/holidays': [['attendance', 'leave']],
   '/setup/punch-rules': ['attendance'],
   '/setup/attendance-rules': ['attendance'],
+  '/setup/leave-types': ['leave'],
+  '/setup/leave-policies': ['leave'],
   '/setup/document-types': ['documents'],
   '/setup/policies': ['policies'],
   '/setup/announcements': ['self_service'],

@@ -1,4 +1,4 @@
-import { BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, Clock, FileText, History, Layers, ListPlus, LogIn, Mail, MapPin, Megaphone, MessageSquareText, Network, PenLine, Settings2, ShieldCheck, Tags, UserCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarHeart, CalendarRange, Clock, FileText, History, Layers, ListPlus, LogIn, Mail, MapPin, Megaphone, MessageSquareText, Network, PenLine, Settings2, ShieldCheck, Tags, UserCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { meets, screenNeeds } from '../../app/moduleNeeds'
 
 export type SetupSectionInfo = { key: string; icon: LucideIcon; permission: string }
@@ -31,6 +31,8 @@ export const setupGroups: { key: string; sections: SetupSectionInfo[] }[] = [
       { key: 'holidays', icon: CalendarDays, permission: 'attendance.setup' },
       { key: 'punch-rules', icon: LogIn, permission: 'attendance.setup' },
       { key: 'attendance-rules', icon: CalendarCheck, permission: 'attendance.setup' },
+      { key: 'leave-types', icon: CalendarHeart, permission: 'leave.setup' },
+      { key: 'leave-policies', icon: CalendarRange, permission: 'leave.setup' },
     ],
   },
   {

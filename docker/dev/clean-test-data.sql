@@ -90,6 +90,19 @@ delete from holiday_calendars where id in (select id from test_calendars);
 delete from shifts where id in (select id from test_shifts);
 delete from audit_events where entity_id in (select id from test_shifts union all select id from test_calendars);
 
+-- Leave types and policies the leave browser test adds (step 2.5). The order lists keep only policies that still exist.
+create temp table test_leave_policies as select id, legal_entity_id from leave_policies where name ~ '^E2E Leave [0-9]+( copy)?$';
+create temp table test_leave_types as select id from leave_types where name ~ '^E2E Type [0-9]+$';
+create temp table test_leave_rows as
+  select id from leave_policy_rules where policy_id in (select id from test_leave_policies) or leave_type_id in (select id from test_leave_types)
+  union all select id from leave_policy_people where policy_id in (select id from test_leave_policies)
+  union all select id from test_leave_policies union all select id from test_leave_types;
+delete from leave_policy_rules where id in (select id from test_leave_rows);
+delete from leave_policy_people where id in (select id from test_leave_rows);
+delete from leave_policies where id in (select id from test_leave_policies);
+delete from leave_types where id in (select id from test_leave_types);
+delete from audit_events where entity_id in (select id from test_leave_rows);
+
 create temp table test_locations as select id from locations where name ~ '^Kochi [0-9]+$';
 delete from location_weekly_offs where location_id in (select id from test_locations);
 delete from locations where id in (select id from test_locations);

@@ -260,6 +260,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-types/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["switchType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-settings/{legalEntityId}/year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveYear"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-settings/{legalEntityId}/new-joiners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveJoinerRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["policy"];
+        put: operations["changePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/{id}/rules/{leaveTypeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveRule_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["orderPolicies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holiday-calendars/{id}": {
         parameters: {
             query?: never;
@@ -444,7 +556,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["changeType"];
+        put: operations["changeType_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1092,6 +1204,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["types"];
+        put?: never;
+        post: operations["addType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["policies"];
+        put?: never;
+        post: operations["addPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/{kind}/check": {
         parameters: {
             query?: never;
@@ -1515,7 +1675,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["types"];
+        get: operations["types_1"];
         put?: never;
         post: operations["createType"];
         delete?: never;
@@ -2548,6 +2708,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/check/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["check_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -2875,7 +3083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["types_1"];
+        get: operations["types_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3326,6 +3534,88 @@ export interface components {
             signerName?: string;
             signerTitle?: string;
         };
+        LeaveTypeRequest: {
+            name: string;
+            shortCode: string;
+            paid: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        LeaveTypeSwitchRequest: {
+            active: boolean;
+        };
+        LeaveYearRequest: {
+            /** Format: int32 */
+            startMonth: number;
+            /** Format: date */
+            validFrom?: string;
+        };
+        LeaveJoinerRuleRequest: {
+            /** @enum {string} */
+            rule: "BY_15TH" | "FULL_MONTH" | "EXACT_DAYS";
+            /** Format: date */
+            validFrom?: string;
+        };
+        LeavePolicyAudience: {
+            branchIds: string[];
+            employmentTypeIds: string[];
+            categoryIds: string[];
+            gradeIds: string[];
+        };
+        LeavePolicyChangeRequest: {
+            name: string;
+            active: boolean;
+            people: components["schemas"]["LeavePolicyAudience"];
+            /** Format: date */
+            validFrom?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LeavePolicyRuleRequest: {
+            included: boolean;
+            rule?: components["schemas"]["LeaveRule"];
+            /** Format: date */
+            validFrom?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LeaveRule: {
+            /** @enum {string} */
+            credit: "MONTHLY" | "QUARTERLY" | "YEARLY" | "PER_CASE" | "WORKED";
+            days?: number;
+            /** @enum {string} */
+            usable: "FIRST_DAY" | "AFTER_MONTHS" | "AFTER_CONFIRMATION";
+            /** Format: int32 */
+            usableMonths?: number;
+            /** @enum {string} */
+            gender?: "MALE" | "FEMALE";
+            minDays: number;
+            maxDays?: number;
+            halfDays: boolean;
+            /** Format: int32 */
+            noticeDays: number;
+            /** Format: int32 */
+            lateDays: number;
+            offsCount: boolean;
+            /** Format: int32 */
+            documentAfterDays?: number;
+            belowZeroDays: number;
+            carryDays: number;
+            /** Format: int32 */
+            carryMonths?: number;
+            encashRest: boolean;
+            encashLimit?: number;
+            encashOnExit: boolean;
+            /** Format: int32 */
+            compOffValidDays?: number;
+        };
+        LeavePolicyOrderRequest: {
+            /** Format: uuid */
+            legalEntityId: string;
+            policyIds: string[];
+            /** Format: date */
+            validFrom?: string;
+        };
         CalendarRequest: {
             name: string;
             /** Format: int32 */
@@ -3646,6 +3936,22 @@ export interface components {
         };
         LetterWordingRequest: {
             body: string;
+        };
+        LeaveSaved: {
+            /** Format: uuid */
+            id: string;
+        };
+        LeavePolicyCreateRequest: {
+            name: string;
+            /** Format: uuid */
+            legalEntityId: string;
+            /** @enum {string} */
+            start: "TEMPLATE" | "COPY" | "EMPTY";
+            /** Format: uuid */
+            copyFrom?: string;
+            people?: components["schemas"]["LeavePolicyAudience"];
+            /** Format: date */
+            validFrom?: string;
         };
         ImportBatch: {
             /** Format: uuid */
@@ -4495,6 +4801,120 @@ export interface components {
             signerTitle?: string;
             hasSignature: boolean;
             hasStamp: boolean;
+        };
+        LeaveTypeView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            name: string;
+            shortCode: string;
+            /** @enum {string} */
+            kind: "STANDARD" | "LOSS_OF_PAY" | "COMP_OFF";
+            paid: boolean;
+            active: boolean;
+            inPolicies: boolean;
+        };
+        LeaveSettingsView: {
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** Format: int32 */
+            startMonth: number;
+            /** @enum {string} */
+            joinerRule: "BY_15TH" | "FULL_MONTH" | "EXACT_DAYS";
+            /** Format: date */
+            yearStart: string;
+            /** Format: date */
+            yearEnd: string;
+            /** Format: date */
+            openFrom: string;
+            /** Format: date */
+            nextStart?: string;
+            /** Format: int32 */
+            nextStartMonth?: number;
+            /** Format: date */
+            nextJoinerFrom?: string;
+            /** @enum {string} */
+            nextJoinerRule?: "BY_15TH" | "FULL_MONTH" | "EXACT_DAYS";
+            noPolicies: boolean;
+            hasTemplate: boolean;
+        };
+        LeavePolicyView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            name: string;
+            /** Format: uuid */
+            legalEntityId: string;
+            sample: boolean;
+            active: boolean;
+            /** Format: date */
+            startsOn: string;
+            people: components["schemas"]["LeavePolicyAudience"];
+            /** Format: date */
+            nextPeopleChange?: string;
+            leaveTypes: string[];
+        };
+        LeavePolicyChange: {
+            field: string;
+            from?: string;
+            to?: string;
+        };
+        LeavePolicyDetail: {
+            policy: components["schemas"]["LeavePolicyView"];
+            rules: components["schemas"]["LeavePolicyRuleView"][];
+            history: components["schemas"]["LeavePolicyHistoryLine"][];
+        };
+        LeavePolicyHistoryLine: {
+            /** Format: date */
+            validFrom: string;
+            /** @enum {string} */
+            kind: "STARTED" | "PEOPLE" | "ORDER" | "RULE_ADDED" | "RULE_CHANGED" | "RULE_REMOVED";
+            leaveType?: string;
+            changes: components["schemas"]["LeavePolicyChange"][];
+            by?: string;
+            /** Format: date-time */
+            at: string;
+        };
+        LeavePolicyRuleView: {
+            /** Format: uuid */
+            leaveTypeId: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            nextChange?: string;
+            rule: components["schemas"]["LeaveRule"];
+        };
+        LeaveCoverage: {
+            /** Format: int32 */
+            employees: number;
+            /** Format: int32 */
+            withoutPolicy: number;
+        };
+        LeaveCheck: {
+            policyName?: string;
+            /** Format: date */
+            yearStart: string;
+            /** Format: date */
+            yearEnd: string;
+            lines: components["schemas"]["LeaveCheckLine"][];
+        };
+        LeaveCheckCredit: {
+            /** Format: date */
+            date: string;
+            days: number;
+        };
+        LeaveCheckLine: {
+            leaveType: string;
+            /** @enum {string} */
+            credit: "MONTHLY" | "QUARTERLY" | "YEARLY" | "PER_CASE" | "WORKED";
+            days: number;
+            daysSoFar: number;
+            /** Format: date */
+            usableFrom: string;
+            credits: components["schemas"]["LeaveCheckCredit"][];
         };
         ImportColumn: {
             name: string;
@@ -5668,6 +6088,195 @@ export interface operations {
             };
         };
     };
+    changeType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    switchType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveTypeSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveYearRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveJoinerRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legalEntityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveJoinerRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeavePolicyDetail"];
+                };
+            };
+        };
+    };
+    changePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePolicyChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveRule_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                leaveTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePolicyRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orderPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePolicyOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     update_2: {
         parameters: {
             query?: never;
@@ -6008,7 +6617,7 @@ export interface operations {
             };
         };
     };
-    changeType: {
+    changeType_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -7451,6 +8060,114 @@ export interface operations {
             };
         };
     };
+    types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveTypeView"][];
+                };
+            };
+        };
+    };
+    addType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveSaved"];
+                };
+            };
+        };
+    };
+    policies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeavePolicyView"][];
+                };
+            };
+        };
+    };
+    addPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePolicyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveSaved"];
+                };
+            };
+        };
+    };
+    confirmPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     check: {
         parameters: {
             query?: never;
@@ -8337,7 +9054,7 @@ export interface operations {
             };
         };
     };
-    types: {
+    types_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -10027,6 +10744,68 @@ export interface operations {
             };
         };
     };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveSettingsView"][];
+                };
+            };
+        };
+    };
+    coverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveCoverage"];
+                };
+            };
+        };
+    };
+    check_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveCheck"];
+                };
+            };
+        };
+    };
     kinds: {
         parameters: {
             query?: never;
@@ -10467,7 +11246,7 @@ export interface operations {
             };
         };
     };
-    types_1: {
+    types_2: {
         parameters: {
             query?: never;
             header?: never;

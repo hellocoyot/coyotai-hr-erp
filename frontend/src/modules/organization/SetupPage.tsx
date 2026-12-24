@@ -11,6 +11,8 @@ import { HolidaySetup } from '../attendance/HolidaySetup'
 import { AttendanceRulesSetup } from '../attendance/AttendanceRulesSetup'
 import { PunchRulesSetup } from '../attendance/PunchRulesSetup'
 import { ShiftSetup } from '../attendance/ShiftSetup'
+import { LeavePolicySetup } from '../leave/LeavePolicySetup'
+import { LeaveTypeSetup } from '../leave/LeaveTypeSetup'
 import { AnnouncementSetup } from '../selfservice/AnnouncementSetup'
 import { PolicySetup } from '../selfservice/PolicySetup'
 import { LetterSigning } from '../letters/LetterSigning'
@@ -28,6 +30,8 @@ const sections = {
   holidays: { permission: 'attendance.setup', element: <HolidaySetup /> },
   'punch-rules': { permission: 'attendance.setup', element: <PunchRulesSetup /> },
   'attendance-rules': { permission: 'attendance.setup', element: <AttendanceRulesSetup /> },
+  'leave-types': { permission: 'leave.setup', element: <LeaveTypeSetup /> },
+  'leave-policies': { permission: 'leave.setup', element: <LeavePolicySetup /> },
   'approval-chains': { permission: 'workflow.manage', element: <ChainsPage /> },
   'notification-messages': { permission: 'notifications.manage', element: <WordingPage /> },
   'custom-fields': { permission: 'customfields.manage', element: <CustomFields /> },

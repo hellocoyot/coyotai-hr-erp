@@ -40,20 +40,20 @@ test('screens and headings the person has no permission for are not shown', asyn
   expect(screen.queryByRole('heading', { name: 'People and access' })).toBeNull()
 })
 
-const SETUP = ['organization.view', 'attendance.setup', 'documents.types_manage', 'policies.manage', 'announcements.manage', 'letters.templates_manage']
+const SETUP = ['organization.view', 'attendance.setup', 'leave.setup', 'documents.types_manage', 'policies.manage', 'announcements.manage', 'letters.templates_manage']
 const cards = () => screen.getAllByRole('link').map((a) => a.getAttribute('href')?.replace('/setup/', ''))
 
 test('the cards of a module that is off are gone, and come back with it', async () => {
   show(SETUP, ['employees'])
   await screen.findByRole('link', { name: 'Branches' })
-  for (const gone of ['shifts', 'holidays', 'punch-rules', 'attendance-rules', 'document-types', 'policies', 'announcements', 'letter-templates', 'letter-signing']) {
+  for (const gone of ['shifts', 'holidays', 'punch-rules', 'attendance-rules', 'leave-types', 'leave-policies', 'document-types', 'policies', 'announcements', 'letter-templates', 'letter-signing']) {
     expect(cards()).not.toContain(gone)
   }
-  expect(screen.queryByRole('heading', { name: 'Time and attendance' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Time, attendance and leave' })).toBeNull()
   cleanup()
   show(SETUP)
   await screen.findByRole('link', { name: 'Branches' })
-  for (const back of ['shifts', 'holidays', 'punch-rules', 'attendance-rules', 'document-types', 'policies', 'announcements', 'letter-templates', 'letter-signing']) {
+  for (const back of ['shifts', 'holidays', 'punch-rules', 'attendance-rules', 'leave-types', 'leave-policies', 'document-types', 'policies', 'announcements', 'letter-templates', 'letter-signing']) {
     expect(cards()).toContain(back)
   }
 })
@@ -62,6 +62,7 @@ test('holidays stay while leave is on, the rest of attendance does not', async (
   show(SETUP, ['employees', 'leave'])
   await screen.findByRole('link', { name: 'Branches' })
   expect(cards()).toContain('holidays')
+  expect(cards()).toContain('leave-policies')
   expect(cards()).not.toContain('shifts')
 })
 

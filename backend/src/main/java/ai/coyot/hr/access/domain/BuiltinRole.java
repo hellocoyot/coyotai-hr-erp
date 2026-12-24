@@ -16,6 +16,7 @@ import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_HISTORY_VIEW;
 import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_RECORDS_MANAGE;
 import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_VIEW;
 import static ai.coyot.hr.tenancy.application.Permission.EMPLOYEE_VIEW_SENSITIVE;
+import static ai.coyot.hr.tenancy.application.Permission.LEAVE_SETUP;
 import static ai.coyot.hr.tenancy.application.Permission.LETTERS_GENERATE;
 import static ai.coyot.hr.tenancy.application.Permission.LETTERS_TEMPLATES_MANAGE;
 import static ai.coyot.hr.tenancy.application.Permission.MEMBERS_VIEW;
@@ -32,7 +33,7 @@ public enum BuiltinRole {
             EMPLOYEE_HISTORY_VIEW, EMPLOYEE_RECORDS_MANAGE, EMPLOYEE_DOCUMENTS_VIEW, EMPLOYEE_DOCUMENTS_MANAGE,
             EMPLOYEE_DOCUMENTS_VERIFY, EMPLOYEE_DOCUMENTS_CONFIDENTIAL, LETTERS_GENERATE, LETTERS_TEMPLATES_MANAGE,
             POLICIES_MANAGE, ANNOUNCEMENTS_MANAGE, ATTENDANCE_SETUP, ATTENDANCE_ASSIGN, ATTENDANCE_VIEW,
-            ATTENDANCE_MANAGE, ATTENDANCE_LOCK)),
+            ATTENDANCE_MANAGE, ATTENDANCE_LOCK, LEAVE_SETUP)),
     HR_EXECUTIVE(Set.of(ORGANIZATION_VIEW, EMPLOYEE_VIEW, EMPLOYEE_CREATE, EMPLOYEE_EDIT, EMPLOYEE_HISTORY_VIEW,
             EMPLOYEE_DOCUMENTS_VIEW, EMPLOYEE_DOCUMENTS_MANAGE, LETTERS_GENERATE, ATTENDANCE_ASSIGN, ATTENDANCE_VIEW,
             ATTENDANCE_MANAGE)),

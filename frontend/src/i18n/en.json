@@ -72,7 +72,8 @@
       "required": "A date and a title are needed.",
       "date": "Enter a valid date, no more than 7 days ahead.",
       "fields": "A review period and rating are only for performance entries.",
-      "withdrawn": "This entry was withdrawn and can no longer be changed."
+      "withdrawn": "This entry was withdrawn and can no longer be changed.",
+      "changed": "Someone changed this in the meantime. Close it, open it again and repeat your change."
     },
     "department": {
       "loop": "A department cannot be part of its own sub-department."
@@ -399,6 +400,49 @@
     },
     "absent": {
       "not-missing": "Only a day with a missing punch can be marked absent."
+    },
+    "leave-type": {
+      "name": "Enter a name of up to 100 characters.",
+      "code": "Enter a short code of up to 10 characters.",
+      "name-taken": "Another leave type already has this name or short code.",
+      "too-many": "Your company has reached the largest number of leave types.",
+      "paid-fixed": "A policy uses this type, so paid or unpaid can no longer change.",
+      "always-on": "Loss of pay is always available and cannot be switched off.",
+      "in-policy": "Take this type out of these policies first: {{items}}."
+    },
+    "leave-year": {
+      "month": "Choose the month the leave year starts in.",
+      "date": "A leave year starts on the 1st of the chosen month. Choose that date, or leave it empty for the next one."
+    },
+    "leave-joiner": {
+      "rule": "Choose a rule for new joiners."
+    },
+    "leave-policy": {
+      "name": "Enter a name of up to 100 characters.",
+      "name-taken": "Another leave policy already has this name.",
+      "too-many": "Your company has reached the largest number of leave policies.",
+      "no-template": "There is no ready-made set for this country yet. Start from a copy or an empty policy.",
+      "copy": "Choose the policy to copy.",
+      "start": "Choose what the policy starts from.",
+      "people": "Some of the chosen branches, types, categories or grades cannot be used. Choose again.",
+      "date": "Enter a date between 2000 and 2100.",
+      "before-start": "The policy does not exist yet on that date. Choose a later date."
+    },
+    "leave-rule": {
+      "loss-of-pay": "Loss of pay has no rules. It is always available.",
+      "incomplete": "Some choices are missing. Check the form.",
+      "days": "Enter the number of days, in whole or half days (for example 12 or 7.5).",
+      "months": "Enter the number of months, from 1 to 60.",
+      "request-days": "Check the smallest and largest number of days in one request. Half days need \"Half days allowed\".",
+      "notice": "Enter the number of days, from 1 to 365.",
+      "document": "Enter whole days from 0 to 365, or leave it empty.",
+      "expiry": "Enter after how many days a day off lapses, from 1 to 366.",
+      "year-end": "Check the days below zero, carried forward and paid out (whole or half days), and the months (1 to 12).",
+      "type-off": "This leave type is switched off. Switch it on under Leave types first.",
+      "not-there": "The policy does not give this leave on that date."
+    },
+    "leave-check": {
+      "no-job": "This person has no job on record today, so no leave policy can apply."
     }
   },
   "company": {
@@ -477,7 +521,7 @@
       "access": "People and access",
       "documents": "Documents, letters and news",
       "approvals": "Approvals and messages",
-      "time": "Time and attendance"
+      "time": "Time, attendance and leave"
     },
     "hint": {
       "settings": "Company name, dates, language and employee numbers",
@@ -502,7 +546,9 @@
       "shifts": "Working hours, grace time and each branch's default shift",
       "holidays": "Holiday calendars and which branches follow them",
       "punch-rules": "GPS, computer punching and office networks for each branch",
-      "attendance-rules": "Overtime, missing-punch alerts and locking finished months"
+      "attendance-rules": "Overtime, missing-punch alerts and locking finished months",
+      "leave-types": "The kinds of leave your company gives",
+      "leave-policies": "How many days people get, and the rules for each kind of leave"
     },
     "back": "Back to home",
     "add": "Add",
@@ -539,7 +585,9 @@
       "shifts": "Shifts",
       "holidays": "Holidays",
       "punch-rules": "Punching rules",
-      "attendance-rules": "Attendance rules"
+      "attendance-rules": "Attendance rules",
+      "leave-types": "Leave types",
+      "leave-policies": "Leave policies"
     },
     "legal": {
       "country": "Country",
@@ -2166,5 +2214,243 @@
     },
     "countsFrom": "The change counts from",
     "countsFromHint": "Leave empty for today. Days before keep the old setting."
+  },
+  "leave": {
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "types": {
+      "about": "The kinds of leave your company gives. The number of days and the rules are in the leave policies.",
+      "add": "Add leave type",
+      "change": "Change leave type",
+      "code": "Short code",
+      "paid": "Paid",
+      "unpaid": "Unpaid",
+      "isPaid": "This leave is paid",
+      "paidFixed": "This can no longer change, because a policy uses it or it is a built-in type.",
+      "kind": {
+        "LOSS_OF_PAY": "Always available. It has no balance and no rules.",
+        "COMP_OFF": "Earned by working on a weekly off or holiday."
+      }
+    },
+    "choice": {
+      "MONTHLY": "Every month",
+      "QUARTERLY": "Every three months",
+      "YEARLY": "At the start of the leave year",
+      "PER_CASE": "By HR, for each case",
+      "WORKED": "By working on a day off",
+      "FIRST_DAY": "From the first day",
+      "AFTER_MONTHS": "After some months",
+      "AFTER_CONFIRMATION": "After confirmation",
+      "EVERYONE": "Everyone",
+      "FEMALE": "Women only",
+      "MALE": "Men only",
+      "ANY": "Up to the day of the leave",
+      "BEFORE": "Some days before the leave",
+      "AFTER": "Also some days after the leave"
+    },
+    "line": {
+      "MONTHLY": "{{days}} a year, given every month",
+      "QUARTERLY": "{{days}} a year, given every three months",
+      "YEARLY": "{{days}} a year, given at the start of the leave year",
+      "PER_CASE": "{{days}} for each case, given by HR",
+      "WORKED": "Earned by working on a day off; lapses after {{days}}",
+      "AFTER_MONTHS_one": "Can be used after {{count}} month",
+      "AFTER_MONTHS_other": "Can be used after {{count}} months",
+      "AFTER_CONFIRMATION": "Can be used after confirmation",
+      "FEMALE": "Women only",
+      "MALE": "Men only",
+      "max": "At most {{days}} in one request",
+      "noHalfDays": "No half days",
+      "notice": "Asked for at least {{days}} before",
+      "late": "May be asked for up to {{days}} later",
+      "offsCount": "Weekly offs and holidays inside the leave are counted too",
+      "document": "Document needed when longer than {{days}}",
+      "belowZero": "Balance may go {{days}} below zero",
+      "noCarry": "Unused days are not carried forward",
+      "carry": "Up to {{days}} carried forward",
+      "carryMonths_one": "Up to {{days}} carried forward, for {{count}} month",
+      "carryMonths_other": "Up to {{days}} carried forward, for {{count}} months",
+      "encash": "Days left at the year end are paid out",
+      "encashAbove": "Days above that are paid out at the year end",
+      "encashAboveLimit": "Days above that are paid out at the year end, up to {{days}}",
+      "encashLimit": "Days left at the year end are paid out, up to {{days}}",
+      "encashOnExit": "Paid out when the person leaves"
+    },
+    "rule": {
+      "partDays": "1. Days",
+      "partWho": "2. Who and when",
+      "partAsking": "3. Asking for leave",
+      "partYearEnd": "4. Year end",
+      "credit": "How the days are given",
+      "days": "Days per year",
+      "daysCase": "Days for each case",
+      "workedAbout": "Working a full day on a weekly off or holiday earns 1 day; half a day earns half. The hours come from the person's shift.",
+      "compOffValidDays": "Lapses after this many days",
+      "usable": "Can be used",
+      "usableMonths": "Months after joining",
+      "usableHint": "Days build up from joining, but can only be used from that date.",
+      "gender": "Who gets it",
+      "halfDays": "Half days allowed",
+      "minDays": "Smallest request (days)",
+      "maxDays": "Largest request (days)",
+      "maxHint": "Leave the largest empty for no limit.",
+      "asking": "When it can be asked for",
+      "noticeDays": "Days before the leave",
+      "lateDays": "Days after the leave",
+      "offsCount": "Count weekly offs and holidays inside the leave",
+      "offsCountHint": "For example, leave on Friday and Monday would also use Saturday and Sunday.",
+      "documentAfterDays": "Document needed when longer than (days)",
+      "documentHint": "Leave empty if no document is needed. 0 means always.",
+      "belowZeroDays": "Balance may go below zero by (days)",
+      "belowZeroHint": "0 means it may not go below zero.",
+      "carryDays": "Carry forward up to (days)",
+      "carryHint": "0 means unused days lapse at the year end.",
+      "carryMonths": "Carried days lapse after (months)",
+      "carryMonthsHint": "Leave empty if they never lapse.",
+      "encashRest": "Pay out the days above that",
+      "encashRestHint": "Without this, those days lapse.",
+      "encashLimit": "Pay out at most (days), empty for no limit",
+      "encashOnExit": "Pay out unused days when the person leaves",
+      "fromHint": "Leave empty for today. Days already given stay; the new rule is used from the next time days are given."
+    },
+    "policy": {
+      "about": "A policy says which leave a group of people gets, and the rules. People get the first policy in the list that fits them.",
+      "add": "Add policy",
+      "back": "All leave policies",
+      "open": "Open",
+      "none": "No policy yet. People here only have Loss of pay.",
+      "noTypes": "No leave added yet",
+      "allCovered": "Everyone has a leave policy.",
+      "notCovered_one": "{{count}} of {{all}} people fits no policy and only has Loss of pay.",
+      "notCovered_other": "{{count}} of {{all}} people fit no policy and only have Loss of pay.",
+      "sample": "SAMPLE",
+      "sampleAbout": "These are starting values, not legal advice. Check every number with your labour-law adviser, change what is different, then confirm.",
+      "confirm": "Confirm values",
+      "since": "from {{date}}",
+      "for": "For: {{who}}",
+      "everyone": "everyone in the legal company",
+      "change": "Change name or people",
+      "copy": "Copy policy",
+      "types": "Leave in this policy",
+      "notGiven": "Not given by this policy",
+      "lossOfPay": "Always available. Unpaid and without a limit.",
+      "takeOut": "Take out",
+      "takeOutAbout": "People with this policy no longer get {{type}} from the chosen date. Earlier days do not change.",
+      "nextChange": "A saved change counts from {{date}}. See the history below.",
+      "order": "Change order",
+      "orderAbout": "The list is tried from top to bottom. Each person gets the first policy that fits them.",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "startFrom": "Start from",
+      "start": {
+        "TEMPLATE": "Ready-made set for the country",
+        "COPY": "A copy of another policy",
+        "EMPTY": "Nothing"
+      },
+      "startHint": {
+        "TEMPLATE": "Sample values you can change. Check them before use.",
+        "COPY": "The same leave and rules, to change afterwards.",
+        "EMPTY": "Add each kind of leave yourself."
+      },
+      "copyFrom": "Policy to copy",
+      "from": "The policy counts from",
+      "fromHint": "Leave empty for today. Choose the first day of the leave year to give the whole year's days. A locked month cannot be chosen.",
+      "changeHint": "Leave empty for today. Earlier days do not change.",
+      "active": "Policy is in use",
+      "activeHint": "When off, its people get the next policy that fits them.",
+      "who": "Who it is for",
+      "whoHint": "Everyone in the legal company, unless you choose below. A person must fit every list you choose from.",
+      "chosen": "{{number}} chosen",
+      "list": {
+        "branchIds": "Branches",
+        "employmentTypeIds": "Employment types",
+        "categoryIds": "Categories",
+        "gradeIds": "Grades"
+      }
+    },
+    "year": {
+      "title": "Leave year",
+      "running": "Leave year {{from}} to {{to}}",
+      "change": "Leave year and new joiners",
+      "starts": "The leave year starts in",
+      "fromHint": "The 1st of the chosen month. Leave empty for the next one. The leave year before it is then shorter.",
+      "save": "Save leave year",
+      "next": "The leave year will start in {{month}}, from {{date}}."
+    },
+    "joiner": {
+      "title": "Leave for the month a person joins",
+      "now": "New joiners: {{rule}}",
+      "BY_15TH": "Full month if they join by the 15th",
+      "FULL_MONTH": "Always the full month",
+      "EXACT_DAYS": "By exact days",
+      "hint": {
+        "BY_15TH": "Joining later gives nothing for that month.",
+        "FULL_MONTH": "Even someone who joins on the last day gets the whole month.",
+        "EXACT_DAYS": "Only the share of the month from the joining date."
+      },
+      "from": "For people who join from",
+      "fromHint": "Leave empty for today. People who joined earlier keep the old rule.",
+      "save": "Save new joiner rule",
+      "next": "New joiners from {{date}}: {{rule}}"
+    },
+    "check": {
+      "title": "Check a person",
+      "about": "See which policy a person has and the days it gives this leave year. Nothing is saved.",
+      "person": "Employee",
+      "policy": "Policy: {{name}}",
+      "noPolicy": "No policy fits this person, so they only have Loss of pay.",
+      "year": "{{days}} this leave year",
+      "PER_CASE": "{{days}} for each case",
+      "WORKED": "{{days}} earned",
+      "soFar": "{{days}} given so far",
+      "usable": "can be used from {{date}}",
+      "when": "When the days are given",
+      "lossOfPay": "Loss of pay is always available."
+    },
+    "history": {
+      "title": "History",
+      "from": "From {{date}}:",
+      "by": "Saved by {{name}} on {{date}}",
+      "on": "Saved on {{date}}",
+      "true": "yes",
+      "false": "no",
+      "none": "none",
+      "all": "all",
+      "kind": {
+        "STARTED": "policy started",
+        "PEOPLE": "who it is for changed",
+        "ORDER": "order changed",
+        "RULE_ADDED": "{{type}} added",
+        "RULE_CHANGED": "{{type}} changed",
+        "RULE_REMOVED": "{{type}} taken out"
+      }
+    },
+    "field": {
+      "active": "In use",
+      "branches": "Branches",
+      "employmentTypes": "Employment types",
+      "categories": "Categories",
+      "grades": "Grades",
+      "order": "Place in the list",
+      "credit": "How the days are given",
+      "days": "Days",
+      "usable": "Can be used",
+      "usableMonths": "Months after joining",
+      "gender": "Who gets it",
+      "minDays": "Smallest request",
+      "maxDays": "Largest request",
+      "halfDays": "Half days allowed",
+      "noticeDays": "Days before the leave",
+      "lateDays": "Days after the leave",
+      "offsCount": "Weekly offs and holidays count",
+      "documentAfterDays": "Document needed when longer than",
+      "belowZeroDays": "Below zero by",
+      "carryDays": "Carry forward up to",
+      "carryMonths": "Carried days lapse after (months)",
+      "encashRest": "Pay out the rest",
+      "encashLimit": "Pay out at most",
+      "encashOnExit": "Pay out on leaving",
+      "compOffValidDays": "Lapses after (days)"
+    }
   }
 }

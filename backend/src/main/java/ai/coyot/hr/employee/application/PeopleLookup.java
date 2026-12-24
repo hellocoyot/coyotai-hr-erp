@@ -151,6 +151,49 @@ public class PeopleLookup {
         return out;
     }
 
+    /** The parts of a person's job that rules choose people by, for the days {@code from} to {@code to} (empty: open). */
+    public record Terms(LocalDate from, LocalDate to, UUID legalEntityId, UUID branchId, UUID employmentTypeId,
+            UUID categoryId, UUID gradeId, boolean exited) {
+
+        public boolean appliesOn(LocalDate day) {
+            return !from.isAfter(day) && (to == null || !to.isBefore(day));
+        }
+    }
+
+    /**
+     * What leave rules need to know about a person. {@code confirmed}: the confirmation date of the job on the day
+     * asked about, or joining plus the probation months; empty when neither is known.
+     */
+    public record RuleFacts(String gender, LocalDate joined, LocalDate confirmed, List<Terms> jobs) {
+    }
+
+    /** No permission check: for services. Empty when the person is not in the current company. */
+    public Optional<RuleFacts> ruleFacts(UUID employeeId, LocalDate day) {
+        return employees.findById(employeeId).map(e -> {
+            var rows = jobs.findByEmployeeIdOrderByValidFromAsc(employeeId);
+            var now = rows.stream().filter(j -> j.appliesOn(day)).findFirst().orElse(null);
+            return new RuleFacts(e.getGender() == null ? null : e.getGender().name(), e.getDateOfJoining(),
+                    JobDates.probationEnd(e, now), rows.stream().map(PeopleLookup::terms).toList());
+        });
+    }
+
+    /** The job terms of everyone who is employed on {@code day}. For counting; no permission check. */
+    public Map<UUID, Terms> termsOn(LocalDate day) {
+        var out = new java.util.HashMap<UUID, Terms>();
+        var everyone = allEmployeeIds();
+        if (!everyone.isEmpty()) {
+            jobs.applying(everyone, day).stream().map(j -> Map.entry(j.getEmployeeId(), terms(j)))
+                    .filter(e -> !e.getValue().exited()).forEach(e -> out.put(e.getKey(), e.getValue()));
+        }
+        return out;
+    }
+
+    private static Terms terms(ai.coyot.hr.employee.domain.EmployeeJob j) {
+        return new Terms(j.getValidFrom(), j.getValidTo(), j.getLegalEntityId(), j.getLocationId(),
+                j.getEmploymentTypeId(), j.getCategoryId(), j.getGradeId(),
+                j.getEmploymentStatus() == ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED);
+    }
+
     /** Every employee of the current company. For jobs that work through everyone. */
     public List<UUID> allEmployeeIds() {
         return employees.findAll().stream().map(Employee::getId).toList();

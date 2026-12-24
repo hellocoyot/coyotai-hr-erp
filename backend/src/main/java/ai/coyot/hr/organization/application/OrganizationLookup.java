@@ -114,6 +114,11 @@ public class OrganizationLookup {
                 .map(e -> new LegalEntityInfo(e.getId(), e.getName(), e.getAddress(), e.getLetterhead()));
     }
 
+    /** The legal entity's country (ISO 3166 two-letter code). */
+    public Optional<String> countryOfLegalEntity(UUID id) {
+        return legalEntities.findById(id).map(e -> e.getCountryCode());
+    }
+
     /** The legal entity's currency (ISO 4217 code). */
     public Optional<String> currencyOfLegalEntity(UUID id) {
         return legalEntities.findById(id).map(e -> e.getCurrency());
