@@ -183,13 +183,22 @@ class PunchRulesTest {
     }
 
     @Test
-    void onlyAFixedShiftPastMidnightOnAWorkingDayOrHolidayIsANightShift() {
+    void onlyAFixedShiftPastMidnightIsANightShift() {
         var night = shift("22:00", "06:00", true);
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, night))).isEqualTo(night);
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.HOLIDAY, night))).isEqualTo(night);
-        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WEEKLY_OFF, night))).isNull();
+        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WEEKLY_OFF, night))).isEqualTo(night);
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, shift("09:00", "18:00", false)))).isNull();
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, null))).isNull();
+    }
+
+    @Test
+    void aPunchInIsForTheNightFromFourHoursBeforeItStarts() {
+        var night = shift("22:00", "06:00", true);
+        var date = LocalDate.of(2026, 12, 1);
+        assertThat(PunchDays.cameInForTheNight(date, night, at("2026-12-01T17:59:00"))).isFalse();
+        assertThat(PunchDays.cameInForTheNight(date, night, at("2026-12-01T18:00:00"))).isTrue();
+        assertThat(PunchDays.cameInForTheNight(date, night, at("2026-12-01T23:30:00"))).isTrue();
     }
 
     private static WorkCalendar.WorkDay day(WorkCalendar.Kind kind, WorkCalendar.ShiftRules shift) {

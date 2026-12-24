@@ -334,15 +334,17 @@ public class AttendanceCorrections {
         request.touch(by, now);
         var saved = requests.saveAndFlush(request);
         var branch = people.branchByDay(me, date, date).get(date);
+        if (add.stream().anyMatch(p -> p.kind() == null || p.time() == null)) {
+            throw new AttendanceException("correction.fields");
+        }
+        var addedIns = add.stream().filter(p -> p.kind() == Punch.Kind.IN && !Boolean.TRUE.equals(p.nextDay()))
+                .map(p -> date.atTime(p.time())).toList();
         for (var p : add) {
-            if (p.kind() == null || p.time() == null) {
-                throw new AttendanceException("correction.fields");
-            }
             var local = LocalDateTime.of(Boolean.TRUE.equals(p.nextDay()) ? date.plusDays(1) : date, p.time());
             if (local.atZone(zone(branch)).toInstant().isAfter(now)) {
                 throw new AttendanceException("punch.future");
             }
-            if (!punchService.businessDate(me, local).equals(date)) {
+            if (!punchService.businessDate(me, local, addedIns, remove).equals(date)) {
                 throw new AttendanceException("correction.other-day");
             }
             lineRows.add(new AttendanceCorrectionLine(saved.getId(), AttendanceCorrectionLine.Action.ADD, p.kind(), local, null));

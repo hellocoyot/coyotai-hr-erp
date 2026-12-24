@@ -410,11 +410,37 @@ public class PunchService {
 
     /** The business day of a punch at this clock time, with the night-shift rule. */
     LocalDate businessDate(UUID employeeId, java.time.LocalDateTime local) {
+        return businessDate(employeeId, local, List.of(), List.of());
+    }
+
+    /**
+     * The same, for a request that also changes other punches of the day.
+     *
+     * @param addedIns punch-ins the request adds
+     * @param removed punches the request takes away
+     */
+    LocalDate businessDate(UUID employeeId, java.time.LocalDateTime local, List<java.time.LocalDateTime> addedIns,
+            List<UUID> removed) {
         var date = local.toLocalDate();
         var days = calendar.days(employeeId, date.minusDays(1), date);
         var before = days.get(0);
         var onDay = days.get(1);
-        return PunchDays.businessDate(local, PunchDays.nightShift(before), onDay.shift());
+        var night = PunchDays.nightShift(before);
+        if (night != null && before.kind() == WorkCalendar.Kind.WEEKLY_OFF
+                && !workedTheNight(employeeId, before.date(), night, addedIns, removed)) {
+            night = null;
+        }
+        return PunchDays.businessDate(local, night, onDay.shift());
+    }
+
+    /** On a weekly off: whether the person punched in for that night. */
+    private boolean workedTheNight(UUID employeeId, LocalDate date, WorkCalendar.ShiftRules night,
+            List<java.time.LocalDateTime> addedIns, List<UUID> removed) {
+        return addedIns.stream().anyMatch(in -> PunchDays.cameInForTheNight(date, night, in))
+                || punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, date, date).stream()
+                        .filter(p -> p.getKind() == Punch.Kind.IN && !p.isCancelled() && !removed.contains(p.getId()))
+                        .anyMatch(p -> PunchDays.cameInForTheNight(date, night, p.getPunchedAt()
+                                .atZone(zone(organization.timeZoneOf(p.getLocationId()).orElse(null))).toLocalDateTime()));
     }
 
     private UUID me() {

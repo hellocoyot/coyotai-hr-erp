@@ -494,6 +494,64 @@ class DailyAttendanceApiTest extends IntegrationTest {
     }
 
     @Test
+    void nightWorkOnAWeeklyOffCountsForTheWeeklyOff() throws Exception {
+        var day = TODAY.minusDays(5);
+        nightBranchOffOn(day);
+        created(hrA, PUNCHES, add(ninaId, "IN", day, "22:00", "Phone died"));
+        created(hrA, PUNCHES, add(ninaId, "OUT", day.plusDays(1), "06:00", "Phone died"));
+        var row = oneDay(hrA, ninaId, day);
+        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("WEEKLY_OFF");
+        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(450); // 8 hours less the 30-minute break
+        assertThat(JsonPath.<Boolean>read(row, "$.workedOnOffDay")).isTrue();
+        assertThat(JsonPath.<Integer>read(row, "$.overtimeMinutes")).isZero();
+    }
+
+    @Test
+    void withoutNightWorkOnAWeeklyOffTheNextMorningIsTheNextDay() throws Exception {
+        var day = TODAY.minusDays(5);
+        nightBranchOffOn(day);
+        // Daytime work on the weekly off is not night work, so 06:00 the next morning stays on the next day.
+        created(hrA, PUNCHES, add(ninaId, "IN", day, "12:00", "Phone died"));
+        created(hrA, PUNCHES, add(ninaId, "OUT", day, "16:00", "Phone died"));
+        created(hrA, PUNCHES, add(ninaId, "IN", day.plusDays(1), "06:00", "Phone died"));
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ninaId, day), "$.workedMinutes")).isEqualTo(225); // 4 h, less the break beyond the 3 h 45 half day
+        assertThat(JsonPath.<String>read(oneDay(hrA, ninaId, day.plusDays(1)), "$.status")).isEqualTo("MISSING_PUNCH");
+    }
+
+    @Test
+    void aCorrectionCanAddNightWorkOnAWeeklyOff() throws Exception {
+        var day = TODAY.minusDays(5);
+        nightBranchOffOn(day);
+        var in = "{\"kind\":\"IN\",\"time\":\"22:00\",\"nextDay\":false}";
+        var out = "{\"kind\":\"OUT\",\"time\":\"06:00\",\"nextDay\":true}";
+        assertThat(JsonPath.<Boolean>read(mvcGet(nina, CORRECTIONS + "/day?date=" + day), "$.nightShift")).isTrue();
+        // With no punch-in for the night, the morning belongs to the next day.
+        send(nina, post(CORRECTIONS), correction(day, "I forgot to punch", out)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("correction.other-day"));
+        // A punch-in the same request takes away does not count either.
+        var wrong = created(hrA, PUNCHES, add(ninaId, "IN", day, "21:00", "Phone died"));
+        var body = correction(day, "I forgot to punch", out);
+        send(nina, post(CORRECTIONS), body.substring(0, body.length() - 1) + ",\"remove\":[\"" + wrong + "\"]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.other-day"));
+        send(hrA, post(PUNCHES + "/" + wrong + "/cancel"), "{\"reason\":\"Wrong time entered\"}").andExpect(status().isNoContent());
+        // Both punches in one request, whichever comes first.
+        send(nina, post(CORRECTIONS), correction(day, "I forgot to punch", out + "," + in)).andExpect(status().isCreated());
+        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.correction") + "/approve"), "").andExpect(status().isNoContent());
+        var row = oneDay(hrA, ninaId, day);
+        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("WEEKLY_OFF");
+        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(450);
+    }
+
+    /** Nina works nights (22:00 to 06:00) at a branch that is closed on this weekday. */
+    private void nightBranchOffOn(LocalDate day) throws Exception {
+        var closed = created(adminA, ORG + "/branches", branch("Night A", "Asia/Kolkata", null, null).replace("\"weeklyOffs\":[]",
+                "\"weeklyOffs\":[{\"dayOfWeek\":" + day.getDayOfWeek().getValue() + ",\"weeks\":[1,2,3,4,5],\"halfDay\":false}]"));
+        var night = created(hrA, SHIFTS, shiftJson("Night shift", "NIGHT", "22:00", "06:00", 30, 450, 225, null, null));
+        send(hrA, put(SHIFTS + "/branch-defaults/" + closed), "{\"shiftId\":\"" + night + "\"}").andExpect(status().isNoContent());
+        job(hrA, ninaId, closed, "2026-01-01", "ACTIVE", mgrId);
+    }
+
+    @Test
     void aCorrectionCanRemoveAPunchBeSentBackChangedAndWithdrawn() throws Exception {
         dayShift();
         var day = TODAY.minusDays(3);

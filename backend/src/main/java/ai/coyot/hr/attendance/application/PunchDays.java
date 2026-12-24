@@ -8,21 +8,32 @@ import java.time.LocalDateTime;
  * Which business day a punch counts for. It is the day the punch happened on the branch's clock, except in the hours
  * after a night shift that crossed midnight: that shift belongs to the day it started, so a punch before its end plus
  * {@link #AFTER_NIGHT_SHIFT} still counts for the day before. When the day's own shift starts before that, the line is
- * drawn half way between the night shift's end and the day's shift start.
+ * drawn half way between the night shift's end and the day's shift start. A weekly off counts as such a night only when
+ * the person punched in for it; otherwise a punch the next morning belongs to the next day.
  */
 final class PunchDays {
 
     /** How long after a night shift ends a punch still counts for the night shift's day. */
     static final Duration AFTER_NIGHT_SHIFT = Duration.ofHours(4);
 
+    /** On a weekly off, how long before the night shift's start a punch-in is still for that night. */
+    static final Duration BEFORE_NIGHT_SHIFT = Duration.ofHours(4);
+
     private PunchDays() {
     }
 
-    /** The day's shift when it runs past midnight, so a time on the next date can still count for this day; else {@code null}. */
+    /**
+     * The day's shift when it runs past midnight, so a time on the next date can still count for this day; else
+     * {@code null}. On a weekly off it only does so for someone who {@link #cameInForTheNight came in for the night}.
+     */
     static WorkCalendar.ShiftRules nightShift(WorkCalendar.WorkDay day) {
         var shift = day.shift();
-        return day.kind() == WorkCalendar.Kind.WEEKLY_OFF || shift == null || shift.flexible() || !shift.crossesMidnight()
-                ? null : shift;
+        return shift == null || shift.flexible() || !shift.crossesMidnight() ? null : shift;
+    }
+
+    /** Whether a punch-in on this day is for its night shift: at most {@link #BEFORE_NIGHT_SHIFT} before the start, or later. */
+    static boolean cameInForTheNight(LocalDate date, WorkCalendar.ShiftRules night, LocalDateTime punchIn) {
+        return !punchIn.isBefore(date.atTime(night.startTime()).minus(BEFORE_NIGHT_SHIFT));
     }
 
     /**
