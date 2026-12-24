@@ -17,12 +17,15 @@ import { useTeam } from '../modules/employee/useTeam'
 import { useOwnEmployee } from '../modules/selfservice/useOwnEmployee'
 import { useInboxCount } from '../modules/workflow/useInboxCount'
 import { Bell } from '../modules/notification/Bell'
+import { setupGroupsFor } from '../modules/organization/setupSections'
+import { meets, screenNeeds } from './moduleNeeds'
 import { navGroups } from './nav'
 import { ProfileMenu } from './ProfileMenu'
 
 function Menu_({ close }: { close?: () => void }) {
   const { t } = useTranslation()
   const permissions = useCompanies().data?.permissions ?? []
+  const modules = useCompanies().data?.modules ?? []
   const me = useMe().data
   const platformUser = me?.platformAdmin === true || me?.platformSupport === true
   const hasCompany = !!useCompanies().data?.activeId
@@ -33,7 +36,7 @@ function Menu_({ close }: { close?: () => void }) {
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4 overflow-y-auto p-3">
       {navGroups.map((group, index) => {
         if (group.platform && !platformUser) return null
-        const items = group.items.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.needsCompany || hasCompany) && (!item.anyPermission || item.anyPermission.some((p) => permissions.includes(p)) || (item.orTeam && hasTeam)) && (!item.platformAdminOnly || me?.platformAdmin) && (!item.needsTeam || hasTeam) && (!item.needsEmployee || hasEmployee))
+        const items = group.items.filter((item) => meets(screenNeeds[item.to], modules) && (!item.needsSetup || setupGroupsFor(permissions, modules).length > 0) && (!item.permission || permissions.includes(item.permission)) && (!item.needsCompany || hasCompany) && (!item.anyPermission || item.anyPermission.some((p) => permissions.includes(p)) || (item.orTeam && hasTeam)) && (!item.platformAdminOnly || me?.platformAdmin) && (!item.needsTeam || hasTeam) && (!item.needsEmployee || hasEmployee))
         if (items.length === 0) return null
         return (
           <div key={index} className="flex flex-col gap-0.5">

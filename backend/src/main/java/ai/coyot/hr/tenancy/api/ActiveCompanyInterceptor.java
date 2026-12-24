@@ -27,7 +27,11 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
 
     private final SupportAccess support;
 
-    ActiveCompanyInterceptor(CompanyService companies, PermissionLookup permissions, SupportAccess support) {
+    private final ModuleInterceptor modules;
+
+    ActiveCompanyInterceptor(CompanyService companies, PermissionLookup permissions, SupportAccess support,
+            ModuleInterceptor modules) {
+        this.modules = modules;
         this.companies = companies;
         this.permissions = permissions;
         this.support = support;
@@ -36,6 +40,7 @@ class ActiveCompanyInterceptor implements WebMvcConfigurer, HandlerInterceptor {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(this).addPathPatterns("/api/**");
+        registry.addInterceptor(modules).addPathPatterns("/api/**"); // needs the company chosen above
     }
 
     @Override

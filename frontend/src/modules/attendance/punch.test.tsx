@@ -136,7 +136,7 @@ test('a person who cannot punch sees why and no punch buttons', async () => {
 
 const hrReplies = (canManage: boolean) => ({
   ...settings,
-  '/api/v1/companies/mine': { permissions: ['attendance.view', ...(canManage ? ['attendance.manage'] : [])], companies: [] },
+  '/api/v1/companies/mine': { permissions: ['attendance.view', ...(canManage ? ['attendance.manage'] : [])], companies: [], modules: ['attendance', 'reports'] },
   '/api/v1/punches': {
     canManage,
     total: 2,

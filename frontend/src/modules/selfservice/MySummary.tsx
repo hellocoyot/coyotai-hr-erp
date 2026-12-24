@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { useModulesOn } from '../tenancy/useCompanies'
 import { useOwnEmployee } from './useOwnEmployee'
 
 /** The short summary on an employee's home page. Not shown to someone without an employee record. */
@@ -12,16 +13,19 @@ export function MySummary() {
   const { t } = useTranslation()
   const settings = useCompanySettings()
   const own = useOwnEmployee()
+  const selfService = useModulesOn('self_service')
+  const hasLetters = useModulesOn('letters')
+  const hasPolicies = useModulesOn('policies')
   const summary = useQuery({
     queryKey: ['me', 'summary'],
-    enabled: !!own.data,
+    enabled: !!own.data && selfService,
     queryFn: async () => {
       const { data } = await api.GET('/api/v1/me/summary')
       if (!data) throw new Error('unavailable')
       return data
     },
   })
-  if (!own.data || !summary.data) return null
+  if (!selfService || !own.data || !summary.data) return null
   const s = summary.data
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const link = 'underline-offset-2 hover:underline'
@@ -74,12 +78,16 @@ export function MySummary() {
         <Link className={link} to="/me/profile">
           {t('nav.myProfile')}
         </Link>
-        <Link className={link} to="/me/letters">
-          {t('nav.myLetters')}
-        </Link>
-        <Link className={link} to="/me/policies">
-          {t('nav.policies')}
-        </Link>
+        {hasLetters && (
+          <Link className={link} to="/me/letters">
+            {t('nav.myLetters')}
+          </Link>
+        )}
+        {hasPolicies && (
+          <Link className={link} to="/me/policies">
+            {t('nav.policies')}
+          </Link>
+        )}
       </div>
     </Card>
   )

@@ -10,6 +10,8 @@ import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
 import ai.coyot.hr.attendance.infrastructure.PunchRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
+import ai.coyot.hr.tenancy.application.TenantContext;
 import ai.coyot.hr.workflow.ApprovalFinished;
 import ai.coyot.hr.workflow.ApprovalType;
 import ai.coyot.hr.workflow.Approvals;
@@ -56,11 +58,13 @@ public class DailyAttendance {
 
     private final ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections;
     private final CorrectionPayload payload;
+    private final ModuleLookup modules;
 
     DailyAttendance(WorkCalendar calendar, PunchRepository punches, AttendanceDayRepository days,
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
-            CorrectionPayload payload) {
+            CorrectionPayload payload, ModuleLookup modules) {
+        this.modules = modules;
         this.calendar = calendar;
         this.punches = punches;
         this.corrections = corrections;
@@ -76,7 +80,8 @@ public class DailyAttendance {
 
     /**
      * Calculates (again) the days of one person from {@code from} to {@code to}. Days in the future and days in a locked
-     * month are left alone. Returns how many days were written. No permission check: callers do that.
+     * month are left alone. A day on which Attendance was switched off stays empty, unless it has a punch or an approved
+     * correction. Returns how many days were written. No permission check: callers do that.
      */
     @Transactional
     public int recalculate(UUID employeeId, LocalDate from, LocalDate to) {
@@ -99,6 +104,7 @@ public class DailyAttendance {
         var regularized = new HashMap<LocalDate, DayCalculator.Override>();
         requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.APPROVED && c.getEffect() != null)
                 .forEach(c -> regularized.put(c.getWorkDate(), DayCalculator.Override.valueOf(c.getEffect().name())));
+        var breaks = modules.breaksOf(TenantContext.current().tenantId(), "attendance");
         for (var day : worked) {
             var overtime = overtimeByDay.apply(day.date());
             var rule = new OvertimeRule(overtime.minMinutes(), overtime.dailyLimitMinutes());
@@ -129,6 +135,18 @@ public class DailyAttendance {
             var result = DayCalculator.calculate(day, isEmployed, entries, closed, rule);
             if (!isEmployed && existing == null) {
                 continue;
+            }
+            if (isEmployed && punched.isEmpty() && !regularized.containsKey(day.date()) && inBreak(day, zone, breaks)) {
+                // Nobody could punch: no "Absent". Only what was begun before the break has to go.
+                if (existing == null) {
+                    continue;
+                }
+                if (day.kind() == WorkCalendar.Kind.WORKING) {
+                    cancelPending(existing.getOvertimeStatus(), existing.getOvertimeRequestId());
+                    days.delete(existing);
+                    written++;
+                    continue;
+                }
             }
             if (!closed) { // overtime is decided once the day is over
                 result = new DayCalculator.Result(result.status(), result.workedMinutes(), result.lateMinutes(),
@@ -186,6 +204,12 @@ public class DailyAttendance {
             }
         }
         return !local.isBefore(limit);
+    }
+
+    /** True when Attendance went off before this day was over, and came back on a later day (or is still off). */
+    private static boolean inBreak(WorkCalendar.WorkDay day, ZoneId zone, List<ModuleLookup.Break> breaks) {
+        return breaks.stream().anyMatch(b -> !closed(day, zone, b.offAt())
+                && (b.onAt() == null || day.date().isBefore(b.onAt().atZone(zone).toLocalDate())));
     }
 
     /** Saves the result when anything changed, and sends what now needs approval. Returns whether it did. */

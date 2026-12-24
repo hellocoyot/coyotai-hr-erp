@@ -1,6 +1,7 @@
 package ai.coyot.hr.jobs;
 
 import ai.coyot.hr.tenancy.application.CompanyService;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.PostConstruct;
@@ -56,17 +57,19 @@ public class JobRunner {
     private final JdbcTemplate jdbc;
     private final CompanyService companies;
     private final Clock clock;
+    private final ModuleLookup modules;
     private final boolean enabled;
     private final LockProvider locks;
     private final String server;
     private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
 
-    JobRunner(List<Job> jobs, JdbcTemplate jdbc, CompanyService companies, Clock clock,
+    JobRunner(List<Job> jobs, JdbcTemplate jdbc, CompanyService companies, Clock clock, ModuleLookup modules,
             @Value("${app.jobs.enabled:true}") boolean enabled) {
         this.jobs = jobs.stream().sorted(Comparator.comparing(Job::name)).toList();
         this.jdbc = jdbc;
         this.companies = companies;
         this.clock = clock;
+        this.modules = modules;
         this.enabled = enabled;
         this.locks = new JdbcTemplateLockProvider(JdbcTemplateLockProvider.Configuration.builder()
                 .withJdbcTemplate(jdbc).usingDbTime().build());
@@ -139,6 +142,15 @@ public class JobRunner {
                             failed.add(company.toString());
                         }
                     }
+                }
+
+                @Override
+                public void forEachCompany(String module, Consumer<UUID> work) {
+                    forEachCompany(company -> {
+                        if (modules.enabledFor(company).contains(module)) {
+                            work.accept(company);
+                        }
+                    });
                 }
 
                 @Override

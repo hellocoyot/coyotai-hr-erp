@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
 import { PageHeader } from '../../components/PageHeader'
 import { SetupChecklist } from '../company/SetupChecklist'
-import { useCompanies } from '../tenancy/useCompanies'
+import { useCan, useModulesOn } from '../tenancy/useCompanies'
 import { MySummary } from '../selfservice/MySummary'
 
 export function HomePage({ name, email }: { name: string; email: string }) {
@@ -14,7 +14,8 @@ export function HomePage({ name, email }: { name: string; email: string }) {
     queryKey: ['sign-ins'],
     queryFn: async () => (await api.GET('/api/v1/auth/me/sign-ins')).data ?? [],
   })
-  const canSeeDashboard = (useCompanies().data?.permissions ?? []).includes('employee.view')
+  const mayView = useCan('employee.view')
+  const canSeeDashboard = useModulesOn('dashboard') && mayView
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
 
   return (

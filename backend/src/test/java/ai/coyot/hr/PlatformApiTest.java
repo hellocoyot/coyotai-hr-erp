@@ -112,9 +112,10 @@ class PlatformApiTest extends IntegrationTest {
         var admin = signIn(addToCompany(UUID.fromString(id), true));
 
         mvc.perform(get("/api/v1/companies/mine").cookie(admin)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.modules[0]").value("attendance"))
-                .andExpect(jsonPath("$.modules[1]").value("leave"))
-                .andExpect(jsonPath("$.modules.length()").value(2));
+                .andExpect(jsonPath("$.modules[0]").value("employees")) // always on
+                .andExpect(jsonPath("$.modules[1]").value("attendance"))
+                .andExpect(jsonPath("$.modules[2]").value("leave"))
+                .andExpect(jsonPath("$.modules.length()").value(3));
 
         // This company also gets payroll, and loses leave.
         var version = (Integer) JsonPath.read(send(platform, get("/api/platform/v1/companies/" + id), null)
@@ -122,8 +123,8 @@ class PlatformApiTest extends IntegrationTest {
         send(platform, put("/api/platform/v1/companies/" + id),
                 "{\"name\":\"Eps %s\",\"planId\":\"%s\",\"modules\":[\"attendance\",\"payroll\"],\"version\":%d}"
                         .formatted(UUID.randomUUID(), plan, version)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/companies/mine").cookie(admin)).andExpect(jsonPath("$.modules[0]").value("attendance"))
-                .andExpect(jsonPath("$.modules[1]").value("payroll")).andExpect(jsonPath("$.modules.length()").value(2));
+        mvc.perform(get("/api/v1/companies/mine").cookie(admin)).andExpect(jsonPath("$.modules[1]").value("attendance"))
+                .andExpect(jsonPath("$.modules[2]").value("payroll")).andExpect(jsonPath("$.modules.length()").value(3));
 
         // A stale screen cannot overwrite a newer change.
         send(platform, put("/api/platform/v1/companies/" + id),
@@ -227,8 +228,10 @@ class PlatformApiTest extends IntegrationTest {
                 .andExpect(status().isCreated());
         asPlatform(db -> db.update("insert into tenant_modules (tenant_id, module_code, enabled)"
                 + " values (?, 'leave', false)", other));
+        asPlatform(db -> db.update("insert into tenant_module_breaks (id, tenant_id, module_code, off_at)"
+                + " values (?, ?, 'leave', now())", UUID.randomUUID(), other));
 
-        for (var table : new String[] {"tenant_modules", "support_sessions"}) {
+        for (var table : new String[] {"tenant_modules", "tenant_module_breaks", "support_sessions"}) {
             var rows = "select count(*) from " + table + " where tenant_id = ?";
             // A company sees its own rows, and never another company's.
             assertThat(asCompany(other, db -> db.queryForObject(rows, Integer.class, other))).as(table).isPositive();
@@ -238,9 +241,14 @@ class PlatformApiTest extends IntegrationTest {
                     + " where tenant_id = ?", other))).as(table).isZero();
             assertThat(asCompany(other, db -> db.update("update " + table + " set tenant_id = tenant_id"
                     + " where tenant_id = ?", other))).as(table).isZero();
+            assertThat(asCompany(company, db -> db.update("delete from " + table + " where tenant_id = ?", other)))
+                    .as(table).isZero();
         }
         assertThrows(Exception.class, () -> asCompany(other, db -> db.update(
                 "insert into tenant_modules (tenant_id, module_code, enabled) values (?, 'payroll', true)", other)));
+
+        assertThrows(Exception.class, () -> asCompany(other, db -> db.update("insert into tenant_module_breaks"
+                + " (id, tenant_id, module_code, off_at) values (?, ?, 'payroll', now())", UUID.randomUUID(), other)));
 
         // The platform record is invisible outside the platform and can never be edited or deleted.
         assertThat(asCompany(company, db -> db.queryForObject("select count(*) from platform_events",

@@ -32,7 +32,7 @@ class DocumentExpiryJob implements Job {
     @Override
     public void run(JobContext context) {
         var reminded = new int[1];
-        context.forEachCompany(company -> reminded[0] += reminders.remind());
+        context.forEachCompany("documents", company -> reminded[0] += reminders.remind());
         context.note("Reminded about " + reminded[0] + " documents");
     }
 }

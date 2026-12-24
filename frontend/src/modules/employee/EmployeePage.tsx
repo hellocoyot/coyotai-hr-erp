@@ -23,7 +23,7 @@ import { EmployeeLettersTab } from '../letters/EmployeeLettersTab'
 import { RecordsTab } from './RecordsTab'
 import { SignInTab } from './SignInTab'
 import { useCustomFields } from './useCustomFields'
-import { useCompanies } from '../tenancy/useCompanies'
+import { useCompanies, useModulesOn } from '../tenancy/useCompanies'
 import { OwnRecordNote } from './OwnRecordNote'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
@@ -38,6 +38,8 @@ export function EmployeePage() {
   const [editing, setEditing] = useState(false)
   const [params, setParams] = useSearchParams()
   const permissions = useCompanies().data?.permissions ?? []
+  const hasDocuments = useModulesOn('documents')
+  const hasLetters = useModulesOn('letters')
   const requested = params.get('tab')
   const photoInput = useRef<HTMLInputElement>(null)
   const employee = useQuery({
@@ -96,8 +98,8 @@ export function EmployeePage() {
     'personal',
     'job',
     ...(e.own || permissions.includes('employee.history_view') ? ['history'] : []),
-    ...(e.own || permissions.includes('employee.documents_view') ? ['documents'] : []),
-    ...(permissions.includes('letters.generate') ? ['letters'] : []),
+    ...(hasDocuments && (e.own || permissions.includes('employee.documents_view')) ? ['documents'] : []),
+    ...(hasLetters && permissions.includes('letters.generate') ? ['letters'] : []),
     ...(permissions.includes('employee.records_manage') ? ['records'] : []),
     ...(permissions.includes('members.manage') || permissions.includes('roles.manage') ? ['access'] : []),
   ]

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Route, Routes } from 'react-router'
 import { AppShell } from './app/AppShell'
+import { ModuleScreen } from './app/ModuleScreen'
 import { ForgotPasswordPage } from './modules/identity/ForgotPasswordPage'
 import { LoginPage } from './modules/identity/LoginPage'
 import { SetPasswordPage } from './modules/identity/SetPasswordPage'
@@ -54,27 +55,30 @@ export default function App() {
       {page}
     </AppShell>
   )
+  const home = signedIn && <HomePage name={signedIn.fullName} email={signedIn.email} />
+  // A screen of a module that is off for the company: the Home page instead.
+  const moduleScreen = (path: string, page: ReactNode) => inShell(<ModuleScreen path={path} home={home}>{page}</ModuleScreen>)
   return (
     <Routes>
       <Route path="/set-password" element={<SetPasswordPage product={product} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage product={product} />} />
-      {signedIn && <Route path="/people/dashboard" element={inShell(<DashboardPage />)} />}
+      {signedIn && <Route path="/people/dashboard" element={moduleScreen('/people/dashboard', <DashboardPage />)} />}
       {signedIn && <Route path="/people/employees" element={inShell(<EmployeesPage />)} />}
-      {signedIn && <Route path="/people/letters" element={inShell(<LettersPage />)} />}
+      {signedIn && <Route path="/people/letters" element={moduleScreen('/people/letters', <LettersPage />)} />}
       {signedIn && <Route path="/people/team" element={inShell(<MyTeamPage />)} />}
       {signedIn && <Route path="/people/employees/:id" element={inShell(<EmployeePage />)} />}
-      {signedIn && <Route path="/reports/:code?" element={inShell(<ReportsPage />)} />}
+      {signedIn && <Route path="/reports/:code?" element={moduleScreen('/reports', <ReportsPage />)} />}
       {signedIn && <Route path="/approvals/:id?" element={inShell(<ApprovalsPage />)} />}
-      {signedIn && <Route path="/me/profile" element={inShell(<MyProfilePage />)} />}
-      {signedIn && <Route path="/me/documents" element={inShell(<MyDocumentsPage />)} />}
-      {signedIn && <Route path="/me/letters" element={inShell(<MyLettersPage />)} />}
-      {signedIn && <Route path="/me/policies" element={inShell(<PoliciesPage />)} />}
-      {signedIn && <Route path="/me/announcements" element={inShell(<AnnouncementsPage />)} />}
-      {signedIn && <Route path="/me/time" element={inShell(<MyTimePage />)} />}
-      {signedIn && <Route path="/me/punch" element={inShell(<PunchPage />)} />}
-      {signedIn && <Route path="/me/attendance" element={inShell(<MyAttendancePage />)} />}
-      {signedIn && <Route path="/people/punches" element={inShell(<PunchesPage />)} />}
-      {signedIn && <Route path="/people/attendance" element={inShell(<AttendancePage />)} />}
+      {signedIn && <Route path="/me/profile" element={moduleScreen('/me/profile', <MyProfilePage />)} />}
+      {signedIn && <Route path="/me/documents" element={moduleScreen('/me/documents', <MyDocumentsPage />)} />}
+      {signedIn && <Route path="/me/letters" element={moduleScreen('/me/letters', <MyLettersPage />)} />}
+      {signedIn && <Route path="/me/policies" element={moduleScreen('/me/policies', <PoliciesPage />)} />}
+      {signedIn && <Route path="/me/announcements" element={moduleScreen('/me/announcements', <AnnouncementsPage />)} />}
+      {signedIn && <Route path="/me/time" element={moduleScreen('/me/time', <MyTimePage />)} />}
+      {signedIn && <Route path="/me/punch" element={moduleScreen('/me/punch', <PunchPage />)} />}
+      {signedIn && <Route path="/me/attendance" element={moduleScreen('/me/attendance', <MyAttendancePage />)} />}
+      {signedIn && <Route path="/people/punches" element={moduleScreen('/people/punches', <PunchesPage />)} />}
+      {signedIn && <Route path="/people/attendance" element={moduleScreen('/people/attendance', <AttendancePage />)} />}
       {signedIn && <Route path="/me/requests/:id?" element={inShell(<ApprovalsPage base="/me/requests" firstTab="mine" />)} />}
       {signedIn && <Route path="/notifications/settings" element={inShell(<PreferencesPage />)} />}
       {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}
@@ -93,7 +97,7 @@ export default function App() {
         path="*"
         element={
           signedIn ? (
-            inShell(<HomePage name={signedIn.fullName} email={signedIn.email} />)
+            inShell(home)
           ) : (
             <LoginPage product={product} />
           )

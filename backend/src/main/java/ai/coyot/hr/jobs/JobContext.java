@@ -12,6 +12,9 @@ public interface JobContext {
      */
     void forEachCompany(Consumer<UUID> work);
 
+    /** The same, but only for the companies that have this module switched on. */
+    void forEachCompany(String module, Consumer<UUID> work);
+
     /** Adds a line to the run's result, for example "removed 12 old messages". */
     void note(String message);
 }

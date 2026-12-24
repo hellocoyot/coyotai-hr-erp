@@ -114,7 +114,8 @@
       "missing": "That plan was not found."
     },
     "module": {
-      "unknown": "One of the chosen modules does not exist."
+      "unknown": "One of the chosen modules does not exist.",
+      "off": "This part is not switched on for your company."
     },
     "reason": {
       "short": "Please write a reason of at least 10 characters."
@@ -789,6 +790,7 @@
     "noLimit": "No limit",
     "modules": "Modules",
     "noModules": "No modules",
+    "alwaysOn": "{{name}} (always on)",
     "search": "Search companies",
     "statusFilter": "Status",
     "allStatuses": "All",

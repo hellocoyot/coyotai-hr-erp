@@ -60,9 +60,15 @@ test('the numbers and lists are shown, birthdays by day and month only', async (
 })
 
 test('pending approvals link to the inbox and pending documents to the report; no documents card without the permission', async () => {
-  show({ '/api/v1/dashboard/hr': dashboard() })
+  show({ '/api/v1/dashboard/hr': dashboard(), '/api/v1/companies/mine': { companies: [], permissions: [], modules: ['reports'] } })
   expect(within(await screen.findByTestId('card-pendingApprovals')).getByRole('link').getAttribute('href')).toBe('/approvals')
-  expect(within(screen.getByTestId('card-pendingDocuments')).getByRole('link').getAttribute('href')).toBe('/reports/pending-documents')
+  expect((await within(screen.getByTestId('card-pendingDocuments')).findByRole('link')).getAttribute('href')).toBe('/reports/pending-documents')
+  cleanup()
+  // Without the Reports module the number stays, with nowhere to go.
+  show({ '/api/v1/dashboard/hr': dashboard(), '/api/v1/companies/mine': { companies: [], permissions: [], modules: [] } })
+  await screen.findByTestId('card-pendingDocuments')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(within(screen.getByTestId('card-pendingDocuments')).queryByRole('link')).toBeNull()
   cleanup()
   show({ '/api/v1/dashboard/hr': dashboard({ pendingDocuments: null }) })
   await screen.findByTestId('card-total')

@@ -37,7 +37,7 @@ final class AttendanceJobs {
         @Override
         public void run(JobContext context) {
             var written = new int[1];
-            context.forEachCompany(company -> written[0] += batch.calculateClosedDays());
+            context.forEachCompany("attendance", company -> written[0] += batch.calculateClosedDays());
             context.note("Calculated " + written[0] + " days");
         }
     }
@@ -69,7 +69,7 @@ final class AttendanceJobs {
         @Override
         public void run(JobContext context) {
             var sent = new int[1];
-            context.forEachCompany(company -> sent[0] += batch.sendAlerts());
+            context.forEachCompany("attendance", company -> sent[0] += batch.sendAlerts());
             context.note("Sent " + sent[0] + " alerts");
         }
     }

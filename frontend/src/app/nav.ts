@@ -1,8 +1,7 @@
 import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck, CalendarDays, LogIn, Clock, CalendarCheck } from 'lucide-react'
-import { allSetupPermissions } from '../modules/organization/setupSections'
 
-/** The menu. An item shows only when the person holds its permission. */
-export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean; needsEmployee?: boolean; prefix?: boolean; orTeam?: boolean }
+/** The menu. An item shows only when the person holds its permission and its modules are on (see moduleNeeds.ts). */
+export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean; needsEmployee?: boolean; prefix?: boolean; orTeam?: boolean; needsSetup?: boolean }
 
 export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }[] = [
   {
@@ -38,7 +37,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     ],
   },
   {
-    items: [{ to: '/setup', label: 'setup.menu', icon: Settings2, anyPermission: allSetupPermissions, needsCompany: true, prefix: true }],
+    items: [{ to: '/setup', label: 'setup.menu', icon: Settings2, needsSetup: true, needsCompany: true, prefix: true }],
   },
   {
     label: 'nav.platform',

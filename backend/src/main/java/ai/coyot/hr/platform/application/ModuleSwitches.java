@@ -1,9 +1,14 @@
 package ai.coyot.hr.platform.application;
 
 import ai.coyot.hr.tenancy.application.ModuleLookup;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -12,10 +17,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class ModuleSwitches implements ModuleLookup {
 
+    /** Never off: everything else needs the employee list. */
+    static final String ALWAYS_ON = "employees";
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final Clock clock;
 
-    ModuleSwitches(JdbcTemplate jdbc, TransactionTemplate transaction) {
+    ModuleSwitches(JdbcTemplate jdbc, TransactionTemplate transaction, Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
         this.transaction = transaction;
     }
@@ -36,6 +46,16 @@ public class ModuleSwitches implements ModuleLookup {
         return transaction.execute(tx -> effective(companyId));
     }
 
+    @Override
+    public List<Break> breaksOf(UUID companyId, String module) {
+        return transaction.execute(tx -> jdbc.query("""
+                select off_at, on_at from tenant_module_breaks
+                where tenant_id = ? and module_code = ? order by off_at""",
+                (row, i) -> new Break(row.getTimestamp("off_at").toInstant(),
+                        Optional.ofNullable(row.getTimestamp("on_at")).map(Timestamp::toInstant).orElse(null)),
+                companyId, module));
+    }
+
     /** Call inside a transaction. */
     Set<String> effective(UUID companyId) {
         // The company id fills each of the three question marks.
@@ -50,10 +70,36 @@ public class ModuleSwitches implements ModuleLookup {
         jdbc.update("delete from tenant_modules where tenant_id = ?", companyId);
         for (var code : jdbc.queryForList("select code from platform_modules", String.class)) {
             var on = wanted.contains(code);
-            if (on != inPlan.contains(code)) {
+            if (!code.equals(ALWAYS_ON) && on != inPlan.contains(code)) {
                 jdbc.update("insert into tenant_modules (tenant_id, module_code, enabled) values (?, ?, ?)",
                         companyId, code, on);
             }
         }
+    }
+
+    /**
+     * Notes which modules went off or came back on. Call inside a platform transaction, after every change to a
+     * company's plan or switches.
+     */
+    void noteBreaks(UUID companyId) {
+        var now = Timestamp.from(clock.instant());
+        var on = effective(companyId);
+        var open = new LinkedHashSet<>(jdbc.queryForList(
+                "select module_code from tenant_module_breaks where tenant_id = ? and on_at is null", String.class,
+                companyId));
+        for (var code : jdbc.queryForList("select code from platform_modules", String.class)) {
+            if (on.contains(code) && open.contains(code)) {
+                jdbc.update("update tenant_module_breaks set on_at = ? where tenant_id = ? and module_code = ?"
+                        + " and on_at is null", now, companyId, code);
+            } else if (!on.contains(code) && !open.contains(code)) {
+                jdbc.update("insert into tenant_module_breaks (id, tenant_id, module_code, off_at) values (?, ?, ?, ?)",
+                        UuidVersion7Strategy.INSTANCE.generateUuid(null), companyId, code, now);
+            }
+        }
+    }
+
+    /** The same for every company on a plan, after the plan changed. */
+    void noteBreaksOnPlan(UUID planId) {
+        jdbc.queryForList("select id from tenants where plan_id = ?", UUID.class, planId).forEach(this::noteBreaks);
     }
 }

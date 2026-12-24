@@ -9,6 +9,7 @@ import { api } from '../../api/client'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { ShiftCard } from '../attendance/ShiftCard'
+import { useModulesOn } from '../tenancy/useCompanies'
 import { Details } from './Details'
 import { JobForm } from './JobForm'
 import type { JobView } from './jobValues'
@@ -19,6 +20,7 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
   const { t } = useTranslation()
   const settings = useCompanySettings()
   const [editing, setEditing] = useState(false)
+  const hasAttendance = useModulesOn('attendance')
   const job = useQuery({
     queryKey: ['employees', employeeId, 'job'],
     queryFn: async () => {
@@ -85,7 +87,7 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
           rows={rows(upcoming)}
         />
       )}
-      <ShiftCard employeeId={employeeId} name={name} />
+      {hasAttendance && <ShiftCard employeeId={employeeId} name={name} />}
       <PayCard employeeId={employeeId} hasJob={!!current || !!upcoming} />
 
       <Sheet open={editing} onOpenChange={setEditing}>

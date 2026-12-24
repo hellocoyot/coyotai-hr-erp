@@ -82,6 +82,12 @@ class JobsTest extends IntegrationTest {
             }));
         }
 
+        @Bean
+        Job withModule() {
+            return job("test.with-module", ctx -> ctx.forEachCompany("leave",
+                    company -> RAN.add("module:" + TenantContext.current().tenantId())));
+        }
+
         private static Job job(String name, java.util.function.Consumer<JobContext> work) {
             return new Job() {
                 public String name() { return name; }
@@ -97,6 +103,8 @@ class JobsTest extends IntegrationTest {
     @Autowired
     JobRunner runner;
     @Autowired
+    ai.coyot.hr.platform.application.PlatformCompanyService platform;
+    @Autowired
     MockMvc mvc;
     @Autowired
     JdbcTemplate jdbc;
@@ -108,6 +116,19 @@ class JobsTest extends IntegrationTest {
     CompanyService companies;
     @Autowired
     org.springframework.transaction.support.TransactionTemplate transaction;
+
+    @Test
+    void aJobOfAModuleSkipsTheCompaniesThatDoNotHaveIt() {
+        var with = companies.createCompany("With " + UUID.randomUUID(), null);
+        var without = companies.createCompany("Without " + UUID.randomUUID(), null);
+        ModuleControl.off(platform, without, "leave");
+        RAN.clear();
+        runner.runNow("test.with-module");
+        assertThat(RAN).contains("module:" + with).doesNotContain("module:" + without);
+        ModuleControl.allOn(platform, without);
+        runner.runNow("test.with-module");
+        assertThat(RAN).contains("module:" + without);
+    }
 
     @Test
     void aRunIsRecordedWithItsResult() {

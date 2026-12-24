@@ -76,7 +76,7 @@ test('my attendance says so when there is nothing yet', async () => {
 
 const hr = (canManage: boolean) => ({
   ...settings,
-  '/api/v1/companies/mine': { permissions: ['attendance.view', ...(canManage ? ['attendance.manage'] : [])], companies: [] },
+  '/api/v1/companies/mine': { permissions: ['attendance.view', ...(canManage ? ['attendance.manage'] : [])], companies: [], modules: ['attendance', 'reports'] },
   '/api/v1/attendance/totals': [
     { employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', present: 18, halfDays: 1, absent: 2, weeklyOffs: 4, holidays: 1, missingPunch: 1, noShift: 0, lateDays: 3, earlyDays: 0, workedOffDays: 0, workedMinutes: 9000, overtimeApprovedMinutes: 90, overtimePendingMinutes: 30 },
   ],
@@ -115,7 +115,7 @@ const months = (canUnlock: boolean) => ({
 
 test('the rules are saved with their version, and a bad number is not sent', async () => {
   const calls = show(<AttendanceRulesSetup />, {
-    '/api/v1/companies/mine': { permissions: ['attendance.setup'], companies: [] },
+    '/api/v1/companies/mine': { permissions: ['attendance.setup'], companies: [], modules: ['attendance', 'reports'] },
     '/api/v1/attendance/rules': rules,
     'PUT /api/v1/attendance/rules': new Response(null, { status: 204 }),
   })
@@ -134,7 +134,7 @@ test('the rules are saved with their version, and a bad number is not sent', asy
 
 test('only a Company admin sees Unlock, and it asks for a reason first', async () => {
   const calls = show(<AttendanceRulesSetup />, {
-    '/api/v1/companies/mine': { permissions: ['attendance.setup', 'attendance.lock'], companies: [] },
+    '/api/v1/companies/mine': { permissions: ['attendance.setup', 'attendance.lock'], companies: [], modules: ['attendance', 'reports'] },
     '/api/v1/attendance/rules': rules,
     '/api/v1/attendance/months': months(true),
     'POST /api/v1/attendance/months/unlock': new Response(null, { status: 204 }),
@@ -151,7 +151,7 @@ test('only a Company admin sees Unlock, and it asks for a reason first', async (
 
 test('an HR manager can lock a finished month but sees no Unlock', async () => {
   show(<AttendanceRulesSetup />, {
-    '/api/v1/companies/mine': { permissions: ['attendance.setup', 'attendance.lock'], companies: [] },
+    '/api/v1/companies/mine': { permissions: ['attendance.setup', 'attendance.lock'], companies: [], modules: ['attendance', 'reports'] },
     '/api/v1/attendance/rules': rules,
     '/api/v1/attendance/months': months(false),
   })

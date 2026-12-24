@@ -92,6 +92,10 @@ class DailyAttendanceApiTest extends IntegrationTest {
     @Autowired
     AttendanceBatch batch;
     @Autowired
+    ai.coyot.hr.platform.application.PlatformCompanyService platform;
+    @Autowired
+    ai.coyot.hr.jobs.JobRunner runner;
+    @Autowired
     AttendanceDayRepository dayRows;
     @Autowired
     AttendanceLockRepository lockRows;
@@ -231,6 +235,92 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var t = totals(hrA, first, TODAY.minusDays(1));
         assertThat(JsonPath.<List<Integer>>read(t, "$[?(@.employeeName=='Asha Nair')].absent").get(0)).isEqualTo(3);
         assertThat(JsonPath.<List<Integer>>read(t, "$[?(@.employeeName=='Asha Nair')].lateDays").get(0)).isEqualTo(1);
+    }
+
+    // ----- Attendance switched off for the company and back on (step 0.9) -----
+
+    @Test
+    void theDaysAttendanceWasOffStayEmpty() throws Exception {
+        dayShift();
+        var worked = TODAY.minusDays(4);
+        created(hrA, PUNCHES, add(ashaId, "IN", worked, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", worked, "18:00", "Phone died"));
+        // Three days ago had begun when Attendance went off.
+        asCompany(companyA, () -> {
+            var begun = new ai.coyot.hr.attendance.domain.AttendanceDay(UUID.fromString(ashaId), TODAY.minusDays(3));
+            begun.setStatus(ai.coyot.hr.attendance.domain.AttendanceDay.Status.IN_PROGRESS);
+            begun.setCalculatedAt(Instant.now());
+            begun.touch(null, Instant.now());
+            return dayRows.saveAndFlush(begun);
+        });
+
+        ModuleControl.off(platform, companyA, "attendance");
+        runner.runNow("attendance.calculate");
+        assertThat(ashasDays()).containsExactly(worked, TODAY.minusDays(3)); // the job left this company alone
+
+        ModuleControl.allOn(platform, companyA);
+        // As if it was off from three days ago, 10:30, to yesterday, 10:30 (branch time).
+        asPlatform("update tenant_module_breaks set off_at = ?, on_at = ? where tenant_id = ? and module_code = 'attendance'",
+                at(TODAY.minusDays(3)), at(TODAY.minusDays(1)), companyA);
+        runner.runNow("attendance.calculate");
+        assertThat(ashasDays()).contains(worked, TODAY.minusDays(1))
+                .doesNotContain(TODAY.minusDays(3), TODAY.minusDays(2));
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, worked), "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, TODAY.minusDays(1)), "$.status")).isEqualTo("ABSENT");
+
+        // "Calculate again" does not fill the break in; a punch HR adds counts, and goes again when it is cancelled.
+        var day = TODAY.minusDays(2);
+        asCompany(companyA, batch::calculateClosedDays);
+        assertThat(ashasDays()).doesNotContain(day);
+        var in = created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Paper register"));
+        var out = created(hrA, PUNCHES, add(ashaId, "OUT", day, "18:00", "Paper register"));
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.status")).isEqualTo("PRESENT");
+        for (var id : List.of(in, out)) {
+            send(hrA, post(PUNCHES + "/" + id + "/cancel"), "{\"reason\":\"Wrong person\"}").andExpect(status().isNoContent());
+        }
+        assertThat(ashasDays()).doesNotContain(day);
+    }
+
+    @Test
+    void aCompanyThatNeverHadAttendanceStartsOnTheDayItIsSwitchedOn() throws Exception {
+        dayShift();
+        ModuleControl.off(platform, companyA, "attendance");
+        ModuleControl.allOn(platform, companyA);
+        asPlatform("update tenant_module_breaks set off_at = ? where tenant_id = ? and module_code = 'attendance'",
+                at(TODAY.minusDays(200)), companyA);
+        asCompany(companyA, batch::calculateClosedDays);
+        assertThat(ashasDays()).allMatch(d -> !d.isBefore(TODAY));
+    }
+
+    @Test
+    void aRequestThatWasWaitingCanStillBeDecidedWhileAttendanceIsOff() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
+        var ask = correction(day, "I forgot to punch out", "{\"kind\":\"OUT\",\"time\":\"18:00\"}");
+        send(asha, post(CORRECTIONS), ask).andExpect(status().isCreated());
+        ModuleControl.off(platform, companyA, "attendance");
+        send(asha, post(CORRECTIONS), ask).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("module.off"));
+        var request = inboxId(mgr, "attendance.correction");
+        send(mgr, post("/api/v1/approvals/" + request + "/approve"), "{}").andExpect(status().isNoContent());
+        ModuleControl.allOn(platform, companyA);
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.status")).isEqualTo("PRESENT");
+    }
+
+    private List<LocalDate> ashasDays() {
+        return asCompany(companyA, () -> dayRows.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(
+                UUID.fromString(ashaId), TODAY.minusDays(30), TODAY.plusDays(1)).stream()
+                .map(ai.coyot.hr.attendance.domain.AttendanceDay::getWorkDate).toList());
+    }
+
+    /** 10:30 in Kochi on that day. */
+    private static java.sql.Timestamp at(LocalDate day) {
+        return java.sql.Timestamp.from(day.atTime(5, 0).toInstant(ZoneOffset.UTC));
+    }
+
+    private void asPlatform(String sql, Object... values) {
+        assertThat(TenantContext.<Integer>runAs(TenantContext.Scope.forPlatform(null),
+                () -> transaction.execute(tx -> new JdbcTemplate(dataSource).update(sql, values)))).isEqualTo(1);
     }
 
     @Test

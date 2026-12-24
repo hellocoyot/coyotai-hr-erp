@@ -46,6 +46,11 @@ class PunchReport implements ReportDefinition {
     }
 
     @Override
+    public String module() {
+        return "attendance";
+    }
+
+    @Override
     public Permission permission() {
         return Permission.ATTENDANCE_VIEW;
     }

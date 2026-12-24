@@ -14,12 +14,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const EVERYTHING_ON = { activeId: 'c1', companies: [], permissions: [], modules: ['self_service', 'documents', 'letters', 'policies'] }
+
 /** Renders a page with the server's answers replaced; anything not listed is "not found". */
 function show(page: React.ReactNode, replies: Record<string, unknown>) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
-      const reply = replies[new URL(request.url).pathname]
+      const reply = { '/api/v1/companies/mine': EVERYTHING_ON, ...replies }[new URL(request.url).pathname]
       return reply === undefined ? new Response(null, { status: 404 }) : Response.json(reply)
     }),
   )
@@ -112,4 +114,14 @@ test('the home summary points to unread announcements', async () => {
   })
   const link = await screen.findByRole('link', { name: '2 new announcements: read them' })
   expect(link.getAttribute('href')).toBe('/me/announcements')
+})
+
+test('the home summary is gone while self-service is off', async () => {
+  show(<MySummary />, {
+    '/api/v1/companies/mine': { ...EVERYTHING_ON, modules: ['documents', 'letters', 'policies'] },
+    '/api/v1/employees/me': { id: 'e1', name: 'Asha Nair' },
+  })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(screen.queryByTestId('my-summary')).toBeNull()
+  expect(vi.mocked(fetch).mock.calls.map(([request]) => new URL((request as Request).url).pathname)).not.toContain('/api/v1/me/summary')
 })

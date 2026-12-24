@@ -30,6 +30,11 @@ class LettersReport implements ReportDefinition {
     }
 
     @Override
+    public String module() {
+        return "letters";
+    }
+
+    @Override
     public Permission permission() {
         return Permission.LETTERS_GENERATE;
     }

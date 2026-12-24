@@ -91,6 +91,7 @@ public class PlatformCompanyService {
         var userId = users.findOrInvite(adminEmail, adminName);
         companies.addMember(id, userId, true, admin);
         asPlatform(admin, () -> transaction.execute(tx -> {
+            modules.noteBreaks(id);
             log.record(admin, "company.created", id, name.strip() + ", plan " + plan.name(), null);
             return null;
         }));
@@ -108,6 +109,7 @@ public class PlatformCompanyService {
             }
             administration.update(id, name, planId, employeeLimit, version, admin);
             modules.set(id, planId, wanted);
+            modules.noteBreaks(id);
             log.record(admin, "company.updated", id, name.strip(), null);
             return null;
         }));
@@ -132,6 +134,7 @@ public class PlatformCompanyService {
     public void updatePlan(UUID admin, UUID id, String name, Integer limit, List<String> wanted, long version) {
         asPlatform(admin, () -> transaction.execute(tx -> {
             plans.update(id, name, limit, wanted, version, admin);
+            modules.noteBreaksOnPlan(id);
             log.record(admin, "plan.updated", null, name.strip(), null);
             return null;
         }));

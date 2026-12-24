@@ -8,6 +8,7 @@ import { api } from '../../api/client'
 import { SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { useModulesOn } from '../tenancy/useCompanies'
 import { useJobChoices } from '../employee/useJobChoices'
 import { ListCard } from './ListCard'
 import { barPercent, type DashboardBar, filterQuery, LIST_WIDGETS } from './dashboardValues'
@@ -41,6 +42,7 @@ export function DashboardPage() {
   const { t } = useTranslation()
   const settings = useCompanySettings()
   const choices = useJobChoices()
+  const hasReports = useModulesOn('reports')
   const [legalEntityId, setLegalEntityId] = useState('')
   const [branchId, setBranchId] = useState('')
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
@@ -109,7 +111,7 @@ export function DashboardPage() {
             <ListCard key={w} widget={w} data={d[w]} dateFormat={dateFormat} />
           ))}
           {number(t('dashboard.pendingApprovals'), d.pendingApprovals, 'card-pendingApprovals', '/approvals')}
-          {d.pendingDocuments != null && number(t('dashboard.pendingDocuments'), d.pendingDocuments, 'card-pendingDocuments', '/reports/pending-documents')}
+          {d.pendingDocuments != null && number(t('dashboard.pendingDocuments'), d.pendingDocuments, 'card-pendingDocuments', hasReports ? '/reports/pending-documents' : undefined)}
           <Bars title={t('dashboard.byDepartment')} bars={d.byDepartment} />
           <Bars title={t('dashboard.byBranch')} bars={d.byBranch} />
         </div>

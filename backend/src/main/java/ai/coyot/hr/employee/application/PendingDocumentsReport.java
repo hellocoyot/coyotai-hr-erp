@@ -63,6 +63,11 @@ class PendingDocumentsReport implements ReportDefinition {
     }
 
     @Override
+    public String module() {
+        return "documents";
+    }
+
+    @Override
     public Permission permission() {
         return Permission.EMPLOYEE_DOCUMENTS_VIEW;
     }

@@ -2,6 +2,8 @@ package ai.coyot.hr.reports;
 
 import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.dataio.SheetWriter;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
+import ai.coyot.hr.tenancy.application.ModuleOffException;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.sql.Timestamp;
@@ -13,6 +15,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.springframework.dao.DuplicateKeyException;
@@ -82,10 +85,12 @@ public class Reports {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final AuditLog audit;
+    private final ModuleLookup modules;
     private final Clock clock;
 
     Reports(List<ReportDefinition> registered, JdbcTemplate jdbc, TransactionTemplate transaction, AuditLog audit,
-            Clock clock) {
+            Clock clock, ModuleLookup modules) {
+        this.modules = modules;
         registered.stream().sorted(Comparator.comparing(ReportDefinition::code)).forEach(r -> reports.put(r.code(), r));
         if (reports.size() != registered.size()) {
             throw new IllegalStateException("Two reports share a code");
@@ -99,7 +104,8 @@ public class Reports {
     /** The reports the signed-in person may run. */
     public List<Info> list() {
         var scope = signedIn();
-        return reports.values().stream().filter(r -> allowed(r, scope)).map(this::info).toList();
+        var on = modules.enabledFor(scope.tenantId());
+        return reports.values().stream().filter(r -> allowed(r, scope) && switchedOn(r, on)).map(this::info).toList();
     }
 
     public Info info(String code) {
@@ -280,8 +286,15 @@ public class Reports {
         if (report == null) {
             throw new ReportException("report.missing");
         }
+        if (!switchedOn(report, modules.enabledFor(scope.tenantId()))) {
+            throw new ModuleOffException();
+        }
         TenantContext.require(report.permission());
         return report;
+    }
+
+    private static boolean switchedOn(ReportDefinition report, Set<String> on) {
+        return report.module() == null || on.contains(report.module());
     }
 
     private static boolean allowed(ReportDefinition report, TenantContext.Scope scope) {

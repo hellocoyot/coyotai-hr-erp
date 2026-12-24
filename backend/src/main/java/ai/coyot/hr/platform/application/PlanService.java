@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -106,7 +107,7 @@ public class PlanService {
 
     private void setModules(UUID planId, Collection<String> modules) {
         jdbc.update("delete from plan_modules where plan_id = ?", planId);
-        for (var code : modules.stream().distinct().toList()) {
+        for (var code : Stream.concat(Stream.of(ModuleSwitches.ALWAYS_ON), modules.stream()).distinct().toList()) {
             jdbc.update("insert into plan_modules (plan_id, module_code) values (?, ?)", planId, code);
         }
     }

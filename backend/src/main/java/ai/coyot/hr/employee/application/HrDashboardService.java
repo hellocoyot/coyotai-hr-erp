@@ -6,6 +6,7 @@ import ai.coyot.hr.employee.domain.PersonDocument;
 import ai.coyot.hr.employee.infrastructure.EmployeeJobRepository;
 import ai.coyot.hr.employee.infrastructure.PersonDocumentRepository;
 import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import ai.coyot.hr.workflow.Approvals;
@@ -75,7 +76,7 @@ public class HrDashboardService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Widget anniversaries,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Widget renewals,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Widget onNotice,
-            /** Documents waiting for HR to accept; empty for someone who may not see documents. */
+            /** Documents waiting for HR to accept; empty for someone who may not see documents, or while Documents is off. */
             Long pendingDocuments,
             /** Requests waiting for the signed-in person to decide. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long pendingApprovals,
@@ -95,10 +96,12 @@ public class HrDashboardService {
     private final OrganizationLookup organization;
     private final Approvals approvals;
     private final TransactionTemplate transaction;
+    private final ModuleLookup modules;
 
     HrDashboardService(EmployeeService employees, EmployeeAccess access, EmployeeJobRepository jobRows,
             PersonDocumentRepository documentRows, DocumentTypeService types, OrganizationLookup organization,
-            Approvals approvals, TransactionTemplate transaction) {
+            Approvals approvals, TransactionTemplate transaction, ModuleLookup modules) {
+        this.modules = modules;
         this.employees = employees;
         this.access = access;
         this.jobRows = jobRows;
@@ -234,7 +237,8 @@ public class HrDashboardService {
     /** Documents waiting for HR to accept, for the people in the numbers whom the viewer may see documents of. */
     private Long pendingDocuments(List<Who> people, LocalDate today) {
         var scope = TenantContext.current();
-        if (!scope.permissions().contains(Permission.EMPLOYEE_DOCUMENTS_VIEW)) {
+        if (!scope.permissions().contains(Permission.EMPLOYEE_DOCUMENTS_VIEW)
+                || !modules.enabledFor(scope.tenantId()).contains("documents")) {
             return null;
         }
         var theirs = people.stream().filter(p -> p.job() != null && reaches(Permission.EMPLOYEE_DOCUMENTS_VIEW, p.job()))

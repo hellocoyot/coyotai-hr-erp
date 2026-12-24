@@ -32,6 +32,11 @@ public interface ReportDefinition {
 
     Permission permission();
 
+    /** The module this report belongs to: it is gone while that module is off. {@code null}: the Reports module alone. */
+    default String module() {
+        return null;
+    }
+
     List<Column> columns();
 
     /** The filters people may use. May depend on the company (for example the kinds that appear in its audit log). */

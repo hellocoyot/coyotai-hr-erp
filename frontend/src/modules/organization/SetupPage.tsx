@@ -18,6 +18,7 @@ import { LetterTemplates } from '../letters/LetterTemplates'
 import { ChainsPage } from '../workflow/ChainsPage'
 import { WordingPage } from '../notification/WordingPage'
 import { SettingsPage } from '../company/SettingsPage'
+import { meets, screenNeeds } from '../../app/moduleNeeds'
 import { SetupHub } from './SetupHub'
 import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 
@@ -53,8 +54,10 @@ type Section = keyof typeof sections
 export function SetupPage() {
   const { t } = useTranslation()
   const { section = '' } = useParams()
-  const permissions = useCompanies().data?.permissions ?? []
-  const allowed = (Object.keys(sections) as Section[]).filter((key) => permissions.includes(sections[key].permission))
+  const company = useCompanies().data
+  const allowed = (Object.keys(sections) as Section[]).filter(
+    (key) => company?.permissions.includes(sections[key].permission) && meets(screenNeeds[`/setup/${key}`], company.modules),
+  )
   const current = allowed.find((key) => key === section)
   if (!current) return <SetupHub />
   // A new key drops any half-filled form when the section changes.

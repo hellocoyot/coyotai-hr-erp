@@ -5,6 +5,7 @@ import ai.coyot.hr.employee.application.DocumentService;
 import ai.coyot.hr.employee.application.EmployeeService;
 import ai.coyot.hr.employee.domain.PersonDocument.Status;
 import ai.coyot.hr.letters.application.LetterService;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import ai.coyot.hr.workflow.Approvals;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,9 +51,12 @@ public class MySummaryService {
     private final AnnouncementService announcements;
     private final Approvals approvals;
     private final Clock clock;
+    private final ModuleLookup modules;
 
     MySummaryService(EmployeeService employees, DocumentService documents, LetterService letters,
-            AnnouncementService announcements, Approvals approvals, Clock clock) {
+            AnnouncementService announcements, Approvals approvals, Clock clock,
+            ModuleLookup modules) {
+        this.modules = modules;
         this.employees = employees;
         this.documents = documents;
         this.letters = letters;
@@ -67,7 +71,10 @@ public class MySummaryService {
         }
         var me = employees.me();
         var today = LocalDate.now(clock);
-        var own = documents.list(me.id()).documents().stream().filter(DocumentService.View::active).toList();
+        // A module that is off leaves its part out.
+        var on = modules.enabledFor(TenantContext.current().tenantId());
+        var own = !on.contains("documents") ? List.<DocumentService.View>of()
+                : documents.list(me.id()).documents().stream().filter(DocumentService.View::active).toList();
         var expiring = own.stream()
                 .filter(d -> d.expiryDate() != null && d.status() != Status.REJECTED
                         && !d.expiryDate().isAfter(today.plusDays(EXPIRING_DAYS)))
@@ -82,6 +89,6 @@ public class MySummaryService {
                 own.stream().filter(d -> d.status() == Status.PENDING).count(),
                 own.stream().filter(d -> d.status() == Status.REJECTED).count(),
                 announcements.unreadCount(),
-                letters.mine(0, 3).items());
+                on.contains("letters") ? letters.mine(0, 3).items() : List.of());
     }
 }

@@ -1,4 +1,5 @@
 import { BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, Clock, FileText, History, Layers, ListPlus, LogIn, Mail, MapPin, Megaphone, MessageSquareText, Network, PenLine, Settings2, ShieldCheck, Tags, UserCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { meets, screenNeeds } from '../../app/moduleNeeds'
 
 export type SetupSectionInfo = { key: string; icon: LucideIcon; permission: string }
 
@@ -59,4 +60,8 @@ export const setupGroups: { key: string; sections: SetupSectionInfo[] }[] = [
   },
 ]
 
-export const allSetupPermissions = [...new Set(setupGroups.flatMap((g) => g.sections.map((s) => s.permission)))]
+/** The setup screens this person may open: they hold the permission and the company has the module. Empty groups are left out. */
+export const setupGroupsFor = (permissions: string[], modules: string[]) =>
+  setupGroups
+    .map((g) => ({ ...g, sections: g.sections.filter((s) => permissions.includes(s.permission) && meets(screenNeeds[`/setup/${s.key}`], modules)) }))
+    .filter((g) => g.sections.length > 0)
