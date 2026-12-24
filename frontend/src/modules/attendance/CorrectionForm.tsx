@@ -17,8 +17,8 @@ export function CorrectionForm({ date: start, close }: { date: string; close: ()
     queryKey: ['me', 'correction-day', date],
     enabled: date !== '',
     queryFn: async () => {
-      const { data, response } = await api.GET('/api/v1/me/corrections/day', { params: { query: { date } } })
-      if (!data) throw new Error(String(response.status))
+      const { data, error } = await api.GET('/api/v1/me/corrections/day', { params: { query: { date } } })
+      if (!data) throw new Error(errorCode(error))
       return data
     },
   })
@@ -26,7 +26,7 @@ export function CorrectionForm({ date: start, close }: { date: string; close: ()
     <Card className="gap-4 p-5">
       <h2 className="font-semibold">{t('time.correction.title')}</h2>
       <Field label={t('time.correction.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      {day.isError && <p role="alert">{t('error.unknown')}</p>}
+      {day.isError && <p role="alert">{t(`error.${day.error.message}`, t('error.unknown'))}</p>}
       {day.data && <DayForm key={`${date}-${day.data.open?.id ?? ''}`} day={day.data} close={close} />}
       {!day.data && (
         <div>

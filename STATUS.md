@@ -205,6 +205,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-24 | Step 2.4 will show **Missing punch** on a weekly off or holiday that has only an in or only an out punch (today it shows the day off with 0 hours). Replaces that part of the 2.3 rule | Owner's choice |
 | 2026-12-24 | Added to step 2.4: what work on a holiday or weekly off earns (nothing, extra pay or a day off), manager approval that can be switched on or off, and fixes for the days-off gaps of 2.3 | Owner's request |
 | 2026-12-24 | Step 2.4 answers ("go with your suggestions" for all 21): see the spec | Owner's choice |
+| 2026-12-24 | Work on a day off: the break only comes out of the time beyond the half-day hours, so staying longer never counts for less (replaces the 2.4 answer 20) | Owner asked for the fix |
 | 2026-12-24 | Technical choices in step 2.4 (not the owner's rules): requests use the shared approval engine with two types (attendance correction, work on a day off); holiday and weekly-off changes are announced as events so attendance can recalculate; the local test-data clean-up now also removes the browser test's punches, days and requests | Claude |
 
 ## Development machine (checked 2026-12-16)
@@ -329,3 +330,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-24 | Owner asked how work on weekly offs and holidays is handled. Found that a forgotten punch on such a day gives 0 hours and no warning; owner said yes to showing Missing punch there too. Added to the 2.4 spec; not built yet. |
 | 2026-12-24 | Checked work on days off (25 calculation and API tests pass) and found gaps by reading the code. Owner asked to add them, plus the reward and approval settings, to the 2.4 spec (now 21 questions) and PLAN.md. No app code changed. |
 | 2026-12-24 | Owner said to build 2.4 with the suggested answer to all 21 questions. Built it: migration (request tables with forced row security), services, API, screens, tests. All 368 backend and 166 frontend tests, lint and build pass; the new browser test and the punching one pass at phone width. Ran the sign-in browser test too, which reset the local sample admin's password. Fixed the test-data clean-up. Not pushed. |
+| 2026-12-24 | Owner saw "Something went wrong" on Ask for a correction: their backend was still the one started before 2.4 (needs a restart). The form now shows the server's own message when it has one. Fixed the day-off break rule. |

@@ -122,12 +122,16 @@ class DayCalculatorTest {
     }
 
     @Test
-    void shortWorkOnADayOffIsKeptAndLongerWorkLosesTheBreak() {
+    void onADayOffTheBreakOnlyComesOutOfTimeBeyondAHalfDay() {
         var short45 = calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(in(10, 0), out(10, 45)), true);
         assertThat(short45.workedMinutes()).isEqualTo(45);
         assertThat(short45.workedOnOffDay()).isTrue();
-        var longer = calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(in(10, 0), out(14, 1)), true);
-        assertThat(longer.workedMinutes()).isEqualTo(181); // 241 minutes, longer than the 240 half day
+        // Half day 240, break 60: the time stays at 240 until the whole break is used up, then grows again.
+        for (var expected : new int[][] {{240, 240}, {241, 240}, {270, 240}, {300, 240}, {301, 241}, {540, 480}}) {
+            var out = out(10 + expected[0] / 60, expected[0] % 60);
+            var r = calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(in(10, 0), out), true);
+            assertThat(r.workedMinutes()).isEqualTo(expected[1]);
+        }
     }
 
     @Test

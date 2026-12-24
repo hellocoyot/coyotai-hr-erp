@@ -13,7 +13,7 @@ import java.util.List;
  *
  * <p>Worked time = first IN to last OUT, minus the shift's break. A working day is Present at the full-day hours, Half
  * day at the half-day hours, otherwise Absent. Weekly offs and holidays keep their status and only note that the
- * person worked (there the break is only taken off when the time is longer than the half-day hours). Punches that do
+ * person worked (there the break only comes out of the time beyond the half-day hours, so staying longer never counts for less). Punches that do
  * not pair up are a missing punch once the day is closed (before that: in progress).
  * Late and early marks and overtime exist only for fixed shifts on ordinary working days.
  */
@@ -78,8 +78,9 @@ final class DayCalculator {
         var gross = (int) Duration.between(firstIn, lastOut).toMinutes();
         var breakMinutes = shift == null ? 0 : shift.breakMinutes();
         if (offDay) {
-            if (shift != null && gross <= shift.halfDayMinutes()) {
-                breakMinutes = 0; // a short visit on a day off keeps all its time
+            if (shift != null) {
+                // Only time beyond a half day is taken as break, so a longer stay never counts for less.
+                breakMinutes = Math.min(breakMinutes, Math.max(0, gross - shift.halfDayMinutes()));
             }
             var off = Math.max(0, gross - breakMinutes);
             return new Result(offStatus, off, 0, 0, 0, off > 0, firstIn, lastOut);
