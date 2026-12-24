@@ -341,26 +341,25 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(rules, "$.overtimeDailyLimitMinutes")).isEqualTo(240);
         assertThat(JsonPath.<Boolean>read(rules, "$.overtimeNeedsApproval")).isTrue();
         assertThat(JsonPath.<Double>read(rules, "$.overtimeRateWorking")).isEqualTo(1.5);
-        assertThat(JsonPath.<Double>read(rules, "$.overtimeRateOffDay")).isEqualTo(2.0);
         assertThat(JsonPath.<Integer>read(rules, "$.missingInAlertMinutes")).isEqualTo(30);
         assertThat(JsonPath.<Integer>read(rules, "$.missingOutAlertMinutes")).isEqualTo(60);
         var version = JsonPath.<Integer>read(rules, "$.version");
-        send(hrA, put("/api/v1/attendance/rules"), rulesJson(0, 20, true, "1.5", "2", 30, 60, version)).andExpect(status().isBadRequest())
+        send(hrA, put("/api/v1/attendance/rules"), rulesJson(0, 20, true, "1.5", 30, 60, version)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("rules.overtime-limit"));
-        send(hrA, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "0.5", "2", 30, 60, version)).andExpect(status().isBadRequest())
+        send(hrA, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "0.5", 30, 60, version)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("rules.rate"));
-        send(hrA, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", "2", 1, 60, version)).andExpect(status().isBadRequest())
+        send(hrA, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", 1, 60, version)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("rules.alert"));
-        send(asha, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", "2", 30, 60, version)).andExpect(status().isForbidden());
+        send(asha, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", 30, 60, version)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/attendance/rules").cookie(asha.session())).andExpect(status().isForbidden());
         // The new overtime rules count from three days ago.
-        send(hrA, put("/api/v1/attendance/rules"), countsFrom(rulesJson(60, 120, false, "1.25", "2.5", 15, 45, version), TODAY.minusDays(3)))
+        send(hrA, put("/api/v1/attendance/rules"), countsFrom(rulesJson(60, 120, false, "1.25", 15, 45, version), TODAY.minusDays(3)))
                 .andExpect(status().isNoContent());
         var saved = mvcGet(hrA, "/api/v1/attendance/rules");
         assertThat(JsonPath.<Integer>read(saved, "$.overtimeMinMinutes")).isEqualTo(60);
-        assertThat(JsonPath.<Double>read(saved, "$.overtimeRateOffDay")).isEqualTo(2.5);
+        assertThat(JsonPath.<Double>read(saved, "$.overtimeRateWorking")).isEqualTo(1.25);
         // A second save from the old screen is refused instead of overwriting.
-        send(hrA, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", "2", 30, 60, version)).andExpect(status().isConflict());
+        send(hrA, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", 30, 60, version)).andExpect(status().isConflict());
         // With approval off, overtime past the 60-minute minimum is counted straight away, capped at 2 hours.
         dayShift();
         var day = TODAY.minusDays(3);
@@ -567,7 +566,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var day = TODAY.minusDays(2);
         created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
         created(hrA, PUNCHES, add(ashaId, "OUT", day, "19:00", "Phone died"));
-        send(adminA, put("/api/v1/attendance/rules"), rulesJson(45, 240, true, "1.5", "2", 30, 60, -1)).andExpect(status().isNoContent());
+        send(adminA, put("/api/v1/attendance/rules"), rulesJson(45, 240, true, "1.5", 30, 60, -1)).andExpect(status().isNoContent());
         var lockDay = LocalDate.now(ZoneOffset.UTC).minusMonths(2).withDayOfMonth(10);
         created(hrA, PUNCHES, add(ashaId, "IN", lockDay, "09:00", "Phone died"));
         created(hrA, PUNCHES, add(ashaId, "OUT", lockDay, "18:00", "Phone died"));
@@ -633,7 +632,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
     }
 
     private static String rulesWith(int version, String extra) {
-        var json = rulesJson(30, 240, true, "1.5", "2", 30, 60, version);
+        var json = rulesJson(30, 240, true, "1.5", 30, 60, version);
         return json.substring(0, json.length() - 1) + "," + extra + "}";
     }
 
@@ -677,9 +676,9 @@ class DailyAttendanceApiTest extends IntegrationTest {
                 + (appliesFrom == null ? "" : ",\"appliesFrom\":\"" + appliesFrom + "\"") + "}";
     }
 
-    private static String rulesJson(int min, int limit, boolean approval, String working, String off, int in, int out, int version) {
+    private static String rulesJson(int min, int limit, boolean approval, String working, int in, int out, int version) {
         return "{\"overtimeMinMinutes\":" + min + ",\"overtimeDailyLimitMinutes\":" + limit + ",\"overtimeNeedsApproval\":" + approval
-                + ",\"overtimeRateWorking\":" + working + ",\"overtimeRateOffDay\":" + off + ",\"missingInAlertMinutes\":" + in
+                + ",\"overtimeRateWorking\":" + working + ",\"missingInAlertMinutes\":" + in
                 + ",\"missingOutAlertMinutes\":" + out + ",\"version\":" + version + "}";
     }
 

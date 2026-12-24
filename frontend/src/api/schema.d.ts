@@ -3464,7 +3464,6 @@ export interface components {
             overtimeDailyLimitMinutes?: number;
             overtimeNeedsApproval?: boolean;
             overtimeRateWorking: number;
-            overtimeRateOffDay: number;
             /** Format: int32 */
             missingInAlertMinutes?: number;
             /** Format: int32 */
@@ -4952,7 +4951,6 @@ export interface components {
             overtimeDailyLimitMinutes: number;
             overtimeNeedsApproval: boolean;
             overtimeRateWorking: number;
-            overtimeRateOffDay: number;
             /** Format: int32 */
             missingInAlertMinutes: number;
             /** Format: int32 */

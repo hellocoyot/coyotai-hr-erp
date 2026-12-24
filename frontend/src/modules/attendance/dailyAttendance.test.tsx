@@ -105,7 +105,7 @@ test('a manager without the manage right cannot calculate again', async () => {
   expect(screen.queryByRole('button', { name: 'Calculate again' })).toBeNull()
 })
 
-const rules = { overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, overtimeRateOffDay: 2, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0 }
+const rules = { overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0 }
 const months = (canUnlock: boolean) => ({
   canUnlock,
   months: Array.from({ length: 12 }, (_, i) => ({

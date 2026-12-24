@@ -27,7 +27,6 @@ public class AttendanceRules {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimeDailyLimitMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean overtimeNeedsApproval,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal overtimeRateWorking,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal overtimeRateOffDay,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingInAlertMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingOutAlertMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version,
@@ -35,7 +34,7 @@ public class AttendanceRules {
     }
 
     public record Details(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
-            BigDecimal overtimeRateWorking, BigDecimal overtimeRateOffDay, int missingInAlertMinutes,
+            BigDecimal overtimeRateWorking, int missingInAlertMinutes,
             int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit, LocalDate overtimeFrom) {
     }
 
@@ -97,7 +96,7 @@ public class AttendanceRules {
                 || d.overtimeDailyLimitMinutes() < d.overtimeMinMinutes()) {
             throw new AttendanceException("rules.overtime-limit");
         }
-        if (!rate(d.overtimeRateWorking()) || !rate(d.overtimeRateOffDay())) {
+        if (!rate(d.overtimeRateWorking())) {
             throw new AttendanceException("rules.rate");
         }
         if (d.missingInAlertMinutes() < 5 || d.missingInAlertMinutes() > 480 || d.missingOutAlertMinutes() < 5
@@ -115,11 +114,10 @@ public class AttendanceRules {
                 throw new AttendanceException("record.changed");
             }
             var working = d.overtimeRateWorking().setScale(2, java.math.RoundingMode.HALF_UP);
-            var off = d.overtimeRateOffDay().setScale(2, java.math.RoundingMode.HALF_UP);
             var overtimeChanged = s.getOvertimeMinMinutes() != d.overtimeMinMinutes()
                     || s.getOvertimeDailyLimitMinutes() != d.overtimeDailyLimitMinutes()
                     || s.isOvertimeNeedsApproval() != d.overtimeNeedsApproval()
-                    || s.getOvertimeRateWorking().compareTo(working) != 0 || s.getOvertimeRateOffDay().compareTo(off) != 0;
+                    || s.getOvertimeRateWorking().compareTo(working) != 0;
             var from = d.overtimeFrom() != null ? d.overtimeFrom() : LocalDate.now(clock);
             OvertimeVersion changedVersion = null;
             if (overtimeChanged) {
@@ -140,7 +138,6 @@ public class AttendanceRules {
             s.setOvertimeDailyLimitMinutes(d.overtimeDailyLimitMinutes());
             s.setOvertimeNeedsApproval(d.overtimeNeedsApproval());
             s.setOvertimeRateWorking(working);
-            s.setOvertimeRateOffDay(off);
             var version = changedVersion;
             if (version != null) {
                 version.copy(s);
@@ -167,7 +164,7 @@ public class AttendanceRules {
 
     private static View view(AttendanceSettings s, long version) {
         return new View(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval(),
-                s.getOvertimeRateWorking(), s.getOvertimeRateOffDay(), s.getMissingInAlertMinutes(),
+                s.getOvertimeRateWorking(), s.getMissingInAlertMinutes(),
                 s.getMissingOutAlertMinutes(), version, s.getCorrectionMonthlyLimit());
     }
 }

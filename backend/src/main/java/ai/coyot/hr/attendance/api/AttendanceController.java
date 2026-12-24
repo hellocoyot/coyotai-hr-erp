@@ -31,7 +31,7 @@ class AttendanceController {
     }
 
     record RulesRequest(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
-            @NotNull BigDecimal overtimeRateWorking, @NotNull BigDecimal overtimeRateOffDay,
+            @NotNull BigDecimal overtimeRateWorking,
             int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
             LocalDate overtimeFrom) {
     }
@@ -95,7 +95,7 @@ class AttendanceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveRules(@RequestBody RulesRequest body) {
         rules.save(new AttendanceRules.Details(body.overtimeMinMinutes(), body.overtimeDailyLimitMinutes(),
-                body.overtimeNeedsApproval(), body.overtimeRateWorking(), body.overtimeRateOffDay(),
+                body.overtimeNeedsApproval(), body.overtimeRateWorking(),
                 body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version(),
                 body.correctionMonthlyLimit(), body.overtimeFrom()));
     }

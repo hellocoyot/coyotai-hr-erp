@@ -50,7 +50,6 @@ function RulesForm({ rules }: { rules: Rules }) {
   const [limit, setLimit] = useState(String(rules.overtimeDailyLimitMinutes / 60))
   const [approval, setApproval] = useState(rules.overtimeNeedsApproval)
   const [working, setWorking] = useState(String(rules.overtimeRateWorking))
-  const [off, setOff] = useState(String(rules.overtimeRateOffDay))
   const [alertIn, setAlertIn] = useState(String(rules.missingInAlertMinutes))
   const [alertOut, setAlertOut] = useState(String(rules.missingOutAlertMinutes))
   const [requests, setRequests] = useState(String(rules.correctionMonthlyLimit))
@@ -61,7 +60,7 @@ function RulesForm({ rules }: { rules: Rules }) {
       const limitMinutes = minutesOfHours(limit)
       const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN)
       const rate = (text: string) => Number(text.trim().replace(',', '.'))
-      if (limitMinutes === null || Number.isNaN(whole(min)) || Number.isNaN(whole(alertIn)) || Number.isNaN(whole(alertOut)) || Number.isNaN(whole(requests)) || !(rate(working) >= 1) || !(rate(off) >= 1)) {
+      if (limitMinutes === null || Number.isNaN(whole(min)) || Number.isNaN(whole(alertIn)) || Number.isNaN(whole(alertOut)) || Number.isNaN(whole(requests)) || !(rate(working) >= 1)) {
         throw new Error('rules.check')
       }
       const { error, response } = await api.PUT('/api/v1/attendance/rules', {
@@ -70,7 +69,6 @@ function RulesForm({ rules }: { rules: Rules }) {
           overtimeDailyLimitMinutes: limitMinutes,
           overtimeNeedsApproval: approval,
           overtimeRateWorking: rate(working),
-          overtimeRateOffDay: rate(off),
           missingInAlertMinutes: whole(alertIn),
           missingOutAlertMinutes: whole(alertOut),
           version: rules.version,
@@ -95,7 +93,6 @@ function RulesForm({ rules }: { rules: Rules }) {
         <Field label={t('time.attendance.rules.min')} type="number" inputMode="numeric" min={0} max={600} value={min} onChange={(e) => setMin(e.target.value)} />
         <Field label={t('time.attendance.rules.limit')} type="number" inputMode="decimal" step="0.5" min={0.5} max={16} value={limit} onChange={(e) => setLimit(e.target.value)} />
         <Field label={t('time.attendance.rules.rateWorking')} type="number" inputMode="decimal" step="0.05" min={1} max={5} value={working} onChange={(e) => setWorking(e.target.value)} />
-        <Field label={t('time.attendance.rules.rateOff')} type="number" inputMode="decimal" step="0.05" min={1} max={5} value={off} onChange={(e) => setOff(e.target.value)} />
       </div>
       <p className="text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
       <label className="flex items-start gap-2 text-sm">

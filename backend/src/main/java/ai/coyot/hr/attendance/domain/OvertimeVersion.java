@@ -17,7 +17,6 @@ public class OvertimeVersion extends TimeRecord {
     private int overtimeDailyLimitMinutes;
     private boolean overtimeNeedsApproval;
     private BigDecimal overtimeRateWorking;
-    private BigDecimal overtimeRateOffDay;
 
     protected OvertimeVersion() {
     }
@@ -32,7 +31,6 @@ public class OvertimeVersion extends TimeRecord {
         overtimeDailyLimitMinutes = s.getOvertimeDailyLimitMinutes();
         overtimeNeedsApproval = s.isOvertimeNeedsApproval();
         overtimeRateWorking = s.getOvertimeRateWorking();
-        overtimeRateOffDay = s.getOvertimeRateOffDay();
     }
 
     public LocalDate getValidFrom() { return validFrom; }

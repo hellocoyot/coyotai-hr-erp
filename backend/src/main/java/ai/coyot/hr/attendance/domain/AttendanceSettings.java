@@ -15,7 +15,6 @@ public class AttendanceSettings extends TimeRecord {
     private int overtimeDailyLimitMinutes = 240;
     private boolean overtimeNeedsApproval = true;
     private BigDecimal overtimeRateWorking = new BigDecimal("1.50");
-    private BigDecimal overtimeRateOffDay = new BigDecimal("2.00");
     private int missingInAlertMinutes = 30;
     private int missingOutAlertMinutes = 60;
     /** 0 means no limit. */
@@ -29,8 +28,6 @@ public class AttendanceSettings extends TimeRecord {
     public void setOvertimeNeedsApproval(boolean v) { overtimeNeedsApproval = v; }
     public BigDecimal getOvertimeRateWorking() { return overtimeRateWorking; }
     public void setOvertimeRateWorking(BigDecimal v) { overtimeRateWorking = v; }
-    public BigDecimal getOvertimeRateOffDay() { return overtimeRateOffDay; }
-    public void setOvertimeRateOffDay(BigDecimal v) { overtimeRateOffDay = v; }
     public int getMissingInAlertMinutes() { return missingInAlertMinutes; }
     public void setMissingInAlertMinutes(int v) { missingInAlertMinutes = v; }
     public int getMissingOutAlertMinutes() { return missingOutAlertMinutes; }

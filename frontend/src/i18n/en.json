@@ -370,7 +370,7 @@
     "rules": {
       "overtime-min": "The shortest overtime that counts must be between 0 and 600 minutes.",
       "overtime-limit": "The daily overtime limit must be between 30 minutes and 16 hours, and not less than the shortest overtime.",
-      "rate": "Each overtime rate must be between 1 and 5.",
+      "rate": "The overtime rate must be between 1 and 5.",
       "alert": "Each alert time must be between 5 and 480 minutes.",
       "check": "Check the numbers: whole minutes, hours as 2 or 2.5, rates such as 1.5.",
       "limit": "The monthly limit is from 0 to 100."
@@ -2097,8 +2097,7 @@
         "min": "Shortest overtime that counts (minutes)",
         "limit": "Most overtime in a day (hours)",
         "rateWorking": "Rate on a working day",
-        "rateOff": "Rate on a weekly off or holiday",
-        "rateHint": "The rates are kept for payroll. Nothing is paid from here.",
+        "rateHint": "The rate is kept for payroll. Nothing is paid from here.",
         "approval": "Overtime must be approved by the reporting manager",
         "approvalHint": "Overtime that is not approved is shown but not counted. When this is off, overtime counts at once.",
         "alertsTitle": "Missing punch alerts",
