@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
 import { AnnouncementsPage } from './AnnouncementsPage'
 import { MyDocumentsPage } from './MyDocumentsPage'
 import { MyLettersPage } from './MyLettersPage'
+import { HomePage } from '../system/HomePage'
 import { MySummary } from './MySummary'
 import { PoliciesPage } from './PoliciesPage'
 
@@ -114,6 +115,17 @@ test('the home summary points to unread announcements', async () => {
   })
   const link = await screen.findByRole('link', { name: '2 new announcements: read them' })
   expect(link.getAttribute('href')).toBe('/me/announcements')
+  expect(screen.getByRole('link', { name: 'You have no open requests' }).getAttribute('href')).toBe('/me/requests')
+})
+
+test('home shows the five latest sign-ins until the person asks for all', async () => {
+  show(<HomePage name="Asha Nair" email="asha@example.test" />, {
+    '/api/v1/auth/me/sign-ins': [1, 2, 3, 4, 5, 6, 7].map((day) => ({ at: `2026-12-0${day}T09:00:00Z`, outcome: 'SUCCESS' })),
+  })
+  expect(await screen.findAllByText('Signed in')).toHaveLength(5)
+  fireEvent.click(screen.getByRole('button', { name: 'Show all (7)' }))
+  expect(screen.getAllByText('Signed in')).toHaveLength(7)
+  expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull()
 })
 
 test('the home summary is gone while self-service is off', async () => {

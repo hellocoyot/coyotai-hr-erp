@@ -1851,6 +1851,8 @@
     },
     "summary": {
       "title": "For you",
+      "pages": "Your pages",
+      "requests_zero": "You have no open requests",
       "requests_one": "{{count}} request of yours is open",
       "requests_other": "{{count}} requests of yours are open",
       "waiting_one": "{{count}} document is waiting for HR to check",
