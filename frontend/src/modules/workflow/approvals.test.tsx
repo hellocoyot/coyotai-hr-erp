@@ -1,0 +1,71 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import '../../i18n'
+import { ApprovalsPage } from './ApprovalsPage'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const request = (over: Record<string, unknown> = {}) => ({
+  id: 'r1', type: 'general.request', typeLabel: 'General request', title: 'New chair', summary: 'The old one broke.',
+  requesterId: 'u1', requesterName: 'Asha Nair', status: 'PENDING', createdAt: '2026-12-24T09:00:00Z', canDecide: true, ...over,
+})
+const step = (over: Record<string, unknown> = {}) => ({ position: 1, kind: 'COMPANY_ADMINS', status: 'PENDING', anyAdmin: true, escalated: false, ...over })
+const detail = (over: Record<string, unknown> = {}, steps = [step()]) => ({ request: request(over), payload: {}, steps, events: [], canCancel: false, canResubmit: false, canEditHere: false })
+
+function show(address: string, replies: Record<string, unknown>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (asked: Request) => {
+      const reply = replies[`${asked.method} ${new URL(asked.url).pathname}`]
+      if (reply instanceof Response) return reply
+      return reply === undefined ? new Response(null, { status: 404 }) : Response.json(reply)
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[address]}>
+        <Routes>
+          <Route path="/approvals/:id?" element={<ApprovalsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+test('the inbox shows who asked, and a request opens with its title, words and steps', async () => {
+  show('/approvals', { 'GET /api/v1/approvals/inbox': { total: 1, items: [request()] }, 'GET /api/v1/approvals/r1': detail() })
+  const row = await screen.findByRole('button', { name: /New chair/ })
+  expect(row.textContent).toContain('Asha Nair · General request')
+  expect(screen.queryByText(/stand-in/i)).toBeNull()
+  fireEvent.click(row)
+  const panel = within(await screen.findByRole('dialog'))
+  expect(await panel.findByRole('heading', { name: 'New chair' })).toBeDefined()
+  expect(panel.getByText('The old one broke.')).toBeDefined()
+  expect(within(panel.getByRole('region', { name: 'Steps' })).getByText('Any Company admin')).toBeDefined()
+})
+
+test('when a decision is refused, the reason stands beside the buttons', async () => {
+  show('/approvals/r1', {
+    'GET /api/v1/approvals/inbox': { total: 0, items: [] },
+    'GET /api/v1/approvals/r1': detail(),
+    'POST /api/v1/approvals/r1/reject': Response.json({ code: 'nothing.known' }, { status: 409 }),
+  })
+  const decision = await screen.findByRole('region', { name: 'Your decision' })
+  fireEvent.click(within(decision).getByRole('button', { name: 'Reject' }))
+  expect(await within(decision).findByRole('alert')).toBeDefined()
+})
+
+test('a step that sent the request back does not read as rejected', async () => {
+  show('/approvals/r1', {
+    'GET /api/v1/approvals/inbox': { total: 0, items: [] },
+    'GET /api/v1/approvals/r1': detail({ status: 'SENT_BACK', canDecide: false }, [step({ status: 'REJECTED' })]),
+  })
+  const steps = within(await screen.findByRole('region', { name: 'Steps' }))
+  expect(steps.getByText('Sent back')).toBeDefined()
+  expect(steps.queryByText('Rejected')).toBeNull()
+})

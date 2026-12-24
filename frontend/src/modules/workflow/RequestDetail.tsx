@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, Clock, Ellipsis, type LucideIcon, Minus, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -10,10 +11,54 @@ import type { components } from '../../api/schema'
 import { Field, TextareaField } from '../../components/Form'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { Avatar } from '../employee/Avatar'
 import { approverText, resolveText, STATUS_STYLE } from './who'
 
 type Action = 'approve' | 'reject' | 'send-back' | 'cancel' | 'comment' | 'resubmit'
 type Step = components['schemas']['ApprovalStep']
+
+const heading = 'mb-3 font-semibold'
+
+const STEP_LOOK: Record<string, { icon: LucideIcon; look: string }> = {
+  APPROVED: { icon: Check, look: 'bg-success-soft text-success' },
+  REJECTED: { icon: X, look: 'bg-danger-soft text-danger' },
+  SENT_BACK: { icon: Undo2, look: 'bg-info-soft text-info' },
+  PENDING: { icon: Clock, look: 'bg-warning-soft text-warning' },
+  WAITING: { icon: Ellipsis, look: 'bg-secondary text-muted-foreground' },
+  SKIPPED: { icon: Minus, look: 'bg-secondary text-muted-foreground' },
+}
+
+/** One step on the way to a decision: who decides, how it stands, and what they wrote. A line leads to the next step. */
+function StepLine({ step, sentBack, when }: { step: Step; sentBack: boolean; when: (iso: string) => string }) {
+  const { t } = useTranslation()
+  // The server ends the step in the same way for both, so the request itself tells a rejection from a sending back.
+  const status = sentBack && step.status === 'REJECTED' ? 'SENT_BACK' : step.status
+  const { icon: Icon, look } = STEP_LOOK[status] ?? STEP_LOOK.WAITING
+  return (
+    <li className="group flex gap-3 text-sm">
+      <div aria-hidden className="flex shrink-0 flex-col items-center">
+        <span className={`grid size-8 place-items-center rounded-full ${look}`}>
+          <Icon className="size-4" />
+        </span>
+        <span className="my-1 w-px flex-1 bg-border group-last:hidden" />
+      </div>
+      <div className="min-w-0 pt-1 pb-4 group-last:pb-0">
+        <p className="font-medium break-words">{approverText(t, step)}</p>
+        <p className="text-muted-foreground">
+          {t(status === 'SENT_BACK' ? 'approvals.status.SENT_BACK' : `approvals.stepStatus.${status}`)}
+          {step.actedByName && step.actedAt && ` · ${step.actedByName}, ${when(step.actedAt)}`}
+        </p>
+        {step.resolveNote && <p className="text-muted-foreground">({resolveText(t, step.resolveNote)})</p>}
+        {step.escalated && (
+          <Badge variant="warning" className="mt-1">
+            {t('approvals.escalated')}
+          </Badge>
+        )}
+        {step.note && <p className="mt-1 break-words">“{step.note}”</p>}
+      </div>
+    </li>
+  )
+}
 
 /** One request: what it is, the steps, the history, and what the signed-in person may do with it. */
 export function RequestDetail({ id }: { id: string }) {
@@ -72,100 +117,114 @@ export function RequestDetail({ id }: { id: string }) {
     const date = new Date(iso)
     return `${formatDate(date, settings?.dateFormat ?? 'DAY_MONTH_YEAR')}, ${formatTime(date, settings?.timeFormat ?? 'H12')}`
   }
-  const stepText = (step: Step) =>
-    `${approverText(t, step)}${step.resolveNote ? ` (${resolveText(t, step.resolveNote)})` : ''}`
   const open = request.status === 'PENDING'
   const busy = act.isPending
+  const failure = problem && (
+    <p role="alert" className="text-sm text-destructive">
+      {problem}
+    </p>
+  )
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto px-5 pb-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={STATUS_STYLE[request.status]}>{t(`approvals.status.${request.status}`)}</Badge>
-        <span className="text-sm text-muted-foreground">
-          {request.typeLabel} · {request.requesterName} · {when(request.createdAt)}
-        </span>
-      </div>
-      {request.summary && <p className="text-sm whitespace-pre-wrap">{request.summary}</p>}
-      {Object.keys(payload).length > 0 && (
-        <dl className="grid gap-x-3 gap-y-0.5 text-sm sm:grid-cols-[max-content_1fr]">
-          {Object.entries(payload).map(([key, value]) => (
-            <div key={key} className="contents">
-              <dt className="text-muted-foreground">{key}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6">
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h3 className="min-w-0 font-display text-xl leading-snug font-bold tracking-tight break-words">{request.title}</h3>
+          <Badge variant={STATUS_STYLE[request.status]} className="mt-1">
+            {t(`approvals.status.${request.status}`)}
+          </Badge>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <Avatar id={request.requesterId} name={request.requesterName} />
+          <p className="min-w-0">
+            <span className="block font-semibold break-words">{request.requesterName}</span>
+            <span className="block text-muted-foreground">
+              {request.typeLabel} · {when(request.createdAt)}
+            </span>
+          </p>
+        </div>
+      </header>
+
+      {(request.summary || Object.keys(payload).length > 0) && (
+        <div className="divide-y rounded-xl border bg-muted/60 text-sm">
+          {request.summary && <p className="px-4 py-3.5 break-words whitespace-pre-wrap">{request.summary}</p>}
+          {Object.keys(payload).length > 0 && (
+            <dl className="grid gap-x-6 gap-y-3 px-4 py-3.5 sm:grid-cols-2">
+              {Object.entries(payload).map(([key, value]) => (
+                <div key={key} className="min-w-0">
+                  <dt className="text-muted-foreground">{key}</dt>
+                  <dd className="font-medium break-words">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
       )}
 
       <section aria-label={t('approvals.steps')}>
-        <h3 className="mb-1 text-sm font-semibold">{t('approvals.steps')}</h3>
-        <ol className="flex flex-col gap-1.5">
+        <h3 className={heading}>{t('approvals.steps')}</h3>
+        <ol>
           {steps.map((step) => (
-            <li key={step.position} className="flex flex-wrap items-center gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm">
-              <Badge variant={step.status === 'APPROVED' ? 'success' : step.status === 'REJECTED' ? 'destructive' : 'outline'}>
-                {t(`approvals.stepStatus.${step.status}`)}
-              </Badge>
-              <span>{stepText(step)}</span>
-              {step.escalated && <Badge variant="warning">{t('approvals.escalated')}</Badge>}
-              {step.actedByName && step.actedAt && (
-                <span className="text-xs text-muted-foreground">
-                  {step.actedByName}, {when(step.actedAt)}
-                </span>
-              )}
-              {step.note && <span className="w-full text-xs text-muted-foreground">“{step.note}”</span>}
-            </li>
+            <StepLine key={step.position} step={step} sentBack={request.status === 'SENT_BACK'} when={when} />
           ))}
         </ol>
       </section>
 
       <section aria-label={t('approvals.history')}>
-        <h3 className="mb-1 text-sm font-semibold">{t('approvals.history')}</h3>
-        <ul className="flex flex-col gap-1 text-sm">
+        <h3 className={heading}>{t('approvals.history')}</h3>
+        <ul className="flex flex-col gap-3 text-sm">
           {events.map((event, index) => (
-            <li key={index}>
-              <span className="text-xs text-muted-foreground">{when(event.at)} · </span>
-              {t(`approvals.event.${event.action}`, { name: event.actorName ?? '', note: event.note ?? '' })}
-              {event.note && event.action !== 'STAND_IN' && event.action !== 'TO_ADMINS' && (
-                <span className="text-muted-foreground"> — “{event.note}”</span>
-              )}
-              {event.action === 'TO_ADMINS' && event.note && (
-                <span className="text-muted-foreground"> ({resolveText(t, event.note)})</span>
-              )}
+            <li key={index} className="flex gap-3">
+              <span className="grid w-8 shrink-0 justify-items-center pt-1.5">
+                <span aria-hidden className="size-2 rounded-full bg-input" />
+              </span>
+              <div className="min-w-0">
+                <p className="break-words">
+                  {t(`approvals.event.${event.action}`, { name: event.actorName ?? '', note: event.note ?? '' })}
+                  {event.action === 'TO_ADMINS' && event.note && <span className="text-muted-foreground"> ({resolveText(t, event.note)})</span>}
+                </p>
+                {event.note && event.action !== 'STAND_IN' && event.action !== 'TO_ADMINS' && <p className="break-words text-muted-foreground">“{event.note}”</p>}
+                <time dateTime={event.at} className="block text-xs text-muted-foreground tabular-nums">
+                  {when(event.at)}
+                </time>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      {!request.canDecide && failure}
 
       {request.canDecide && (
-        <section className="flex flex-col gap-2 rounded-xl border bg-muted p-4" aria-label={t('approvals.yourDecision')}>
-          <TextareaField label={t('approvals.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        <section
+          className="-mx-5 mt-auto -mb-6 flex flex-col gap-3 border-t bg-background px-5 py-4 [@media(min-height:44rem)]:sticky [@media(min-height:44rem)]:-bottom-6"
+          aria-label={t('approvals.yourDecision')}
+        >
+          {failure}
+          <TextareaField label={t('approvals.note')} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={() => act.mutate('approve')}>
+            <Button className="max-sm:w-full" disabled={busy} onClick={() => act.mutate('approve')}>
+              <Check aria-hidden />
               {t('approvals.approve')}
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => act.mutate('send-back')}>
+            <Button className="max-sm:flex-1" variant="outline" disabled={busy} onClick={() => act.mutate('send-back')}>
+              <Undo2 aria-hidden />
               {t('approvals.sendBack')}
             </Button>
-            <Button variant="destructive" disabled={busy} onClick={() => act.mutate('reject')}>
+            <Button className="max-sm:flex-1" variant="destructive" disabled={busy} onClick={() => act.mutate('reject')}>
+              <X aria-hidden />
               {t('approvals.reject')}
             </Button>
-            <Button variant="ghost" disabled={busy || !note.trim()} onClick={() => act.mutate('comment')}>
+            <Button variant="ghost" className="max-sm:w-full sm:ms-auto" disabled={busy || !note.trim()} onClick={() => act.mutate('comment')}>
               {t('approvals.addComment')}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">{t('approvals.noteRule')}</p>
         </section>
       )}
 
       {detail.data.canResubmit && (
-        <section className="flex flex-col gap-2 rounded-xl border bg-muted p-4" aria-label={t('approvals.change')}>
-          <h3 className="text-sm font-semibold">{t('approvals.change')}</h3>
+        <section className="flex flex-col gap-4 rounded-xl border bg-muted/60 p-4" aria-label={t('approvals.change')}>
+          <h3 className="font-semibold">{t('approvals.change')}</h3>
           <Field label={t('approvals.titleField')} value={title ?? request.title} onChange={(e) => setTitle(e.target.value)} />
           <TextareaField label={t('approvals.details')} value={note || (request.summary ?? '')} onChange={(e) => setNote(e.target.value)} />
           <Button disabled={busy} className="self-start" onClick={() => act.mutate('resubmit')}>

@@ -1015,7 +1015,6 @@
     },
     "yourDecision": "Your decision",
     "note": "Note (needed to reject or send back)",
-    "noteRule": "A reason is needed to reject a request or send it back.",
     "approve": "Approve",
     "reject": "Reject",
     "sendBack": "Send back",

@@ -1,20 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheckBig, Plus } from 'lucide-react'
+import { ChevronRight, CircleCheckBig, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button as PlainButton } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Button, Field, SelectField, TextareaField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { Pager } from '../../components/Pager'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { Avatar } from '../employee/Avatar'
 import { RequestDetail } from './RequestDetail'
+import { RequestIcon } from './RequestIcon'
 import { useInboxCount } from './useInboxCount'
 import { approverText, STATUS_STYLE } from './who'
 import { Tabs } from '../../components/Tabs'
@@ -53,7 +57,7 @@ function NewRequest({ onDone }: { onDone: (id: string) => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-3 px-5 pb-6"
+      className="flex flex-col gap-5 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         if (!title.trim()) {
@@ -84,6 +88,7 @@ function NewRequest({ onDone }: { onDone: (id: string) => void }) {
   )
 }
 
+/** One request in the list. Others' requests show who asked; one's own show what kind it is. */
 function Row({ request, tab, onOpen }: { request: Request; tab: Tab; onOpen: () => void }) {
   const { t } = useTranslation()
   const settings = useCompanySettings().data
@@ -93,20 +98,36 @@ function Row({ request, tab, onOpen }: { request: Request; tab: Tab; onOpen: () 
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full flex-col gap-1 rounded-xl border bg-card px-4 py-3.5 text-start shadow-[0_1px_2px_oklch(0.27_0.04_200/0.05)] outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring sm:px-5"
+        className="flex w-full items-start gap-3.5 px-4 py-4 text-start outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent sm:items-center sm:px-5"
       >
-        <span className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold break-words">{request.title}</span>
-          <Badge variant={STATUS_STYLE[request.status]}>{t(`approvals.status.${request.status}`)}</Badge>
-        </span>
-        <span className="text-sm text-muted-foreground">
-          {request.typeLabel}
-          {tab !== 'mine' && ` · ${request.requesterName}`} · {formatDate(date, settings?.dateFormat ?? 'DAY_MONTH_YEAR')},{' '}
-          {formatTime(date, settings?.timeFormat ?? 'H12')}
-        </span>
-        {request.waitingOn && tab !== 'inbox' && (
-          <span className="text-sm">{t('approvals.waitingOn', { who: approverText(t, request.waitingOn) })}</span>
+        {tab === 'mine' ? (
+          <RequestIcon type={request.type} />
+        ) : (
+          <Avatar id={request.requesterId} name={request.requesterName} />
         )}
+        <span className="flex min-w-0 flex-1 flex-col gap-x-6 gap-y-1.5 sm:flex-row sm:items-center">
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold break-words">{request.title}</span>
+            <span className="block text-sm break-words text-muted-foreground">
+              {tab === 'mine' ? request.typeLabel : `${request.requesterName} · ${request.typeLabel}`}
+            </span>
+            {request.waitingOn && tab !== 'inbox' && (
+              <span className="mt-0.5 block text-sm">{t('approvals.waitingOn', { who: approverText(t, request.waitingOn) })}</span>
+            )}
+          </span>
+          <span className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <time dateTime={request.createdAt} className="text-sm text-muted-foreground tabular-nums">
+              {formatDate(date, settings?.dateFormat ?? 'DAY_MONTH_YEAR')}, {formatTime(date, settings?.timeFormat ?? 'H12')}
+            </time>
+            {/* Everything in the inbox is waiting, so only the other lists say how a request stands. */}
+            {tab !== 'inbox' && (
+              <span className="sm:w-24 sm:text-end">
+                <Badge variant={STATUS_STYLE[request.status]}>{t(`approvals.status.${request.status}`)}</Badge>
+              </span>
+            )}
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground max-sm:mt-3 rtl:rotate-180" />
       </button>
     </li>
   )
@@ -150,44 +171,50 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
           </PlainButton>
         }
       />
-      <Tabs
-        label={t('approvals.title')}
-        value={tab}
-        onChange={(key) => {
-          setTab(key)
-          setPage(0)
-        }}
-        items={tabs.map((key) => ({
-          key,
-          label: (
-            <>
-              {t(`approvals.tab.${key}`)}
-              {key === 'inbox' && count > 0 && <Badge className="rounded-full">{count}</Badge>}
-            </>
-          ),
-        }))}
-      />
-      {list.isPending && <Skeleton className="h-32 w-full" />}
-      {list.isError && <p role="alert">{t('error.unknown')}</p>}
-      {list.data && list.data.items.length === 0 && (
-        <EmptyState icon={CircleCheckBig}>{t(`approvals.empty.${tab}`)}</EmptyState>
-      )}
-      <ul className="flex flex-col gap-2">
-        {list.data?.items.map((request) => (
-          <Row key={request.id} request={request} tab={tab} onOpen={() => navigate(`${base}/${request.id}`)} />
-        ))}
-      </ul>
-      {pages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <PlainButton variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            {t('platform.previous')}
-          </PlainButton>
-          <span>{t('platform.pageOf', { page: page + 1, pages })}</span>
-          <PlainButton variant="outline" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
-            {t('platform.next')}
-          </PlainButton>
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="px-4 pt-1.5 sm:border-b sm:px-3 sm:*:border-b-0">
+          <Tabs
+            label={t('approvals.title')}
+            value={tab}
+            onChange={(key) => {
+              setTab(key)
+              setPage(0)
+            }}
+            items={tabs.map((key) => ({
+              key,
+              label: (
+                <>
+                  {t(`approvals.tab.${key}`)}
+                  {key === 'inbox' && count > 0 && <Badge className="rounded-full">{count}</Badge>}
+                </>
+              ),
+            }))}
+          />
         </div>
-      )}
+        {list.isPending && (
+          <div role="status" aria-label={t('app.loading')} className="p-5">
+            <Skeleton className="h-32 w-full" />
+          </div>
+        )}
+        {list.isError && (
+          <p role="alert" className="p-5">
+            {t('error.unknown')}
+          </p>
+        )}
+        {list.data && list.data.items.length === 0 && (
+          <div className="p-5">
+            <EmptyState icon={CircleCheckBig}>{t(`approvals.empty.${tab}`)}</EmptyState>
+          </div>
+        )}
+        {list.data && list.data.items.length > 0 && (
+          <ul className="divide-y">
+            {list.data.items.map((request) => (
+              <Row key={request.id} request={request} tab={tab} onOpen={() => navigate(`${base}/${request.id}`)} />
+            ))}
+          </ul>
+        )}
+        <Pager page={page} pages={pages} onPage={setPage} />
+      </Card>
 
       <Sheet open={!!id} onOpenChange={(open) => !open && navigate(base)}>
         <SheetContent side="right" className="w-full sm:max-w-lg">
