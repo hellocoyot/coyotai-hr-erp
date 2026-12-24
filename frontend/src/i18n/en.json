@@ -2148,7 +2148,7 @@
       "remove": "Remove {{punch}}",
       "addPunch": "Add a punch",
       "dropRow": "Do not add this",
-      "nextDay": "After midnight (the next morning)",
+      "onDate": "{{time}} on {{date}}",
       "changeHint": "To change a time, tick the wrong punch to remove it and add the right one.",
       "reason": "Reason",
       "send": "Send for approval",

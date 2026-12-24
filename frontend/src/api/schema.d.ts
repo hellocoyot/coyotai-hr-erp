@@ -3313,7 +3313,6 @@ export interface components {
             kind?: "IN" | "OUT";
             /** Format: time-local */
             time?: string;
-            nextDay?: boolean;
         };
         LetterTemplateRequest: {
             /** Format: int64 */
@@ -4413,7 +4412,7 @@ export interface components {
             blocked?: string;
             canRegularize: boolean;
             hasMarks: boolean;
-            nightShift: boolean;
+            nextMorningUntil?: string;
             status?: string;
             open?: components["schemas"]["CorrectionRequest"];
         };

@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { api, errorCode } from '../../api/client'
 import { Field, SelectField, TextareaField } from '../../components/Form'
-import { blankCorrection, correctionBody, correctionProblem, type CorrectionDay, type CorrectionValues, type Effect } from './correctionValues'
+import { formatDate, formatTime } from '../company/format'
+import { useCompanySettings } from '../company/useCompanySettings'
+import { blankCorrection, correctionBody, correctionProblem, dateOfTime, type CorrectionDay, type CorrectionValues, type Effect } from './correctionValues'
 
 /** Ask for a day to be put right: change its punches, or keep them and ask that the day not count against you. */
 export function CorrectionForm({ date: start, close }: { date: string; close: () => void }) {
@@ -41,6 +43,7 @@ export function CorrectionForm({ date: start, close }: { date: string; close: ()
 
 function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
   const { t } = useTranslation()
+  const settings = useCompanySettings()
   const queryClient = useQueryClient()
   const open = day.open
   const [values, setValues] = useState<CorrectionValues>(() =>
@@ -50,7 +53,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
           type: open.type,
           effect: open.effect ?? 'REMOVE_MARKS',
           reason: open.reason,
-          add: open.add.map((p) => ({ kind: p.kind ?? 'IN', time: (p.time ?? '').slice(0, 5), nextDay: p.nextDay ?? false })),
+          add: open.add.map((p) => ({ kind: p.kind ?? 'IN', time: (p.time ?? '').slice(0, 5) })),
           remove: open.remove,
         }
       : blankCorrection(day.date),
@@ -149,14 +152,18 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                         <option value="IN">{t('time.punch.kind.IN')}</option>
                         <option value="OUT">{t('time.punch.kind.OUT')}</option>
                       </SelectField>
-                      <Field label={t('time.punch.hr.time')} type="time" value={row.time} onChange={(e) => change({ time: e.target.value })} />
+                      <div className="flex flex-col gap-1">
+                        <Field label={t('time.punch.hr.time')} type="time" value={row.time} onChange={(e) => change({ time: e.target.value })} />
+                        {row.time && (
+                          <p aria-live="polite" className="text-sm text-muted-foreground">
+                            {t('time.correction.onDate', {
+                              time: formatTime(new Date(`2000-01-01T${row.time}`), settings.data?.timeFormat ?? 'H24'),
+                              date: formatDate(dateOfTime(day, row.time), settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'),
+                            })}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    {day.nightShift && (
-                      <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" className="size-4" checked={row.nextDay} onChange={(e) => change({ nextDay: e.target.checked })} />
-                        {t('time.correction.nextDay')}
-                      </label>
-                    )}
                     <div>
                       <Button type="button" size="sm" variant="outline" onClick={() => set('add', values.add.filter((_, j) => j !== i))}>
                         <Trash2 aria-hidden />
@@ -167,7 +174,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                 )
               })}
               <div>
-                <Button type="button" size="sm" variant="outline" onClick={() => set('add', [...values.add, { kind: 'OUT', time: '', nextDay: false }])}>
+                <Button type="button" size="sm" variant="outline" onClick={() => set('add', [...values.add, { kind: 'OUT', time: '' }])}>
                   <Plus aria-hidden />
                   {t('time.correction.addPunch')}
                 </Button>

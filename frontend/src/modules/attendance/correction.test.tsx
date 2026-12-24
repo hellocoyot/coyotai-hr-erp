@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
 import { CorrectionForm } from './CorrectionForm'
 import { DayActions } from './DayActions'
-import { blankCorrection, correctionBody, correctionProblem } from './correctionValues'
+import { blankCorrection, correctionBody, correctionProblem, dateOfTime } from './correctionValues'
 import type { DayView } from './attendanceValues'
 
 afterEach(() => {
@@ -37,12 +37,12 @@ function show(page: React.ReactNode, replies: Record<string, unknown>) {
   return calls
 }
 
-const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false }], canRegularize: true, hasMarks: false, nightShift: false, status: 'MISSING_PUNCH' }
+const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false }], canRegularize: true, hasMarks: false, status: 'MISSING_PUNCH' }
 
 test('a request needs something to do and a reason, and a regularization carries no punches', () => {
   const v = blankCorrection('2026-12-01')
   expect(correctionProblem(v)).toBe('error.correction.nothing')
-  expect(correctionProblem({ ...v, add: [{ kind: 'OUT', time: '', nextDay: false }] })).toBe('error.correction.fields')
+  expect(correctionProblem({ ...v, add: [{ kind: 'OUT', time: '' }] })).toBe('error.correction.fields')
   expect(correctionProblem({ ...v, remove: ['p1'], reason: 'short' })).toBe('error.correction.reason')
   const body = correctionBody({ ...v, type: 'REGULARIZATION', effect: 'PRESENT', reason: ' Client visit all day ', remove: ['p1'] })
   expect(body).toMatchObject({ effect: 'PRESENT', reason: 'Client visit all day', add: [], remove: [] })
@@ -59,26 +59,31 @@ test('adding a forgotten punch sends it for approval', async () => {
   fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I forgot to punch out' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
   await waitFor(() => expect(close).toHaveBeenCalled())
-  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ date: '2026-12-01', type: 'CORRECTION', add: [{ kind: 'OUT', time: '18:00', nextDay: false }], remove: [] })
+  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ date: '2026-12-01', type: 'CORRECTION', add: [{ kind: 'OUT', time: '18:00' }], remove: [] })
 })
 
-test('only a shift that passes midnight offers the after-midnight box', async () => {
-  show(<CorrectionForm date="2026-12-01" close={() => {}} />, { 'GET /api/v1/me/corrections/day': forDay })
-  fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
-  expect(screen.queryByLabelText('After midnight (the next morning)')).toBeNull()
-  cleanup()
+test('the date of a time is picked from the shift and shown beside it', async () => {
+  const day = { date: '2026-12-31', nextMorningUntil: '10:00' }
+  expect(dateOfTime(day, '06:00')).toBe('2027-01-01')
+  expect(dateOfTime(day, '10:00')).toBe('2027-01-01')
+  expect(dateOfTime(day, '10:01')).toBe('2026-12-31')
+  expect(dateOfTime(day, '22:00')).toBe('2026-12-31')
+  expect(dateOfTime({ date: '2026-12-31' }, '06:00')).toBe('2026-12-31')
   const close = vi.fn()
   const calls = show(<CorrectionForm date="2026-12-01" close={close} />, {
-    'GET /api/v1/me/corrections/day': { ...forDay, nightShift: true },
+    'GET /api/v1/me/corrections/day': { ...forDay, nextMorningUntil: '10:00' },
     'POST /api/v1/me/corrections': { id: 'c1' },
   })
   fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
+  expect(screen.queryByText(/ on \d\d\/12\/2026/)).toBeNull()
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '22:00' } })
+  expect(screen.getByText('22:00 on 01/12/2026')).toBeDefined()
   fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:00' } })
-  fireEvent.click(screen.getByLabelText('After midnight (the next morning)'))
+  expect(screen.getByText('06:00 on 02/12/2026')).toBeDefined()
   fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I forgot to punch out' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
   await waitFor(() => expect(close).toHaveBeenCalled())
-  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ add: [{ kind: 'OUT', time: '06:00', nextDay: true }] })
+  expect((calls.find((c) => c.method === 'POST')?.body as { add: unknown }).add).toEqual([{ kind: 'OUT', time: '06:00' }])
 })
 
 test('a waiting request can only be withdrawn', async () => {

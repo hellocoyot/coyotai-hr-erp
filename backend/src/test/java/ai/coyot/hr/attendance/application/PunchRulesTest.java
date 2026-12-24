@@ -193,6 +193,19 @@ class PunchRulesTest {
     }
 
     @Test
+    void aTypedTimeIsTheNextMorningUpToTheNightsLastMomentButNeverAtTheShiftsStart() {
+        var date = LocalDate.of(2026, 12, 1);
+        var night = shift("22:00", "06:00", true);
+        assertThat(PunchDays.nextMorningUntil(date, night, null)).isEqualTo(LocalTime.of(10, 0));
+        assertThat(PunchDays.nextMorningUntil(date, night, night)).isEqualTo(LocalTime.of(10, 0));
+        // The next day's shift starts at 08:00: half way is 07:00.
+        assertThat(PunchDays.nextMorningUntil(date, night, shift("08:00", "16:00", false))).isEqualTo(LocalTime.of(7, 0));
+        // 16:00 to 14:00: four hours after the end would swallow the 16:00 start.
+        assertThat(PunchDays.nextMorningUntil(date, shift("16:00", "14:00", true), null)).isEqualTo(LocalTime.of(15, 59));
+        assertThat(PunchDays.nextMorningUntil(date, shift("23:30", "23:00", true), null)).isEqualTo(LocalTime.of(23, 29));
+    }
+
+    @Test
     void aPunchInIsForTheNightFromFourHoursBeforeItStarts() {
         var night = shift("22:00", "06:00", true);
         var date = LocalDate.of(2026, 12, 1);

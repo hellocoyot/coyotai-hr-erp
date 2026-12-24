@@ -29,6 +29,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -51,7 +52,8 @@ public class AttendanceCorrections {
     private static final int MOST_LINES = 10;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
-    public record NewPunch(Punch.Kind kind, LocalTime time, Boolean nextDay) {
+    /** A punch to add. The date is worked out from the day's shift: after a night shift's midnight it is the next date. */
+    public record NewPunch(Punch.Kind kind, LocalTime time) {
     }
 
     public record Ask(LocalDate date, Type type, Effect effect, String reason, List<NewPunch> add, List<UUID> remove) {
@@ -87,8 +89,8 @@ public class AttendanceCorrections {
             String blocked,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canRegularize,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasMarks,
-            /** The day's shift runs past midnight, so a punch may be on the next date. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean nightShift,
+            /** Only when the day's shift runs past midnight: a time up to this one (HH:mm) is on the next date. */
+            String nextMorningUntil,
             String status,
             View open) {
     }
@@ -161,7 +163,7 @@ public class AttendanceCorrections {
                     .stream().findFirst().orElse(null);
             return new Day(date, list, blocked, blocked == null && canRegularize(me, date),
                     row != null && (row.getLateMinutes() > 0 || row.getEarlyMinutes() > 0),
-                    PunchDays.nightShift(calendar.day(me, date)) != null,
+                    nextMorningUntil(me, date).map(CLOCK::format).orElse(null),
                     row == null ? null : row.getStatus().name(), open);
         });
     }
@@ -293,6 +295,17 @@ public class AttendanceCorrections {
         return locks.isLockedFor(me, date) ? "month.locked" : null;
     }
 
+    /** Up to which clock time a typed time is on the next date; empty when the day's shift does not run past midnight. */
+    private Optional<LocalTime> nextMorningUntil(UUID me, LocalDate date) {
+        var both = calendar.days(me, date, date.plusDays(1));
+        return Optional.ofNullable(PunchDays.nightShift(both.get(0)))
+                .map(night -> PunchDays.nextMorningUntil(date, night, both.get(1).shift()));
+    }
+
+    private static LocalDateTime onDate(LocalDate date, LocalTime time, LocalTime nextMorningUntil) {
+        return (nextMorningUntil != null && !time.isAfter(nextMorningUntil) ? date.plusDays(1) : date).atTime(time);
+    }
+
     /** Only once the day is over, and only on a working day. */
     private boolean canRegularize(UUID me, LocalDate date) {
         var day = calendar.day(me, date);
@@ -337,10 +350,11 @@ public class AttendanceCorrections {
         if (add.stream().anyMatch(p -> p.kind() == null || p.time() == null)) {
             throw new AttendanceException("correction.fields");
         }
-        var addedIns = add.stream().filter(p -> p.kind() == Punch.Kind.IN && !Boolean.TRUE.equals(p.nextDay()))
-                .map(p -> date.atTime(p.time())).toList();
+        var morning = nextMorningUntil(me, date).orElse(null);
+        var addedIns = add.stream().filter(p -> p.kind() == Punch.Kind.IN).map(p -> onDate(date, p.time(), morning))
+                .filter(at -> at.toLocalDate().equals(date)).toList();
         for (var p : add) {
-            var local = LocalDateTime.of(Boolean.TRUE.equals(p.nextDay()) ? date.plusDays(1) : date, p.time());
+            var local = onDate(date, p.time(), morning);
             if (local.atZone(zone(branch)).toInstant().isAfter(now)) {
                 throw new AttendanceException("punch.future");
             }
@@ -384,8 +398,7 @@ public class AttendanceCorrections {
                     c.getStatus() == AttendanceCorrection.Status.OPEN
                             ? live.getOrDefault(c.getApprovalRequestId(), "PENDING") : c.getStatus().name(),
                     own.stream().filter(l -> l.getAction() == AttendanceCorrectionLine.Action.ADD)
-                            .map(l -> new NewPunch(l.getKind(), l.getLocalAt().toLocalTime(),
-                                    l.getLocalAt().toLocalDate().isAfter(c.getWorkDate()))).toList(),
+                            .map(l -> new NewPunch(l.getKind(), l.getLocalAt().toLocalTime())).toList(),
                     own.stream().filter(l -> l.getAction() == AttendanceCorrectionLine.Action.REMOVE)
                             .map(AttendanceCorrectionLine::getPunchId).toList());
         }).toList();
