@@ -508,71 +508,6 @@ class DailyAttendanceApiTest extends IntegrationTest {
 
     // ----- work on days off -----
 
-    @Test
-    void workOnAHolidayEarnsADayOffOnceTheManagerApproves() throws Exception {
-        dayShift();
-        var day = TODAY.minusDays(3);
-        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"holidayReward\":\"DAY_OFF\"")).andExpect(status().isNoContent());
-        rewardFrom(day.minusDays(10));
-        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
-        created(hrA, PUNCHES, add(ashaId, "OUT", day, "18:00", "Phone died"));
-        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.status")).isEqualTo("PRESENT");
-        // HR adds the holiday afterwards: the day is calculated again by itself.
-        var calendar = holiday(day);
-        var row = oneDay(hrA, ashaId, day);
-        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("HOLIDAY");
-        assertThat(JsonPath.<String>read(row, "$.reward")).isEqualTo("DAY_OFF");
-        assertThat(JsonPath.<Double>read(row, "$.rewardDays")).isEqualTo(1.0);
-        assertThat(JsonPath.<String>read(row, "$.rewardStatus")).isEqualTo("PENDING");
-        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.dayoff") + "/approve"), "").andExpect(status().isNoContent());
-        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.rewardStatus")).isEqualTo("APPROVED");
-        // Taking the holiday out again makes it an ordinary day that earned nothing.
-        var holidayId = JsonPath.<String>read(mvcGet(hrA, CALENDARS + "/" + calendar + "/holidays"), "$[0].id");
-        send(hrA, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(CALENDARS + "/" + calendar + "/holidays/" + holidayId), "")
-                .andExpect(status().is2xxSuccessful());
-        var after = oneDay(hrA, ashaId, day);
-        assertThat(JsonPath.<String>read(after, "$.status")).isEqualTo("PRESENT");
-        assertThat(JsonPath.<String>read(after, "$.reward")).isEqualTo("NONE");
-    }
-
-    @Test
-    void withApprovalOffExtraPayCountsAtOnceAndNothingIsTheDefault() throws Exception {
-        dayShift();
-        var first = TODAY.minusDays(4);
-        var second = TODAY.minusDays(3);
-        holiday(first, second);
-        created(hrA, PUNCHES, add(ashaId, "IN", first, "09:00", "Phone died"));
-        created(hrA, PUNCHES, add(ashaId, "OUT", first, "13:00", "Phone died"));
-        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, first), "$.reward")).isEqualTo("NONE");
-        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"holidayReward\":\"PAY\",\"offDayNeedsApproval\":false"))
-                .andExpect(status().isNoContent());
-        rewardFrom(second);
-        created(hrA, PUNCHES, add(ashaId, "IN", second, "09:00", "Phone died"));
-        created(hrA, PUNCHES, add(ashaId, "OUT", second, "10:00", "Phone died"));
-        var row = oneDay(hrA, ashaId, second);
-        assertThat(JsonPath.<String>read(row, "$.reward")).isEqualTo("PAY");
-        assertThat(JsonPath.<String>read(row, "$.rewardStatus")).isEqualTo("APPROVED");
-        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(60);
-    }
-
-    @Test
-    void aPersonWithNoSignInIsDecidedByHr() throws Exception {
-        dayShift();
-        var day = TODAY.minusDays(3);
-        holiday(day);
-        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"holidayReward\":\"PAY\"")).andExpect(status().isNoContent());
-        rewardFrom(day);
-        var noSignIn = employee(hrA, "Omar", "Ali");
-        job(hrA, noSignIn, kochi, "2026-01-01", "ACTIVE", mgrId);
-        created(hrA, PUNCHES, add(noSignIn, "IN", day, "09:00", "Phone died"));
-        created(hrA, PUNCHES, add(noSignIn, "OUT", day, "18:00", "Phone died"));
-        assertThat(JsonPath.<Boolean>read(oneDay(hrA, noSignIn, day), "$.canDecideReward")).isTrue();
-        var decision = "{\"employeeId\":\"" + noSignIn + "\",\"date\":\"" + day + "\",\"approve\":true}";
-        send(mgr, post(DAYS + "/reward"), decision).andExpect(status().isForbidden());
-        send(hrA, post(DAYS + "/reward"), decision).andExpect(status().isNoContent());
-        assertThat(JsonPath.<String>read(oneDay(hrA, noSignIn, day), "$.rewardStatus")).isEqualTo("APPROVED");
-    }
-
     // ----- another company -----
 
     @Test
@@ -641,17 +576,6 @@ class DailyAttendanceApiTest extends IntegrationTest {
 
     private String inboxId(Person who, String type) throws Exception {
         return JsonPath.<List<String>>read(mvcGet(who, "/api/v1/approvals/inbox"), "$.items[?(@.type=='" + type + "')].id").get(0);
-    }
-
-    /** The choice counts from today; the tests work on past days, so the start is moved back. */
-    private void rewardFrom(LocalDate from) {
-        asCompany(companyA, () -> {
-            var row = settingRows.findAll().getFirst();
-            row.setWeeklyOffRewardFrom(from);
-            row.setHolidayRewardFrom(from);
-            row.touch(null, Instant.now());
-            return settingRows.saveAndFlush(row);
-        });
     }
 
     /** A calendar followed by Kochi with these public holidays (one year). */

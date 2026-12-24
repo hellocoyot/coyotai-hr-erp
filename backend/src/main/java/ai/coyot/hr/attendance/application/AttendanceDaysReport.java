@@ -64,9 +64,7 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Column("early", "Left early (minutes)", Type.NUMBER, false),
                 new Column("overtime", "Overtime (minutes)", Type.NUMBER, true),
                 new Column("overtimeStatus", "Overtime approval", Type.TEXT, false),
-                new Column("workedOff", "Worked on a day off", Type.TEXT, false),
-                new Column("reward", "Earned for the day off", Type.TEXT, false),
-                new Column("rewardStatus", "Day-off approval", Type.TEXT, false));
+                new Column("workedOff", "Worked on a day off", Type.TEXT, false));
     }
 
     @Override
@@ -122,17 +120,6 @@ class AttendanceDaysReport implements ReportDefinition {
                 case NONE -> "";
             });
             row.put("workedOff", d.workedOnOffDay() ? "Yes" : "");
-            row.put("reward", switch (d.reward()) {
-                case NONE -> "";
-                case PAY -> "Extra pay";
-                case DAY_OFF -> d.rewardDays() + " day off";
-            });
-            row.put("rewardStatus", switch (d.rewardStatus()) {
-                case APPROVED -> "Approved";
-                case PENDING -> "Waiting";
-                case REJECTED -> "Rejected";
-                case NONE -> "";
-            });
             out.add(row);
         }
         return out;

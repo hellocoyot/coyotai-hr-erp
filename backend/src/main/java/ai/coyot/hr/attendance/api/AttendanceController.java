@@ -3,7 +3,6 @@ package ai.coyot.hr.attendance.api;
 import ai.coyot.hr.attendance.application.AttendanceDays;
 import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.attendance.application.AttendanceRules;
-import ai.coyot.hr.attendance.domain.AttendanceDay;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -33,14 +32,10 @@ class AttendanceController {
 
     record RulesRequest(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             @NotNull BigDecimal overtimeRateWorking, @NotNull BigDecimal overtimeRateOffDay,
-            int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
-            AttendanceDay.Reward weeklyOffReward, AttendanceDay.Reward holidayReward, Boolean offDayNeedsApproval) {
+            int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit) {
     }
 
     record AbsentRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull String reason) {
-    }
-
-    record RewardDecision(@NotNull UUID employeeId, @NotNull LocalDate date, boolean approve) {
     }
 
     record LockRequest(@NotNull UUID legalEntityId, @NotNull LocalDate month) {
@@ -79,12 +74,6 @@ class AttendanceController {
         days.markAbsent(body.employeeId(), body.date(), body.reason());
     }
 
-    @PostMapping("/attendance/days/reward")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reward(@RequestBody RewardDecision body) {
-        days.decideReward(body.employeeId(), body.date(), body.approve());
-    }
-
     @GetMapping("/attendance/totals")
     List<AttendanceDays.Totals> totals(@RequestParam LocalDate from, @RequestParam LocalDate to,
             @RequestParam(required = false) UUID branchId, @RequestParam(required = false) UUID departmentId) {
@@ -107,7 +96,7 @@ class AttendanceController {
         rules.save(new AttendanceRules.Details(body.overtimeMinMinutes(), body.overtimeDailyLimitMinutes(),
                 body.overtimeNeedsApproval(), body.overtimeRateWorking(), body.overtimeRateOffDay(),
                 body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version(),
-                body.correctionMonthlyLimit(), body.weeklyOffReward(), body.holidayReward(), body.offDayNeedsApproval()));
+                body.correctionMonthlyLimit()));
     }
 
     @GetMapping("/attendance/months")

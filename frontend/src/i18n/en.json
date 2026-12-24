@@ -398,9 +398,6 @@
     },
     "absent": {
       "not-missing": "Only a day with a missing punch can be marked absent."
-    },
-    "reward": {
-      "not-here": "This is decided through the approval request."
     }
   },
   "company": {
@@ -2092,12 +2089,10 @@
         "workedOff": "worked on {{count}} days off",
         "markAbsent": "Mark absent",
         "absentReason": "Why is this day absent?",
-        "approveDayOff": "Approve day-off work",
-        "rejectDayOff": "Reject day-off work",
         "saved": "Saved."
       },
       "rules": {
-        "about": "Overtime, missing-punch alerts, work on days off, correction requests and month locks.",
+        "about": "Overtime, missing-punch alerts, correction requests and month locks.",
         "overtimeTitle": "Overtime",
         "overtimeAbout": "Overtime is the time worked after the shift ends. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
         "min": "Shortest overtime that counts (minutes)",
@@ -2112,17 +2107,6 @@
         "alertOut": "Tell a person they have not punched out after (minutes past the shift end)",
         "alertsHint": "The person gets an in-app message once a day. They can switch on email in their notification settings.",
         "saved": "Saved.",
-        "offDayTitle": "Work on a weekly off or holiday",
-        "offDayAbout": "What a person earns for working on a day off. A new choice applies to days from today. The day off is added to the leave balance when leave is set up, and extra pay is paid with payroll.",
-        "weeklyReward": "Working on a weekly off earns",
-        "holidayReward": "Working on a holiday earns",
-        "choice": {
-          "NONE": "Nothing",
-          "PAY": "Extra pay",
-          "DAY_OFF": "A day off later"
-        },
-        "offApproval": "Work on a day off must be approved by the reporting manager",
-        "offApprovalHint": "When this is off, the day earns at once.",
         "requestsTitle": "Correction requests",
         "requestLimit": "Most requests a person may send for one month (0 = no limit)"
       },
@@ -2139,17 +2123,7 @@
       },
       "markedAbsent": "Marked absent by HR",
       "regularized": "Regularized",
-      "requestWaiting": "Request waiting",
-      "reward": {
-        "PAY": "Extra pay",
-        "DAY_OFF": "{{days}} day off earned"
-      },
-      "rewardStatus": {
-        "NONE": "",
-        "PENDING": "waiting for approval",
-        "APPROVED": "approved",
-        "REJECTED": "not approved"
-      }
+      "requestWaiting": "Request waiting"
     },
     "correction": {
       "title": "Ask for a correction",

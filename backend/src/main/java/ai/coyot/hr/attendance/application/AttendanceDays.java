@@ -62,12 +62,7 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean markedAbsent,
             /** The effect of an approved regularization. */
             String regularized,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.Reward reward,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double rewardDays,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.OvertimeStatus rewardStatus,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requestWaiting,
-            /** HR may approve or reject the day-off work here, because no approval request can reach anyone. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canDecideReward) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requestWaiting) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -233,43 +228,15 @@ public class AttendanceDays {
         });
     }
 
-    /** For a person with no sign-in, or whose request was withdrawn: HR managers and Company admins decide. */
-    public void decideReward(UUID employeeId, LocalDate date, boolean approve) {
-        var scope = TenantContext.require(Permission.ATTENDANCE_LOCK);
-        people.requireReachForChange(Permission.ATTENDANCE_MANAGE, employeeId);
-        transaction.executeWithoutResult(tx -> {
-            var row = row(employeeId, date);
-            locks.requireOpen(employeeId, date);
-            if (!undecidable(List.of(row)).contains(row.getId())) {
-                throw new AttendanceException("reward.not-here");
-            }
-            row.setRewardStatus(approve ? AttendanceDay.OvertimeStatus.APPROVED : AttendanceDay.OvertimeStatus.REJECTED);
-            row.touch(scope.userId(), clock.instant());
-            days.saveAndFlush(row);
-            audit.record("UPDATE", "Attendance day", row.getId(),
-                    (approve ? "Approved" : "Rejected") + " work on the day off " + date);
-        });
-    }
-
     private AttendanceDay row(UUID employeeId, LocalDate date) {
         return days.findByEmployeeIdAndWorkDate(employeeId, date)
                 .orElseThrow(() -> new AttendanceException("attendance.no-day"));
-    }
-
-    /** Days whose day-off work is waiting and has no open approval request. */
-    private Set<UUID> undecidable(List<AttendanceDay> rows) {
-        var waiting = rows.stream().filter(d -> d.getRewardStatus() == AttendanceDay.OvertimeStatus.PENDING).toList();
-        var live = approvals.statuses(waiting.stream().map(AttendanceDay::getRewardRequestId).toList());
-        return waiting.stream()
-                .filter(d -> d.getRewardRequestId() == null || !"PENDING".equals(live.get(d.getRewardRequestId())))
-                .map(AttendanceDay::getId).collect(java.util.stream.Collectors.toSet());
     }
 
     private Specification<AttendanceDay> withRequest(LocalDate from, LocalDate to) {
         var open = corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, from, to);
         return (root, query, cb) -> {
             var any = new ArrayList<Predicate>();
-            any.add(cb.equal(root.get("rewardStatus"), AttendanceDay.OvertimeStatus.PENDING));
             any.add(cb.equal(root.get("overtimeStatus"), AttendanceDay.OvertimeStatus.PENDING));
             open.forEach(c -> any.add(cb.and(cb.equal(root.get("employeeId"), c.getEmployeeId()),
                     cb.equal(root.get("workDate"), c.getWorkDate()))));
@@ -313,8 +280,6 @@ public class AttendanceDays {
                     .filter(c -> c.getEffect() != null)
                     .forEach(c -> effects.put(c.getEmployeeId() + " " + c.getWorkDate(), c.getEffect().name()));
         }
-        var mayDecide = TenantContext.current().permissions().contains(Permission.ATTENDANCE_LOCK)
-                ? undecidable(rows) : Set.<UUID>of();
         for (var d : rows) {
             var key = d.getEmployeeId() + " " + d.getWorkDate();
             var label = labels.get(d.getEmployeeId());
@@ -324,8 +289,7 @@ public class AttendanceDays {
                     d.getShiftId() == null ? null : shiftNames.get(d.getShiftId()), d.getWorkedMinutes(),
                     d.getLateMinutes(), d.getEarlyMinutes(), d.getOvertimeMinutes(), d.getOvertimeStatus(),
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
-                    d.getMarkedAbsentReason() != null, effects.get(key), d.getReward(), d.getRewardDays().doubleValue(),
-                    d.getRewardStatus(), waiting.contains(key), mayDecide.contains(d.getId())));
+                    d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key)));
         }
         return out;
     }

@@ -11,9 +11,10 @@ import java.util.List;
  * The attendance rules for one person on one day, as plain arithmetic with no database. Times are on the branch's
  * clock. See docs/specs/2.3-daily-attendance.md.
  *
- * <p>Worked time = first IN to last OUT, minus the shift's break. A working day is Present at the full-day hours, Half
+ * <p>Worked time = first IN to last OUT, minus the shift's break. On every day the break only comes out of the time beyond the half-day
+ * hours, so staying longer never counts for less. A working day is Present at the full-day hours, Half
  * day at the half-day hours, otherwise Absent. Weekly offs and holidays keep their status and only note that the
- * person worked (there the break only comes out of the time beyond the half-day hours, so staying longer never counts for less). Punches that do
+ * person worked. Punches that do
  * not pair up are a missing punch once the day is closed (before that: in progress).
  * Late and early marks and overtime exist only for fixed shifts on ordinary working days.
  */
@@ -77,11 +78,11 @@ final class DayCalculator {
         var lastOut = last.at();
         var gross = (int) Duration.between(firstIn, lastOut).toMinutes();
         var breakMinutes = shift == null ? 0 : shift.breakMinutes();
+        if (shift != null) {
+            // Only time beyond a half day is taken as break, so a longer stay never counts for less.
+            breakMinutes = Math.min(breakMinutes, Math.max(0, gross - shift.halfDayMinutes()));
+        }
         if (offDay) {
-            if (shift != null) {
-                // Only time beyond a half day is taken as break, so a longer stay never counts for less.
-                breakMinutes = Math.min(breakMinutes, Math.max(0, gross - shift.halfDayMinutes()));
-            }
             var off = Math.max(0, gross - breakMinutes);
             return new Result(offStatus, off, 0, 0, 0, off > 0, firstIn, lastOut);
         }

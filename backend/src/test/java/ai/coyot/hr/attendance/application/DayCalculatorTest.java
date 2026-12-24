@@ -75,16 +75,16 @@ class DayCalculatorTest {
 
     @Test
     void halfDayAtHalfDayHoursAndAbsentBelow() {
-        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(14, 0)), true).status())
-                .isEqualTo(Status.HALF_DAY); // 5h - 1h break = 4h
-        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(13, 59)), true).status())
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(13, 0)), true).status())
+                .isEqualTo(Status.HALF_DAY); // 4h: no break until the time passes a half day
+        assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(12, 59)), true).status())
                 .isEqualTo(Status.ABSENT);
     }
 
     @Test
-    void breakIsTakenOnlyOnceAndNeverMakesTimeNegative() {
+    void aShortStayOnAWorkingDayKeepsAllItsTime() {
         var r = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(9, 20)), true);
-        assertThat(r.workedMinutes()).isZero();
+        assertThat(r.workedMinutes()).isEqualTo(20);
     }
 
     @Test

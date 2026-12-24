@@ -1732,22 +1732,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/days/reward": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reward"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/attendance/days/absent": {
         parameters: {
             query?: never;
@@ -3485,11 +3469,6 @@ export interface components {
             version?: number;
             /** Format: int32 */
             correctionMonthlyLimit?: number;
-            /** @enum {string} */
-            weeklyOffReward?: "NONE" | "PAY" | "DAY_OFF";
-            /** @enum {string} */
-            holidayReward?: "NONE" | "PAY" | "DAY_OFF";
-            offDayNeedsApproval?: boolean;
         };
         ChainBody: {
             steps: components["schemas"]["StepBody"][];
@@ -3867,13 +3846,6 @@ export interface components {
             legalEntityId: string;
             /** Format: date */
             month: string;
-        };
-        RewardDecision: {
-            /** Format: uuid */
-            employeeId: string;
-            /** Format: date */
-            date: string;
-            approve?: boolean;
         };
         AbsentRequest: {
             /** Format: uuid */
@@ -4484,14 +4456,7 @@ export interface components {
             timeZone?: string;
             markedAbsent: boolean;
             regularized?: string;
-            /** @enum {string} */
-            reward: "NONE" | "PAY" | "DAY_OFF";
-            /** Format: double */
-            rewardDays: number;
-            /** @enum {string} */
-            rewardStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
             requestWaiting: boolean;
-            canDecideReward: boolean;
         };
         Extra: {
             key: string;
@@ -4988,11 +4953,6 @@ export interface components {
             version: number;
             /** Format: int32 */
             correctionMonthlyLimit: number;
-            /** @enum {string} */
-            weeklyOffReward: "NONE" | "PAY" | "DAY_OFF";
-            /** @enum {string} */
-            holidayReward: "NONE" | "PAY" | "DAY_OFF";
-            offDayNeedsApproval: boolean;
         };
         AttendanceLockList: {
             months: components["schemas"]["AttendanceMonth"][];
@@ -8775,28 +8735,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LockRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reward: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RewardDecision"];
             };
         };
         responses: {

@@ -21,8 +21,6 @@ public interface AttendanceDayRepository extends JpaRepository<AttendanceDay, UU
 
     boolean existsByEmployeeId(UUID employeeId);
 
-    Optional<AttendanceDay> findByRewardRequestId(UUID requestId);
-
     List<AttendanceDay> findByWorkDate(LocalDate workDate);
 
     List<AttendanceDay> findByWorkDateBetween(LocalDate from, LocalDate to);

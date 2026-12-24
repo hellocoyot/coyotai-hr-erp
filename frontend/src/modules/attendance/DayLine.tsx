@@ -15,11 +15,6 @@ export function DayFacts({ day, timeFormat }: { day: DayView; timeFormat: TimeFo
         {day.lateMinutes > 0 && <Badge variant="outline">{t('time.attendance.late', { time: minutesText(day.lateMinutes) })}</Badge>}
         {day.earlyMinutes > 0 && <Badge variant="outline">{t('time.attendance.early', { time: minutesText(day.earlyMinutes) })}</Badge>}
         {day.workedOnOffDay && <Badge variant="outline">{t('time.attendance.workedOff')}</Badge>}
-        {day.reward && day.reward !== 'NONE' && (
-          <Badge variant="outline">
-            {t(`time.attendance.reward.${day.reward}`, { days: day.rewardDays })} · {t(`time.attendance.rewardStatus.${day.rewardStatus}`)}
-          </Badge>
-        )}
         {day.markedAbsent && <Badge variant="outline">{t('time.attendance.markedAbsent')}</Badge>}
         {day.regularized && <Badge variant="outline">{t('time.attendance.regularized')}</Badge>}
         {day.requestWaiting && <Badge variant="secondary">{t('time.attendance.requestWaiting')}</Badge>}

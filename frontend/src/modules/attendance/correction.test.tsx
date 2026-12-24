@@ -71,7 +71,7 @@ test('a waiting request can only be withdrawn', async () => {
 })
 
 test('HR marks a missing punch absent with a reason', async () => {
-  const day = { employeeId: 'e1', date: '2026-12-01', status: 'MISSING_PUNCH', canDecideReward: false } as DayView
+  const day = { employeeId: 'e1', date: '2026-12-01', status: 'MISSING_PUNCH' } as DayView
   const calls = show(<DayActions day={day} canManage />, { 'POST /api/v1/attendance/days/absent': new Response(null, { status: 204 }) })
   fireEvent.click(screen.getByRole('button', { name: 'Mark absent' }))
   fireEvent.change(screen.getByLabelText('Why is this day absent?'), { target: { value: 'Did not return' } })

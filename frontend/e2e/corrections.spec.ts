@@ -111,7 +111,7 @@ test('an employee asks for a correction and it is approved', async ({ page, requ
 
   // The day is now worked out from those punches; the new rules fit a phone.
   await goTo(page, 'Attendance rules')
-  await expect(page.getByLabel('Working on a holiday earns')).toBeVisible()
+  await expect(page.getByLabel('Most requests a person may send for one month (0 = no limit)')).toBeVisible()
   await fitsPhone(page)
   await signOut(page)
   await signIn(page, email)

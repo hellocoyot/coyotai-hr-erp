@@ -440,7 +440,6 @@ On their **own** record everyone except a Company admin acts as an ordinary empl
 
 #### 2.4 Corrections — module 5
 Attendance regularization · Attendance correction requests (through the approval engine; optional monthly limits)
-- **(added, owner 2026-12-24)** Work on a holiday or weekly off: company choice of nothing, extra pay or a day off, with manager approval that can be switched on or off (the day off is credited in 2.6, the pay in Phase 3)
 - **(added, owner 2026-12-24)** Fixes to 2.3 days-off gaps: missing punch and punch-out reminder, recalculation after holiday or weekly-off changes, locked months protected, short work marked, days-off count in the month list
 
 #### 2.5 Leave types and policies — module 6

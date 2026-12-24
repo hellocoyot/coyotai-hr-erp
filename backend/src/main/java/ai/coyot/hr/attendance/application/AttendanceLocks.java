@@ -175,9 +175,6 @@ public class AttendanceLocks {
         var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
         corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
                 .forEach(c -> waiting.add(Map.entry(c.getEmployeeId(), c.getWorkDate())));
-        days.findByWorkDateBetween(start, end).stream()
-                .filter(d -> d.getRewardStatus() == AttendanceDay.OvertimeStatus.PENDING)
-                .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
         waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
         if (!waiting.isEmpty()) {
             throw new AttendanceException("lock.waiting", named(waiting));
