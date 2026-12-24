@@ -15,6 +15,9 @@ public class AttendanceDay extends TimeRecord {
 
     public enum OvertimeStatus { NONE, PENDING, APPROVED, REJECTED }
 
+    /** What work on a weekly off or holiday earns. */
+    public enum Reward { NONE, PAY, DAY_OFF }
+
     private UUID employeeId;
     private LocalDate workDate;
     private UUID locationId;
@@ -32,6 +35,13 @@ public class AttendanceDay extends TimeRecord {
     private Instant firstIn;
     private Instant lastOut;
     private Instant calculatedAt;
+    private String markedAbsentReason;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private Reward reward = Reward.NONE;
+    private java.math.BigDecimal rewardDays = java.math.BigDecimal.ZERO;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private OvertimeStatus rewardStatus = OvertimeStatus.NONE;
+    private UUID rewardRequestId;
 
     protected AttendanceDay() {
     }
@@ -69,4 +79,14 @@ public class AttendanceDay extends TimeRecord {
     public void setLastOut(Instant v) { lastOut = v; }
     public Instant getCalculatedAt() { return calculatedAt; }
     public void setCalculatedAt(Instant v) { calculatedAt = v; }
+    public String getMarkedAbsentReason() { return markedAbsentReason; }
+    public void setMarkedAbsentReason(String v) { markedAbsentReason = v; }
+    public Reward getReward() { return reward; }
+    public void setReward(Reward v) { reward = v; }
+    public java.math.BigDecimal getRewardDays() { return rewardDays; }
+    public void setRewardDays(java.math.BigDecimal v) { rewardDays = v; }
+    public OvertimeStatus getRewardStatus() { return rewardStatus; }
+    public void setRewardStatus(OvertimeStatus v) { rewardStatus = v; }
+    public UUID getRewardRequestId() { return rewardRequestId; }
+    public void setRewardRequestId(UUID v) { rewardRequestId = v; }
 }

@@ -90,7 +90,8 @@
       "unknown": "Unknown time zone."
     },
     "weeklyoff": {
-      "duplicate": "A day is listed twice."
+      "duplicate": "A day is listed twice.",
+      "month-locked": "This change would alter a locked month. Choose a later start date."
     },
     "admin": {
       "last": "A company needs at least one company admin."
@@ -363,18 +364,43 @@
       "not-locked": "That month is not locked.",
       "entity": "That legal company was not found.",
       "admin-only": "Only a Company admin can unlock a month.",
-      "reason": "Write the reason for unlocking (at least 5 characters)."
+      "reason": "Write the reason for unlocking (at least 5 characters).",
+      "missing-punch": "This month cannot be locked. Fix these missing punches or mark them absent first:",
+      "waiting": "This month cannot be locked. These requests are still waiting:"
     },
     "rules": {
       "overtime-min": "The shortest overtime that counts must be between 0 and 600 minutes.",
       "overtime-limit": "The daily overtime limit must be between 30 minutes and 16 hours, and not less than the shortest overtime.",
       "rate": "Each overtime rate must be between 1 and 5.",
       "alert": "Each alert time must be between 5 and 480 minutes.",
-      "check": "Check the numbers: whole minutes, hours as 2 or 2.5, rates such as 1.5."
+      "check": "Check the numbers: whole minutes, hours as 2 or 2.5, rates such as 1.5.",
+      "limit": "The monthly limit is from 0 to 100."
     },
     "attendance": {
       "range": "Choose at most 62 days, with the first day before the last.",
-      "no-record": "You have no employee record, so there is no attendance to show."
+      "no-record": "You have no employee record, so there is no attendance to show.",
+      "no-day": "That day has not been calculated."
+    },
+    "correction": {
+      "fields": "Fill in the day and each time.",
+      "reason": "Write a reason of at least 10 characters.",
+      "nothing": "Add a punch or tick one to remove.",
+      "open": "A request for this day is already waiting.",
+      "limit": "You have used this month's requests. Ask HR to correct the day.",
+      "not-employed": "You had no job on that day.",
+      "future": "That day has not happened yet.",
+      "regularize-day": "This can be asked only for a working day that has ended.",
+      "no-change": "That would not change anything on this day.",
+      "punch": "That punch is no longer on this day.",
+      "other-day": "That time counts for another day.",
+      "not-sent-back": "Only a request that was sent back can be changed.",
+      "closed": "This request is already finished."
+    },
+    "absent": {
+      "not-missing": "Only a day with a missing punch can be marked absent."
+    },
+    "reward": {
+      "not-here": "This is decided through the approval request."
     }
   },
   "company": {
@@ -1942,7 +1968,8 @@
         "PHONE": "Phone",
         "COMPUTER": "Computer",
         "HR": "Added by HR",
-        "MACHINE": "Machine"
+        "MACHINE": "Machine",
+        "REQUEST": "Approved request"
       },
       "cancelled": "Cancelled",
       "addedBecause": "Reason: {{reason}}",
@@ -2060,10 +2087,17 @@
         "pending": "overtime waiting {{time}}",
         "recalculate": "Calculate again",
         "recalculateHint": "Calculate again works out this month again for the person chosen below, or for everyone you reach. Locked months are not changed.",
-        "recalculated": "Done. {{count}} days were updated."
+        "recalculated": "Done. {{count}} days were updated.",
+        "waitingOnly": "Only days with something waiting",
+        "workedOff": "worked on {{count}} days off",
+        "markAbsent": "Mark absent",
+        "absentReason": "Why is this day absent?",
+        "approveDayOff": "Approve day-off work",
+        "rejectDayOff": "Reject day-off work",
+        "saved": "Saved."
       },
       "rules": {
-        "about": "How overtime is counted and when people are told they forgot to punch.",
+        "about": "Overtime, missing-punch alerts, work on days off, correction requests and month locks.",
         "overtimeTitle": "Overtime",
         "overtimeAbout": "Overtime is the time worked after the shift ends. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
         "min": "Shortest overtime that counts (minutes)",
@@ -2077,7 +2111,20 @@
         "alertIn": "Tell a person they have not punched in after (minutes past the shift start)",
         "alertOut": "Tell a person they have not punched out after (minutes past the shift end)",
         "alertsHint": "The person gets an in-app message once a day. They can switch on email in their notification settings.",
-        "saved": "Saved."
+        "saved": "Saved.",
+        "offDayTitle": "Work on a weekly off or holiday",
+        "offDayAbout": "What a person earns for working on a day off. A new choice applies to days from today. The day off is added to the leave balance when leave is set up, and extra pay is paid with payroll.",
+        "weeklyReward": "Working on a weekly off earns",
+        "holidayReward": "Working on a holiday earns",
+        "choice": {
+          "NONE": "Nothing",
+          "PAY": "Extra pay",
+          "DAY_OFF": "A day off later"
+        },
+        "offApproval": "Work on a day off must be approved by the reporting manager",
+        "offApprovalHint": "When this is off, the day earns at once.",
+        "requestsTitle": "Correction requests",
+        "requestLimit": "Most requests a person may send for one month (0 = no limit)"
       },
       "lock": {
         "title": "Lock a month",
@@ -2089,6 +2136,55 @@
         "isLocked": "locked",
         "isOpen": "open",
         "reason": "Reason for unlocking {{month}} of {{company}}"
+      },
+      "markedAbsent": "Marked absent by HR",
+      "regularized": "Regularized",
+      "requestWaiting": "Request waiting",
+      "reward": {
+        "PAY": "Extra pay",
+        "DAY_OFF": "{{days}} day off earned"
+      },
+      "rewardStatus": {
+        "NONE": "",
+        "PENDING": "waiting for approval",
+        "APPROVED": "approved",
+        "REJECTED": "not approved"
+      }
+    },
+    "correction": {
+      "title": "Ask for a correction",
+      "ask": "Ask for a correction",
+      "date": "Day",
+      "noPunches": "No punches on this day.",
+      "kind": "What do you need?",
+      "type": {
+        "CORRECTION": "Correct the punches",
+        "REGULARIZATION": "Do not count this day against me"
+      },
+      "typeHint": {
+        "CORRECTION": "A punch is missing or wrong.",
+        "REGULARIZATION": "The punches are right, for example you were on duty outside. Only after a working day has ended."
+      },
+      "effect": "Ask to",
+      "effects": {
+        "REMOVE_MARKS": "Remove the late and left-early marks",
+        "PRESENT": "Count the day as present",
+        "HALF_DAY": "Count the day as a half day"
+      },
+      "remove": "Remove {{punch}}",
+      "addPunch": "Add a punch",
+      "dropRow": "Do not add this",
+      "nextDay": "This time is on the next day",
+      "changeHint": "To change a time, tick the wrong punch to remove it and add the right one.",
+      "reason": "Reason",
+      "send": "Send for approval",
+      "sendAgain": "Send again",
+      "sent": "Request sent.",
+      "withdraw": "Withdraw",
+      "withdrawn": "Request withdrawn.",
+      "status": {
+        "PENDING": "Your request is waiting for approval.",
+        "SENT_BACK": "Your request was sent back. Change it and send it again."
       }
     }
   }

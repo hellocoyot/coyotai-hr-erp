@@ -13,7 +13,8 @@ import java.util.List;
  *
  * <p>Worked time = first IN to last OUT, minus the shift's break. A working day is Present at the full-day hours, Half
  * day at the half-day hours, otherwise Absent. Weekly offs and holidays keep their status and only note that the
- * person worked. An IN without a closing OUT is a missing punch once the day is closed (before that: in progress).
+ * person worked (there the break is only taken off when the time is longer than the half-day hours). Punches that do
+ * not pair up are a missing punch once the day is closed (before that: in progress).
  * Late and early marks and overtime exist only for fixed shifts on ordinary working days.
  */
 final class DayCalculator {
@@ -50,38 +51,40 @@ final class DayCalculator {
         var offStatus = day.kind() == Kind.WEEKLY_OFF ? Status.WEEKLY_OFF : Status.HOLIDAY;
 
         var firstIn = sorted.stream().filter(Entry::in).findFirst().map(Entry::at).orElse(null);
-        if (sorted.isEmpty() || firstIn == null) {
+        // Punches that do not pair up are a missing punch once the day is over, on a day off too.
+        var unfinished = closed ? Status.MISSING_PUNCH : Status.IN_PROGRESS;
+        if (sorted.isEmpty()) {
             if (offDay) {
                 return new Result(offStatus, 0, 0, 0, 0, false, null, null);
             }
             if (shift == null) {
                 return new Result(Status.NO_SHIFT, 0, 0, 0, 0, false, null, null);
             }
-            if (!sorted.isEmpty()) { // only OUT punches
-                return new Result(closed ? Status.MISSING_PUNCH : Status.IN_PROGRESS, 0, 0, 0, 0, false, null, null);
-            }
             return new Result(closed ? Status.ABSENT : Status.IN_PROGRESS, 0, 0, 0, 0, false, null, null);
+        }
+        if (firstIn == null) { // only OUT punches
+            return new Result(offDay || shift != null ? unfinished : Status.NO_SHIFT, 0, 0, 0, 0, false, null, null);
         }
 
         var late = lateMinutes(day, shift, firstIn);
         var last = sorted.getLast();
         if (last.in()) { // the day does not end with an OUT
-            if (offDay) {
-                return new Result(offStatus, 0, 0, 0, 0, false, firstIn, null);
-            }
-            if (shift == null) {
+            if (!offDay && shift == null) {
                 return new Result(Status.NO_SHIFT, 0, 0, 0, 0, false, firstIn, null);
             }
-            return new Result(closed ? Status.MISSING_PUNCH : Status.IN_PROGRESS, 0, late, 0, 0, false, firstIn, null);
+            return new Result(unfinished, 0, offDay ? 0 : late, 0, 0, false, firstIn, null);
         }
         var lastOut = last.at();
         var gross = (int) Duration.between(firstIn, lastOut).toMinutes();
         var breakMinutes = shift == null ? 0 : shift.breakMinutes();
-        var worked = Math.max(0, gross - breakMinutes);
-
         if (offDay) {
-            return new Result(offStatus, worked, 0, 0, 0, worked > 0, firstIn, lastOut);
+            if (shift != null && gross <= shift.halfDayMinutes()) {
+                breakMinutes = 0; // a short visit on a day off keeps all its time
+            }
+            var off = Math.max(0, gross - breakMinutes);
+            return new Result(offStatus, off, 0, 0, 0, off > 0, firstIn, lastOut);
         }
+        var worked = Math.max(0, gross - breakMinutes);
         if (shift == null) {
             return new Result(Status.NO_SHIFT, worked, 0, 0, 0, false, firstIn, lastOut);
         }
@@ -94,6 +97,30 @@ final class DayCalculator {
         var status = worked >= full ? Status.PRESENT : worked >= half ? Status.HALF_DAY : Status.ABSENT;
         return new Result(status, worked, late, earlyMinutes(day, shift, lastOut),
                 overtimeMinutes(day, shift, lastOut, worked, overtime), false, firstIn, lastOut);
+    }
+
+    /** What may be laid over the plain result: HR's Absent mark, or an approved regularization. */
+    enum Override { REMOVE_MARKS, PRESENT, HALF_DAY }
+
+    static Result adjust(Result r, Kind kind, boolean markedAbsent, Override regularized) {
+        var status = r.status();
+        var late = r.lateMinutes();
+        var early = r.earlyMinutes();
+        if (markedAbsent && status == Status.MISSING_PUNCH) {
+            status = kind == Kind.WORKING ? Status.ABSENT : kind == Kind.WEEKLY_OFF ? Status.WEEKLY_OFF : Status.HOLIDAY;
+            late = 0;
+        }
+        if (regularized != null && kind == Kind.WORKING && status != Status.IN_PROGRESS && status != Status.NOT_EMPLOYED) {
+            if (regularized != Override.HALF_DAY) {
+                late = 0;
+                early = 0;
+            }
+            if (regularized != Override.REMOVE_MARKS) {
+                status = regularized == Override.PRESENT ? Status.PRESENT : Status.HALF_DAY;
+            }
+        }
+        return new Result(status, r.workedMinutes(), late, early, r.overtimeMinutes(), r.workedOnOffDay(), r.firstIn(),
+                r.lastOut());
     }
 
     private static boolean fixed(WorkDay day, ShiftRules shift) {

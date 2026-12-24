@@ -1,0 +1,80 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import '../../i18n'
+import { CorrectionForm } from './CorrectionForm'
+import { DayActions } from './DayActions'
+import { blankCorrection, correctionBody, correctionProblem } from './correctionValues'
+import type { DayView } from './attendanceValues'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+type Call = { method: string; path: string; body: unknown }
+
+function show(page: React.ReactNode, replies: Record<string, unknown>) {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url)
+      const body = request.method === 'GET' ? undefined : await request.clone().json().catch(() => undefined)
+      calls.push({ method: request.method, path: url.pathname, body })
+      const reply = replies[`${request.method} ${url.pathname}`]
+      if (reply === undefined) return new Response(null, { status: 404 })
+      if (reply instanceof Response) return reply
+      return Response.json(reply, { status: request.method === 'POST' ? 201 : 200 })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>{page}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return calls
+}
+
+const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false }], canRegularize: true, hasMarks: false, status: 'MISSING_PUNCH' }
+
+test('a request needs something to do and a reason, and a regularization carries no punches', () => {
+  const v = blankCorrection('2026-12-01')
+  expect(correctionProblem(v)).toBe('error.correction.nothing')
+  expect(correctionProblem({ ...v, add: [{ kind: 'OUT', time: '', nextDay: false }] })).toBe('error.correction.fields')
+  expect(correctionProblem({ ...v, remove: ['p1'], reason: 'short' })).toBe('error.correction.reason')
+  const body = correctionBody({ ...v, type: 'REGULARIZATION', effect: 'PRESENT', reason: ' Client visit all day ', remove: ['p1'] })
+  expect(body).toMatchObject({ effect: 'PRESENT', reason: 'Client visit all day', add: [], remove: [] })
+})
+
+test('adding a forgotten punch sends it for approval', async () => {
+  const close = vi.fn()
+  const calls = show(<CorrectionForm date="2026-12-01" close={close} />, {
+    'GET /api/v1/me/corrections/day': forDay,
+    'POST /api/v1/me/corrections': { id: 'c1' },
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:00' } })
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I forgot to punch out' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
+  await waitFor(() => expect(close).toHaveBeenCalled())
+  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ date: '2026-12-01', type: 'CORRECTION', add: [{ kind: 'OUT', time: '18:00', nextDay: false }], remove: [] })
+})
+
+test('a waiting request can only be withdrawn', async () => {
+  show(<CorrectionForm date="2026-12-01" close={() => {}} />, {
+    'GET /api/v1/me/corrections/day': { ...forDay, open: { id: 'c1', date: '2026-12-01', type: 'CORRECTION', reason: 'I forgot to punch out', status: 'PENDING', add: [], remove: [] } },
+  })
+  expect(await screen.findByRole('button', { name: 'Withdraw' })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Send for approval' })).toBeNull()
+})
+
+test('HR marks a missing punch absent with a reason', async () => {
+  const day = { employeeId: 'e1', date: '2026-12-01', status: 'MISSING_PUNCH', canDecideReward: false } as DayView
+  const calls = show(<DayActions day={day} canManage />, { 'POST /api/v1/attendance/days/absent': new Response(null, { status: 204 }) })
+  fireEvent.click(screen.getByRole('button', { name: 'Mark absent' }))
+  fireEvent.change(screen.getByLabelText('Why is this day absent?'), { target: { value: 'Did not return' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Mark absent' }))
+  await waitFor(() => expect(calls[0]?.body).toMatchObject({ employeeId: 'e1', date: '2026-12-01', reason: 'Did not return' }))
+})

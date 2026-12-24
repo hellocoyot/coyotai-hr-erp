@@ -18,6 +18,9 @@ class AttendanceExceptionHandler {
         var problem = ProblemDetail.forStatus(CONFLICTS.contains(error.code()) ? HttpStatus.CONFLICT
                 : "lock.admin-only".equals(error.code()) ? HttpStatus.FORBIDDEN : HttpStatus.BAD_REQUEST);
         problem.setProperty("code", error.code());
+        if (!error.items().isEmpty()) {
+            problem.setProperty("items", error.items());
+        }
         return problem;
     }
 }

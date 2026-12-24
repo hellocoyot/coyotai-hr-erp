@@ -1,6 +1,10 @@
 package ai.coyot.hr.attendance.application;
 
+import ai.coyot.hr.attendance.domain.AttendanceCorrection;
+import ai.coyot.hr.attendance.domain.AttendanceDay;
 import ai.coyot.hr.attendance.domain.AttendanceLock;
+import ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository;
+import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
 import ai.coyot.hr.attendance.infrastructure.AttendanceLockRepository;
 import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.employee.application.PeopleLookup;
@@ -15,6 +19,8 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.ObjectProvider;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -48,9 +54,17 @@ public class AttendanceLocks {
     private final AuditLog audit;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final AttendanceDayRepository days;
+    private final AttendanceCorrectionRepository corrections;
+    /** Asked for late: the calculation itself asks this class whether a month is locked. */
+    private final ObjectProvider<DailyAttendance> daily;
 
     AttendanceLocks(AttendanceLockRepository locks, PeopleLookup people, OrganizationLookup organization,
-            AuditLog audit, TransactionTemplate transaction, Clock clock) {
+            AuditLog audit, TransactionTemplate transaction, Clock clock, AttendanceDayRepository days,
+            AttendanceCorrectionRepository corrections, ObjectProvider<DailyAttendance> daily) {
+        this.days = days;
+        this.corrections = corrections;
+        this.daily = daily;
         this.locks = locks;
         this.people = people;
         this.organization = organization;
@@ -132,6 +146,7 @@ public class AttendanceLocks {
             if (row.isLocked()) {
                 throw new AttendanceException("lock.already");
             }
+            requireNothingWaiting(legalEntityId, start);
             row.setLocked(true);
             row.setReason(null);
             row.touch(scope.userId(), clock.instant());
@@ -139,6 +154,40 @@ public class AttendanceLocks {
             audit.record("UPDATE", "Attendance month", row.getId(), "Locked " + start.getMonth() + " " + start.getYear()
                     + " for " + entity.name());
         });
+    }
+
+    /** A month with missing punches or undecided requests cannot be locked. */
+    private void requireNothingWaiting(UUID legalEntityId, LocalDate start) {
+        var end = YearMonth.from(start).atEndOfMonth();
+        for (var id : people.allEmployeeIds()) {
+            if (legalEntityOn(id, end).or(() -> legalEntityOn(id, start)).filter(legalEntityId::equals).isPresent()) {
+                daily.getObject().recalculate(id, start, end);
+            }
+        }
+        var missing = days.findByWorkDateBetween(start, end).stream()
+                .filter(d -> d.getStatus() == AttendanceDay.Status.MISSING_PUNCH)
+                .filter(d -> legalEntityOn(d.getEmployeeId(), d.getWorkDate()).filter(legalEntityId::equals).isPresent())
+                .toList();
+        if (!missing.isEmpty()) {
+            throw new AttendanceException("lock.missing-punch",
+                    named(missing.stream().map(d -> Map.entry(d.getEmployeeId(), d.getWorkDate())).toList()));
+        }
+        var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
+        corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
+                .forEach(c -> waiting.add(Map.entry(c.getEmployeeId(), c.getWorkDate())));
+        days.findByWorkDateBetween(start, end).stream()
+                .filter(d -> d.getRewardStatus() == AttendanceDay.OvertimeStatus.PENDING)
+                .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
+        waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
+        if (!waiting.isEmpty()) {
+            throw new AttendanceException("lock.waiting", named(waiting));
+        }
+    }
+
+    private List<String> named(List<Map.Entry<UUID, LocalDate>> found) {
+        var labels = people.labels(found.stream().map(Map.Entry::getKey).distinct().toList());
+        return found.stream().sorted(Map.Entry.comparingByValue())
+                .map(f -> labels.get(f.getKey()).name() + ", " + f.getValue()).distinct().limit(20).toList();
     }
 
     /** Opens a locked month again. Company admin only; the reason is kept in the audit log. */

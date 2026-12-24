@@ -3,6 +3,7 @@ package ai.coyot.hr.attendance.api;
 import ai.coyot.hr.attendance.application.AttendanceDays;
 import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.attendance.application.AttendanceRules;
+import ai.coyot.hr.attendance.domain.AttendanceDay;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -32,7 +33,14 @@ class AttendanceController {
 
     record RulesRequest(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             @NotNull BigDecimal overtimeRateWorking, @NotNull BigDecimal overtimeRateOffDay,
-            int missingInAlertMinutes, int missingOutAlertMinutes, Long version) {
+            int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
+            AttendanceDay.Reward weeklyOffReward, AttendanceDay.Reward holidayReward, Boolean offDayNeedsApproval) {
+    }
+
+    record AbsentRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull String reason) {
+    }
+
+    record RewardDecision(@NotNull UUID employeeId, @NotNull LocalDate date, boolean approve) {
     }
 
     record LockRequest(@NotNull UUID legalEntityId, @NotNull LocalDate month) {
@@ -59,9 +67,22 @@ class AttendanceController {
     @GetMapping("/attendance/days")
     AttendanceDays.Page list(@RequestParam LocalDate from, @RequestParam LocalDate to,
             @RequestParam(required = false) UUID branchId, @RequestParam(required = false) UUID departmentId,
-            @RequestParam(required = false) UUID employeeId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) UUID employeeId, @RequestParam(defaultValue = "false") boolean waiting,
+            @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return days.list(from, to, branchId, departmentId, employeeId, page, size);
+        return days.list(from, to, branchId, departmentId, employeeId, waiting, page, size);
+    }
+
+    @PostMapping("/attendance/days/absent")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void absent(@RequestBody AbsentRequest body) {
+        days.markAbsent(body.employeeId(), body.date(), body.reason());
+    }
+
+    @PostMapping("/attendance/days/reward")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reward(@RequestBody RewardDecision body) {
+        days.decideReward(body.employeeId(), body.date(), body.approve());
     }
 
     @GetMapping("/attendance/totals")
@@ -85,7 +106,8 @@ class AttendanceController {
     void saveRules(@RequestBody RulesRequest body) {
         rules.save(new AttendanceRules.Details(body.overtimeMinMinutes(), body.overtimeDailyLimitMinutes(),
                 body.overtimeNeedsApproval(), body.overtimeRateWorking(), body.overtimeRateOffDay(),
-                body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version()));
+                body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version(),
+                body.correctionMonthlyLimit(), body.weeklyOffReward(), body.holidayReward(), body.offDayNeedsApproval()));
     }
 
     @GetMapping("/attendance/months")

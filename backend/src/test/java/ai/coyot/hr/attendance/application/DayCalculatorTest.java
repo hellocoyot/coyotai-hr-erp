@@ -122,13 +122,51 @@ class DayCalculatorTest {
     }
 
     @Test
+    void shortWorkOnADayOffIsKeptAndLongerWorkLosesTheBreak() {
+        var short45 = calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(in(10, 0), out(10, 45)), true);
+        assertThat(short45.workedMinutes()).isEqualTo(45);
+        assertThat(short45.workedOnOffDay()).isTrue();
+        var longer = calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(in(10, 0), out(14, 1)), true);
+        assertThat(longer.workedMinutes()).isEqualTo(181); // 241 minutes, longer than the 240 half day
+    }
+
+    @Test
+    void anUnfinishedDayOffIsAMissingPunchOnceTheDayIsOver() {
+        for (var kind : List.of(Kind.WEEKLY_OFF, Kind.HOLIDAY)) {
+            assertThat(calc(day(kind, false, OFFICE), List.of(in(9, 0)), true).status()).isEqualTo(Status.MISSING_PUNCH);
+            assertThat(calc(day(kind, false, OFFICE), List.of(out(9, 0)), true).status()).isEqualTo(Status.MISSING_PUNCH);
+            assertThat(calc(day(kind, false, OFFICE), List.of(in(9, 0)), false).status()).isEqualTo(Status.IN_PROGRESS);
+        }
+    }
+
+    @Test
+    void theAbsentMarkAndRegularizationsAreLaidOverTheResult() {
+        var missing = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 30)), true);
+        assertThat(DayCalculator.adjust(missing, Kind.WORKING, true, null).status()).isEqualTo(Status.ABSENT);
+        assertThat(DayCalculator.adjust(missing, Kind.WEEKLY_OFF, true, null).status()).isEqualTo(Status.WEEKLY_OFF);
+        var lateAndShort = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 30), out(15, 0)), true);
+        var cleared = DayCalculator.adjust(lateAndShort, Kind.WORKING, false, DayCalculator.Override.REMOVE_MARKS);
+        assertThat(cleared.status()).isEqualTo(lateAndShort.status());
+        assertThat(cleared.lateMinutes()).isZero();
+        assertThat(cleared.earlyMinutes()).isZero();
+        var present = DayCalculator.adjust(lateAndShort, Kind.WORKING, false, DayCalculator.Override.PRESENT);
+        assertThat(present.status()).isEqualTo(Status.PRESENT);
+        assertThat(present.lateMinutes()).isZero();
+        var half = DayCalculator.adjust(missing, Kind.WORKING, false, DayCalculator.Override.HALF_DAY);
+        assertThat(half.status()).isEqualTo(Status.HALF_DAY);
+        // A day that has become a day off is not changed by an old regularization.
+        assertThat(DayCalculator.adjust(lateAndShort, Kind.HOLIDAY, false, DayCalculator.Override.PRESENT).status())
+                .isEqualTo(lateAndShort.status());
+    }
+
+    @Test
     void weeklyOffAndHolidayStayAndNoteWork() {
         assertThat(calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(), true).status()).isEqualTo(Status.WEEKLY_OFF);
         assertThat(calc(day(Kind.HOLIDAY, false, OFFICE), List.of(), true).status()).isEqualTo(Status.HOLIDAY);
         var worked = calc(day(Kind.HOLIDAY, false, OFFICE), List.of(in(10, 0), out(14, 0)), true);
         assertThat(worked.status()).isEqualTo(Status.HOLIDAY);
         assertThat(worked.workedOnOffDay()).isTrue();
-        assertThat(worked.workedMinutes()).isEqualTo(180);
+        assertThat(worked.workedMinutes()).isEqualTo(240); // not longer than a half day: no break taken off
         assertThat(worked.overtimeMinutes()).isZero();
         assertThat(worked.lateMinutes()).isZero();
     }

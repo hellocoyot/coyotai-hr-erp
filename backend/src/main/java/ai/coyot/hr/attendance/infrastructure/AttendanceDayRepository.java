@@ -21,6 +21,14 @@ public interface AttendanceDayRepository extends JpaRepository<AttendanceDay, UU
 
     boolean existsByEmployeeId(UUID employeeId);
 
+    Optional<AttendanceDay> findByRewardRequestId(UUID requestId);
+
+    List<AttendanceDay> findByWorkDate(LocalDate workDate);
+
+    List<AttendanceDay> findByWorkDateBetween(LocalDate from, LocalDate to);
+
+    List<AttendanceDay> findByLocationIdAndWorkDateGreaterThanEqual(UUID locationId, LocalDate from);
+
     @org.springframework.data.jpa.repository.Query("select distinct d.employeeId from AttendanceDay d where d.shiftId = :shiftId and d.workDate >= :from")
     List<UUID> employeesWithShiftSince(@org.springframework.data.repository.query.Param("shiftId") UUID shiftId,
             @org.springframework.data.repository.query.Param("from") LocalDate from);

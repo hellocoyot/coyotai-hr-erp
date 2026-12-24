@@ -409,7 +409,7 @@ public class PunchService {
     }
 
     /** The business day of a punch at this clock time, with the night-shift rule. */
-    private LocalDate businessDate(UUID employeeId, java.time.LocalDateTime local) {
+    LocalDate businessDate(UUID employeeId, java.time.LocalDateTime local) {
         var date = local.toLocalDate();
         var days = calendar.days(employeeId, date.minusDays(1), date);
         var before = days.get(0);

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -85,10 +86,12 @@ public class HolidayService {
     private final OrganizationLookup organization;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     HolidayService(HolidayCalendarRepository calendars, HolidayRepository holidays,
             LocationHolidayCalendarRepository links, OrganizationLookup organization, TransactionTemplate transaction,
-            Clock clock) {
+            Clock clock, ApplicationEventPublisher events) {
+        this.events = events;
         this.calendars = calendars;
         this.holidays = holidays;
         this.links = links;
@@ -317,10 +320,21 @@ public class HolidayService {
                         holiday = new Holiday(calendarId, details.date());
                     }
                 }
+                var dates = new HashSet<LocalDate>();
+                if (id != null) {
+                    // The row being changed (or just taken out) may move a public holiday off its old date.
+                    holidays.findById(id).filter(h -> !h.isOptional()).ifPresent(h -> dates.add(h.getHolidayDate()));
+                }
+                var publicNow = !details.optional();
+                if (publicNow || (holiday.getId() != null && !holiday.isOptional())) {
+                    dates.add(details.date());
+                }
                 holiday.setName(name);
                 holiday.setOptional(details.optional());
                 holiday.touch(scope.userId(), clock.instant());
-                return holidays.saveAndFlush(holiday).getId();
+                var saved = holidays.saveAndFlush(holiday).getId();
+                changed(calendarId, dates);
+                return saved;
             });
         } catch (DataIntegrityViolationException e) {
             throw new AttendanceException("holiday.date-taken");
@@ -334,7 +348,25 @@ public class HolidayService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             holiday.setActive(false);
             holiday.touch(scope.userId(), clock.instant());
+            holidays.flush();
+            if (!holiday.isOptional()) {
+                changed(calendarId, java.util.Set.of(holiday.getHolidayDate()));
+            }
         });
+    }
+
+    /** Tells the attendance calculation that public holidays of the branches on a calendar changed. */
+    private void changed(UUID calendarId, java.util.Set<LocalDate> dates) {
+        var branches = links.findByCalendarId(calendarId).stream().map(LocationHolidayCalendar::getLocationId)
+                .collect(Collectors.toSet());
+        if (!branches.isEmpty() && !dates.isEmpty()) {
+            events.publishEvent(new HolidaysChanged(branches, dates));
+        }
+    }
+
+    private java.util.Set<LocalDate> publicDates(UUID calendarId) {
+        return holidays.findByCalendarIdOrderByHolidayDateAscIdAsc(calendarId).stream()
+                .filter(h -> h.isActive() && !h.isOptional()).map(Holiday::getHolidayDate).collect(Collectors.toSet());
     }
 
     // ----- which branches follow which calendar -----
@@ -354,8 +386,11 @@ public class HolidayService {
             if (!wanted.isEmpty() && !organization.hasAllBranches(wanted)) {
                 throw new AttendanceException("calendar.branch");
             }
+            var moved = new HashSet<UUID>();
+            var dates = new HashSet<>(publicDates(calendarId));
             for (var link : links.findByCalendarId(calendarId)) {
                 if (!wanted.remove(link.getLocationId())) {
+                    moved.add(link.getLocationId());
                     links.delete(link);
                 }
             }
@@ -363,9 +398,17 @@ public class HolidayService {
             for (var branchId : wanted) {
                 var link = links.findByLocationIdAndYear(branchId, (short) calendar.getYear())
                         .orElseGet(() -> new LocationHolidayCalendar(branchId, calendar.getYear()));
+                if (link.getCalendarId() != null) {
+                    dates.addAll(publicDates(link.getCalendarId()));
+                }
+                moved.add(branchId);
                 link.setCalendarId(calendarId);
                 link.touch(scope.userId(), clock.instant());
                 links.save(link);
+            }
+            links.flush();
+            if (!moved.isEmpty() && !dates.isEmpty()) {
+                events.publishEvent(new HolidaysChanged(moved, dates));
             }
         });
     }

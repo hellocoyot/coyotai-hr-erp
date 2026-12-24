@@ -9,7 +9,9 @@ import { api } from '../../api/client'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { CorrectionForm } from './CorrectionForm'
 import { DayFacts } from './DayLine'
+import { todayText } from './punchValues'
 import { calendarCells, currentMonth, minutesText, monthRange, moveMonth, statusLook } from './attendanceValues'
 
 /** Me → My attendance: my days of a month, calculated from my punches. */
@@ -20,6 +22,7 @@ export function MyAttendancePage() {
   const timeFormat = settings.data?.timeFormat ?? 'H24'
   const [month, setMonth] = useState(currentMonth)
   const { from, to } = monthRange(month)
+  const [asking, setAsking] = useState<string>()
   const days = useQuery({
     queryKey: ['me', 'attendance', month],
     queryFn: async () => {
@@ -36,7 +39,12 @@ export function MyAttendancePage() {
   const shown = rows.filter((d) => d.status !== 'NOT_EMPLOYED')
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title={t('time.attendance.my.title')} description={t('time.attendance.my.about')} />
+      <PageHeader
+        title={t('time.attendance.my.title')}
+        description={t('time.attendance.my.about')}
+        action={<Button onClick={() => setAsking(todayText(new Date()))}>{t('time.correction.title')}</Button>}
+      />
+      {asking !== undefined && <CorrectionForm key={asking} date={asking} close={() => setAsking(undefined)} />}
       <div className="flex items-center justify-between gap-2">
         <Button variant="outline" size="icon" aria-label={t('time.attendance.previous')} onClick={() => setMonth(moveMonth(month, -1))}>
           <ChevronLeft aria-hidden className="rtl:rotate-180" />
@@ -90,6 +98,11 @@ export function MyAttendancePage() {
                   <li key={d.date} className="flex flex-col gap-1 py-3">
                     <span className="font-medium">{formatDate(d.date, dateFormat)}</span>
                     <DayFacts day={d} timeFormat={timeFormat} />
+                    <div>
+                      <Button variant="ghost" size="sm" onClick={() => { setAsking(d.date); window.scrollTo?.({ top: 0 }) }}>
+                        {t('time.correction.ask')}
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>

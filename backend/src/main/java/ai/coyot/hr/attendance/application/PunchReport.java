@@ -112,6 +112,7 @@ class PunchReport implements ReportDefinition {
                 case COMPUTER -> "Computer";
                 case HR -> "Added by HR";
                 case MACHINE -> "Machine";
+                case REQUEST -> "Approved request";
             });
             row.put("status", p.cancelled() ? "Cancelled" : "Counted");
             row.put("distance", p.distanceMetres());

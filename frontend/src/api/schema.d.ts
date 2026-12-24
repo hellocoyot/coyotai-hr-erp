@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/corrections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/letter-templates/{kind}": {
         parameters: {
             query?: never;
@@ -460,7 +476,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change"];
+        put: operations["change_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -572,7 +588,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_1"];
+        put: operations["change_2"];
         post?: never;
         delete?: never;
         options?: never;
@@ -604,7 +620,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_2"];
+        put: operations["change_3"];
         post?: never;
         delete: operations["remove"];
         options?: never;
@@ -974,6 +990,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine_1"];
+        put?: never;
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/corrections/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1357,7 +1405,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["withdraw_1"];
+        post: operations["withdraw_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1678,6 +1726,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["lock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/days/reward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/days/absent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["absent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2171,7 +2251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_1"];
+        get: operations["mine_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2203,7 +2283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_2"];
+        get: operations["mine_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2372,6 +2452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/corrections/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["day"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/change-options": {
         parameters: {
             query?: never;
@@ -2395,7 +2491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_3"];
+        get: operations["mine_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2651,7 +2747,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_4"];
+        get: operations["mine_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2827,7 +2923,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_5"];
+        get: operations["mine_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2955,7 +3051,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_6"];
+        get: operations["mine_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3215,6 +3311,24 @@ export interface components {
             email?: boolean;
             inApp?: boolean;
         };
+        Ask: {
+            /** Format: date */
+            date?: string;
+            /** @enum {string} */
+            type?: "CORRECTION" | "REGULARIZATION";
+            /** @enum {string} */
+            effect?: "REMOVE_MARKS" | "PRESENT" | "HALF_DAY";
+            reason?: string;
+            add?: components["schemas"]["NewPunch"][];
+            remove?: string[];
+        };
+        NewPunch: {
+            /** @enum {string} */
+            kind?: "IN" | "OUT";
+            /** Format: time-local */
+            time?: string;
+            nextDay?: boolean;
+        };
         LetterTemplateRequest: {
             /** Format: int64 */
             version: number;
@@ -3369,6 +3483,13 @@ export interface components {
             missingOutAlertMinutes?: number;
             /** Format: int64 */
             version?: number;
+            /** Format: int32 */
+            correctionMonthlyLimit?: number;
+            /** @enum {string} */
+            weeklyOffReward?: "NONE" | "PAY" | "DAY_OFF";
+            /** @enum {string} */
+            holidayReward?: "NONE" | "PAY" | "DAY_OFF";
+            offDayNeedsApproval?: boolean;
         };
         ChainBody: {
             steps: components["schemas"]["StepBody"][];
@@ -3505,7 +3626,7 @@ export interface components {
             /** Format: date */
             businessDate: string;
             /** @enum {string} */
-            source: "PHONE" | "COMPUTER" | "HR" | "MACHINE";
+            source: "PHONE" | "COMPUTER" | "HR" | "MACHINE" | "REQUEST";
             branchName: string;
             timeZone: string;
             /** Format: int32 */
@@ -3746,6 +3867,20 @@ export interface components {
             legalEntityId: string;
             /** Format: date */
             month: string;
+        };
+        RewardDecision: {
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: date */
+            date: string;
+            approve?: boolean;
+        };
+        AbsentRequest: {
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: date */
+            date: string;
+            reason: string;
         };
         Note: {
             note?: string;
@@ -4278,6 +4413,38 @@ export interface components {
             name: string;
             hasExpiry: boolean;
         };
+        CorrectionRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            type: "CORRECTION" | "REGULARIZATION";
+            /** @enum {string} */
+            effect?: "REMOVE_MARKS" | "PRESENT" | "HALF_DAY";
+            reason: string;
+            status: string;
+            add: components["schemas"]["NewPunch"][];
+            remove: string[];
+        };
+        CorrectionDay: {
+            /** Format: date */
+            date: string;
+            punches: components["schemas"]["CorrectionPunch"][];
+            blocked?: string;
+            canRegularize: boolean;
+            hasMarks: boolean;
+            status?: string;
+            open?: components["schemas"]["CorrectionRequest"];
+        };
+        CorrectionPunch: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "IN" | "OUT";
+            time: string;
+            nextDay: boolean;
+        };
         SelfChangeField: {
             /** @enum {string} */
             field: "CONTACT_NUMBER" | "PERSONAL_EMAIL" | "RESIDENTIAL_ADDRESS" | "PERMANENT_ADDRESS" | "EMERGENCY_CONTACT_NAME" | "EMERGENCY_CONTACT_RELATIONSHIP" | "EMERGENCY_CONTACT_PHONE" | "MARITAL_STATUS" | "BLOOD_GROUP";
@@ -4315,6 +4482,16 @@ export interface components {
             /** Format: date-time */
             lastOut?: string;
             timeZone?: string;
+            markedAbsent: boolean;
+            regularized?: string;
+            /** @enum {string} */
+            reward: "NONE" | "PAY" | "DAY_OFF";
+            /** Format: double */
+            rewardDays: number;
+            /** @enum {string} */
+            rewardStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+            requestWaiting: boolean;
+            canDecideReward: boolean;
         };
         Extra: {
             key: string;
@@ -4809,6 +4986,13 @@ export interface components {
             missingOutAlertMinutes: number;
             /** Format: int64 */
             version: number;
+            /** Format: int32 */
+            correctionMonthlyLimit: number;
+            /** @enum {string} */
+            weeklyOffReward: "NONE" | "PAY" | "DAY_OFF";
+            /** @enum {string} */
+            holidayReward: "NONE" | "PAY" | "DAY_OFF";
+            offDayNeedsApproval: boolean;
         };
         AttendanceLockList: {
             months: components["schemas"]["AttendanceMonth"][];
@@ -5446,6 +5630,30 @@ export interface operations {
             };
         };
     };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     saveTemplate: {
         parameters: {
             query?: never;
@@ -5884,7 +6092,7 @@ export interface operations {
             };
         };
     };
-    change: {
+    change_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6113,7 +6321,7 @@ export interface operations {
             };
         };
     };
-    change_1: {
+    change_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -6163,7 +6371,7 @@ export interface operations {
             };
         };
     };
-    change_2: {
+    change_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -7064,6 +7272,73 @@ export interface operations {
             };
         };
     };
+    mine_1: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CorrectionRequest"][];
+                };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Created"];
+                };
+            };
+        };
+    };
+    withdraw_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     requestChange: {
         parameters: {
             query?: never;
@@ -7877,7 +8152,7 @@ export interface operations {
             };
         };
     };
-    withdraw_1: {
+    withdraw_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -8500,6 +8775,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LockRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardDecision"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    absent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsentRequest"];
             };
         };
         responses: {
@@ -9340,7 +9659,7 @@ export interface operations {
             };
         };
     };
-    mine_1: {
+    mine_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -9380,7 +9699,7 @@ export interface operations {
             };
         };
     };
-    mine_2: {
+    mine_3: {
         parameters: {
             query?: {
                 unreadOnly?: boolean;
@@ -9613,6 +9932,28 @@ export interface operations {
             };
         };
     };
+    day: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CorrectionDay"];
+                };
+            };
+        };
+    };
     changeOptions: {
         parameters: {
             query?: never;
@@ -9633,7 +9974,7 @@ export interface operations {
             };
         };
     };
-    mine_3: {
+    mine_4: {
         parameters: {
             query: {
                 from: string;
@@ -9977,7 +10318,7 @@ export interface operations {
             };
         };
     };
-    mine_4: {
+    mine_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -10139,6 +10480,7 @@ export interface operations {
                 branchId?: string;
                 departmentId?: string;
                 employeeId?: string;
+                waiting?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -10221,7 +10563,7 @@ export interface operations {
             };
         };
     };
-    mine_5: {
+    mine_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -10394,7 +10736,7 @@ export interface operations {
             };
         };
     };
-    mine_6: {
+    mine_7: {
         parameters: {
             query?: never;
             header?: never;

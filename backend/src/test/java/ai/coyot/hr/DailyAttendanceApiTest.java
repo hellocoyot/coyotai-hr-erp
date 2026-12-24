@@ -65,6 +65,8 @@ class DailyAttendanceApiTest extends IntegrationTest {
     static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
     static final String DAYS = "/api/v1/attendance/days";
     static final String SHIFTS = "/api/v1/shifts";
+    static final String CORRECTIONS = "/api/v1/me/corrections";
+    static final String CALENDARS = "/api/v1/holiday-calendars";
     static final String PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36";
     static final String OFFICE = "203.0.113.9";
 
@@ -99,6 +101,10 @@ class DailyAttendanceApiTest extends IntegrationTest {
     AttendanceAlertSentRepository alertRows;
     @Autowired
     ShiftVersionRepository versionRows;
+    @Autowired
+    ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository correctionRows;
+    @Autowired
+    ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionLineRepository lineRows;
 
     UUID companyA;
     UUID companyB;
@@ -387,6 +393,186 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(JsonPath.<List<String>>read(mvcGet(mgr, "/api/v1/notifications"), "$.items[*].type")).doesNotContain("attendance.missing-in");
     }
 
+    // ----- corrections and regularizations -----
+
+    @Test
+    void anApprovedCorrectionAddsThePunchAndRecalculatesTheDay() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        var in = created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
+        send(asha, post(CORRECTIONS), correction(day, "Forgot", "")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("correction.reason"));
+        send(asha, post(CORRECTIONS), correction(day, "I forgot to punch out", "")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("correction.nothing"));
+        var ask = correction(day, "I forgot to punch out", "{\"kind\":\"OUT\",\"time\":\"18:00\",\"nextDay\":false}");
+        send(asha, post(CORRECTIONS), ask).andExpect(status().isCreated());
+        send(asha, post(CORRECTIONS), ask).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.open"));
+        // Only the manager is asked, and sees the day as it is now.
+        var request = inboxId(mgr, "attendance.correction");
+        assertThat(mvcGet(mgr, "/api/v1/approvals/" + request)).contains("Add out 18:00", "In 09:00", "I forgot to punch out");
+        // HR adds a punch while it waits: the approver sees it.
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:05", "Second entry"));
+        assertThat(mvcGet(mgr, "/api/v1/approvals/" + request)).contains("In 09:00, In 09:05");
+        send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
+        var row = oneDay(hrA, ashaId, day);
+        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(480);
+        assertThat(mvcGet(asha, CORRECTIONS + "?from=" + day + "&to=" + day)).contains("\"APPROVED\"");
+        // Another company sees no request and cannot withdraw it.
+        assertThat(in).isNotBlank();
+    }
+
+    @Test
+    void aCorrectionCanRemoveAPunchBeSentBackChangedAndWithdrawn() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
+        var wrong = created(hrA, PUNCHES, add(ashaId, "OUT", day, "12:00", "Phone died"));
+        var body = "{\"date\":\"" + day + "\",\"type\":\"CORRECTION\",\"reason\":\"The out time was wrong\",\"add\":"
+                + "[{\"kind\":\"OUT\",\"time\":\"18:00\"}],\"remove\":[\"" + wrong + "\"]}";
+        var id = created(asha, CORRECTIONS, body);
+        var request = inboxId(mgr, "attendance.correction");
+        send(mgr, post("/api/v1/approvals/" + request + "/send-back"), "{\"note\":\"Check the time\"}").andExpect(status().isNoContent());
+        assertThat(mvcGet(asha, CORRECTIONS + "?from=" + day + "&to=" + day)).contains("SENT_BACK");
+        send(asha, put(CORRECTIONS + "/" + id), body.replace("18:00", "18:05")).andExpect(status().isNoContent());
+        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.correction") + "/approve"), "").andExpect(status().isNoContent());
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, day), "$.workedMinutes")).isEqualTo(485);
+        // A new one, withdrawn: nothing changes.
+        var second = created(asha, CORRECTIONS, correction(day, "Came back again later", "{\"kind\":\"OUT\",\"time\":\"19:00\"}"));
+        send(ravi, post(CORRECTIONS + "/" + second + "/withdraw"), "").andExpect(status().isNotFound());
+        send(adminB, post(CORRECTIONS + "/" + second + "/withdraw"), "").andExpect(status().is4xxClientError());
+        send(asha, post(CORRECTIONS + "/" + second + "/withdraw"), "").andExpect(status().isNoContent());
+        assertThat(mvcGet(asha, CORRECTIONS + "?from=" + day + "&to=" + day)).contains("WITHDRAWN");
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, day), "$.workedMinutes")).isEqualTo(485);
+        // A time in the future is refused.
+        send(asha, post(CORRECTIONS), correction(TODAY.plusDays(2), "Planning ahead here", "{\"kind\":\"IN\",\"time\":\"09:00\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.future"));
+    }
+
+    @Test
+    void anApprovedRegularizationRemovesTheLateMarkAndStaysAfterRecalculation() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:40", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", day, "18:40", "Phone died"));
+        var body = "{\"date\":\"" + day + "\",\"type\":\"REGULARIZATION\",\"effect\":\"%s\",\"reason\":\"I was at a client visit\"}";
+        send(asha, post(CORRECTIONS), body.formatted("PRESENT")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("correction.no-change"));
+        send(asha, post(CORRECTIONS), body.formatted("REMOVE_MARKS")).andExpect(status().isCreated());
+        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.correction") + "/approve"), "").andExpect(status().isNoContent());
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, day), "$.lateMinutes")).isZero();
+        send(hrA, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + day + "\",\"to\":\"" + day + "\"}")
+                .andExpect(status().isOk());
+        var row = oneDay(hrA, ashaId, day);
+        assertThat(JsonPath.<Integer>read(row, "$.lateMinutes")).isZero();
+        assertThat(JsonPath.<String>read(row, "$.regularized")).isEqualTo("REMOVE_MARKS");
+    }
+
+    @Test
+    void theMonthlyLimitCountsRequestsButNotWithdrawnOnes() throws Exception {
+        dayShift();
+        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"correctionMonthlyLimit\":1")).andExpect(status().isNoContent());
+        var month = TODAY.minusMonths(1).withDayOfMonth(1);
+        var add = "{\"kind\":\"IN\",\"time\":\"09:00\"}";
+        var first = created(asha, CORRECTIONS, correction(month.plusDays(2), "I forgot to punch in", add));
+        send(asha, post(CORRECTIONS), correction(month.plusDays(3), "I forgot to punch in", add))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("correction.limit"));
+        send(asha, post(CORRECTIONS + "/" + first + "/withdraw"), "").andExpect(status().isNoContent());
+        send(asha, post(CORRECTIONS), correction(month.plusDays(3), "I forgot to punch in", add)).andExpect(status().isCreated());
+    }
+
+    // ----- missing punches, Absent and the month lock -----
+
+    @Test
+    void aMonthLocksOnlyWhenNothingIsMissingOrWaiting() throws Exception {
+        dayShift();
+        var month = TODAY.minusMonths(2).withDayOfMonth(1);
+        var day = month.plusDays(9);
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
+        var lock = "{\"legalEntityId\":\"" + entityA + "\",\"month\":\"" + month + "\"}";
+        send(hrA, post("/api/v1/attendance/months/lock"), lock).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("lock.missing-punch")).andExpect(jsonPath("$.items[0]").value("Asha Nair, " + day));
+        var absent = "{\"employeeId\":\"" + ashaId + "\",\"date\":\"" + day + "\",\"reason\":\"Did not come back\"}";
+        send(asha, post(DAYS + "/absent"), absent).andExpect(status().isForbidden());
+        send(adminB, post(DAYS + "/absent"), absent).andExpect(status().is4xxClientError());
+        var waiting = created(asha, CORRECTIONS, correction(day.plusDays(1), "I forgot to punch in", "{\"kind\":\"IN\",\"time\":\"09:00\"}"));
+        send(hrA, post(DAYS + "/absent"), absent).andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.status")).isEqualTo("ABSENT");
+        send(hrA, post("/api/v1/attendance/months/lock"), lock).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("lock.waiting"));
+        send(asha, post(CORRECTIONS + "/" + waiting + "/withdraw"), "").andExpect(status().isNoContent());
+        send(hrA, post("/api/v1/attendance/months/lock"), lock).andExpect(status().isNoContent());
+        send(asha, post(CORRECTIONS), correction(day, "I forgot to punch out", "{\"kind\":\"OUT\",\"time\":\"18:00\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("month.locked"));
+    }
+
+    // ----- work on days off -----
+
+    @Test
+    void workOnAHolidayEarnsADayOffOnceTheManagerApproves() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"holidayReward\":\"DAY_OFF\"")).andExpect(status().isNoContent());
+        rewardFrom(day.minusDays(10));
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", day, "18:00", "Phone died"));
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.status")).isEqualTo("PRESENT");
+        // HR adds the holiday afterwards: the day is calculated again by itself.
+        var calendar = holiday(day);
+        var row = oneDay(hrA, ashaId, day);
+        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("HOLIDAY");
+        assertThat(JsonPath.<String>read(row, "$.reward")).isEqualTo("DAY_OFF");
+        assertThat(JsonPath.<Double>read(row, "$.rewardDays")).isEqualTo(1.0);
+        assertThat(JsonPath.<String>read(row, "$.rewardStatus")).isEqualTo("PENDING");
+        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.dayoff") + "/approve"), "").andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.rewardStatus")).isEqualTo("APPROVED");
+        // Taking the holiday out again makes it an ordinary day that earned nothing.
+        var holidayId = JsonPath.<String>read(mvcGet(hrA, CALENDARS + "/" + calendar + "/holidays"), "$[0].id");
+        send(hrA, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(CALENDARS + "/" + calendar + "/holidays/" + holidayId), "")
+                .andExpect(status().is2xxSuccessful());
+        var after = oneDay(hrA, ashaId, day);
+        assertThat(JsonPath.<String>read(after, "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<String>read(after, "$.reward")).isEqualTo("NONE");
+    }
+
+    @Test
+    void withApprovalOffExtraPayCountsAtOnceAndNothingIsTheDefault() throws Exception {
+        dayShift();
+        var first = TODAY.minusDays(4);
+        var second = TODAY.minusDays(3);
+        holiday(first, second);
+        created(hrA, PUNCHES, add(ashaId, "IN", first, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", first, "13:00", "Phone died"));
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, first), "$.reward")).isEqualTo("NONE");
+        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"holidayReward\":\"PAY\",\"offDayNeedsApproval\":false"))
+                .andExpect(status().isNoContent());
+        rewardFrom(second);
+        created(hrA, PUNCHES, add(ashaId, "IN", second, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", second, "10:00", "Phone died"));
+        var row = oneDay(hrA, ashaId, second);
+        assertThat(JsonPath.<String>read(row, "$.reward")).isEqualTo("PAY");
+        assertThat(JsonPath.<String>read(row, "$.rewardStatus")).isEqualTo("APPROVED");
+        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(60);
+    }
+
+    @Test
+    void aPersonWithNoSignInIsDecidedByHr() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        holiday(day);
+        send(hrA, put("/api/v1/attendance/rules"), rulesWith(-1, "\"holidayReward\":\"PAY\"")).andExpect(status().isNoContent());
+        rewardFrom(day);
+        var noSignIn = employee(hrA, "Omar", "Ali");
+        job(hrA, noSignIn, kochi, "2026-01-01", "ACTIVE", mgrId);
+        created(hrA, PUNCHES, add(noSignIn, "IN", day, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(noSignIn, "OUT", day, "18:00", "Phone died"));
+        assertThat(JsonPath.<Boolean>read(oneDay(hrA, noSignIn, day), "$.canDecideReward")).isTrue();
+        var decision = "{\"employeeId\":\"" + noSignIn + "\",\"date\":\"" + day + "\",\"approve\":true}";
+        send(mgr, post(DAYS + "/reward"), decision).andExpect(status().isForbidden());
+        send(hrA, post(DAYS + "/reward"), decision).andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(oneDay(hrA, noSignIn, day), "$.rewardStatus")).isEqualTo("APPROVED");
+    }
+
     // ----- another company -----
 
     @Test
@@ -398,11 +584,23 @@ class DailyAttendanceApiTest extends IntegrationTest {
         send(adminA, put("/api/v1/attendance/rules"), rulesJson(45, 240, true, "1.5", "2", 30, 60, -1)).andExpect(status().isNoContent());
         var lockDay = LocalDate.now(ZoneOffset.UTC).minusMonths(2).withDayOfMonth(10);
         created(hrA, PUNCHES, add(ashaId, "IN", lockDay, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", lockDay, "18:00", "Phone died"));
         send(hrA, post("/api/v1/attendance/months/lock"), "{\"legalEntityId\":\"" + entityA + "\",\"month\":\"" + lockDay.withDayOfMonth(1) + "\"}").andExpect(status().isNoContent());
         asCompany(companyA, () -> {
             alertRows.saveAndFlush(alert());
             return null;
         });
+        created(asha, CORRECTIONS, correction(day.minusDays(1), "I forgot to punch in", "{\"kind\":\"IN\",\"time\":\"09:00\"}"));
+        var requests = asCompany(companyA, () -> List.of(correctionRows.count(), lineRows.count()));
+        assertThat(requests).containsExactly(1L, 1L);
+        asCompany(companyB, () -> {
+            assertThat(correctionRows.findAll()).isEmpty();
+            assertThat(lineRows.findAll()).isEmpty();
+            correctionRows.deleteAll();
+            lineRows.deleteAll();
+            return null;
+        });
+        assertThat(asCompany(companyA, () -> List.of(correctionRows.count(), lineRows.count()))).isEqualTo(requests);
         // Through the API company B sees no days, no totals, and cannot recalculate or read the rules of A.
         assertThat(JsonPath.<Integer>read(mvcGet(adminB, DAYS + "?from=" + day + "&to=" + day), "$.total")).isZero();
         assertThat(JsonPath.<List<String>>read(totals(adminB, day, day), "$[*].employeeName")).isEmpty();
@@ -430,6 +628,40 @@ class DailyAttendanceApiTest extends IntegrationTest {
         });
         assertThat(asCompany(companyA, () -> List.of(dayRows.count(), lockRows.count(), settingRows.count(), alertRows.count(), versionRows.count())))
                 .isEqualTo(counts);
+    }
+
+    private static String correction(LocalDate date, String reason, String punches) {
+        return "{\"date\":\"" + date + "\",\"type\":\"CORRECTION\",\"reason\":\"" + reason + "\",\"add\":[" + punches + "]}";
+    }
+
+    private static String rulesWith(int version, String extra) {
+        var json = rulesJson(30, 240, true, "1.5", "2", 30, 60, version);
+        return json.substring(0, json.length() - 1) + "," + extra + "}";
+    }
+
+    private String inboxId(Person who, String type) throws Exception {
+        return JsonPath.<List<String>>read(mvcGet(who, "/api/v1/approvals/inbox"), "$.items[?(@.type=='" + type + "')].id").get(0);
+    }
+
+    /** The choice counts from today; the tests work on past days, so the start is moved back. */
+    private void rewardFrom(LocalDate from) {
+        asCompany(companyA, () -> {
+            var row = settingRows.findAll().getFirst();
+            row.setWeeklyOffRewardFrom(from);
+            row.setHolidayRewardFrom(from);
+            row.touch(null, Instant.now());
+            return settingRows.saveAndFlush(row);
+        });
+    }
+
+    /** A calendar followed by Kochi with these public holidays (one year). */
+    private String holiday(LocalDate... dates) throws Exception {
+        var calendar = created(hrA, CALENDARS, "{\"name\":\"Kochi\",\"year\":" + dates[0].getYear() + ",\"optionalLimit\":0}");
+        send(hrA, put(CALENDARS + "/" + calendar + "/branches"), "{\"branchIds\":[\"" + kochi + "\"]}").andExpect(status().isNoContent());
+        for (var date : dates) {
+            created(hrA, CALENDARS + "/" + calendar + "/holidays", "{\"date\":\"" + date + "\",\"name\":\"Founders day\",\"optional\":false}");
+        }
+        return calendar;
     }
 
     private ai.coyot.hr.attendance.domain.AttendanceAlertSent alert() {

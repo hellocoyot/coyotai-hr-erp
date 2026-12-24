@@ -11,6 +11,13 @@ delete from membership_roles where membership_id in (select id from test_members
 delete from role_permissions where role_id in (select id from test_roles);
 delete from roles where id in (select id from test_roles);
 delete from memberships where id in (select id from test_memberships);
+-- Their attendance requests, and the messages about those requests or sent to them.
+create temp table test_attendance_requests as select id from approval_requests where requester_id in (select id from test_users) and type like 'attendance.%';
+delete from notifications where user_id in (select id from test_users) or (title like 'Attendance%' and (title ~ 'E2E[0-9]+' or body ~ 'E2E[0-9]+'));
+delete from notification_preferences where user_id in (select id from test_users);
+delete from approval_events where request_id in (select id from test_attendance_requests);
+delete from approval_steps where request_id in (select id from test_attendance_requests);
+delete from approval_requests where id in (select id from test_attendance_requests);
 delete from login_events where user_id in (select id from test_users);
 delete from user_tokens where user_id in (select id from test_users);
 delete from users where id in (select id from test_users);
@@ -59,6 +66,12 @@ delete from punch_rules where id in (select id from test_punch_rules);
 delete from audit_events where entity_id in (select id from test_punches union all select id from test_punch_rules)
    or (entity_type = 'Punching rules' and at > now() - interval '30 minutes');
 
+-- Steps 2.3 and 2.4: calculated days, alerts and attendance requests of the test employees (and of HR-added punches).
+delete from attendance_correction_lines where correction_id in (select id from attendance_corrections where employee_id in (select id from test_employees));
+delete from attendance_corrections where employee_id in (select id from test_employees);
+delete from attendance_days where employee_id in (select id from test_employees);
+delete from attendance_alerts_sent where employee_id in (select id from test_employees);
+delete from punches where employee_id in (select id from test_employees);
 delete from employee_records where employee_id in (select id from test_employees);
 delete from employee_pay where employee_id in (select id from test_employees);
 delete from employee_jobs where employee_id in (select id from test_employees);

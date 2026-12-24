@@ -75,9 +75,11 @@ public class LocationService {
     private final WeeklyOffRepository weeklyOffs;
     private final Records records;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     LocationService(LocationRepository locations, LegalEntityRepository entities, WeeklyOffRepository weeklyOffs,
-            Records records, Clock clock) {
+            Records records, Clock clock, org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.clock = clock;
         this.locations = locations;
         this.entities = entities;
@@ -153,6 +155,8 @@ public class LocationService {
             weeklyOffs.save(new WeeklyOff(locationId, from, 0, List.of(1), false));
         }
         offs.forEach(o -> weeklyOffs.save(new WeeklyOff(locationId, from, o.dayOfWeek(), o.weeks(), o.halfDay())));
+        weeklyOffs.flush();
+        events.publishEvent(new WeeklyOffsChanged(locationId, from));
     }
 
     private static boolean same(List<WeeklyOffHistory.Rule> current, List<Off> wanted) {

@@ -307,6 +307,25 @@ public class Approvals {
         });
     }
 
+    /** The status (PENDING, SENT_BACK, APPROVED, ...) of each of these requests in the current company. */
+    public Map<UUID, String> statuses(Collection<UUID> ids) {
+        var out = new HashMap<UUID, String>();
+        transaction.executeWithoutResult(tx -> ids.forEach(id -> {
+            if (id != null) {
+                jdbc.queryForList("select status from approval_requests where id = ?", String.class, id)
+                        .forEach(status -> out.put(id, status));
+            }
+        }));
+        return out;
+    }
+
+    /** The module that sent an open request brings what the approver sees up to date. */
+    public void refresh(UUID id, Map<String, String> payload) {
+        transaction.executeWithoutResult(tx -> jdbc.update(
+                "update approval_requests set payload = ?::jsonb where id = ? and status in ('PENDING', 'SENT_BACK')",
+                JSON.writeValueAsString(payload), id));
+    }
+
     /** Withdraws an open request on the system's own initiative (a job found it out of date). */
     public void cancelBySystem(UUID id) {
         transaction.executeWithoutResult(tx -> {

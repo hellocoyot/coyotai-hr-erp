@@ -1,5 +1,6 @@
 package ai.coyot.hr.attendance.application;
 
+import ai.coyot.hr.attendance.domain.AttendanceDay;
 import ai.coyot.hr.attendance.domain.AttendanceSettings;
 import ai.coyot.hr.attendance.infrastructure.AttendanceSettingsRepository;
 import ai.coyot.hr.tenancy.application.Permission;
@@ -23,12 +24,17 @@ public class AttendanceRules {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal overtimeRateOffDay,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingInAlertMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingOutAlertMinutes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int correctionMonthlyLimit,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.Reward weeklyOffReward,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.Reward holidayReward,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean offDayNeedsApproval) {
     }
 
     public record Details(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             BigDecimal overtimeRateWorking, BigDecimal overtimeRateOffDay, int missingInAlertMinutes,
-            int missingOutAlertMinutes, Long version) {
+            int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit, AttendanceDay.Reward weeklyOffReward,
+            AttendanceDay.Reward holidayReward, Boolean offDayNeedsApproval) {
     }
 
     private final AttendanceSettingsRepository settings;
@@ -70,6 +76,9 @@ public class AttendanceRules {
                 || d.missingOutAlertMinutes() > 480) {
             throw new AttendanceException("rules.alert");
         }
+        if (d.correctionMonthlyLimit() != null && (d.correctionMonthlyLimit() < 0 || d.correctionMonthlyLimit() > 100)) {
+            throw new AttendanceException("rules.limit");
+        }
         transaction.executeWithoutResult(tx -> {
             var s = settings.findAll().stream().findFirst().orElse(null);
             if (s == null) {
@@ -84,6 +93,21 @@ public class AttendanceRules {
             s.setOvertimeRateOffDay(d.overtimeRateOffDay().setScale(2, java.math.RoundingMode.HALF_UP));
             s.setMissingInAlertMinutes(d.missingInAlertMinutes());
             s.setMissingOutAlertMinutes(d.missingOutAlertMinutes());
+            var today = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC);
+            if (d.correctionMonthlyLimit() != null) {
+                s.setCorrectionMonthlyLimit(d.correctionMonthlyLimit());
+            }
+            if (d.weeklyOffReward() != null && d.weeklyOffReward() != s.getWeeklyOffReward()) {
+                s.setWeeklyOffReward(d.weeklyOffReward());
+                s.setWeeklyOffRewardFrom(today);
+            }
+            if (d.holidayReward() != null && d.holidayReward() != s.getHolidayReward()) {
+                s.setHolidayReward(d.holidayReward());
+                s.setHolidayRewardFrom(today);
+            }
+            if (d.offDayNeedsApproval() != null) {
+                s.setOffDayNeedsApproval(d.offDayNeedsApproval());
+            }
             s.touch(scope.userId(), clock.instant());
             settings.saveAndFlush(s);
         });
@@ -96,6 +120,7 @@ public class AttendanceRules {
     private static View view(AttendanceSettings s, long version) {
         return new View(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval(),
                 s.getOvertimeRateWorking(), s.getOvertimeRateOffDay(), s.getMissingInAlertMinutes(),
-                s.getMissingOutAlertMinutes(), version);
+                s.getMissingOutAlertMinutes(), version, s.getCorrectionMonthlyLimit(), s.getWeeklyOffReward(),
+                s.getHolidayReward(), s.isOffDayNeedsApproval());
     }
 }

@@ -22,7 +22,7 @@ public class Punch extends TimeRecord {
 
     public enum Kind { IN, OUT }
 
-    public enum Source { PHONE, COMPUTER, HR, MACHINE }
+    public enum Source { PHONE, COMPUTER, HR, MACHINE, REQUEST }
 
     @Column(updatable = false)
     private UUID employeeId;

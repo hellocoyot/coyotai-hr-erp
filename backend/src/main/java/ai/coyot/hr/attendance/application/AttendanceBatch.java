@@ -134,8 +134,10 @@ public class AttendanceBatch {
         var employed = people.employedDays(employeeId, from, to);
         for (var day : calendar.days(employeeId, from, to)) {
             var shift = day.shift();
-            if (shift == null || shift.flexible() || day.halfDayOff() || day.kind() != WorkCalendar.Kind.WORKING
-                    || !employed.contains(day.date()) || day.locationId() == null) {
+            // On a weekly off or holiday only the punch-out reminder applies, and only to someone who punched in.
+            var working = day.kind() == WorkCalendar.Kind.WORKING;
+            if (shift == null || shift.flexible() || day.halfDayOff() || !employed.contains(day.date())
+                    || day.locationId() == null) {
                 continue;
             }
             var zone = zone(day.locationId());
@@ -148,14 +150,17 @@ public class AttendanceBatch {
             var mine = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, day.date(), day.date())
                     .stream().filter(p -> !p.isCancelled()).toList();
             var dueIn = start.plus(Duration.ofMinutes(inMinutes));
-            if (!now.isBefore(dueIn) && now.isBefore(end) && mine.isEmpty()
+            if (working && !now.isBefore(dueIn) && now.isBefore(end) && mine.isEmpty()
                     && !sent.existsByEmployeeIdAndWorkDateAndKind(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_IN)) {
                 remember(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_IN);
                 notifications.send(new Notice(user.get(), "attendance.missing-in",
                         Map.of("time", CLOCK.format(start.atZone(zone))), "/me/punch"));
                 count++;
             }
-            var dueOut = end.plus(Duration.ofMinutes(outMinutes));
+            // Someone who came in on a day off after the usual end is reminded that long after punching in.
+            var lastIn = mine.isEmpty() ? null : mine.getLast().getPunchedAt();
+            var dueOut = (!working && lastIn != null && lastIn.isAfter(end) ? lastIn : end)
+                    .plus(Duration.ofMinutes(outMinutes));
             if (!now.isBefore(dueOut) && now.isBefore(dueOut.plus(OUT_ALERT_WINDOW)) && !mine.isEmpty()
                     && mine.getLast().getKind() == Punch.Kind.IN
                     && !sent.existsByEmployeeIdAndWorkDateAndKind(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_OUT)) {

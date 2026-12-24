@@ -14,6 +14,7 @@ import { useCompanySettings } from '../company/useCompanySettings'
 import { ExportButton } from '../dataio/ExportButton'
 import { useJobChoices } from '../employee/useJobChoices'
 import { useCan } from '../tenancy/useCompanies'
+import { DayActions } from './DayActions'
 import { DayFacts } from './DayLine'
 import { PersonSearch } from './PersonSearch'
 import { currentMonth, minutesText, monthRange, moveMonth } from './attendanceValues'
@@ -35,6 +36,7 @@ export function AttendancePage() {
   const [department, setDepartment] = useState('')
   const [person, setPerson] = useState({ id: '', label: '' })
   const [page, setPage] = useState(0)
+  const [waiting, setWaiting] = useState(false)
   const { from, to } = monthRange(month)
   const filters = { from, to, branchId: branch || undefined, departmentId: department || undefined }
   const totals = useQuery({
@@ -47,11 +49,11 @@ export function AttendancePage() {
     },
   })
   const days = useQuery({
-    queryKey: ['attendance', 'days', month, branch, department, person.id, page],
+    queryKey: ['attendance', 'days', month, branch, department, person.id, waiting, page],
     enabled: view === 'days',
     queryFn: async () => {
       const { data, response } = await api.GET('/api/v1/attendance/days', {
-        params: { query: { ...filters, employeeId: person.id || undefined, page, size: PAGE } },
+        params: { query: { ...filters, employeeId: person.id || undefined, waiting: waiting || undefined, page, size: PAGE } },
       })
       if (!data) throw new Error(String(response.status))
       return data
@@ -142,6 +144,12 @@ export function AttendancePage() {
             }}
           />
         )}
+        {view === 'days' && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4" checked={waiting} onChange={(e) => { setWaiting(e.target.checked); setPage(0) }} />
+            {t('time.attendance.hr.waitingOnly')}
+          </label>
+        )}
         {canManage && <p className="text-sm text-muted-foreground">{t('time.attendance.hr.recalculateHint')}</p>}
       </Card>
       {current.isFetching && !current.data && (
@@ -165,6 +173,7 @@ export function AttendancePage() {
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {t('time.attendance.hr.more', { late: p.lateDays, worked: minutesText(p.workedMinutes), overtime: minutesText(p.overtimeApprovedMinutes) })}
+                  {p.workedOffDays > 0 && ` · ${t('time.attendance.hr.workedOff', { count: p.workedOffDays })}`}
                   {p.missingPunch > 0 && ` · ${t('time.attendance.hr.missing', { count: p.missingPunch })}`}
                   {p.overtimePendingMinutes > 0 && ` · ${t('time.attendance.hr.pending', { time: minutesText(p.overtimePendingMinutes) })}`}
                 </p>
@@ -186,6 +195,7 @@ export function AttendancePage() {
                   <span className="text-sm tabular-nums">{formatDate(d.date, dateFormat)}</span>
                 </div>
                 <DayFacts day={d} timeFormat={timeFormat} />
+                <DayActions day={d} canManage={canManage} />
               </li>
             ))}
           </ul>

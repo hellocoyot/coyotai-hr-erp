@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Field } from '../../components/Form'
+import { Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useCan } from '../tenancy/useCompanies'
 import { minutesOfHours } from './shiftValues'
@@ -53,13 +53,17 @@ function RulesForm({ rules }: { rules: Rules }) {
   const [off, setOff] = useState(String(rules.overtimeRateOffDay))
   const [alertIn, setAlertIn] = useState(String(rules.missingInAlertMinutes))
   const [alertOut, setAlertOut] = useState(String(rules.missingOutAlertMinutes))
+  const [requests, setRequests] = useState(String(rules.correctionMonthlyLimit))
+  const [weekly, setWeekly] = useState(rules.weeklyOffReward)
+  const [holiday, setHoliday] = useState(rules.holidayReward)
+  const [offApproval, setOffApproval] = useState(rules.offDayNeedsApproval)
   const [problem, setProblem] = useState('')
   const save = useMutation({
     mutationFn: async () => {
       const limitMinutes = minutesOfHours(limit)
       const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN)
       const rate = (text: string) => Number(text.trim().replace(',', '.'))
-      if (limitMinutes === null || Number.isNaN(whole(min)) || Number.isNaN(whole(alertIn)) || Number.isNaN(whole(alertOut)) || !(rate(working) >= 1) || !(rate(off) >= 1)) {
+      if (limitMinutes === null || Number.isNaN(whole(min)) || Number.isNaN(whole(alertIn)) || Number.isNaN(whole(alertOut)) || Number.isNaN(whole(requests)) || !(rate(working) >= 1) || !(rate(off) >= 1)) {
         throw new Error('rules.check')
       }
       const { error, response } = await api.PUT('/api/v1/attendance/rules', {
@@ -72,6 +76,10 @@ function RulesForm({ rules }: { rules: Rules }) {
           missingInAlertMinutes: whole(alertIn),
           missingOutAlertMinutes: whole(alertOut),
           version: rules.version,
+          correctionMonthlyLimit: whole(requests),
+          weeklyOffReward: weekly,
+          holidayReward: holiday,
+          offDayNeedsApproval: offApproval,
         },
       })
       if (!response.ok) throw new Error(errorCode(error))
@@ -107,6 +115,31 @@ function RulesForm({ rules }: { rules: Rules }) {
         <Field label={t('time.attendance.rules.alertOut')} type="number" inputMode="numeric" min={5} max={480} value={alertOut} onChange={(e) => setAlertOut(e.target.value)} />
       </div>
       <p className="text-sm text-muted-foreground">{t('time.attendance.rules.alertsHint')}</p>
+      <h2 className="pt-2 font-semibold">{t('time.attendance.rules.offDayTitle')}</h2>
+      <p className="text-sm text-muted-foreground">{t('time.attendance.rules.offDayAbout')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([
+          ['weeklyReward', weekly, setWeekly],
+          ['holidayReward', holiday, setHoliday],
+        ] as const).map(([name, value, change]) => (
+          <SelectField key={name} label={t(`time.attendance.rules.${name}`)} value={value} onChange={(e) => change(e.target.value as Rules['holidayReward'])}>
+            {(['NONE', 'PAY', 'DAY_OFF'] as const).map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`time.attendance.rules.choice.${choice}`)}
+              </option>
+            ))}
+          </SelectField>
+        ))}
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5 size-4" checked={offApproval} onChange={(e) => setOffApproval(e.target.checked)} />
+        <span>
+          {t('time.attendance.rules.offApproval')}
+          <span className="block text-muted-foreground">{t('time.attendance.rules.offApprovalHint')}</span>
+        </span>
+      </label>
+      <h2 className="pt-2 font-semibold">{t('time.attendance.rules.requestsTitle')}</h2>
+      <Field label={t('time.attendance.rules.requestLimit')} type="number" inputMode="numeric" min={0} max={100} value={requests} onChange={(e) => setRequests(e.target.value)} />
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
@@ -128,6 +161,7 @@ function MonthLocks() {
   const [unlocking, setUnlocking] = useState<Month>()
   const [reason, setReason] = useState('')
   const [problem, setProblem] = useState('')
+  const [blockers, setBlockers] = useState<string[]>([])
   const months = useQuery({
     queryKey: ['attendance-months', year],
     queryFn: async () => {
@@ -142,10 +176,14 @@ function MonthLocks() {
       const result = p.unlock
         ? await api.POST('/api/v1/attendance/months/unlock', { body: { ...body, reason } })
         : await api.POST('/api/v1/attendance/months/lock', { body })
-      if (!result.response.ok) throw new Error(errorCode(result.error))
+      if (!result.response.ok) {
+        setBlockers((result.error as { items?: string[] } | undefined)?.items ?? [])
+        throw new Error(errorCode(result.error))
+      }
     },
     onSuccess: async (_, p) => {
       setProblem('')
+      setBlockers([])
       setUnlocking(undefined)
       setReason('')
       toast.success(t(p.unlock ? 'time.attendance.lock.unlocked' : 'time.attendance.lock.locked'))
@@ -224,6 +262,15 @@ function MonthLocks() {
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
+          {blockers.length > 0 && (
+            <span className="mt-1 block">
+              {blockers.map((item) => (
+                <span key={item} className="block">
+                  {item}
+                </span>
+              ))}
+            </span>
+          )}
         </p>
       )}
     </Card>
