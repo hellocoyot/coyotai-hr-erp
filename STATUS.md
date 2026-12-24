@@ -212,6 +212,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-24 | Removed from 2.4: what work on a weekly off or holiday earns (extra pay, day off, nothing) and its approval, because it is not in the requirements. Compensatory off comes with leave (2.5–2.6) | Owner's choice |
 | 2026-12-24 | One break rule for all days, working days too: the break only comes out of time beyond the half-day hours (replaces the 2.3 rule). No fixed break time on shifts | Owner's choice |
 | 2026-12-24 | A break that counts as working time (paid break) is set by entering 0 as the shift's unpaid break; a note under the box says so. No separate checkbox | Owner's choice |
+| 2026-12-24 | Pushed to GitHub while the repository is public; the owner was told that anyone can read the code and plans | Owner's choice |
 | 2026-12-24 | Technical choices in step 2.4 (not the owner's rules): requests use the shared approval engine (attendance correction); holiday and weekly-off changes are announced as events so attendance can recalculate; the local test-data clean-up now also removes the browser test's punches, days and requests | Claude |
 
 ## Development machine (checked 2026-12-16)
@@ -340,3 +341,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-24 | Owner asked that old days keep their old rules everywhere. Added "counts from" dates to overtime rules, default shift and branch holiday calendar, and made an empty date on shift hours mean today. Not covered: a branch's time zone, editing a holiday on a past date, and changes to the program itself. 366 backend and 166 frontend tests, lint, build and three browser tests pass. Not pushed. |
 | 2026-12-24 | Owner asked how holidays and weekly offs are counted, then to remove the unused off-day rate. Removed it (migration, app, screen). Backend, frontend, lint, build and the corrections browser test pass. Not pushed. |
 | 2026-12-24 | Owner asked about companies that count the break as working time. Entering 0 already does this, so only a note was added under the break box on the shift form. 167 frontend tests, lint and build pass; no backend change. Not pushed. |
+| 2026-12-24 | Pushed the 29 local commits to GitHub (`main`, normal push, up to fff5227). Checked first: no real secrets or data files found, no deployment set up. |
