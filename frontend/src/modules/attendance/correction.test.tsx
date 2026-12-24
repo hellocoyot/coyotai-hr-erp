@@ -37,7 +37,7 @@ function show(page: React.ReactNode, replies: Record<string, unknown>) {
   return calls
 }
 
-const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false }], canRegularize: true, hasMarks: false, status: 'MISSING_PUNCH' }
+const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false }], canRegularize: true, hasMarks: false, nightShift: false, status: 'MISSING_PUNCH' }
 
 test('a request needs something to do and a reason, and a regularization carries no punches', () => {
   const v = blankCorrection('2026-12-01')
@@ -60,6 +60,25 @@ test('adding a forgotten punch sends it for approval', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
   await waitFor(() => expect(close).toHaveBeenCalled())
   expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ date: '2026-12-01', type: 'CORRECTION', add: [{ kind: 'OUT', time: '18:00', nextDay: false }], remove: [] })
+})
+
+test('only a shift that passes midnight offers the after-midnight box', async () => {
+  show(<CorrectionForm date="2026-12-01" close={() => {}} />, { 'GET /api/v1/me/corrections/day': forDay })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
+  expect(screen.queryByLabelText('After midnight (the next morning)')).toBeNull()
+  cleanup()
+  const close = vi.fn()
+  const calls = show(<CorrectionForm date="2026-12-01" close={close} />, {
+    'GET /api/v1/me/corrections/day': { ...forDay, nightShift: true },
+    'POST /api/v1/me/corrections': { id: 'c1' },
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:00' } })
+  fireEvent.click(screen.getByLabelText('After midnight (the next morning)'))
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I forgot to punch out' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
+  await waitFor(() => expect(close).toHaveBeenCalled())
+  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ add: [{ kind: 'OUT', time: '06:00', nextDay: true }] })
 })
 
 test('a waiting request can only be withdrawn', async () => {

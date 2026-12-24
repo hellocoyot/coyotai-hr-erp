@@ -183,6 +183,21 @@ class PunchRulesTest {
     }
 
     @Test
+    void onlyAFixedShiftPastMidnightOnAWorkingDayOrHolidayIsANightShift() {
+        var night = shift("22:00", "06:00", true);
+        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, night))).isEqualTo(night);
+        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.HOLIDAY, night))).isEqualTo(night);
+        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WEEKLY_OFF, night))).isNull();
+        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, shift("09:00", "18:00", false)))).isNull();
+        assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, null))).isNull();
+    }
+
+    private static WorkCalendar.WorkDay day(WorkCalendar.Kind kind, WorkCalendar.ShiftRules shift) {
+        return new WorkCalendar.WorkDay(LocalDate.of(2026, 12, 1), kind, false, null, null, UUID.randomUUID(),
+                shift == null ? WorkCalendar.ShiftSource.NONE : WorkCalendar.ShiftSource.OWN, shift);
+    }
+
+    @Test
     void aPhoneIsToldFromAComputerByTheBrowsersLabel() {
         assertThat(new PunchService.Device("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148", "1.1.1.1").computer()).isFalse();
         assertThat(new PunchService.Device("Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36", "1.1.1.1").computer()).isFalse();

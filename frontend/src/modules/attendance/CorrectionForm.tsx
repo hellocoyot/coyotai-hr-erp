@@ -151,10 +151,12 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                       </SelectField>
                       <Field label={t('time.punch.hr.time')} type="time" value={row.time} onChange={(e) => change({ time: e.target.value })} />
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" className="size-4" checked={row.nextDay} onChange={(e) => change({ nextDay: e.target.checked })} />
-                      {t('time.correction.nextDay')}
-                    </label>
+                    {day.nightShift && (
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" className="size-4" checked={row.nextDay} onChange={(e) => change({ nextDay: e.target.checked })} />
+                        {t('time.correction.nextDay')}
+                      </label>
+                    )}
                     <div>
                       <Button type="button" size="sm" variant="outline" onClick={() => set('add', values.add.filter((_, j) => j !== i))}>
                         <Trash2 aria-hidden />

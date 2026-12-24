@@ -4413,6 +4413,7 @@ export interface components {
             blocked?: string;
             canRegularize: boolean;
             hasMarks: boolean;
+            nightShift: boolean;
             status?: string;
             open?: components["schemas"]["CorrectionRequest"];
         };

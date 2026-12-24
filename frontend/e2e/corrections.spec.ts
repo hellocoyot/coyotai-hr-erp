@@ -91,6 +91,8 @@ test('an employee asks for a correction and it is approved', async ({ page, requ
     await page.getByLabel('In or out').last().selectOption(kind)
     await page.getByLabel('Time', { exact: true }).last().fill(time)
   }
+  // Only a shift that passes midnight offers this box.
+  await expect(page.getByLabel('After midnight (the next morning)')).toHaveCount(0)
   await page.getByLabel('Reason').fill(`E2E correction ${stamp}`)
   await fitsPhone(page)
   await page.getByRole('button', { name: 'Send for approval' }).click()

@@ -473,6 +473,27 @@ class DailyAttendanceApiTest extends IntegrationTest {
     }
 
     @Test
+    void onlyAShiftPastMidnightTakesATimeOnTheNextDay() throws Exception {
+        dayShift();
+        var day = TODAY.minusDays(3);
+        var out = "{\"kind\":\"OUT\",\"time\":\"06:00\",\"nextDay\":true}";
+        assertThat(JsonPath.<Boolean>read(mvcGet(asha, CORRECTIONS + "/day?date=" + day), "$.nightShift")).isFalse();
+        send(asha, post(CORRECTIONS), correction(day, "I forgot to punch out", out)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("correction.other-day"));
+        // On a night shift the same time belongs to the day the shift started.
+        var night = created(hrA, SHIFTS, shiftJson("Night shift", "NIGHT", "22:00", "06:00", 30, 450, 225, null, null));
+        send(hrA, put(SHIFTS + "/branch-defaults/" + kochi), "{\"shiftId\":\"" + night + "\",\"validFrom\":\"" + day.minusDays(1) + "\"}")
+                .andExpect(status().isNoContent());
+        assertThat(JsonPath.<Boolean>read(mvcGet(asha, CORRECTIONS + "/day?date=" + day), "$.nightShift")).isTrue();
+        created(hrA, PUNCHES, add(ashaId, "IN", day, "22:00", "Phone died"));
+        send(asha, post(CORRECTIONS), correction(day, "I forgot to punch out", out)).andExpect(status().isCreated());
+        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.correction") + "/approve"), "").andExpect(status().isNoContent());
+        var row = oneDay(hrA, ashaId, day);
+        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(450);
+    }
+
+    @Test
     void aCorrectionCanRemoveAPunchBeSentBackChangedAndWithdrawn() throws Exception {
         dayShift();
         var day = TODAY.minusDays(3);

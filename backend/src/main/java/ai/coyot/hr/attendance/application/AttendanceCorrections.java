@@ -87,6 +87,8 @@ public class AttendanceCorrections {
             String blocked,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canRegularize,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasMarks,
+            /** The day's shift runs past midnight, so a punch may be on the next date. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean nightShift,
             String status,
             View open) {
     }
@@ -159,6 +161,7 @@ public class AttendanceCorrections {
                     .stream().findFirst().orElse(null);
             return new Day(date, list, blocked, blocked == null && canRegularize(me, date),
                     row != null && (row.getLateMinutes() > 0 || row.getEarlyMinutes() > 0),
+                    PunchDays.nightShift(calendar.day(me, date)) != null,
                     row == null ? null : row.getStatus().name(), open);
         });
     }

@@ -18,6 +18,13 @@ final class PunchDays {
     private PunchDays() {
     }
 
+    /** The day's shift when it runs past midnight, so a time on the next date can still count for this day; else {@code null}. */
+    static WorkCalendar.ShiftRules nightShift(WorkCalendar.WorkDay day) {
+        var shift = day.shift();
+        return day.kind() == WorkCalendar.Kind.WEEKLY_OFF || shift == null || shift.flexible() || !shift.crossesMidnight()
+                ? null : shift;
+    }
+
     /**
      * @param local the punch on the branch's clock
      * @param previous the shift of the day before, if it crosses midnight (otherwise {@code null})

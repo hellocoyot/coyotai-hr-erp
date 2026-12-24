@@ -414,8 +414,7 @@ public class PunchService {
         var days = calendar.days(employeeId, date.minusDays(1), date);
         var before = days.get(0);
         var onDay = days.get(1);
-        var night = before.kind() == WorkCalendar.Kind.WEEKLY_OFF ? null : before.shift();
-        return PunchDays.businessDate(local, night, onDay.shift());
+        return PunchDays.businessDate(local, PunchDays.nightShift(before), onDay.shift());
     }
 
     private UUID me() {
