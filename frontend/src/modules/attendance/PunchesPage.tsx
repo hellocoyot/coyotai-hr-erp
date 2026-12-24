@@ -8,17 +8,20 @@ import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { type Column, DataTable } from '../../components/DataTable'
+import { EmptyState } from '../../components/EmptyState'
 import { Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { Pager } from '../../components/Pager'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { ExportButton } from '../dataio/ExportButton'
 import { useCan } from '../tenancy/useCompanies'
+import { PersonCell } from '../employee/PersonCell'
 import { useJobChoices } from '../employee/useJobChoices'
 import { PersonSearch } from './PersonSearch'
 import { AddPunchForm, CancelPunchForm } from './PunchForms'
 import { clockText, rangeOk, todayText, type PunchView } from './punchValues'
-import { EmptyState } from '../../components/EmptyState'
 
 const PAGE = 25
 
@@ -55,6 +58,62 @@ export function PunchesPage() {
     setPage(0)
   }
   const total = list.data?.total ?? 0
+  const mayCancel = !!list.data?.canManage
+  const columns: Column<PunchView>[] = [
+    { key: 'person', head: t('time.punch.hr.person'), main: true, cell: (p) => <PersonCell id={p.employeeId} name={p.employeeName} number={p.employeeNumber} /> },
+    {
+      key: 'kind',
+      head: t('time.punch.hr.kind'),
+      cell: (p) => (
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant={p.kind === 'IN' ? 'success' : 'info'}>{t(`time.punch.kind.${p.kind}`)}</Badge>
+          {p.cancelled && <Badge variant="outline">{t('time.punch.cancelled')}</Badge>}
+        </div>
+      ),
+    },
+    {
+      key: 'when',
+      head: t('time.punch.hr.when'),
+      cell: (p) => (
+        <div className={`whitespace-nowrap ${p.cancelled ? 'line-through' : ''}`}>
+          <p className="font-semibold">{clockText(p.punchedAt, p.timeZone, timeFormat)}</p>
+          <p className="text-muted-foreground">{formatDate(p.businessDate, dateFormat)}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'where',
+      head: t('time.punch.hr.where'),
+      full: true,
+      cell: (p) => (
+        <div className="break-words">
+          <p>
+            {t(`time.punch.source.${p.source}`)} · {p.branchName}
+            {p.distanceMetres != null && ` · ${t('time.punch.distance', { metres: p.distanceMetres })}`}
+            {p.accuracyMetres != null && ` · ${t('time.punch.accuracy', { metres: Math.round(p.accuracyMetres) })}`}
+          </p>
+          {p.reason && <p className="text-muted-foreground">{t('time.punch.addedBecause', { reason: p.reason })}</p>}
+          {p.cancelReason && <p className="text-muted-foreground">{t('time.punch.cancelledBecause', { reason: p.cancelReason })}</p>}
+        </div>
+      ),
+    },
+    ...(mayCancel
+      ? [
+          {
+            key: 'cancel',
+            head: t('time.punch.hr.action'),
+            full: true,
+            number: true,
+            cell: (p: PunchView) =>
+              p.cancelled ? null : (
+                <Button size="sm" variant="outline" onClick={() => setCancelling(p)}>
+                  {t('time.punch.hr.cancel')}
+                </Button>
+              ),
+          },
+        ]
+      : []),
+  ]
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -72,12 +131,12 @@ export function PunchesPage() {
           </div>
         }
       />
-      <Card className="gap-4 p-5">
-        <div className="grid grid-cols-2 gap-3">
+      <Card className="grid items-start gap-3 p-4 sm:p-5 xl:grid-cols-[21fr_24fr_27fr]">
+        <div className="grid grid-cols-2 gap-3 max-[22rem]:grid-cols-1">
           <Field label={t('time.punch.hr.from')} type="date" value={from} onChange={(e) => { reset(setFrom)(e.target.value) }} />
           <Field label={t('time.punch.hr.to')} type="date" value={to} onChange={(e) => { reset(setTo)(e.target.value) }} />
         </div>
-        {!valid && <p role="alert" className="text-sm text-destructive">{t('time.punch.hr.rangeHint')}</p>}
+        {!valid && <p role="alert" className="text-sm text-destructive xl:order-last xl:col-span-3">{t('time.punch.hr.rangeHint')}</p>}
         {choices.isSuccess && (
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField label={t('time.punch.hr.branch')} value={branch} onChange={(e) => reset(setBranch)(e.target.value)}>
@@ -117,48 +176,10 @@ export function PunchesPage() {
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
       {list.data && list.data.items.length === 0 && <EmptyState icon={Clock}>{t('time.punch.hr.none')}</EmptyState>}
       {list.data && list.data.items.length > 0 && (
-        <Card className="gap-2 p-5">
-          <p className="text-sm text-muted-foreground">{t('time.punch.hr.count', { count: total })}</p>
-          <ul className="flex flex-col divide-y">
-            {list.data.items.map((p) => (
-              <li key={p.id} className={`flex flex-col gap-1 py-3 ${p.cancelled ? 'text-muted-foreground' : ''}`}>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-semibold break-words">{p.employeeName}</span>
-                  <span className="text-sm text-muted-foreground">{p.employeeNumber}</span>
-                  <Badge variant={p.kind === 'IN' ? 'success' : 'info'}>{t(`time.punch.kind.${p.kind}`)}</Badge>
-                  <span className={`tabular-nums ${p.cancelled ? 'line-through' : ''}`}>
-                    {formatDate(p.businessDate, dateFormat)} · {clockText(p.punchedAt, p.timeZone, timeFormat)}
-                  </span>
-                  {p.cancelled && <Badge variant="outline">{t('time.punch.cancelled')}</Badge>}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {t(`time.punch.source.${p.source}`)} · {p.branchName}
-                  {p.distanceMetres != null && ` · ${t('time.punch.distance', { metres: p.distanceMetres })}`}
-                  {p.accuracyMetres != null && ` · ${t('time.punch.accuracy', { metres: Math.round(p.accuracyMetres) })}`}
-                </p>
-                {p.reason && <p className="text-sm text-muted-foreground">{t('time.punch.addedBecause', { reason: p.reason })}</p>}
-                {p.cancelReason && <p className="text-sm text-muted-foreground">{t('time.punch.cancelledBecause', { reason: p.cancelReason })}</p>}
-                {list.data.canManage && !p.cancelled && (
-                  <div>
-                    <Button size="sm" variant="outline" onClick={() => setCancelling(p)}>
-                      {t('time.punch.hr.cancel')}
-                    </Button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-          {total > PAGE && (
-            <div className="flex items-center justify-between gap-2 pt-2">
-              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                {t('employees.previous')}
-              </Button>
-              <span className="text-sm text-muted-foreground">{t('time.punch.hr.page', { page: page + 1, pages: Math.ceil(total / PAGE) })}</span>
-              <Button variant="outline" size="sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>
-                {t('employees.next')}
-              </Button>
-            </div>
-          )}
+        <Card className="gap-0 overflow-hidden py-0">
+          <p className="border-b px-4 py-3 text-sm font-medium sm:px-5">{t('time.punch.hr.count', { count: total })}</p>
+          <DataTable label={t('time.punch.hr.title')} columns={columns} rows={list.data.items} rowKey={(p) => p.id} muted={(p) => p.cancelled} />
+          <Pager page={page} pages={Math.ceil(total / PAGE)} onPage={setPage} />
         </Card>
       )}
       <Sheet open={adding} onOpenChange={setAdding}>

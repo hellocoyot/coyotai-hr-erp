@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil } from 'lucide-react'
+import { Camera, Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
+import { Banner } from '../../components/Banner'
+import { bannerTitle, onBanner } from '../../components/bannerStyles'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
@@ -77,54 +79,55 @@ export function MyProfilePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('me.profile.title')} description={t('me.profile.about')} />
-      <header className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words">{e.name}</h2>
-            <p className="text-sm text-muted-foreground">{e.employeeNumber}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!!open || options.isPending} onClick={() => setAsking(true)}>
-            <Pencil />
-            {t('me.profile.change.button')}
-          </Button>
-          <input
-            ref={photoInput}
-            type="file"
-            accept={PHOTO_TYPES}
-            className="sr-only"
-            aria-label={t('employees.photo.file')}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) upload.mutate(file)
-            }}
-          />
-          <Button variant="outline" disabled={upload.isPending} onClick={() => photoInput.current?.click()}>
-            {t(e.photoFileId ? 'employees.photo.change' : 'employees.photo.upload')}
-          </Button>
-          {e.photoFileId && (
-            <Button variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate()}>
-              {t('employees.photo.remove')}
+      <Banner
+        picture={<Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />}
+        title={<h2 className={bannerTitle}>{e.name}</h2>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className={onBanner.button} disabled={!!open || options.isPending} onClick={() => setAsking(true)}>
+              <Pencil />
+              {t('me.profile.change.button')}
             </Button>
-          )}
-        </div>
-        {open && (
-          <p className="rounded-lg bg-warning-soft px-4 py-3.5 sm:px-5 text-sm text-warning" data-testid="change-waiting">
-            {t('me.profile.change.waiting')}{' '}
-            <Link className="underline-offset-4 hover:underline" to={`/me/requests/${open}`}>
-              {t('me.profile.change.open')}
-            </Link>
-          </p>
-        )}
-      </header>
+            <input
+              ref={photoInput}
+              type="file"
+              accept={PHOTO_TYPES}
+              className="sr-only"
+              aria-label={t('employees.photo.file')}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) upload.mutate(file)
+              }}
+            />
+            <Button variant="ghost" className={onBanner.quiet} disabled={upload.isPending} onClick={() => photoInput.current?.click()}>
+              <Camera />
+              {t(e.photoFileId ? 'employees.photo.change' : 'employees.photo.upload')}
+            </Button>
+            {e.photoFileId && (
+              <Button variant="ghost" className={onBanner.quiet} disabled={remove.isPending} onClick={() => remove.mutate()}>
+                {t('employees.photo.remove')}
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {e.employeeNumber}
+      </Banner>
+      {open && (
+        <p className="rounded-lg bg-warning-soft px-4 py-3.5 text-sm text-warning sm:px-5" data-testid="change-waiting">
+          {t('me.profile.change.waiting')}{' '}
+          <Link className="font-semibold underline underline-offset-4" to={`/me/requests/${open}`}>
+            {t('me.profile.change.open')}
+          </Link>
+        </p>
+      )}
 
-      <h2 className="text-lg font-semibold">{t('me.profile.work')}</h2>
+      <h2 className="-mb-1 text-lg font-semibold">{t('me.profile.work')}</h2>
       <JobTab employeeId={e.id} name={e.name} />
 
-      <h2 className="text-lg font-semibold">{t('me.profile.personal')}</h2>
+      <h2 className="-mb-1 text-lg font-semibold">{t('me.profile.personal')}</h2>
+      <div className="grid gap-5 lg:grid-cols-2">
       <Details
         title={t('employees.sections.basic')}
         rows={[
@@ -160,6 +163,7 @@ export function MyProfilePage() {
       />
       <IdNumbers employeeId={e.id} canEdit={false} />
       <BankAccounts employeeId={e.id} canEdit={false} holderName={e.name} />
+      </div>
 
       <Sheet open={asking} onOpenChange={setAsking}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

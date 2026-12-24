@@ -75,6 +75,16 @@ test('pending approvals link to the inbox and pending documents to the report; n
   expect(screen.queryByTestId('card-pendingDocuments')).toBeNull()
 })
 
+test('the lists stand in named sections: follow-up first, then new people, then where people work', async () => {
+  show({ '/api/v1/dashboard/hr': dashboard() })
+  await screen.findByTestId('card-total')
+  expect(screen.getAllByRole('region').map((r) => within(r).getByRole('heading', { level: 2 }).textContent)).toEqual(['Needs follow-up', 'New people and celebrations', 'Where people work'])
+  const boxes = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  expect(boxes('Needs follow-up')).toEqual(['On probation', 'Contract renewals', 'Under notice period'])
+  expect(boxes('New people and celebrations')).toEqual(['New joinings', 'Birthdays', 'Work anniversaries'])
+  expect(screen.getByTestId('card-renewals').textContent).toContain('Next 60 days')
+})
+
 test('strength is shown as bars with the counts', async () => {
   show({ '/api/v1/dashboard/hr': dashboard() })
   expect(await screen.findByText('Employees by department')).toBeDefined()

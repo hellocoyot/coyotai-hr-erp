@@ -4,6 +4,9 @@
 @import "@fontsource-variable/instrument-sans/index.css";
 @import "@fontsource-variable/bricolage-grotesque/index.css";
 
+/* The product has one light look for now. Without this line, a computer set to dark mode would get half of a dark one. */
+@custom-variant dark (&:is(.dark *));
+
 /* The product's colours. Change them here and every screen follows. */
 :root {
   --radius: 0.625rem;
@@ -85,6 +88,7 @@
     border-color: var(--border);
   }
   html {
+    color-scheme: only light;
     -webkit-text-size-adjust: 100%;
   }
   body {

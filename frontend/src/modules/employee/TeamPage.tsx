@@ -7,6 +7,8 @@ import { Avatar } from './Avatar'
 import { useTeam } from './useTeam'
 import { EmptyState } from '../../components/EmptyState'
 
+const contact = 'flex items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/50'
+
 /** My team: the people who report to the signed-in person, with only name, photo, job title, email and phone. */
 export function TeamPage() {
   const { t } = useTranslation()
@@ -15,42 +17,46 @@ export function TeamPage() {
     <>
       <PageHeader title={t('employees.team.title')} description={t('employees.team.subtitle')} />
       {team.isPending && (
-        <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-2">
+        <div role="status" aria-label={t('app.loading')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((row) => (
-            <Skeleton key={row} className="h-16 w-full" />
+            <Skeleton key={row} className="h-52 w-full" />
           ))}
         </div>
       )}
       {team.isError && <p role="alert">{t('error.unknown')}</p>}
       {team.isSuccess && team.data.length === 0 && <EmptyState icon={UsersRound}>{t('employees.team.empty')}</EmptyState>}
       {team.isSuccess && team.data.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
-          <ul className="divide-y">
-            {team.data.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-                <Avatar id={m.id} name={m.name} photoFileId={m.photoFileId} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{m.name}</p>
-                  {m.designation && <p className="truncate text-sm text-muted-foreground">{m.designation}</p>}
-                  <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {team.data.map((m) => (
+            <li key={m.id}>
+              <Card className="h-full gap-0 overflow-hidden py-0">
+                <div className="flex items-center gap-4 p-5">
+                  <Avatar id={m.id} name={m.name} photoFileId={m.photoFileId} size="lg" />
+                  <div className="min-w-0">
+                    <h2 className="text-lg leading-snug font-semibold break-words">{m.name}</h2>
+                    {m.designation && <p className="text-sm break-words text-muted-foreground">{m.designation}</p>}
+                  </div>
+                </div>
+                {(m.workEmail || m.contactNumber) && (
+                  <div className="mt-auto divide-y border-t text-sm">
                     {m.workEmail && (
-                      <a className="inline-flex items-center gap-1 break-all hover:underline" href={`mailto:${m.workEmail}`}>
-                        <Mail className="size-3.5" />
-                        {m.workEmail}
+                      <a className={contact} href={`mailto:${m.workEmail}`}>
+                        <Mail aria-hidden className="size-4 shrink-0 text-primary" />
+                        <span className="min-w-0 break-words">{m.workEmail}</span>
                       </a>
                     )}
                     {m.contactNumber && (
-                      <a className="inline-flex items-center gap-1 hover:underline" href={`tel:${m.contactNumber}`}>
-                        <Phone className="size-3.5" />
+                      <a className={contact} href={`tel:${m.contactNumber}`}>
+                        <Phone aria-hidden className="size-4 shrink-0 text-primary" />
                         {m.contactNumber}
                       </a>
                     )}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                  </div>
+                )}
+              </Card>
+            </li>
+          ))}
+        </ul>
       )}
     </>
   )

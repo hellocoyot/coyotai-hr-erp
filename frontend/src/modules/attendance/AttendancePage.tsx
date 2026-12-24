@@ -3,25 +3,40 @@ import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-reac
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
+import type { components } from '../../api/schema'
+import { type Column, DataTable } from '../../components/DataTable'
+import { EmptyState } from '../../components/EmptyState'
 import { SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { Pager } from '../../components/Pager'
+import { Segments } from '../../components/Tabs'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { ExportButton } from '../dataio/ExportButton'
+import { PersonCell } from '../employee/PersonCell'
 import { useJobChoices } from '../employee/useJobChoices'
 import { useCan } from '../tenancy/useCompanies'
 import { DayActions } from './DayActions'
-import { DayFacts } from './DayLine'
+import { DayBadges, DayTimes } from './DayLine'
 import { PersonSearch } from './PersonSearch'
-import { currentMonth, minutesText, monthRange, moveMonth } from './attendanceValues'
-import { Segments } from '../../components/Tabs'
-import { EmptyState } from '../../components/EmptyState'
+import { currentMonth, type DayView, minutesText, monthRange, moveMonth } from './attendanceValues'
 
 const PAGE = 25
+
+type Totals = components['schemas']['AttendanceTotals']
+
+/** Something about the month that is worth a look. */
+const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.overtimePendingMinutes > 0
+
+/** A number in the table; nothing to see (zero) stays in the background. */
+function Count({ value, text, className = '' }: { value: number; text?: string; className?: string }) {
+  return <span className={value === 0 ? 'text-muted-foreground' : `font-semibold ${className}`}>{text ?? value}</span>
+}
 
 /** People → Attendance: each person's calculated days of a month, with totals. HR sees who their role reaches; a manager sees their team. */
 export function AttendancePage() {
@@ -79,6 +94,47 @@ export function AttendancePage() {
     setPage(0)
   }
   const current = view === 'totals' ? totals : days
+  const rows = view === 'totals' ? totals.data?.length : days.data?.items.length
+  const col = (key: string) => t(`time.attendance.hr.col.${key}`)
+  const totalColumns: Column<Totals>[] = [
+    { key: 'person', head: col('person'), main: true, cell: (p) => <PersonCell id={p.employeeId} name={p.employeeName} number={p.employeeNumber} /> },
+    { key: 'present', head: col('present'), number: true, cell: (p) => <Count value={p.present} /> },
+    { key: 'half', head: col('half'), number: true, cell: (p) => <Count value={p.halfDays} /> },
+    { key: 'absent', head: col('absent'), number: true, cell: (p) => <Count value={p.absent} className="text-danger" /> },
+    { key: 'off', head: col('off'), number: true, cell: (p) => <Count value={p.weeklyOffs + p.holidays} /> },
+    { key: 'late', head: col('late'), number: true, cell: (p) => <Count value={p.lateDays} className="text-warning" /> },
+    { key: 'worked', head: col('worked'), number: true, cell: (p) => <Count value={p.workedMinutes} text={minutesText(p.workedMinutes)} /> },
+    { key: 'overtime', head: col('overtime'), number: true, cell: (p) => <Count value={p.overtimeApprovedMinutes} text={minutesText(p.overtimeApprovedMinutes)} /> },
+    {
+      key: 'check',
+      head: col('check'),
+      full: true,
+      cell: (p) =>
+        hasNote(p) && (
+          <div className="flex flex-wrap gap-1.5">
+            {p.missingPunch > 0 && <Badge variant="destructive">{t('time.attendance.hr.missing', { count: p.missingPunch })}</Badge>}
+            {p.overtimePendingMinutes > 0 && <Badge variant="warning">{t('time.attendance.hr.pending', { time: minutesText(p.overtimePendingMinutes) })}</Badge>}
+            {p.workedOffDays > 0 && <Badge variant="outline">{t('time.attendance.hr.workedOff', { count: p.workedOffDays })}</Badge>}
+          </div>
+        ),
+    },
+  ]
+  const dayColumns: Column<DayView>[] = [
+    { key: 'person', head: col('person'), main: true, cell: (d) => <PersonCell id={d.employeeId} name={d.employeeName} number={d.employeeNumber} /> },
+    { key: 'date', head: col('date'), cell: (d) => <span className="whitespace-nowrap">{formatDate(d.date, dateFormat)}</span> },
+    { key: 'times', head: col('times'), cell: (d) => (d.firstIn || d.lastOut ? <DayTimes stacked day={d} timeFormat={timeFormat} /> : null) },
+    {
+      key: 'status',
+      head: col('status'),
+      full: true,
+      cell: (d) => (
+        <>
+          <DayBadges day={d} />
+          <DayActions day={d} canManage={canManage} />
+        </>
+      ),
+    },
+  ]
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -96,13 +152,13 @@ export function AttendancePage() {
           </div>
         }
       />
-      <Card className="gap-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <Card className="gap-0 py-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
             <Button variant="outline" size="icon" aria-label={t('time.attendance.previous')} onClick={() => move(-1)}>
               <ChevronLeft aria-hidden className="rtl:rotate-180" />
             </Button>
-            <h2 className="min-w-44 text-center text-lg font-semibold">{monthName}</h2>
+            <h2 className="text-center sm:min-w-44 text-lg font-semibold">{monthName}</h2>
             <Button variant="outline" size="icon" aria-label={t('time.attendance.next')} onClick={() => move(1)}>
               <ChevronRight aria-hidden className="rtl:rotate-180" />
             </Button>
@@ -117,6 +173,7 @@ export function AttendancePage() {
             ]}
           />
         </div>
+        <div className="grid items-start gap-3 p-4 sm:p-5 xl:grid-cols-2">
         {choices.isSuccess && (
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField label={t('time.punch.hr.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0) }}>
@@ -150,12 +207,13 @@ export function AttendancePage() {
           />
         )}
         {view === 'days' && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex w-fit items-center gap-2.5 text-sm font-medium">
             <input type="checkbox" checked={waiting} onChange={(e) => { setWaiting(e.target.checked); setPage(0) }} />
             {t('time.attendance.hr.waitingOnly')}
           </label>
         )}
-        {canManage && <p className="text-sm text-muted-foreground">{t('time.attendance.hr.recalculateHint')}</p>}
+        </div>
+        {canManage && <p className="border-t px-4 py-3 text-sm text-muted-foreground sm:px-5">{t('time.attendance.hr.recalculateHint')}</p>}
       </Card>
       {current.isFetching && !current.data && (
         <div role="status" aria-label={t('app.loading')}>
@@ -163,57 +221,17 @@ export function AttendancePage() {
         </div>
       )}
       {current.isError && <p role="alert">{t('error.unknown')}</p>}
-      {view === 'totals' && totals.data && totals.data.length === 0 && <EmptyState icon={CalendarCheck}>{t('time.attendance.hr.none')}</EmptyState>}
+      {current.data && rows === 0 && <EmptyState icon={CalendarCheck}>{t('time.attendance.hr.none')}</EmptyState>}
       {view === 'totals' && totals.data && totals.data.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
-          <ul className="flex flex-col divide-y">
-            {totals.data.map((p) => (
-              <li key={p.employeeId} className="grid gap-x-8 gap-y-1 px-4 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
-                <div className="flex flex-wrap items-baseline gap-x-3 lg:row-span-2 lg:flex-col">
-                  <span className="font-semibold break-words">{p.employeeName}</span>
-                  <span className="text-sm text-muted-foreground">{p.employeeNumber}</span>
-                </div>
-                <p className="text-sm font-medium tabular-nums">
-                  {t('time.attendance.hr.line', { present: p.present, half: p.halfDays, absent: p.absent, off: p.weeklyOffs + p.holidays })}
-                </p>
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {t('time.attendance.hr.more', { late: p.lateDays, worked: minutesText(p.workedMinutes), overtime: minutesText(p.overtimeApprovedMinutes) })}
-                  {p.workedOffDays > 0 && ` · ${t('time.attendance.hr.workedOff', { count: p.workedOffDays })}`}
-                  {p.missingPunch > 0 && ` · ${t('time.attendance.hr.missing', { count: p.missingPunch })}`}
-                  {p.overtimePendingMinutes > 0 && ` · ${t('time.attendance.hr.pending', { time: minutesText(p.overtimePendingMinutes) })}`}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <DataTable wide label={t('time.attendance.hr.totals')} columns={totals.data.some(hasNote) ? totalColumns : totalColumns.filter((c) => c.key !== 'check')} rows={totals.data} rowKey={(p) => p.employeeId} />
         </Card>
       )}
-      {view === 'days' && days.data && days.data.items.length === 0 && <EmptyState icon={CalendarCheck}>{t('time.attendance.hr.none')}</EmptyState>}
       {view === 'days' && days.data && days.data.items.length > 0 && (
-        <Card className="gap-2 p-5">
-          <p className="text-sm text-muted-foreground">{t('time.punch.hr.count', { count: days.data.total })}</p>
-          <ul className="flex flex-col divide-y">
-            {days.data.items.map((d) => (
-              <li key={`${d.employeeId}-${d.date}`} className="flex flex-col gap-1 py-3">
-                <div className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="font-semibold break-words">{d.employeeName}</span>
-                  <span className="text-sm text-muted-foreground">{d.employeeNumber}</span>
-                  <span className="text-sm tabular-nums">{formatDate(d.date, dateFormat)}</span>
-                </div>
-                <DayFacts day={d} timeFormat={timeFormat} />
-                <DayActions day={d} canManage={canManage} />
-              </li>
-            ))}
-          </ul>
-          {days.data.total > PAGE && (
-            <div className="flex items-center justify-between pt-2">
-              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                {t('employees.previous')}
-              </Button>
-              <Button variant="outline" size="sm" disabled={(page + 1) * PAGE >= days.data.total} onClick={() => setPage(page + 1)}>
-                {t('employees.next')}
-              </Button>
-            </div>
-          )}
+        <Card className="gap-0 overflow-hidden py-0">
+          <p className="border-b px-4 py-3 text-sm font-medium sm:px-5">{t('time.attendance.hr.count', { count: days.data.total })}</p>
+          <DataTable label={t('time.attendance.hr.daily')} columns={dayColumns} rows={days.data.items} rowKey={(d) => `${d.employeeId}-${d.date}`} />
+          <Pager page={page} pages={Math.ceil(days.data.total / PAGE)} onPage={setPage} />
         </Card>
       )}
     </div>

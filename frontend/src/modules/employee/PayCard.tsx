@@ -40,8 +40,8 @@ export function PayCard({ employeeId, hasJob }: { employeeId: string; hasJob: bo
   const current = pay.data?.current
   const upcoming = pay.data?.upcoming
   return (
-    <Card className="gap-3 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <Card className="gap-4 p-5">
+      <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
         <div>
           <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.pay.title')}</h2>
           <p className="text-sm text-muted-foreground">{t(pay.data?.masked ? 'employees.pay.hidden' : 'employees.pay.about')}</p>

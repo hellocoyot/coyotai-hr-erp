@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -86,8 +86,10 @@ const hr = (canManage: boolean) => ({
 test('HR sees the month totals of each person, then the days, and may calculate again only with the right', async () => {
   const calls = show(<AttendancePage />, { ...hr(true), 'POST /api/v1/attendance/recalculate': { changed: 4 } })
   expect(await screen.findByText('Asha Nair')).toBeDefined()
-  expect(screen.getByText('Present 18 · Half days 1 · Absent 2 · Days off 5')).toBeDefined()
-  expect(screen.getByText(/Days late 3 · worked 150h 00m · overtime approved 1h 30m/)).toBeDefined()
+  // Each number stands under its own heading.
+  const cells = within(screen.getByRole('table', { name: 'Month totals' }))
+  const value = (heading: string) => cells.getAllByRole('cell')[cells.getAllByRole('columnheader').findIndex((h) => h.textContent === heading)].textContent
+  expect(['Present', 'Half days', 'Absent', 'Days off', 'Days late', 'Worked', 'Overtime'].map(value)).toEqual(['18', '1', '2', '5', '3', '150h 00m', '1h 30m'])
   expect(screen.getByText(/1 missing punch/)).toBeDefined()
   expect(screen.getByText(/overtime waiting 0h 30m/)).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Day by day' }))

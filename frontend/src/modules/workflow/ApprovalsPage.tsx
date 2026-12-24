@@ -15,7 +15,6 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { RequestDetail } from './RequestDetail'
-import { StandIns } from './StandIns'
 import { useInboxCount } from './useInboxCount'
 import { approverText, STATUS_STYLE } from './who'
 import { Tabs } from '../../components/Tabs'
@@ -189,7 +188,6 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
           </PlainButton>
         </div>
       )}
-      <StandIns />
 
       <Sheet open={!!id} onOpenChange={(open) => !open && navigate(base)}>
         <SheetContent side="right" className="w-full sm:max-w-lg">

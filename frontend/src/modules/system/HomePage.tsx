@@ -6,7 +6,8 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { api } from '../../api/client'
-import { MonthGrid } from '../../components/MonthGrid'
+import { Banner } from '../../components/Banner'
+import { bannerTitle, onBanner } from '../../components/bannerStyles'
 import { formatDate, formatTime } from '../company/format'
 import { SetupChecklist } from '../company/SetupChecklist'
 import { useCompanySettings } from '../company/useCompanySettings'
@@ -27,28 +28,22 @@ export function HomePage({ name, email }: { name: string; email: string }) {
 
   return (
     <>
-      <header className="relative overflow-hidden rounded-xl bg-rail text-white">
-        <MonthGrid today={false} className="absolute -end-6 -top-6 h-[260%] max-sm:opacity-50 sm:end-6" />
-        {/* Keeps the words readable where the pattern runs behind them. */}
-        <div aria-hidden className="absolute inset-0 bg-linear-to-r from-rail via-rail/80 to-transparent rtl:bg-linear-to-l" />
-        <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-5 p-5 sm:p-8">
-          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-            <Avatar id={own?.id ?? ''} name={name} photoFileId={own?.photoFileId} size="lg" />
-            <div className="min-w-0">
-              <h1 className="text-2xl leading-tight font-bold tracking-tight text-balance break-words sm:text-[2rem]">{t('home.welcome', { name })}</h1>
-              <p className="mt-1 text-sm break-words text-rail-foreground">{email}</p>
-            </div>
-          </div>
-          {canSeeDashboard && (
-            <Button asChild variant="outline" className="border-transparent text-foreground">
+      <Banner
+        picture={<Avatar id={own?.id ?? ''} name={name} photoFileId={own?.photoFileId} size="lg" />}
+        title={<h1 className={bannerTitle}>{t('home.welcome', { name })}</h1>}
+        action={
+          canSeeDashboard && (
+            <Button asChild variant="outline" className={onBanner.button}>
               <Link to="/people/dashboard">
                 <LayoutDashboard aria-hidden />
                 {t('dashboard.open')}
               </Link>
             </Button>
-          )}
-        </div>
-      </header>
+          )
+        }
+      >
+        {email}
+      </Banner>
       {/* With nothing to show on the left, the sign-ins take the whole width. */}
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
         <div className="flex min-w-0 flex-col gap-6 empty:hidden xl:flex-[999_1_0]">

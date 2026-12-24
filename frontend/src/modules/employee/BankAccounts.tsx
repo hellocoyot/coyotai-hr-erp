@@ -49,8 +49,8 @@ export function BankAccounts({ employeeId, canEdit, holderName }: { employeeId: 
   const masked = accounts.data?.some((a) => a.masked)
 
   return (
-    <Card className="gap-3 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <Card className="gap-4 p-5">
+      <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
         <div>
           <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.bank.title')}</h2>
           <p className="text-sm text-muted-foreground">{t(masked ? 'employees.bank.maskedAbout' : 'employees.bank.about')}</p>

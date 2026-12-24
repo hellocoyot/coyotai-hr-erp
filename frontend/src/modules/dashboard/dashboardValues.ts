@@ -8,9 +8,13 @@ export type DashboardList = components['schemas']['DashboardList']
 export type DashboardBar = components['schemas']['DashboardBar']
 export type HrDashboard = components['schemas']['HrDashboard']
 
-/** The lists on the dashboard, in the order of the requirements. */
-export const LIST_WIDGETS = ['newJoinings', 'onProbation', 'birthdays', 'anniversaries', 'renewals', 'onNotice'] as const
-export type ListWidget = (typeof LIST_WIDGETS)[number]
+export type ListWidget = 'newJoinings' | 'onProbation' | 'birthdays' | 'anniversaries' | 'renewals' | 'onNotice'
+
+/** The lists on the dashboard: first the people HR must do something about, then the new people and the happy days. */
+export const LIST_GROUPS: { key: 'followUp' | 'moments'; widgets: ListWidget[] }[] = [
+  { key: 'followUp', widgets: ['onProbation', 'renewals', 'onNotice'] },
+  { key: 'moments', widgets: ['newJoinings', 'birthdays', 'anniversaries'] },
+]
 
 /** How many names a card shows before "Show all". */
 export const PREVIEW = 5

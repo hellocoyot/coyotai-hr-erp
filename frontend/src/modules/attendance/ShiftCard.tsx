@@ -108,8 +108,8 @@ export function ShiftCard({ employeeId, name }: { employeeId: string; name: stri
   if (shift.isError) return null
   const { current, source, history, canAssign } = shift.data
   return (
-    <Card className="gap-3 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <Card className="gap-4 p-5">
+      <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
         <div>
           <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.card.title')}</h2>
           <p className="text-sm text-muted-foreground">{t(`time.card.source.${source}`)}</p>

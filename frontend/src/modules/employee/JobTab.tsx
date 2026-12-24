@@ -87,8 +87,11 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
           rows={rows(upcoming)}
         />
       )}
-      {hasAttendance && <ShiftCard employeeId={employeeId} name={name} />}
-      <PayCard employeeId={employeeId} hasJob={!!current || !!upcoming} />
+      {/* Side by side where there is room; one alone takes the whole width. */}
+      <div className="flex flex-wrap gap-5 *:min-w-0 *:flex-[1_1_20rem] empty:hidden">
+        {hasAttendance && <ShiftCard employeeId={employeeId} name={name} />}
+        <PayCard employeeId={employeeId} hasJob={!!current || !!upcoming} />
+      </div>
 
       <Sheet open={editing} onOpenChange={setEditing}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

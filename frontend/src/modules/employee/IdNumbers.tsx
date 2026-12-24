@@ -64,8 +64,8 @@ export function IdNumbers({ employeeId, canEdit }: { employeeId: string; canEdit
   const all = types.flatMap((q) => q.data ?? [])
   const masked = saved.data?.some((s) => s.masked)
   return (
-    <Card className="gap-3 p-5">
-      <div>
+    <Card className="gap-4 p-5">
+      <div className="-mx-5 -mt-5 border-b px-5 py-4">
         <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.ids.title')}</h2>
         <p className="text-sm text-muted-foreground">{t(masked ? 'employees.ids.maskedAbout' : 'employees.ids.about')}</p>
       </div>
