@@ -72,7 +72,9 @@ public class ShiftService {
     @Schema(name = "BranchDefaultShift")
     public record BranchDefault(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID locationId,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID shiftId) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID shiftId,
+            /** The day this choice counts from; empty when it was the branch's first. */
+            LocalDate validFrom) {
     }
 
     /** One line of a person's shift history. No shift id means "the branch's default shift" from that date. */
@@ -177,9 +179,7 @@ public class ShiftService {
                         throw new AttendanceException("record.changed");
                     }
                 }
-                if (id != null) {
-                    saveVersions(scope.userId(), shift, details);
-                }
+                var hoursFrom = id == null ? null : saveVersions(scope.userId(), shift, details);
                 shift.setName(name);
                 shift.setCode(code);
                 shift.setFlexible(details.flexible());
@@ -193,8 +193,8 @@ public class ShiftService {
                 shift.setEarlyGraceMinutes(details.flexible() ? 0 : details.earlyGraceMinutes());
                 shift.touch(scope.userId(), clock.instant());
                 var saved = shifts.saveAndFlush(shift).getId();
-                if (id != null && details.appliesFrom() != null) {
-                    daily.recalculateShiftUsers(saved, details.appliesFrom());
+                if (hoursFrom != null) {
+                    daily.recalculateShiftUsers(saved, hoursFrom);
                 }
                 return saved;
             });
@@ -207,7 +207,7 @@ public class ShiftService {
      * Hours that change from a date keep the days before it as they were. The first dated change also writes a "base"
      * version holding the hours as they are now; later changes only add a version.
      */
-    private void saveVersions(UUID by, Shift shift, Details d) {
+    private LocalDate saveVersions(UUID by, Shift shift, Details d) {
         var graceLate = d.flexible() ? 0 : d.lateGraceMinutes();
         var graceEarly = d.flexible() ? 0 : d.earlyGraceMinutes();
         var same = shift.isFlexible() == d.flexible() && shift.getStartTime().equals(d.startTime())
@@ -216,15 +216,10 @@ public class ShiftService {
                 && shift.getLateGraceMinutes() == graceLate && shift.getEarlyGraceMinutes() == graceEarly;
         var existing = versions.findByShiftIdOrderByValidFromAsc(shift.getId());
         if (same) {
-            return;
+            return null;
         }
-        if (d.appliesFrom() == null) {
-            if (!existing.isEmpty()) {
-                throw new AttendanceException("shift.applies-from");
-            }
-            return;
-        }
-        if (locks.anyLocked(d.appliesFrom())) {
+        var from = d.appliesFrom() != null ? d.appliesFrom() : LocalDate.now(clock);
+        if (locks.anyLocked(from)) {
             throw new AttendanceException("month.locked");
         }
         var now = clock.instant();
@@ -234,8 +229,8 @@ public class ShiftService {
             base.touch(by, now);
             versions.save(base);
         }
-        var version = versions.findByShiftIdAndValidFrom(shift.getId(), d.appliesFrom())
-                .orElseGet(() -> new ShiftVersion(shift.getId(), d.appliesFrom()));
+        var version = versions.findByShiftIdAndValidFrom(shift.getId(), from)
+                .orElseGet(() -> new ShiftVersion(shift.getId(), from));
         var copy = new Shift();
         copy.setFlexible(d.flexible());
         copy.setStartTime(d.startTime());
@@ -248,6 +243,7 @@ public class ShiftService {
         version.copyHours(copy);
         version.touch(by, now);
         versions.save(version);
+        return from;
     }
 
     /** The checks that need no database. */
@@ -285,7 +281,7 @@ public class ShiftService {
         var scope = TenantContext.require(Permission.ATTENDANCE_SETUP);
         transaction.executeWithoutResult(tx -> {
             var shift = shifts.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-            if (!active && defaults.findAll().stream().anyMatch(d -> id.equals(d.getShiftId()))) {
+            if (!active && branchDefaults().stream().anyMatch(d -> id.equals(d.shiftId()))) {
                 throw new AttendanceException("shift.is-default");
             }
             shift.setActive(active);
@@ -300,27 +296,50 @@ public class ShiftService {
         if (!permissions.contains(Permission.ATTENDANCE_SETUP) && !permissions.contains(Permission.ATTENDANCE_ASSIGN)) {
             TenantContext.require(Permission.ATTENDANCE_SETUP);
         }
-        return transaction.execute(tx -> defaults.findAll().stream()
-                .map(d -> new BranchDefault(d.getLocationId(), d.getShiftId())).toList());
+        return transaction.execute(tx -> {
+            var latest = new HashMap<UUID, LocationDefaultShift>();
+            defaults.findAll().stream().sorted(java.util.Comparator.comparing(LocationDefaultShift::getValidFrom))
+                    .forEach(d -> latest.put(d.getLocationId(), d));
+            return latest.values().stream().filter(d -> d.getShiftId() != null)
+                    .map(d -> new BranchDefault(d.getLocationId(), d.getShiftId(),
+                            d.getValidFrom().equals(ShiftVersion.BEGINNING) ? null : d.getValidFrom()))
+                    .toList();
+        });
     }
 
-    /** Sets (or, with no shift, clears) the default shift of a branch. */
-    public void setBranchDefault(UUID locationId, UUID shiftId) {
+    /**
+     * Sets (or, with no shift, clears) the default shift of a branch from a day (today when empty), so earlier days
+     * keep the one they had. A branch's first default applies from the beginning unless a day is given.
+     */
+    public void setBranchDefault(UUID locationId, UUID shiftId, LocalDate requestedFrom) {
         var scope = TenantContext.require(Permission.ATTENDANCE_SETUP);
         transaction.executeWithoutResult(tx -> {
             if (!organization.hasAllBranches(List.of(locationId))) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
-            var existing = defaults.findByLocationId(locationId);
-            if (shiftId == null) {
-                existing.ifPresent(defaults::delete);
+            var history = defaults.findByLocationIdOrderByValidFromAsc(locationId);
+            if (history.isEmpty() && shiftId == null) {
                 return;
             }
-            requireActive(shiftId);
-            var row = existing.orElseGet(() -> new LocationDefaultShift(locationId));
+            var from = requestedFrom != null ? requestedFrom
+                    : history.isEmpty() ? ShiftVersion.BEGINNING : LocalDate.now(clock);
+            var inForce = history.stream().filter(d -> !d.getValidFrom().isAfter(from)).reduce((a, b) -> b)
+                    .map(LocationDefaultShift::getShiftId).orElse(null);
+            if (java.util.Objects.equals(inForce, shiftId)) {
+                return;
+            }
+            if (shiftId != null) {
+                requireActive(shiftId);
+            }
+            if (locks.anyLocked(from)) {
+                throw new AttendanceException("month.locked");
+            }
+            var row = history.stream().filter(d -> d.getValidFrom().equals(from)).findFirst()
+                    .orElseGet(() -> new LocationDefaultShift(locationId, from));
             row.setShiftId(shiftId);
             row.touch(scope.userId(), clock.instant());
-            defaults.save(row);
+            defaults.saveAndFlush(row);
+            people.allEmployeeIds().forEach(id -> daily.recalculateFrom(id, from));
         });
     }
 
@@ -351,8 +370,9 @@ public class ShiftService {
                 source = Source.OWN;
             } else {
                 var branch = people.branchesOn(List.of(employeeId), today).get(employeeId);
-                var fallback = branch == null ? null : defaults.findByLocationId(branch).orElse(null);
-                if (fallback != null) {
+                var fallback = branch == null ? null : defaults.findByLocationIdOrderByValidFromAsc(branch).stream()
+                        .filter(d -> !d.getValidFrom().isAfter(today)).reduce((a, b) -> b).orElse(null);
+                if (fallback != null && fallback.getShiftId() != null) {
                     current = names.get(fallback.getShiftId());
                     source = Source.BRANCH_DEFAULT;
                 }

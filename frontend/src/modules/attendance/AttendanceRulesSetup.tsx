@@ -54,6 +54,7 @@ function RulesForm({ rules }: { rules: Rules }) {
   const [alertIn, setAlertIn] = useState(String(rules.missingInAlertMinutes))
   const [alertOut, setAlertOut] = useState(String(rules.missingOutAlertMinutes))
   const [requests, setRequests] = useState(String(rules.correctionMonthlyLimit))
+  const [overtimeFrom, setOvertimeFrom] = useState('')
   const [problem, setProblem] = useState('')
   const save = useMutation({
     mutationFn: async () => {
@@ -73,6 +74,7 @@ function RulesForm({ rules }: { rules: Rules }) {
           missingInAlertMinutes: whole(alertIn),
           missingOutAlertMinutes: whole(alertOut),
           version: rules.version,
+          overtimeFrom: overtimeFrom || undefined,
           correctionMonthlyLimit: whole(requests),
         },
       })
@@ -103,6 +105,8 @@ function RulesForm({ rules }: { rules: Rules }) {
           <span className="block text-muted-foreground">{t('time.attendance.rules.approvalHint')}</span>
         </span>
       </label>
+      <Field label={t('time.attendance.rules.overtimeFrom')} type="date" value={overtimeFrom} onChange={(e) => setOvertimeFrom(e.target.value)} />
+      <p className="text-sm text-muted-foreground">{t('time.countsFromHint')}</p>
       <h2 className="pt-2 font-semibold">{t('time.attendance.rules.alertsTitle')}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('time.attendance.rules.alertIn')} type="number" inputMode="numeric" min={5} max={480} value={alertIn} onChange={(e) => setAlertIn(e.target.value)} />

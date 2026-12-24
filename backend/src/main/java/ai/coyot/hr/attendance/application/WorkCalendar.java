@@ -1,6 +1,7 @@
 package ai.coyot.hr.attendance.application;
 
 import ai.coyot.hr.attendance.domain.EmployeeShift;
+import ai.coyot.hr.attendance.domain.LocationDefaultShift;
 import ai.coyot.hr.attendance.domain.Shift;
 import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
@@ -87,11 +88,11 @@ public class WorkCalendar {
         var branchByDay = people.branchByDay(employeeId, from, to);
         var weekly = new HashMap<UUID, WeeklyOffHistory>();
         var holidayByBranch = new HashMap<UUID, Map<LocalDate, HolidayService.HolidayInfo>>();
-        var defaultShift = new HashMap<UUID, UUID>();
+        var defaultShift = new HashMap<UUID, List<LocationDefaultShift>>();
         for (var branch : branchByDay.values().stream().distinct().toList()) {
             weekly.put(branch, organization.weeklyOffs(branch));
             holidayByBranch.put(branch, holidays.forBranch(branch, from, to));
-            defaults.findByLocationId(branch).ifPresent(d -> defaultShift.put(branch, d.getShiftId()));
+            defaultShift.put(branch, defaults.findByLocationIdOrderByValidFromAsc(branch));
         }
         var own = employeeShifts.findByEmployeeIdOrderByValidFromAsc(employeeId);
         var shiftsById = new HashMap<UUID, Shift>();
@@ -122,14 +123,25 @@ public class WorkCalendar {
             if (latest != null && latest.getShiftId() != null) {
                 shift = shiftsById.get(latest.getShiftId());
                 source = ShiftSource.OWN;
-            } else if (branch != null && defaultShift.get(branch) != null) {
-                shift = shiftsById.get(defaultShift.get(branch));
+            } else if (branch != null && defaultOn(defaultShift.get(branch), date) != null) {
+                shift = shiftsById.get(defaultOn(defaultShift.get(branch), date));
                 source = ShiftSource.BRANCH_DEFAULT;
             }
             out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source,
                     rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date)));
         }
         return out;
+    }
+
+    private static UUID defaultOn(List<LocationDefaultShift> history, LocalDate date) {
+        UUID found = null;
+        for (var row : history) { // oldest first
+            if (row.getValidFrom().isAfter(date)) {
+                break;
+            }
+            found = row.getShiftId();
+        }
+        return found;
     }
 
     private static EmployeeShift latest(List<EmployeeShift> rows, LocalDate date) {

@@ -45,7 +45,7 @@ class ShiftController {
     record ShiftSwitchRequest(boolean active) {
     }
 
-    record BranchDefaultShiftRequest(UUID shiftId) {
+    record BranchDefaultShiftRequest(UUID shiftId, java.time.LocalDate validFrom) {
     }
 
     /** {@code shiftId} empty: the person follows the branch's default shift from that date. */
@@ -95,7 +95,7 @@ class ShiftController {
     @PutMapping("/shifts/branch-defaults/{locationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setBranchDefault(@PathVariable UUID locationId, @RequestBody BranchDefaultShiftRequest body) {
-        shifts.setBranchDefault(locationId, body.shiftId());
+        shifts.setBranchDefault(locationId, body.shiftId(), body.validFrom());
     }
 
     @PostMapping("/shifts/assign")

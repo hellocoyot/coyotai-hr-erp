@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
-import { controlClass } from '../../components/Form'
+import { controlClass, Field } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { useJobChoices } from '../employee/useJobChoices'
 import { ShiftForm, type ShiftMode } from './ShiftForm'
@@ -40,9 +40,10 @@ export function ShiftSetup() {
     onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['shifts'] }),
   })
+  const [countsFrom, setCountsFrom] = useState('')
   const setDefault = useMutation({
     mutationFn: async (p: { branchId: string; shiftId: string }) => {
-      const { error, response } = await api.PUT('/api/v1/shifts/branch-defaults/{locationId}', { params: { path: { locationId: p.branchId } }, body: { shiftId: p.shiftId || undefined } })
+      const { error, response } = await api.PUT('/api/v1/shifts/branch-defaults/{locationId}', { params: { path: { locationId: p.branchId } }, body: { shiftId: p.shiftId || undefined, validFrom: countsFrom || undefined } })
       if (!response.ok) throw new Error(errorCode(error))
     },
     onSuccess: () => toast.success(t('time.shifts.saved')),
@@ -100,6 +101,8 @@ export function ShiftSetup() {
             <h2 className="font-semibold">{t('time.shifts.defaultTitle')}</h2>
             <p className="text-sm text-muted-foreground">{t('time.shifts.defaultAbout')}</p>
           </div>
+          <Field label={t('time.countsFrom')} type="date" value={countsFrom} onChange={(e) => setCountsFrom(e.target.value)} />
+          <p className="text-sm text-muted-foreground">{t('time.countsFromHint')}</p>
           <ul className="flex flex-col gap-3">
             {(choices.data?.branches ?? []).filter((b) => b.active).map((b) => (
               <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">

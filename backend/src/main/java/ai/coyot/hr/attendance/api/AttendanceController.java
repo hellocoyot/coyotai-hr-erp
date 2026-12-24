@@ -32,7 +32,8 @@ class AttendanceController {
 
     record RulesRequest(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             @NotNull BigDecimal overtimeRateWorking, @NotNull BigDecimal overtimeRateOffDay,
-            int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit) {
+            int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
+            LocalDate overtimeFrom) {
     }
 
     record AbsentRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull String reason) {
@@ -96,7 +97,7 @@ class AttendanceController {
         rules.save(new AttendanceRules.Details(body.overtimeMinMinutes(), body.overtimeDailyLimitMinutes(),
                 body.overtimeNeedsApproval(), body.overtimeRateWorking(), body.overtimeRateOffDay(),
                 body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version(),
-                body.correctionMonthlyLimit()));
+                body.correctionMonthlyLimit(), body.overtimeFrom()));
     }
 
     @GetMapping("/attendance/months")

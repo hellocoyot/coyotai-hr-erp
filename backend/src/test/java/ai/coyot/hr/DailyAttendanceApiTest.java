@@ -102,6 +102,8 @@ class DailyAttendanceApiTest extends IntegrationTest {
     @Autowired
     ShiftVersionRepository versionRows;
     @Autowired
+    ai.coyot.hr.attendance.infrastructure.OvertimeVersionRepository overtimeRows;
+    @Autowired
     ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository correctionRows;
     @Autowired
     ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionLineRepository lineRows;
@@ -273,14 +275,16 @@ class DailyAttendanceApiTest extends IntegrationTest {
                 .andExpect(status().isNoContent());
         assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, old), "$.status")).isEqualTo("HALF_DAY");   // kept its old hours
         assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, recent), "$.status")).isEqualTo("PRESENT"); // recalculated
-        // From now on every hours change needs a date, so past days are never changed by accident.
+        // With no date a change counts from today, so past days are never changed by accident.
         var next = JsonPath.<List<Integer>>read(mvcGet(hrA, SHIFTS), "$[?(@.id=='" + shift + "')].version").get(0);
         send(hrA, put(SHIFTS + "/" + shift), shiftJson("Day shift", "DAY", "09:00", "18:00", 60, 400, 200, next, null))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("shift.applies-from"));
-        // A name change alone needs no date.
-        send(hrA, put(SHIFTS + "/" + shift), shiftJson("Day shift 2", "DAY", "09:00", "18:00", 60, 420, 210, next, null))
                 .andExpect(status().isNoContent());
-        assertThat(versionCount(shift)).isEqualTo(2); // the base version and the one from two days ago
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, recent), "$.status")).isEqualTo("PRESENT");
+        next = JsonPath.<List<Integer>>read(mvcGet(hrA, SHIFTS), "$[?(@.id=='" + shift + "')].version").get(0);
+        // A name change alone needs no date.
+        send(hrA, put(SHIFTS + "/" + shift), shiftJson("Day shift 2", "DAY", "09:00", "18:00", 60, 400, 200, next, null))
+                .andExpect(status().isNoContent());
+        assertThat(versionCount(shift)).isEqualTo(3); // the base version, two days ago and today
     }
 
     // ----- month locks -----
@@ -349,7 +353,9 @@ class DailyAttendanceApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("rules.alert"));
         send(asha, put("/api/v1/attendance/rules"), rulesJson(30, 240, true, "1.5", "2", 30, 60, version)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/attendance/rules").cookie(asha.session())).andExpect(status().isForbidden());
-        send(hrA, put("/api/v1/attendance/rules"), rulesJson(60, 120, false, "1.25", "2.5", 15, 45, version)).andExpect(status().isNoContent());
+        // The new overtime rules count from three days ago.
+        send(hrA, put("/api/v1/attendance/rules"), countsFrom(rulesJson(60, 120, false, "1.25", "2.5", 15, 45, version), TODAY.minusDays(3)))
+                .andExpect(status().isNoContent());
         var saved = mvcGet(hrA, "/api/v1/attendance/rules");
         assertThat(JsonPath.<Integer>read(saved, "$.overtimeMinMinutes")).isEqualTo(60);
         assertThat(JsonPath.<Double>read(saved, "$.overtimeRateOffDay")).isEqualTo(2.5);
@@ -364,6 +370,51 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(row, "$.overtimeMinutes")).isEqualTo(120);
         assertThat(JsonPath.<String>read(row, "$.overtimeStatus")).isEqualTo("APPROVED");
         assertThat(JsonPath.<List<String>>read(mvcGet(mgr, "/api/v1/approvals/inbox"), "$.items[*].id")).isEmpty();
+        // The day before the change keeps the old rules: all 4 hours of overtime, waiting for approval.
+        var before = TODAY.minusDays(4);
+        created(hrA, PUNCHES, add(ashaId, "IN", before, "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", before, "22:00", "Phone died"));
+        var old = oneDay(hrA, ashaId, before);
+        assertThat(JsonPath.<Integer>read(old, "$.overtimeMinutes")).isEqualTo(240);
+        assertThat(JsonPath.<String>read(old, "$.overtimeStatus")).isEqualTo("PENDING");
+    }
+
+    // ----- settings count from a date -----
+
+    @Test
+    void aNewDefaultShiftOrHolidayCalendarLeavesEarlierDaysAsTheyWere() throws Exception {
+        dayShift();
+        var old = TODAY.minusDays(4);
+        var recent = TODAY.minusDays(2);
+        for (var day : List.of(old, recent)) {
+            created(hrA, PUNCHES, add(ashaId, "IN", day, "09:30", "Phone died"));
+            created(hrA, PUNCHES, add(ashaId, "OUT", day, "18:00", "Phone died"));
+        }
+        // A new default shift that starts at 09:30, counting from three days ago: only the later day loses its late mark.
+        var later = created(hrA, SHIFTS, shiftJson("Late shift", "LATE", "09:30", "18:30", 60, 480, 240, null, null));
+        send(hrA, put(SHIFTS + "/branch-defaults/" + kochi), "{\"shiftId\":\"" + later + "\",\"validFrom\":\"" + TODAY.minusDays(3) + "\"}")
+                .andExpect(status().isNoContent());
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, old), "$.lateMinutes")).isEqualTo(30);
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, recent), "$.lateMinutes")).isZero();
+        send(hrA, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + old + "\",\"to\":\"" + recent + "\"}")
+                .andExpect(status().isOk());
+        assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, old), "$.lateMinutes")).isEqualTo(30);
+        // The shift that was the default before can be switched off; the one that is the default now cannot.
+        var first = JsonPath.<List<String>>read(mvcGet(hrA, SHIFTS), "$[?(@.code=='DAY')].id").get(0);
+        send(hrA, put(SHIFTS + "/" + first + "/active"), "{\"active\":false}").andExpect(status().isNoContent());
+        send(hrA, put(SHIFTS + "/" + later + "/active"), "{\"active\":false}").andExpect(status().isBadRequest());
+        // A branch's first calendar covers the year; taking the branch off it today keeps the past holiday.
+        var calendar = holiday(old);
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, old), "$.status")).isEqualTo("HOLIDAY");
+        send(hrA, put(CALENDARS + "/" + calendar + "/branches"), "{\"branchIds\":[]}").andExpect(status().isNoContent());
+        send(hrA, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + old + "\",\"to\":\"" + recent + "\"}")
+                .andExpect(status().isOk());
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, old), "$.status")).isEqualTo("HOLIDAY");
+        assertThat(JsonPath.<List<List<String>>>read(mvcGet(hrA, CALENDARS), "$[?(@.id=='" + calendar + "')].branchIds").get(0)).isEmpty();
+        send(hrA, put(CALENDARS + "/" + calendar + "/active"), "{\"active\":false}").andExpect(status().isNoContent());
+        send(hrA, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + old + "\",\"to\":\"" + recent + "\"}")
+                .andExpect(status().isOk());
+        assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, old), "$.status")).isEqualTo("HOLIDAY");
     }
 
     // ----- alerts -----
@@ -545,6 +596,14 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(mvcGet(adminB, "/api/v1/attendance/rules"), "$.overtimeMinMinutes")).isEqualTo(30); // B's own default
         assertThat(JsonPath.<Integer>read(mvcGet(adminA, "/api/v1/attendance/rules"), "$.overtimeMinMinutes")).isEqualTo(45);
         assertThat(JsonPath.<List<Boolean>>read(mvcGet(adminB, "/api/v1/attendance/months?year=" + lockDay.getYear()), "$.months[*].locked")).doesNotContain(true);
+        var overtimeVersions = asCompany(companyA, () -> overtimeRows.count());
+        assertThat(overtimeVersions).isGreaterThan(0);
+        assertThat(asCompany(companyB, () -> overtimeRows.findAll())).isEmpty();
+        asCompany(companyB, () -> {
+            overtimeRows.deleteAll();
+            return null;
+        });
+        assertThat(asCompany(companyA, () -> overtimeRows.count())).isEqualTo(overtimeVersions);
         // Through the repositories company B reads nothing, and deleting everything removes nothing of A's.
         var counts = asCompany(companyA, () -> List.of(dayRows.count(), lockRows.count(), settingRows.count(), alertRows.count(), versionRows.count()));
         assertThat(counts.get(0)).isGreaterThan(0);
@@ -567,6 +626,10 @@ class DailyAttendanceApiTest extends IntegrationTest {
 
     private static String correction(LocalDate date, String reason, String punches) {
         return "{\"date\":\"" + date + "\",\"type\":\"CORRECTION\",\"reason\":\"" + reason + "\",\"add\":[" + punches + "]}";
+    }
+
+    private static String countsFrom(String rules, LocalDate from) {
+        return rules.substring(0, rules.length() - 1) + ",\"overtimeFrom\":\"" + from + "\"}";
     }
 
     private static String rulesWith(int version, String extra) {

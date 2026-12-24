@@ -4,7 +4,6 @@ import ai.coyot.hr.attendance.application.DayCalculator.Entry;
 import ai.coyot.hr.attendance.application.DayCalculator.OvertimeRule;
 import ai.coyot.hr.attendance.domain.AttendanceCorrection;
 import ai.coyot.hr.attendance.domain.AttendanceDay;
-import ai.coyot.hr.attendance.domain.AttendanceSettings;
 import ai.coyot.hr.attendance.domain.AttendanceDay.OvertimeStatus;
 import ai.coyot.hr.attendance.domain.Punch;
 import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
@@ -85,8 +84,7 @@ public class DailyAttendance {
             throw new AttendanceException("calendar.range");
         }
         var now = clock.instant();
-        var settings = rules.current();
-        var rule = new OvertimeRule(settings.getOvertimeMinMinutes(), settings.getOvertimeDailyLimitMinutes());
+        var overtimeByDay = rules.overtimeByDay();
         var worked = calendar.days(employeeId, from, to);
         var employed = people.employedDays(employeeId, from, to);
         var stored = new HashMap<LocalDate, AttendanceDay>();
@@ -102,6 +100,8 @@ public class DailyAttendance {
         requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.APPROVED && c.getEffect() != null)
                 .forEach(c -> regularized.put(c.getWorkDate(), DayCalculator.Override.valueOf(c.getEffect().name())));
         for (var day : worked) {
+            var overtime = overtimeByDay.apply(day.date());
+            var rule = new OvertimeRule(overtime.minMinutes(), overtime.dailyLimitMinutes());
             var existing = stored.get(day.date());
             var location = day.locationId();
             var zone = location == null ? null : zones.computeIfAbsent(location, this::zone);
@@ -112,7 +112,7 @@ public class DailyAttendance {
             var isEmployed = employed.contains(day.date());
             if (zone == null) {
                 if (existing != null && existing.getStatus() != AttendanceDay.Status.NOT_EMPLOYED) {
-                    write(existing, DayCalculator.calculate(day, false, List.of(), true, rule), day, now, settings, null, false);
+                    write(existing, DayCalculator.calculate(day, false, List.of(), true, rule), day, now, overtime.needsApproval(), null, false);
                     written++;
                 }
                 continue;
@@ -139,7 +139,7 @@ public class DailyAttendance {
                 row.setMarkedAbsentReason(null); // the punches were put right
             }
             result = DayCalculator.adjust(result, day.kind(), row.getMarkedAbsentReason() != null, regularized.get(day.date()));
-            if (write(row, result, day, now, settings, zone, closed)) {
+            if (write(row, result, day, now, overtime.needsApproval(), zone, closed)) {
                 written++;
             }
         }
@@ -190,7 +190,7 @@ public class DailyAttendance {
 
     /** Saves the result when anything changed, and sends what now needs approval. Returns whether it did. */
     private boolean write(AttendanceDay row, DayCalculator.Result r, WorkCalendar.WorkDay day, Instant now,
-            AttendanceSettings settings, ZoneId zone, boolean closed) {
+            boolean needsApproval, ZoneId zone, boolean closed) {
         var status = AttendanceDay.Status.valueOf(r.status().name());
         var shiftId = day.shift() == null ? null : day.shift().id();
         var firstIn = r.firstIn() == null || zone == null ? null : r.firstIn().atZone(zone).toInstant();
@@ -211,7 +211,7 @@ public class DailyAttendance {
             row.setOvertimeRequestId(null);
             row.setOvertimeMinutes(r.overtimeMinutes());
             row.setOvertimeStatus(r.overtimeMinutes() == 0 ? OvertimeStatus.NONE
-                    : settings.isOvertimeNeedsApproval() ? OvertimeStatus.PENDING : OvertimeStatus.APPROVED);
+                    : needsApproval ? OvertimeStatus.PENDING : OvertimeStatus.APPROVED);
         }
         row.setStatus(status);
         row.setLocationId(day.locationId());

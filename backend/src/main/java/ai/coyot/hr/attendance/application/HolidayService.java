@@ -3,6 +3,7 @@ package ai.coyot.hr.attendance.application;
 import ai.coyot.hr.attendance.domain.Holiday;
 import ai.coyot.hr.attendance.domain.HolidayCalendar;
 import ai.coyot.hr.attendance.domain.LocationHolidayCalendar;
+import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.HolidayCalendarRepository;
 import ai.coyot.hr.attendance.infrastructure.HolidayRepository;
 import ai.coyot.hr.attendance.infrastructure.LocationHolidayCalendarRepository;
@@ -111,7 +112,7 @@ public class HolidayService {
             holidays.findByCalendarIdInAndActiveTrueOrderByHolidayDateAsc(ids)
                     .forEach(h -> counts.merge(h.getCalendarId(), 1, Integer::sum));
             var branches = new HashMap<UUID, List<UUID>>();
-            links.findAll().forEach(l -> branches.computeIfAbsent(l.getCalendarId(), k -> new ArrayList<>())
+            current(links.findAll()).forEach(l -> branches.computeIfAbsent(l.getCalendarId(), k -> new ArrayList<>())
                     .add(l.getLocationId()));
             return all.stream().map(c -> new CalendarView(c.getId(), c.getVersion(), c.getName(), c.getYear(),
                     c.getCountry(), c.getOptionalLimit(), c.isSample(), c.isActive(), counts.getOrDefault(c.getId(), 0),
@@ -170,7 +171,7 @@ public class HolidayService {
         var scope = TenantContext.require(Permission.ATTENDANCE_SETUP);
         transaction.executeWithoutResult(tx -> {
             var calendar = find(id);
-            if (!active && !links.findByCalendarId(id).isEmpty()) {
+            if (!active && current(links.findAll()).stream().anyMatch(l -> id.equals(l.getCalendarId()))) {
                 throw new AttendanceException("calendar.in-use");
             }
             calendar.setActive(active);
@@ -372,10 +373,11 @@ public class HolidayService {
     // ----- which branches follow which calendar -----
 
     /**
-     * The branches that follow this calendar in its year. A branch already on another calendar that year moves here;
-     * branches left out stop following it.
+     * The branches that follow this calendar in its year, from a day on (today when empty), so earlier days keep the
+     * holidays they had. A branch already on another calendar that year moves here; branches left out stop following
+     * it. A branch's first calendar of a year applies to the whole year unless a day is given.
      */
-    public void setBranches(UUID calendarId, List<UUID> branchIds) {
+    public void setBranches(UUID calendarId, List<UUID> branchIds, LocalDate requestedFrom) {
         var scope = TenantContext.require(Permission.ATTENDANCE_SETUP);
         var wanted = new HashSet<>(branchIds == null ? List.<UUID>of() : branchIds);
         transaction.executeWithoutResult(tx -> {
@@ -386,28 +388,35 @@ public class HolidayService {
             if (!wanted.isEmpty() && !organization.hasAllBranches(wanted)) {
                 throw new AttendanceException("calendar.branch");
             }
+            var year = (short) calendar.getYear();
+            var following = current(links.findAll()).stream()
+                    .filter(l -> calendarId.equals(l.getCalendarId()) && l.getYear() == year)
+                    .map(LocationHolidayCalendar::getLocationId).collect(Collectors.toSet());
+            var changes = new HashMap<UUID, UUID>(); // branch -> its calendar from now (null: none)
+            following.stream().filter(b -> !wanted.contains(b)).forEach(b -> changes.put(b, null));
+            wanted.stream().filter(b -> !following.contains(b)).forEach(b -> changes.put(b, calendarId));
             var moved = new HashSet<UUID>();
-            var dates = new HashSet<>(publicDates(calendarId));
-            for (var link : links.findByCalendarId(calendarId)) {
-                if (!wanted.remove(link.getLocationId())) {
-                    moved.add(link.getLocationId());
-                    links.delete(link);
-                }
-            }
-            links.flush();
-            for (var branchId : wanted) {
-                var link = links.findByLocationIdAndYear(branchId, (short) calendar.getYear())
-                        .orElseGet(() -> new LocationHolidayCalendar(branchId, calendar.getYear()));
-                if (link.getCalendarId() != null) {
-                    dates.addAll(publicDates(link.getCalendarId()));
-                }
-                moved.add(branchId);
-                link.setCalendarId(calendarId);
+            var dates = new HashSet<LocalDate>();
+            for (var change : changes.entrySet()) {
+                var history = links.findByLocationIdAndYear(change.getKey(), year);
+                var from = requestedFrom != null ? requestedFrom
+                        : history.isEmpty() ? ShiftVersion.BEGINNING : LocalDate.now(clock);
+                var affected = new HashSet<>(publicDates(calendarId));
+                history.stream().map(LocationHolidayCalendar::getCalendarId).filter(java.util.Objects::nonNull)
+                        .forEach(c -> affected.addAll(publicDates(c)));
+                affected.removeIf(d -> d.isBefore(from));
+                var link = history.stream().filter(l -> l.getValidFrom().equals(from)).findFirst()
+                        .orElseGet(() -> new LocationHolidayCalendar(change.getKey(), year, from));
+                link.setCalendarId(change.getValue());
                 link.touch(scope.userId(), clock.instant());
                 links.save(link);
+                if (!affected.isEmpty()) {
+                    moved.add(change.getKey());
+                    dates.addAll(affected);
+                }
             }
             links.flush();
-            if (!moved.isEmpty() && !dates.isEmpty()) {
+            if (!moved.isEmpty()) {
                 events.publishEvent(new HolidaysChanged(moved, dates));
             }
         });
@@ -424,20 +433,34 @@ public class HolidayService {
         for (var year = from.getYear(); year <= to.getYear(); year++) {
             years.add((short) year);
         }
-        var found = links.findByLocationIdAndYearIn(locationId, years);
-        var active = calendars.findAllById(found.stream().map(LocationHolidayCalendar::getCalendarId).toList()).stream()
-                .filter(HolidayCalendar::isActive).map(HolidayCalendar::getId).collect(Collectors.toSet());
+        var history = links.findByLocationIdAndYearIn(locationId, years).stream()
+                .sorted(java.util.Comparator.comparing(LocationHolidayCalendar::getValidFrom)).toList();
+        // Also a calendar that has since been switched off: the days it covered keep their holidays.
+        var used = history.stream().map(LocationHolidayCalendar::getCalendarId).filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
         var out = new HashMap<LocalDate, HolidayInfo>();
-        holidays.findByCalendarIdInAndActiveTrueOrderByHolidayDateAsc(active).stream()
+        holidays.findByCalendarIdInAndActiveTrueOrderByHolidayDateAsc(used).stream()
                 .filter(h -> !h.getHolidayDate().isBefore(from) && !h.getHolidayDate().isAfter(to))
+                // Only a holiday of the calendar the branch was following on that very day.
+                .filter(h -> h.getCalendarId().equals(history.stream()
+                        .filter(l -> l.getYear() == h.getHolidayDate().getYear() && !l.getValidFrom().isAfter(h.getHolidayDate()))
+                        .reduce((a, b) -> b).map(LocationHolidayCalendar::getCalendarId).orElse(null)))
                 .forEach(h -> out.put(h.getHolidayDate(), new HolidayInfo(h.getName(), h.isOptional())));
         return out;
     }
 
-    /** The calendar a branch follows in a year, with its optional-holiday limit, when it has one. */
+    /** The calendar a branch follows in a year now, with its optional-holiday limit, when it has one. */
     public java.util.Optional<HolidayCalendar> calendarOf(UUID locationId, int year) {
-        return links.findByLocationIdAndYear(locationId, (short) year)
+        return current(links.findByLocationIdAndYear(locationId, (short) year)).stream().findFirst()
                 .flatMap(l -> calendars.findById(l.getCalendarId())).filter(HolidayCalendar::isActive);
+    }
+
+    /** The newest choice of each branch and year, leaving out "no calendar". */
+    private static List<LocationHolidayCalendar> current(List<LocationHolidayCalendar> rows) {
+        var latest = new HashMap<String, LocationHolidayCalendar>();
+        rows.stream().sorted(java.util.Comparator.comparing(LocationHolidayCalendar::getValidFrom))
+                .forEach(l -> latest.put(l.getLocationId() + " " + l.getYear(), l));
+        return latest.values().stream().filter(l -> l.getCalendarId() != null).toList();
     }
 
     private HolidayCalendar find(UUID id) {

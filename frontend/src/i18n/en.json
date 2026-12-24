@@ -311,8 +311,7 @@
       "unknown": "This shift was not found.",
       "switched-off": "This shift is switched off. Choose another.",
       "date": "Choose the date it starts.",
-      "too-many-people": "Choose between 1 and 200 people.",
-      "applies-from": "Choose the day the new hours start from. Days before it keep the old hours."
+      "too-many-people": "Choose between 1 and 200 people."
     },
     "calendar": {
       "name": "Enter a name (up to 100 characters).",
@@ -1842,7 +1841,7 @@
         "edit": "Change shift"
       },
       "appliesFrom": "New hours count from",
-      "appliesFromHint": "Needed when you change the hours. Days before this day keep the old hours. Leave empty when you only change the name or code."
+      "appliesFromHint": "Leave empty to count the new hours from today. Days before keep the old hours."
     },
     "holidays": {
       "about": "A calendar is a list of holidays for one year. Each branch follows one calendar a year.",
@@ -2108,7 +2107,8 @@
         "alertsHint": "The person gets an in-app message once a day. They can switch on email in their notification settings.",
         "saved": "Saved.",
         "requestsTitle": "Correction requests",
-        "requestLimit": "Most requests a person may send for one month (0 = no limit)"
+        "requestLimit": "Most requests a person may send for one month (0 = no limit)",
+        "overtimeFrom": "New overtime rules count from"
       },
       "lock": {
         "title": "Lock a month",
@@ -2160,6 +2160,8 @@
         "PENDING": "Your request is waiting for approval.",
         "SENT_BACK": "Your request was sent back. Change it and send it again."
       }
-    }
+    },
+    "countsFrom": "The change counts from",
+    "countsFromHint": "Leave empty for today. Days before keep the old setting."
   }
 }

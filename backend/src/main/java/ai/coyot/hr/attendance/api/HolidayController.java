@@ -52,7 +52,7 @@ class HolidayController {
     record SampleCalendarRequest(int year) {
     }
 
-    record CalendarBranchesRequest(List<UUID> branchIds) {
+    record CalendarBranchesRequest(List<UUID> branchIds, LocalDate validFrom) {
     }
 
     record CalendarSaved(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id) {
@@ -109,7 +109,7 @@ class HolidayController {
     @PutMapping("/holiday-calendars/{id}/branches")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setBranches(@PathVariable UUID id, @RequestBody CalendarBranchesRequest body) {
-        holidays.setBranches(id, body.branchIds());
+        holidays.setBranches(id, body.branchIds(), body.validFrom());
     }
 
     @GetMapping("/holiday-calendars/{id}/holidays")

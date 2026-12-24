@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, errorCode } from '../../api/client'
-import { Button } from '../../components/Form'
+import { Button, Field } from '../../components/Form'
 import { useJobChoices } from '../employee/useJobChoices'
 import type { CalendarView } from './holidayValues'
 
@@ -13,11 +13,12 @@ export function CalendarBranches({ calendar, others, close }: { calendar: Calend
   const queryClient = useQueryClient()
   const choices = useJobChoices()
   const [chosen, setChosen] = useState<string[]>(calendar.branchIds)
+  const [countsFrom, setCountsFrom] = useState('')
   const elsewhere = new Map<string, string>()
   for (const c of others) if (c.id !== calendar.id && c.year === calendar.year) for (const b of c.branchIds) elsewhere.set(b, c.name)
   const save = useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.PUT('/api/v1/holiday-calendars/{id}/branches', { params: { path: { id: calendar.id } }, body: { branchIds: chosen } })
+      const { error, response } = await api.PUT('/api/v1/holiday-calendars/{id}/branches', { params: { path: { id: calendar.id } }, body: { branchIds: chosen, validFrom: countsFrom || undefined } })
       if (!response.ok) throw new Error(errorCode(error))
     },
     onSuccess: async () => {
@@ -54,6 +55,8 @@ export function CalendarBranches({ calendar, others, close }: { calendar: Calend
           </li>
         ))}
       </ul>
+      <Field label={t('time.countsFrom')} type="date" value={countsFrom} onChange={(e) => setCountsFrom(e.target.value)} />
+      <p className="-mt-2 text-sm text-muted-foreground">{t('time.countsFromHint')}</p>
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
           {t(`error.${save.error.message}`, t('error.check'))}

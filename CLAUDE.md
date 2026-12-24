@@ -61,6 +61,7 @@ PLAN.md  STATUS.md  CLAUDE.md
 - Money: `BigDecimal` + ISO 4217 currency code; database `numeric(19,4)`; round only at defined points, using the currency's minor units (some currencies have 3). Never `double` or `float`.
 - Time: instants as `timestamptz` (UTC). Business dates (attendance day, leave day, payroll period) are `date` values worked out in the **location's** time zone. Use `java.time` only.
 - Anything set by law or by country (statutory rates, slabs, limits, leave-law defaults, holidays) is **data with `effective_from` / `effective_to`**, never a constant in code.
+- **Old records keep their old rule (owner's decision, 2026-12-24):** every company setting that changes how a day, leave or pay is worked out counts from a date (empty = today). A change must never rewrite earlier days unless the user picks an earlier date, and locked months never change. Apply this to every new module.
 - Deactivate or archive business records instead of deleting them; hard delete only for tenant data-deletion requests.
 - Schema changes only through Flyway: `backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__<what>.sql`. Never edit an applied migration; add a new one.
 

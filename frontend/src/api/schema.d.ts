@@ -3221,6 +3221,8 @@ export interface components {
         BranchDefaultShiftRequest: {
             /** Format: uuid */
             shiftId?: string;
+            /** Format: date */
+            validFrom?: string;
         };
         PunchRuleRequest: {
             gpsRequired?: boolean;
@@ -3345,6 +3347,8 @@ export interface components {
         };
         CalendarBranchesRequest: {
             branchIds?: string[];
+            /** Format: date */
+            validFrom?: string;
         };
         CalendarSwitchRequest: {
             active?: boolean;
@@ -3469,6 +3473,8 @@ export interface components {
             version?: number;
             /** Format: int32 */
             correctionMonthlyLimit?: number;
+            /** Format: date */
+            overtimeFrom?: string;
         };
         ChainBody: {
             steps: components["schemas"]["StepBody"][];
@@ -3978,6 +3984,8 @@ export interface components {
             locationId: string;
             /** Format: uuid */
             shiftId: string;
+            /** Format: date */
+            validFrom?: string;
         };
         Option: {
             value?: string;
