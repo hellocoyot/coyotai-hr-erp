@@ -173,10 +173,10 @@ public class AttendanceDays {
     }
 
     /** Every day of the list's filters, for the Excel file. */
-    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, int most) {
+    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int most) {
         TenantContext.require(Permission.ATTENDANCE_VIEW);
         checkRange(from, to);
-        var visible = punches.visible(branch, department, null);
+        var visible = punches.visible(branch, department, employee);
         return transaction.execute(tx -> views(days.findAll(matching(from, to, visible),
                 PageRequest.of(0, most, Sort.by(Sort.Order.asc("workDate"), Sort.Order.asc("employeeId")))).getContent()));
     }

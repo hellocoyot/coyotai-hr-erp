@@ -153,6 +153,23 @@ test('a manager without the manage right cannot calculate again', async () => {
   expect(screen.queryByRole('button', { name: 'Calculate again' })).toBeNull()
 })
 
+/** What the employee search answers when HR may see employees. */
+const people = { items: [{ id: 'e2', name: 'Ravi Menon', employeeNumber: 'TST-00002', status: 'ACTIVE' }], total: 1 }
+
+test('the Excel file has only the person chosen on the page', async () => {
+  const replies = hr(false)
+  show(<AttendancePage />, { ...replies, '/api/v1/companies/mine': { ...replies['/api/v1/companies/mine'], permissions: ['attendance.view', 'employee.view'] }, '/api/v1/employees': people })
+  const file = () => new URL(screen.getByRole('link', { name: 'Export to Excel' }).getAttribute('href')!, 'http://localhost')
+  await screen.findByRole('link', { name: 'Export to Excel' })
+  expect(file().pathname).toBe('/api/v1/reports/attendance-days/export')
+  expect(file().searchParams.has('f.employee')).toBe(false)
+  fireEvent.click(screen.getByRole('combobox', { name: 'Person' }))
+  fireEvent.click(await screen.findByRole('option', { name: /Ravi Menon/ }))
+  expect(file().searchParams.get('f.employee')).toBe('e2')
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Person' }))
+  expect(file().searchParams.has('f.employee')).toBe(false)
+})
+
 const rules = { overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0 }
 const months = (canUnlock: boolean) => ({
   canUnlock,

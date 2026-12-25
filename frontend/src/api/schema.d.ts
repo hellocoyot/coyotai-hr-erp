@@ -4306,7 +4306,7 @@ export interface components {
             name: string;
             label: string;
             /** @enum {string} */
-            type: "TEXT" | "SELECT" | "DATE";
+            type: "TEXT" | "SELECT" | "DATE" | "PERSON";
             options: components["schemas"]["Option"][];
         };
         ReportInfo: {

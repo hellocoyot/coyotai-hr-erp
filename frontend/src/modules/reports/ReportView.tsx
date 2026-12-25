@@ -14,6 +14,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Pager } from '../../components/Pager'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { PersonFilter } from './PersonFilter'
 
 type Info = components['schemas']['ReportInfo']
 type Saved = components['schemas']['SavedReport']
@@ -171,6 +172,16 @@ export function ReportView({ info }: { info: Info }) {
                     </option>
                   ))}
                 </SelectField>
+              ) : filter.type === 'PERSON' ? (
+                <PersonFilter
+                  key={filter.name}
+                  label={filterLabel(filter.name, filter.label)}
+                  value={filters[filter.name] ?? ''}
+                  onChange={(id) => {
+                    setFilters((previous) => ({ ...previous, [filter.name]: id }))
+                    setPage(0)
+                  }}
+                />
               ) : (
                 <Field
                   key={filter.name}

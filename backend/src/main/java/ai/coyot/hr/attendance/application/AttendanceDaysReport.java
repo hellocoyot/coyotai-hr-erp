@@ -82,7 +82,8 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Filter("from", "From day (blank: today)", FilterType.DATE, List.of()),
                 new Filter("to", "Up to day (blank: the same day as From)", FilterType.DATE, List.of()),
                 new Filter("branch", "Branch", FilterType.SELECT, branches),
-                new Filter("department", "Department", FilterType.SELECT, departments));
+                new Filter("department", "Department", FilterType.SELECT, departments),
+                new Filter("employee", "Person", FilterType.PERSON, List.of()));
     }
 
     @Override
@@ -98,7 +99,8 @@ class AttendanceDaysReport implements ReportDefinition {
         }
         List<AttendanceDays.View> found;
         try {
-            found = days.forExport(from, to, id(filters.get("branch")), id(filters.get("department")), Reports.MAX_ROWS + 1);
+            found = days.forExport(from, to, id(filters.get("branch")), id(filters.get("department")),
+                    id(filters.get("employee")), Reports.MAX_ROWS + 1);
         } catch (AttendanceException e) {
             throw new ReportException(e.code());
         }

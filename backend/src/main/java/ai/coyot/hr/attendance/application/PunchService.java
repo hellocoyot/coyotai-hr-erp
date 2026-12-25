@@ -230,10 +230,10 @@ public class PunchService {
     }
 
     /** Every punch of the list's filters, for the Excel file. Needs {@code attendance.view}. */
-    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, int most) {
+    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int most) {
         TenantContext.require(Permission.ATTENDANCE_VIEW);
         checkRange(from, to);
-        var visible = visible(branch, department, null);
+        var visible = visible(branch, department, employee);
         return transaction.execute(tx -> views(punches.findAll(matching(from, to, visible),
                 PageRequest.of(0, most, Sort.by(Sort.Order.asc("businessDate"), Sort.Order.asc("punchedAt"),
                         Sort.Order.asc("id")))).getContent()));

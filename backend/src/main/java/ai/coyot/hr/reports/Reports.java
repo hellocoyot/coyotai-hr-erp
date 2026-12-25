@@ -218,6 +218,13 @@ public class Reports {
                         throw new ReportException("report.filter");
                     }
                 }
+                if (filter.type() == ReportDefinition.FilterType.PERSON) {
+                    try {
+                        UUID.fromString(value.strip());
+                    } catch (IllegalArgumentException e) {
+                        throw new ReportException("report.filter");
+                    }
+                }
                 if (filter.type() == ReportDefinition.FilterType.SELECT
                         && filter.options().stream().noneMatch(o -> o.value().equals(value.strip()))) {
                     throw new ReportException("report.filter");

@@ -121,7 +121,7 @@ export function PunchesPage() {
         description={t('time.punch.hr.about')}
         action={
           <div className="flex flex-wrap gap-2">
-            <ExportButton report="punches" permission="attendance.view" filters={{ from, to, branch, department }} />
+            <ExportButton report="punches" permission="attendance.view" filters={{ from, to, branch, department, employee: person.id }} />
             {canManage && (
               <Button onClick={() => setAdding(true)}>
                 <Plus aria-hidden />

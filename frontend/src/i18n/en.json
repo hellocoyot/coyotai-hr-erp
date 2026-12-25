@@ -1234,6 +1234,7 @@
     },
     "filters": "Filters",
     "any": "Any",
+    "onePerson": "One person",
     "columns": "Choose and order the columns",
     "up": "Move {{name}} up",
     "down": "Move {{name}} down",

@@ -122,6 +122,12 @@ test('a branch asks for GPS, an employee punches in and out, and HR adds and can
   await page.getByRole('option', { name: new RegExp(`${first} Tester`) }).click()
   await expect(page.getByLabel('Person', { exact: true })).toHaveValue(new RegExp(`^${first} Tester \\(.+\\)$`))
   await expect(page.getByText('3 punches')).toBeVisible()
+  // The file holds the same three punches, and nobody else's.
+  const file = await page.getByRole('link', { name: 'Export to Excel' }).getAttribute('href')
+  expect((await page.request.get(file!)).status()).toBe(200)
+  const lines = (await (await page.request.get(file!.replace('format=xlsx', 'format=csv'))).text()).trim().split('\n').slice(1)
+  expect(lines).toHaveLength(3)
+  expect(lines.every((line) => line.includes(`${first} Tester`))).toBe(true)
   await fitsPhone(page)
   await page.getByLabel('From day').fill(yesterday())
   await page.getByLabel('Up to day').fill(yesterday())

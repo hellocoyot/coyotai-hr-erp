@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -17,12 +17,13 @@ const columns = [
 ]
 const info = { code: 'branch-wise', label: 'Employees by branch', columns, filters: [] }
 
-function show(run: Record<string, unknown>, address = '/reports/branch-wise', list: unknown[] = [info]) {
+function show(run: Record<string, unknown>, address = '/reports/branch-wise', list: unknown[] = [info], more: Record<string, unknown> = {}) {
   const replies: Record<string, unknown> = {
     '/api/v1/reports': list,
     '/api/v1/reports/branch-wise': info,
     '/api/v1/reports/branch-wise/run': run,
     '/api/v1/reports/branch-wise/saved': [],
+    ...more,
   }
   vi.stubGlobal(
     'fetch',
@@ -70,4 +71,26 @@ test('the reports stand by subject, and one the app does not know yet is not los
   fireEvent.click(screen.getByRole('link', { name: 'Employees by branch' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Employees by branch' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'All reports' }).getAttribute('href')).toBe('/reports')
+})
+
+test('a report about people can be narrowed to one person, also from a saved view', async () => {
+  const punches = { ...info, code: 'punches', label: 'Punches', filters: [{ name: 'employee', label: 'Person', type: 'PERSON', options: [] }] }
+  show({}, '/reports/punches', [punches], {
+    '/api/v1/reports/punches': punches,
+    '/api/v1/reports/punches/run': { columns, rows: [], total: 0, cutOff: false },
+    '/api/v1/reports/punches/saved': [{ id: 's1', name: 'Only Asha', filters: { employee: 'e1' }, columns: [] }],
+    '/api/v1/companies/mine': { permissions: ['employee.view'], modules: [], companies: [] },
+    '/api/v1/employees': { items: [{ id: 'e2', name: 'Ravi Menon', employeeNumber: 'TST-2', status: 'ACTIVE' }], total: 1 },
+    '/api/v1/employees/e1': { id: 'e1', name: 'Asha Nair', employeeNumber: 'TST-1' },
+  })
+  const box = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Person' })
+  const inFile = () => new URL(screen.getByRole('link', { name: 'Export to Excel' }).getAttribute('href')!, 'http://localhost').searchParams.get('f.employee')
+  await screen.findByRole('button', { name: 'Only Asha' })
+  fireEvent.click(box)
+  fireEvent.click(await screen.findByRole('option', { name: /Ravi Menon/ }))
+  expect(box.value).toBe('Ravi Menon (TST-2)')
+  expect(inFile()).toBe('e2')
+  fireEvent.click(screen.getByRole('button', { name: 'Only Asha' }))
+  await waitFor(() => expect(box.value).toBe('Asha Nair (TST-1)'))
+  expect(inFile()).toBe('e1')
 })

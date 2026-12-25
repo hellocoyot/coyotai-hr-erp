@@ -144,7 +144,7 @@ export function AttendancePage() {
         description={t('time.attendance.hr.about')}
         action={
           <div className="flex flex-wrap gap-2">
-            <ExportButton report="attendance-days" permission="attendance.view" filters={{ from, to, branch, department }} />
+            <ExportButton report="attendance-days" permission="attendance.view" filters={{ from, to, branch, department, employee: person.id }} />
             {canManage && (
               <Button variant="outline" disabled={again.isPending} onClick={() => again.mutate()}>
                 <RefreshCw aria-hidden />

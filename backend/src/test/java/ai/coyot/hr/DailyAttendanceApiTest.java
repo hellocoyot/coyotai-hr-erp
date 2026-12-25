@@ -336,6 +336,12 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(names(mvcGet(puneHr, DAYS + range))).containsExactly("Ravi Menon");
         // Asha's manager sees Asha (a direct report) and nobody else.
         assertThat(names(mvcGet(mgr, DAYS + range))).containsExactly("Asha Nair");
+        // The report behind the Excel file can be narrowed to one person, within the same reach.
+        var report = "/api/v1/reports/attendance-days/run?size=50&f.from=" + day + "&f.to=" + day + "&f.employee=";
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, report), "$.total")).isEqualTo(2);
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, report + ashaId), "$.total")).isEqualTo(1);
+        assertThat(mvcGet(hrA, report + ashaId)).contains("Asha Nair").doesNotContain("Ravi Menon");
+        assertThat(JsonPath.<Integer>read(mvcGet(puneHr, report + ashaId), "$.total")).isZero();
         // An employee with no team and no right sees no list.
         mvc.perform(get(DAYS + range).cookie(asha.session())).andExpect(status().isForbidden());
         // Ravi has only an IN, so his day is a missing punch (Pune has no shift here, so it would be NO_SHIFT).

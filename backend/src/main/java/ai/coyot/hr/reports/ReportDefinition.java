@@ -13,7 +13,7 @@ public interface ReportDefinition {
 
     enum Type { TEXT, NUMBER, DATE, DATETIME, YES_NO }
 
-    enum FilterType { TEXT, SELECT, DATE }
+    enum FilterType { TEXT, SELECT, DATE, PERSON }
 
     /** @param key what rows are keyed by; @param label the heading in files; @param byDefault shown unless unticked */
     record Column(String key, String label, Type type, boolean byDefault) {
@@ -22,7 +22,7 @@ public interface ReportDefinition {
     record Option(String value, String label) {
     }
 
-    /** A DATE filter is a day written as 2026-12-31. A SELECT lists its options. */
+    /** A DATE filter is a day written as 2026-12-31. A SELECT lists its options. A PERSON is an employee's id. */
     record Filter(String name, String label, FilterType type, List<Option> options) {
     }
 

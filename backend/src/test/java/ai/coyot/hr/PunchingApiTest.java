@@ -363,8 +363,19 @@ class PunchingApiTest extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(report, "$.total")).isEqualTo(5);
         mvc.perform(get("/api/v1/reports/punches/export?format=xlsx&f.from=" + day + "&f.to=" + day).cookie(hrA.session())).andExpect(status().isOk());
         mvc.perform(get("/api/v1/reports/punches/export?format=xlsx&f.from=" + day + "&f.to=" + day).cookie(asha.session())).andExpect(status().isForbidden());
+        // One person's punches only; somebody HR may not reach, or not in this company, gives an empty list.
+        created(hrA, PUNCHES, add(raviId, "IN", day, "09:00", "Phone died"));
+        var one = "/api/v1/reports/punches/run?f.from=" + day + "&f.to=" + day + "&size=50&f.employee=";
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, one), "$.total")).isEqualTo(6);
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, one + ashaId), "$.total")).isEqualTo(5);
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, one + raviId), "$.total")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, one + raviId + "&f.branch=" + kochi), "$.total")).isZero();
+        assertThat(JsonPath.<Integer>read(mvcGet(puneHr, one + raviId), "$.total")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(mvcGet(puneHr, one + ashaId), "$.total")).isZero();
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, one + UUID.randomUUID()), "$.total")).isZero();
+        mvc.perform(get(one + "asha").cookie(hrA.session())).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("report.filter"));
         // HR limited to Pune exports only Pune's punches.
-        assertThat(JsonPath.<Integer>read(mvcGet(puneHr, "/api/v1/reports/punches/run?f.from=" + day + "&f.to=" + day + "&size=50"), "$.total")).isZero();
+        assertThat(JsonPath.<Integer>read(mvcGet(puneHr, "/api/v1/reports/punches/run?f.from=" + day + "&f.to=" + day + "&size=50"), "$.total")).isEqualTo(1);
     }
 
     // ----- the branch's clock -----

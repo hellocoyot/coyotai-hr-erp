@@ -82,7 +82,8 @@ class PunchReport implements ReportDefinition {
                 new Filter("from", "From day (blank: today)", FilterType.DATE, List.of()),
                 new Filter("to", "Up to day (blank: the same day as From)", FilterType.DATE, List.of()),
                 new Filter("branch", "Branch", FilterType.SELECT, branches),
-                new Filter("department", "Department", FilterType.SELECT, departments));
+                new Filter("department", "Department", FilterType.SELECT, departments),
+                new Filter("employee", "Person", FilterType.PERSON, List.of()));
     }
 
     @Override
@@ -99,7 +100,7 @@ class PunchReport implements ReportDefinition {
         List<PunchService.View> found;
         try {
             found = punches.forExport(from, to, id(filters.get("branch")), id(filters.get("department")),
-                    Reports.MAX_ROWS + 1);
+                    id(filters.get("employee")), Reports.MAX_ROWS + 1);
         } catch (AttendanceException e) {
             throw new ReportException(e.code());
         }
