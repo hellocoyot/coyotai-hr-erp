@@ -50,7 +50,8 @@ class CorrectionPayload {
         var asked = lines.findByCorrectionIdOrderByLocalAtAsc(request.getId()).stream()
                 .map(line -> (line.getAction() == AttendanceCorrectionLine.Action.ADD ? "Add " : "Remove ")
                         + (line.getKind() == Punch.Kind.IN ? "in " : "out ") + CLOCK.format(line.getLocalAt())
-                        + (line.getLocalAt().toLocalDate().isAfter(request.getWorkDate()) ? " (next day)" : ""))
+                        + (line.getLocalAt().toLocalDate().isAfter(request.getWorkDate()) ? " (next day)"
+                                : line.getLocalAt().toLocalDate().isBefore(request.getWorkDate()) ? " (day before)" : ""))
                 .collect(Collectors.joining(", "));
         if (!asked.isEmpty()) {
             out.put("Asked", asked);

@@ -37,7 +37,7 @@ function show(page: React.ReactNode, replies: Record<string, unknown>) {
   return calls
 }
 
-const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false }], canRegularize: true, hasMarks: false, status: 'MISSING_PUNCH' }
+const forDay = { date: '2026-12-01', punches: [{ id: 'p1', kind: 'IN', time: '09:00', nextDay: false, dayBefore: false }], canRegularize: true, hasMarks: false, status: 'MISSING_PUNCH' }
 
 test('a request needs something to do and a reason, and a regularization carries no punches', () => {
   const v = blankCorrection('2026-12-01')
@@ -63,15 +63,27 @@ test('adding a forgotten punch sends it for approval', async () => {
 })
 
 test('the date of a time is picked from the shift and shown beside it', async () => {
-  const day = { date: '2026-12-31', nextMorningUntil: '10:00' }
-  expect(dateOfTime(day, '06:00')).toBe('2027-01-01')
-  expect(dateOfTime(day, '10:00')).toBe('2027-01-01')
-  expect(dateOfTime(day, '10:01')).toBe('2026-12-31')
-  expect(dateOfTime(day, '22:00')).toBe('2026-12-31')
-  expect(dateOfTime({ date: '2026-12-31' }, '06:00')).toBe('2026-12-31')
+  const at = (kind: 'IN' | 'OUT', time: string) => ({ kind, time })
+  const night = { date: '2026-12-31', nextMorningUntil: '05:59', outNextMorningUntil: '10:00' }
+  expect(dateOfTime(night, at('OUT', '10:00'))).toBe('2027-01-01')
+  expect(dateOfTime(night, at('OUT', '10:01'))).toBe('2026-12-31')
+  expect(dateOfTime(night, at('IN', '05:59'))).toBe('2027-01-01')
+  expect(dateOfTime(night, at('IN', '06:00'))).toBe('2026-12-31')
+  expect(dateOfTime(night, at('IN', '22:00'))).toBe('2026-12-31')
+  // A day or evening shift: only a punch-out can be after midnight.
+  const evening = { date: '2026-12-31', outNextMorningUntil: '05:00' }
+  expect(dateOfTime(evening, at('OUT', '00:15'))).toBe('2027-01-01')
+  expect(dateOfTime(evening, at('OUT', '23:00'))).toBe('2026-12-31')
+  expect(dateOfTime(evening, at('IN', '04:00'))).toBe('2026-12-31')
+  // A shift that starts at midnight: a punch-in may be the evening before.
+  const midnight = { date: '2026-12-31', inEveningBeforeFrom: '22:00' }
+  expect(dateOfTime(midnight, at('IN', '23:50'))).toBe('2026-12-30')
+  expect(dateOfTime(midnight, at('IN', '00:10'))).toBe('2026-12-31')
+  expect(dateOfTime(midnight, at('OUT', '08:00'))).toBe('2026-12-31')
+  expect(dateOfTime(midnight, at('OUT', '23:50'))).toBe('2026-12-31')
   const close = vi.fn()
   const calls = show(<CorrectionForm date="2026-12-01" close={close} />, {
-    'GET /api/v1/me/corrections/day': { ...forDay, nextMorningUntil: '10:00' },
+    'GET /api/v1/me/corrections/day': { ...forDay, nextMorningUntil: '10:00', outNextMorningUntil: '10:00' },
     'POST /api/v1/me/corrections': { id: 'c1' },
   })
   fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
@@ -88,14 +100,14 @@ test('the date of a time is picked from the shift and shown beside it', async ()
 
 test('a morning punch-out alone on a weekly off says what to add', async () => {
   show(<CorrectionForm date="2026-12-01" close={() => {}} />, {
-    'GET /api/v1/me/corrections/day': { ...forDay, punches: [], status: 'WEEKLY_OFF', canRegularize: false, nextMorningUntil: '10:00' },
+    'GET /api/v1/me/corrections/day': { ...forDay, punches: [], status: 'WEEKLY_OFF', canRegularize: false, nextMorningUntil: '10:00', outNextMorningUntil: '10:00' },
     'POST /api/v1/me/corrections': Response.json({ code: 'correction.off-night-in' }, { status: 400 }),
   })
   fireEvent.click(await screen.findByRole('button', { name: 'Add a punch' }))
   fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:00' } })
   fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I forgot to punch out' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }))
-  expect(await screen.findByText('This was your weekly off. Add the evening punch-in too.')).toBeDefined()
+  expect(await screen.findByText('This was your day off. Add the punch-in too.')).toBeDefined()
 })
 
 test('a waiting request can only be withdrawn', async () => {

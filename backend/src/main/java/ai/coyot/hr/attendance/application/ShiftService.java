@@ -339,7 +339,7 @@ public class ShiftService {
             row.setShiftId(shiftId);
             row.touch(scope.userId(), clock.instant());
             defaults.saveAndFlush(row);
-            people.allEmployeeIds().forEach(id -> daily.recalculateFrom(id, from));
+            people.allEmployeeIds().forEach(id -> daily.calendarChangedFrom(id, from));
         });
     }
 
@@ -440,7 +440,7 @@ public class ShiftService {
         row.setShiftId(shiftId);
         row.touch(by, clock.instant());
         employeeShifts.saveAndFlush(row);
-        daily.recalculateFrom(employeeId, validFrom);
+        daily.calendarChangedFrom(employeeId, validFrom);
     }
 
     private boolean mayAssign(UUID employeeId) {

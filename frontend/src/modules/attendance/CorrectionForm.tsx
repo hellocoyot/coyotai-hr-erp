@@ -161,7 +161,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                           <p aria-live="polite" className="text-sm text-muted-foreground">
                             {t('time.correction.onDate', {
                               time: clock(row.time),
-                              date: formatDate(dateOfTime(day, row.time), settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'),
+                              date: formatDate(dateOfTime(day, row), settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'),
                             })}
                           </p>
                         )}

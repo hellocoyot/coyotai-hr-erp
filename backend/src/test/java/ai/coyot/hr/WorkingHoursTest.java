@@ -80,6 +80,8 @@ class WorkingHoursTest extends IntegrationTest {
     static final String ORG = "/api/v1/organization";
     static final String PUNCHES = "/api/v1/punches";
     static final LocalDate MONDAY = LocalDate.of(2026, 11, 2);
+    /** A Monday after 25 December 2026, when a punch-out after midnight began to close the evening before. */
+    static final LocalDate LATER = LocalDate.of(2026, 12, 28);
     static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     static final ZoneId SYDNEY = ZoneId.of("Australia/Sydney");
     static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
@@ -243,6 +245,170 @@ class WorkingHoursTest extends IntegrationTest {
         assertThat(day(ashaId, MONDAY)).isEqualTo(before);
     }
 
+    // ----- shifts that end or start around midnight -----
+
+    @Test
+    void anEveningShiftThatEndsAfterMidnightKeepsItsHours() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "14:00", "23:00", 60, 480, 240);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        punch(asha, "IN", LATER.atTime(14, 0), INDIA);
+        everyHour(LATER.atTime(14, 10), LATER.plusDays(1).atTime(0, 10), INDIA);
+        // Past midnight and still in: the day waits for the punch-out, and the screen shows the evening's punch.
+        assertThat(JsonPath.<String>read(day(ashaId, LATER), "$.status")).isEqualTo("IN_PROGRESS");
+        assertThat(JsonPath.<List<String>>read(read(asha, "/api/v1/me/punches/today"), "$.punches[*].kind")).containsExactly("IN");
+        punch(asha, "OUT", LATER.plusDays(1).atTime(0, 15), INDIA);
+        everyHour(LATER.plusDays(1).atTime(1, 10), LATER.plusDays(1).atTime(6, 10), INDIA);
+        var over = day(ashaId, LATER);
+        assertThat(JsonPath.<String>read(over, "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<Integer>read(over, "$.workedMinutes")).isEqualTo(555);
+        assertThat(JsonPath.<Integer>read(over, "$.overtimeMinutes")).isEqualTo(75);
+        assertThat(JsonPath.<String>read(day(ashaId, LATER.plusDays(1)), "$.status")).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void someoneWhoNeverPunchesOutHasAMissingPunchAfterFive() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "14:00", "23:00", 60, 480, 240);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        punch(asha, "IN", LATER.atTime(14, 0), INDIA);
+        everyHour(LATER.atTime(14, 10), LATER.plusDays(1).atTime(4, 10), INDIA);
+        assertThat(JsonPath.<String>read(day(ashaId, LATER), "$.status")).isEqualTo("IN_PROGRESS");
+        everyHour(LATER.plusDays(1).atTime(5, 10), LATER.plusDays(1).atTime(5, 10), INDIA);
+        assertThat(JsonPath.<String>read(day(ashaId, LATER), "$.status")).isEqualTo("MISSING_PUNCH");
+    }
+
+    @Test
+    void someoneWhoseLastEveningEndsAfterMidnightCanPunchOut() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "14:00", "23:00", 60, 480, 240);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        job(ashaId, kochi, LATER.plusDays(1).toString(), "EXITED", null);
+        punch(asha, "IN", LATER.atTime(14, 0), INDIA);
+        clock.now = LATER.plusDays(1).atTime(0, 10).atZone(INDIA).toInstant();
+        tryPunch(asha, "OUT").andExpect(status().isCreated());
+        assertThat(JsonPath.<String>read(day(ashaId, LATER), "$.status")).isEqualTo("PRESENT");
+        tryPunch(asha, "IN").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("punch.not-active"));
+    }
+
+    @Test
+    void aShiftThatStartsAtMidnightCountsPeopleWhoComeEarly() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "00:00", "08:00", 30, 450, 225);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        for (var i = 0; i < 2; i++) {
+            punch(asha, "IN", LATER.plusDays(i).atTime(23, 50), INDIA);
+            everyHour(LATER.plusDays(i + 1).atTime(0, 10), LATER.plusDays(i + 1).atTime(7, 10), INDIA);
+            punch(asha, "OUT", LATER.plusDays(i + 1).atTime(8, 0), INDIA);
+        }
+        everyHour(LATER.plusDays(3).atTime(0, 10), LATER.plusDays(3).atTime(1, 10), INDIA);
+        for (var i = 1; i <= 2; i++) {
+            assertThat(JsonPath.<String>read(day(ashaId, LATER.plusDays(i)), "$.status")).isEqualTo("PRESENT");
+            assertThat(JsonPath.<Integer>read(day(ashaId, LATER.plusDays(i)), "$.workedMinutes")).isEqualTo(460);
+        }
+    }
+
+    @Test
+    void hrMayAddThePunchesInAnyOrder() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "14:00", "23:00", 60, 480, 240);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        clock.now = LATER.plusDays(3).atTime(12, 0).atZone(INDIA).toInstant();
+        // Tuesday first, then Monday's punch-out after midnight, and its punch-in last.
+        hrPunch(ashaId, "IN", LATER.plusDays(1), "14:00");
+        hrPunch(ashaId, "OUT", LATER.plusDays(1), "23:00");
+        hrPunch(ashaId, "OUT", LATER.plusDays(1), "00:15");
+        hrPunch(ashaId, "IN", LATER, "14:00");
+        assertThat(JsonPath.<String>read(day(ashaId, LATER), "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.workedMinutes")).isEqualTo(555);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER.plusDays(1)), "$.workedMinutes")).isEqualTo(480);
+    }
+
+    // ----- a shift entered after it was worked -----
+
+    private String otherShift(String name, String start, String end, int full) throws Exception {
+        return created("/api/v1/shifts", shiftJson(start, end, 30, full, 225, null)
+                .replace("\"Shift\"", "\"" + name + "\"").replace("\"S\"", "\"" + name + "\""));
+    }
+
+    private ResultActions give(String shift, LocalDate from) throws Exception {
+        return send(admin, put("/api/v1/employees/" + ashaId + "/shifts"), "{\"shiftId\":\"" + shift + "\",\"validFrom\":\"" + from + "\"}");
+    }
+
+    @Test
+    void aNightShiftEnteredAfterItWasWorkedPutsThePunchesRight() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var night = otherShift("Night", "22:00", "06:00", 450);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        punch(asha, "IN", MONDAY.atTime(22, 0), INDIA);
+        punch(asha, "OUT", MONDAY.plusDays(1).atTime(6, 0), INDIA);
+        everyHour(MONDAY.plusDays(2).atTime(12, 10), MONDAY.plusDays(2).atTime(12, 10), INDIA);
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.status")).isEqualTo("MISSING_PUNCH");
+        give(night, MONDAY).andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.status")).isEqualTo("PRESENT");
+        assertThat(JsonPath.<Integer>read(day(ashaId, MONDAY), "$.workedMinutes")).isEqualTo(450);
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY.plusDays(1)), "$.status")).isEqualTo("ABSENT");
+        var list = read(admin, PUNCHES + "?from=" + MONDAY + "&to=" + MONDAY.plusDays(1) + "&employeeId=" + ashaId);
+        assertThat(JsonPath.<List<String>>read(list, "$.items[*].businessDate")).containsOnly(MONDAY.toString());
+        // Back to days: the punch-out goes back to its own date.
+        send(admin, put("/api/v1/employees/" + ashaId + "/shifts"), "{\"validFrom\":\"" + MONDAY + "\"}").andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.status")).isEqualTo("MISSING_PUNCH");
+    }
+
+    @Test
+    void aMidnightShiftEnteredLateTakesThePunchInOfTheEveningBefore() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var midnight = otherShift("Midnight", "00:00", "08:00", 450);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        punch(asha, "IN", LATER.atTime(9, 0), INDIA);
+        punch(asha, "OUT", LATER.atTime(18, 0), INDIA);
+        punch(asha, "IN", LATER.atTime(23, 50), INDIA);
+        punch(asha, "OUT", LATER.plusDays(1).atTime(8, 0), INDIA);
+        clock.now = LATER.plusDays(1).atTime(12, 0).atZone(INDIA).toInstant();
+        give(midnight, LATER.plusDays(1)).andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.workedMinutes")).isEqualTo(480);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER.plusDays(1)), "$.workedMinutes")).isEqualTo(460);
+    }
+
+    @Test
+    void aShiftChangeNeverMovesAPunchOutOfALockedMonth() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var midnight = otherShift("Midnight", "00:00", "08:00", 450);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        var last = LocalDate.of(2026, 12, 31);
+        punch(asha, "IN", last.atTime(23, 50), INDIA);
+        punch(asha, "OUT", last.plusDays(1).atTime(8, 0), INDIA);
+        clock.now = last.plusDays(3).atTime(12, 0).atZone(INDIA).toInstant();
+        everyHour(last.plusDays(3).atTime(12, 0), last.plusDays(3).atTime(12, 0), INDIA);
+        send(admin, post("/api/v1/attendance/days/absent"), "{\"employeeId\":\"" + ashaId + "\",\"date\":\"" + last
+                + "\",\"reason\":\"Checked by HR\"}").andExpect(status().isNoContent());
+        send(admin, post("/api/v1/attendance/months/lock"), "{\"legalEntityId\":\"" + entity + "\",\"month\":\"2026-12-01\"}")
+                .andExpect(status().isNoContent());
+        // The midnight shift of 1 January would take the punch-in of 31 December, but December is locked.
+        give(midnight, last.plusDays(1)).andExpect(status().is2xxSuccessful());
+        give(midnight, last).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("month.locked"));
+        var list = read(admin, PUNCHES + "?from=" + last + "&to=" + last.plusDays(1) + "&employeeId=" + ashaId);
+        assertThat(JsonPath.<List<String>>read(list, "$.items[?(@.kind=='IN')].businessDate")).containsExactly(last.toString());
+        assertThat(JsonPath.<String>read(day(ashaId, last), "$.status")).isEqualTo("ABSENT");
+    }
+
+    @Test
+    void calculatingAgainKeepsTheRuleOfEarlierDays() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "14:00", "23:00", 60, 480, 240);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", null);
+        punch(asha, "IN", MONDAY.atTime(14, 0), INDIA);
+        punch(asha, "OUT", MONDAY.plusDays(1).atTime(0, 15), INDIA);
+        everyHour(MONDAY.plusDays(2).atTime(12, 10), MONDAY.plusDays(2).atTime(12, 10), INDIA);
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.status")).isEqualTo("MISSING_PUNCH");
+        send(admin, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + MONDAY
+                + "\",\"to\":\"" + MONDAY.plusDays(1) + "\"}").andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.status")).isEqualTo("MISSING_PUNCH");
+    }
+
     // ----- the month lock and waiting overtime -----
 
     @Test
@@ -258,6 +424,104 @@ class WorkingHoursTest extends IntegrationTest {
         send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
         lock().andExpect(status().isNoContent());
         assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.overtimeStatus")).isEqualTo("APPROVED");
+    }
+
+    // ----- days without a shift, missing set-up, and people without a sign-in -----
+
+    @Test
+    void aMonthWithDaysWithoutAShiftIsShownAndCannotBeLocked() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        punch(asha, "IN", MONDAY.atTime(9, 0), INDIA);
+        punch(asha, "OUT", MONDAY.atTime(18, 0), INDIA);
+        clock.now = MONDAY.plusMonths(1).atTime(12, 0).atZone(INDIA).toInstant();
+        lock().andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("lock.no-shift"))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0]").value("Asha Test, 2026-11-01"));
+        var file = read(admin, "/api/v1/reports/attendance-totals/run?size=50&f.from=2026-11-01&f.to=2026-11-30");
+        var keys = JsonPath.<List<String>>read(file, "$.columns[*].key");
+        assertThat(JsonPath.<List<Object>>read(file, "$.rows[0]").get(keys.indexOf("noShift")).toString()).isEqualTo("30");
+        // A shift from the first of the month solves them all.
+        var id = created("/api/v1/shifts", shiftJson("09:00", "18:00", 60, 480, 240, null));
+        give(id, LocalDate.of(2026, 11, 1)).andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<String>read(day(ashaId, MONDAY), "$.status")).isEqualTo("PRESENT");
+        lock().andExpect(status().isNoContent());
+    }
+
+    @Test
+    void hrSeesWhatIsStillMissingInTheSetUp() throws Exception {
+        clock.now = LocalDate.of(2026, 10, 31).atTime(12, 0).atZone(INDIA).toInstant();
+        var check = "/api/v1/attendance/setup-check";
+        assertThat(JsonPath.<List<Object>>read(read(admin, check), "$[*]")).isEmpty(); // nobody works anywhere yet
+        var kochi = branch("Kochi", INDIA, entity);
+        branch("Empty branch", INDIA, entity);
+        job(mgrId, kochi, "2026-01-01", "ACTIVE", null);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        var ravi = employee("Ravi");
+        job(ravi, kochi, "2026-01-01", "ACTIVE", null);
+        var all = read(admin, check);
+        assertThat(JsonPath.<List<String>>read(all, "$[*].kind")).containsExactly("NO_SHIFT", "NO_WEEKLY_OFF", "NO_HOLIDAYS", "NO_MANAGER");
+        assertThat(JsonPath.<Integer>read(all, "$[0].people")).isEqualTo(3);
+        assertThat(JsonPath.<List<String>>read(all, "$[0].names")).containsExactly("Kochi");
+        assertThat(JsonPath.<Integer>read(all, "$[2].year")).isEqualTo(2026);
+        // Mira leads the company: someone reports to them, so only Ravi's manager was forgotten.
+        assertThat(JsonPath.<List<String>>read(all, "$[3].names")).containsExactly("Ravi Test");
+        // A shift for the branch, a weekly off and a holiday solve three of them; from November next year is asked for too.
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var version = JsonPath.<Integer>read(read(admin, ORG + "/branches"), "$.items[1].version");
+        send(admin, put(ORG + "/branches/" + kochi), "{\"name\":\"Kochi\",\"legalEntityId\":\"" + entity + "\",\"timeZone\":\"" + INDIA
+                + "\",\"version\":" + version + ",\"weeklyOffs\":[{\"dayOfWeek\":7,\"weeks\":[1,2,3,4,5],\"halfDay\":false}]}")
+                .andExpect(status().is2xxSuccessful());
+        var calendar = created("/api/v1/holiday-calendars/sample", "{\"year\":2026}");
+        send(admin, put("/api/v1/holiday-calendars/" + calendar + "/branches"), "{\"branchIds\":[\"" + kochi + "\"]}")
+                .andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<List<String>>read(read(admin, check), "$[*].kind")).containsExactly("NO_MANAGER");
+        clock.now = LocalDate.of(2026, 11, 1).atTime(12, 0).atZone(INDIA).toInstant();
+        var november = read(admin, check);
+        assertThat(JsonPath.<List<String>>read(november, "$[*].kind")).containsExactly("NO_HOLIDAYS", "NO_MANAGER");
+        assertThat(JsonPath.<Integer>read(november, "$[0].year")).isEqualTo(2027);
+        job(ravi, kochi, "2026-11-01", "ACTIVE", mgrId);
+        assertThat(JsonPath.<List<String>>read(read(admin, check), "$[*].kind")).containsExactly("NO_HOLIDAYS");
+        mvc.perform(get(check).cookie(asha.session())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void hrDecidesTheOvertimeOfSomeoneWithoutASignIn() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var ravi = employee("Ravi");
+        job(ravi, kochi, "2026-01-01", "ACTIVE", mgrId);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        clock.now = MONDAY.plusMonths(1).atTime(12, 0).atZone(INDIA).toInstant();
+        for (var who : List.of(ravi, ashaId)) {
+            hrPunch(who, "IN", MONDAY, "09:00");
+            hrPunch(who, "OUT", MONDAY, "20:00");
+        }
+        assertThat(JsonPath.<Boolean>read(day(ravi, MONDAY), "$.overtimeForHr")).isTrue();
+        assertThat(JsonPath.<Boolean>read(day(ashaId, MONDAY), "$.overtimeForHr")).isFalse();
+        var decide = "/api/v1/attendance/days/overtime";
+        var body = "{\"employeeId\":\"" + ravi + "\",\"date\":\"" + MONDAY + "\",\"approve\":";
+        // Asha can sign in, so hers goes to her manager. A rejection needs a reason, and an employee decides nothing.
+        send(admin, post(decide), body.replace(ravi, ashaId) + "true}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("overtime.not-for-hr"));
+        send(admin, post(decide), body + "false}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("punch.reason"));
+        send(asha, post(decide), body + "true}").andExpect(status().isForbidden());
+        // Another company does not reach him.
+        var other = companies.createCompany("Other " + UUID.randomUUID(), null);
+        var mine = company;
+        company = other;
+        var stranger = person(true);
+        company = mine;
+        send(stranger, post(decide), body + "true}").andExpect(status().is4xxClientError());
+        assertThat(JsonPath.<String>read(day(ravi, MONDAY), "$.overtimeStatus")).isEqualTo("PENDING");
+        // It holds up the lock until HR has decided.
+        var request = JsonPath.<String>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[0].id");
+        send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
+        lock().andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("lock.waiting"))
+                .andExpect(jsonPath("$.items[0]").value("Ravi Test, " + MONDAY));
+        send(admin, post(decide), body + "true}").andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(day(ravi, MONDAY), "$.overtimeStatus")).isEqualTo("APPROVED");
+        lock().andExpect(status().isNoContent());
+        send(admin, post(decide), body + "true}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("month.locked"));
     }
 
     // ----- two punches at the same moment -----

@@ -29,6 +29,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -117,20 +118,22 @@ public class PunchService {
     private final PunchRuleService rules;
     private final PeopleLookup people;
     private final OrganizationLookup organization;
-    private final WorkCalendar calendar;
+    private final PunchDating dating;
+    private final JdbcTemplate jdbc;
     private final DailyAttendance daily;
     private final AttendanceLocks locks;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     PunchService(PunchRepository punches, PunchRuleService rules, PeopleLookup people, OrganizationLookup organization,
-            WorkCalendar calendar, DailyAttendance daily, AttendanceLocks locks, TransactionTemplate transaction,
+            PunchDating dating, JdbcTemplate jdbc, DailyAttendance daily, AttendanceLocks locks, TransactionTemplate transaction,
             Clock clock) {
         this.punches = punches;
         this.rules = rules;
         this.people = people;
         this.organization = organization;
-        this.calendar = calendar;
+        this.dating = dating;
+        this.jdbc = jdbc;
         this.daily = daily;
         this.locks = locks;
         this.transaction = transaction;
@@ -144,7 +147,7 @@ public class PunchService {
         var me = me();
         var now = clock.instant();
         return transaction.execute(tx -> {
-            var found = whereIWork(me, now);
+            var found = whereIWork(me, now, null);
             if (found.blocked() != null) {
                 return new MyDay(now, LocalDate.now(clock), null, null, found.blocked(), false, 0, List.of());
             }
@@ -153,7 +156,7 @@ public class PunchService {
             var rule = rules.ruleOf(found.place().id());
             var gps = rule.gpsRequired() && !rules.isExempt(me);
             var blocked = deviceBlock(rule, device);
-            var businessDate = businessDate(me, local.toLocalDateTime());
+            var businessDate = dating.dayOf(me, next(me, local.toLocalDateTime()), local.toLocalDateTime());
             var mine = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(me, businessDate, businessDate);
             return new MyDay(now, local.toLocalDate(), zone.getId(), found.place().name(), blocked, gps,
                     found.place().radiusMetres(), views(mine));
@@ -169,7 +172,8 @@ public class PunchService {
         }
         var now = clock.instant();
         return transaction.execute(tx -> {
-            var found = whereIWork(me, now);
+            PunchDating.oneAtATime(jdbc, me);
+            var found = whereIWork(me, now, kind);
             if (found.blocked() != null) {
                 throw new AttendanceException(found.blocked());
             }
@@ -181,7 +185,7 @@ public class PunchService {
             }
             var distance = checkPlace(rule.gpsRequired() && !rules.isExempt(me), branch, place);
             var local = now.atZone(found.zone());
-            var businessDate = businessDate(me, local.toLocalDateTime());
+            var businessDate = dating.dayOf(me, kind, local.toLocalDateTime());
             var earlier = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(me, businessDate, businessDate)
                     .stream().filter(p -> !p.isCancelled()).reduce((a, b) -> b);
             var punch = new Punch(me, branch.id(), kind, now, businessDate,
@@ -308,12 +312,12 @@ public class PunchService {
                 throw new AttendanceException("punch.future");
             }
             var punch = new Punch(employeeId, branchId, kind, at.toInstant(),
-                    businessDate(employeeId, at.toLocalDateTime()), Punch.Source.HR);
+                    dating.dayOf(employeeId, kind, at.toLocalDateTime()), Punch.Source.HR);
             punch.setReason(why);
             punch.touch(scope.userId(), now);
             locks.requireOpen(employeeId, punch.getBusinessDate());
             var id = punches.saveAndFlush(punch).getId();
-            daily.recalculate(employeeId, punch.getBusinessDate(), punch.getBusinessDate());
+            daily.punchesChanged(employeeId, punch.getBusinessDate());
             return id;
         });
     }
@@ -336,7 +340,7 @@ public class PunchService {
             punch.cancel(scope.userId(), now, why);
             punch.touch(scope.userId(), now);
             punches.flush();
-            daily.recalculate(punch.getEmployeeId(), punch.getBusinessDate(), punch.getBusinessDate());
+            daily.punchesChanged(punch.getEmployeeId(), punch.getBusinessDate());
         });
     }
 
@@ -346,7 +350,7 @@ public class PunchService {
     }
 
     /** The branch and clock of the person's job now, or the reason they cannot punch. */
-    private Found whereIWork(UUID me, Instant now) {
+    private Found whereIWork(UUID me, Instant now, Punch.Kind kind) {
         // The job depends on the date, and the date on the job's branch: take the job whose own clock is on its day.
         var utc = now.atZone(java.time.ZoneOffset.UTC).toLocalDate();
         for (var date = utc.plusDays(1); !date.isBefore(utc.minusDays(1)); date = date.minusDays(1)) {
@@ -358,17 +362,24 @@ public class PunchService {
             if (!job.exited()) {
                 return new Found(null, place, zone(place.timeZone()));
             }
-            return lastNight(me, now, date).orElseGet(() -> new Found("punch.not-active", null, null));
+            return lastShift(me, now, date, kind).orElseGet(() -> new Found("punch.not-active", null, null));
         }
         return new Found("punch.no-branch", null, null);
     }
 
-    /** Someone who left today may still end the night shift of their last day. */
-    private Optional<Found> lastNight(UUID me, Instant now, LocalDate left) {
+    /** Someone who left today may still end the shift of their last day after midnight. */
+    private Optional<Found> lastShift(UUID me, Instant now, LocalDate left, Punch.Kind kind) {
         var before = people.placementOn(me, left.minusDays(1)).filter(p -> !p.exited() && p.branchId() != null)
                 .flatMap(p -> organization.place(p.branchId()));
-        return before.filter(place -> businessDate(me, now.atZone(zone(place.timeZone())).toLocalDateTime()).isBefore(left))
-                .map(place -> new Found(null, place, zone(place.timeZone())));
+        return before.filter(place -> {
+            var local = now.atZone(zone(place.timeZone())).toLocalDateTime();
+            return dating.dayOf(me, kind == null ? next(me, local) : kind, local).isBefore(left);
+        }).map(place -> new Found(null, place, zone(place.timeZone())));
+    }
+
+    /** What the person's next punch is: out while they are in, else in. */
+    private Punch.Kind next(UUID me, java.time.LocalDateTime local) {
+        return dating.isIn(me, local) ? Punch.Kind.OUT : Punch.Kind.IN;
     }
 
     private static ZoneId zone(String name) {
@@ -416,41 +427,6 @@ public class PunchService {
             throw new AttendanceException("punch.outside-area");
         }
         return (int) Math.round(metres);
-    }
-
-    /** The business day of a punch at this clock time, with the night-shift rule. */
-    LocalDate businessDate(UUID employeeId, java.time.LocalDateTime local) {
-        return businessDate(employeeId, local, List.of(), List.of());
-    }
-
-    /**
-     * The same, for a request that also changes other punches of the day.
-     *
-     * @param addedIns punch-ins the request adds
-     * @param removed punches the request takes away
-     */
-    LocalDate businessDate(UUID employeeId, java.time.LocalDateTime local, List<java.time.LocalDateTime> addedIns,
-            List<UUID> removed) {
-        var date = local.toLocalDate();
-        var days = calendar.days(employeeId, date.minusDays(1), date);
-        var before = days.get(0);
-        var onDay = days.get(1);
-        var night = PunchDays.nightShift(before);
-        if (night != null && before.kind() == WorkCalendar.Kind.WEEKLY_OFF
-                && !workedTheNight(employeeId, before.date(), night, addedIns, removed)) {
-            night = null;
-        }
-        return PunchDays.businessDate(local, night, onDay.shift());
-    }
-
-    /** On a weekly off: whether the person punched in for that night. */
-    private boolean workedTheNight(UUID employeeId, LocalDate date, WorkCalendar.ShiftRules night,
-            List<java.time.LocalDateTime> addedIns, List<UUID> removed) {
-        return addedIns.stream().anyMatch(in -> PunchDays.cameInForTheNight(date, night, in))
-                || punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, date, date).stream()
-                        .filter(p -> p.getKind() == Punch.Kind.IN && !p.isCancelled() && !removed.contains(p.getId()))
-                        .anyMatch(p -> PunchDays.cameInForTheNight(date, night, p.getPunchedAt()
-                                .atZone(zone(organization.timeZoneOf(p.getLocationId()).orElse(null))).toLocalDateTime()));
     }
 
     private UUID me() {

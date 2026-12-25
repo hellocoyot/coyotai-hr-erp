@@ -62,6 +62,7 @@ class AttendanceTotalsReport implements ReportDefinition {
                 new Column("worked", "Worked (hours)", Type.NUMBER, true),
                 new Column("overtime", "Overtime (hours)", Type.NUMBER, true),
                 new Column("missing", "Missing punches (days)", Type.NUMBER, true),
+                new Column("noShift", "No shift (days)", Type.NUMBER, true),
                 new Column("overtimeWaiting", "Overtime waiting for approval (hours)", Type.NUMBER, true),
                 new Column("workedOff", "Days off worked", Type.NUMBER, true));
     }
@@ -103,6 +104,7 @@ class AttendanceTotalsReport implements ReportDefinition {
             row.put("worked", hours(t.workedMinutes()));
             row.put("overtime", hours(t.overtimeApprovedMinutes()));
             row.put("missing", t.missingPunch());
+            row.put("noShift", t.noShift());
             row.put("overtimeWaiting", hours(t.overtimePendingMinutes()));
             row.put("workedOff", t.workedOffDays());
             out.add(row);

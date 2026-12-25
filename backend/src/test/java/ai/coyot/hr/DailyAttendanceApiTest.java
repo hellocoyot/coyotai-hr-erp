@@ -199,10 +199,10 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var file = "/api/v1/reports/attendance-days/run?size=50&f.from=" + day.minusDays(1) + "&f.to=" + day;
         assertThat(JsonPath.<Integer>read(mvcGet(hrA, file), "$.total")).isEqualTo(2);
         assertThat(JsonPath.<List<String>>read(mvcGet(hrA, file + "&f.waiting=waiting"), "$.rows[*][0]")).containsExactly(day.toString());
-        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.0, 0, 0.5, 0);
+        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.0, 0, 0, 0.5, 0);
         send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
         assertThat(JsonPath.<Integer>read(mvcGet(hrA, file + "&f.waiting=waiting"), "$.total")).isZero();
-        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.5, 0, 0.0, 0);
+        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.5, 0, 0, 0.0, 0);
         assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.overtimeStatus")).isEqualTo("APPROVED");
         assertThat(JsonPath.<Integer>read(totals(hrA, day, day), "$[0].overtimeApprovedMinutes")).isEqualTo(30);
         // Cancelling the punch-out leaves a missing punch: no hours, no overtime.
@@ -407,7 +407,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
 
     @Test
     void aLockedMonthCannotChangeAndOnlyTheCompanyAdminOpensItWithAReason() throws Exception {
-        dayShift();
+        dayShiftEverywhere();
         var day = LocalDate.now(ZoneOffset.UTC).minusMonths(2).withDayOfMonth(10);
         var month = day.withDayOfMonth(1);
         var punchId = created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
@@ -746,7 +746,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
 
     @Test
     void aMonthLocksOnlyWhenNothingIsMissingOrWaiting() throws Exception {
-        dayShift();
+        dayShiftEverywhere();
         var month = TODAY.minusMonths(2).withDayOfMonth(1);
         var day = month.plusDays(9);
         created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
@@ -773,7 +773,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
 
     @Test
     void anotherCompanyCannotReadChangeOrDeleteAnything() throws Exception {
-        dayShift();
+        dayShiftEverywhere();
         var day = TODAY.minusDays(2);
         created(hrA, PUNCHES, add(ashaId, "IN", day, "09:00", "Phone died"));
         created(hrA, PUNCHES, add(ashaId, "OUT", day, "19:00", "Phone died"));
@@ -877,6 +877,11 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var id = created(hrA, SHIFTS, shiftJson("Day shift", "DAY", "09:00", "18:00", 60, 480, 240, null, null));
         send(hrA, put(SHIFTS + "/branch-defaults/" + kochi), "{\"shiftId\":\"" + id + "\"}").andExpect(status().isNoContent());
         return id;
+    }
+
+    /** Everyone has a shift, so a month can be locked. */
+    private void dayShiftEverywhere() throws Exception {
+        send(hrA, put(SHIFTS + "/branch-defaults/" + pune), "{\"shiftId\":\"" + dayShift() + "\"}").andExpect(status().isNoContent());
     }
 
     private static String shiftJson(String name, String code, String start, String end, int breakMinutes, int full, int half,

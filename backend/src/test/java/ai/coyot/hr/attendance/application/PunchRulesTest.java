@@ -120,7 +120,7 @@ class PunchRulesTest {
         assertThat(PunchNetworks.normalise(null)).isEmpty();
     }
 
-    // ----- the business day -----
+    // ----- the business day (the rule itself: PunchDaysTest) -----
 
     private static WorkCalendar.ShiftRules shift(String start, String end, boolean crosses) {
         return new WorkCalendar.ShiftRules(UUID.randomUUID(), "S", false, LocalTime.parse(start), LocalTime.parse(end),
@@ -132,57 +132,6 @@ class PunchRulesTest {
     }
 
     @Test
-    void anOrdinaryPunchCountsForTheDayItHappenedOn() {
-        var day = shift("09:00", "18:00", false);
-        assertThat(PunchDays.businessDate(at("2026-12-02T08:55:00"), day, day)).isEqualTo(LocalDate.of(2026, 12, 2));
-        assertThat(PunchDays.businessDate(at("2026-12-02T00:10:00"), null, null)).isEqualTo(LocalDate.of(2026, 12, 2));
-        // A flexible shift never crosses midnight, so it never pulls a punch back.
-        var flexible = new WorkCalendar.ShiftRules(UUID.randomUUID(), "F", true, LocalTime.of(7, 0), LocalTime.of(19, 0),
-                false, 60, 480, 240, 0, 0);
-        assertThat(PunchDays.businessDate(at("2026-12-02T01:30:00"), flexible, null)).isEqualTo(LocalDate.of(2026, 12, 2));
-    }
-
-    @Test
-    void aNightShiftPunchAfterMidnightCountsForTheDayTheShiftStarted() {
-        var night = shift("22:00", "06:00", true);
-        var first = LocalDate.of(2026, 12, 1);
-        var second = LocalDate.of(2026, 12, 2);
-        assertThat(PunchDays.businessDate(at("2026-12-02T01:30:00"), night, null)).isEqualTo(first);
-        assertThat(PunchDays.businessDate(at("2026-12-02T00:00:00"), night, null)).isEqualTo(first);
-        assertThat(PunchDays.businessDate(at("2026-12-02T06:00:00"), night, null)).isEqualTo(first);
-        // Four hours after the end is still the night shift's day; one second later is the new day.
-        assertThat(PunchDays.businessDate(at("2026-12-02T10:00:00"), night, null)).isEqualTo(first);
-        assertThat(PunchDays.businessDate(at("2026-12-02T10:00:01"), night, null)).isEqualTo(second);
-        // The evening punch-in of the same person on the second is the second's own.
-        assertThat(PunchDays.businessDate(at("2026-12-02T21:50:00"), night, night)).isEqualTo(second);
-    }
-
-    @Test
-    void whenTheDaysOwnShiftStartsSoonTheLineIsHalfWayBetween() {
-        var night = shift("22:00", "06:00", true);
-        var morning = shift("08:00", "16:00", false);
-        // The night shift ends at 06:00 and the day shift starts at 08:00: the line is 07:00.
-        assertThat(PunchDays.businessDate(at("2026-12-02T06:59:00"), night, morning)).isEqualTo(LocalDate.of(2026, 12, 1));
-        assertThat(PunchDays.businessDate(at("2026-12-02T07:01:00"), night, morning)).isEqualTo(LocalDate.of(2026, 12, 2));
-        // A day shift that starts before the night shift ends: the line is the end of the night shift.
-        var early = shift("05:00", "13:00", false);
-        assertThat(PunchDays.businessDate(at("2026-12-02T05:59:00"), night, early)).isEqualTo(LocalDate.of(2026, 12, 1));
-        assertThat(PunchDays.businessDate(at("2026-12-02T06:01:00"), night, early)).isEqualTo(LocalDate.of(2026, 12, 2));
-        // A day shift that starts after the four hours: the four hours rule decides.
-        var late = shift("14:00", "22:00", false);
-        assertThat(PunchDays.businessDate(at("2026-12-02T09:59:00"), night, late)).isEqualTo(LocalDate.of(2026, 12, 1));
-        assertThat(PunchDays.businessDate(at("2026-12-02T10:01:00"), night, late)).isEqualTo(LocalDate.of(2026, 12, 2));
-    }
-
-    @Test
-    void aLeapDayNightShiftRollsOverTheMonthEnd() {
-        var night = shift("22:00", "06:00", true);
-        assertThat(PunchDays.businessDate(at("2028-03-01T02:00:00"), night, null)).isEqualTo(LocalDate.of(2028, 2, 29));
-        assertThat(PunchDays.businessDate(at("2028-02-29T02:00:00"), night, null)).isEqualTo(LocalDate.of(2028, 2, 28));
-        assertThat(PunchDays.businessDate(at("2027-03-01T02:00:00"), night, null)).isEqualTo(LocalDate.of(2027, 2, 28));
-    }
-
-    @Test
     void onlyAFixedShiftPastMidnightIsANightShift() {
         var night = shift("22:00", "06:00", true);
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, night))).isEqualTo(night);
@@ -190,19 +139,6 @@ class PunchRulesTest {
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WEEKLY_OFF, night))).isEqualTo(night);
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, shift("09:00", "18:00", false)))).isNull();
         assertThat(PunchDays.nightShift(day(WorkCalendar.Kind.WORKING, null))).isNull();
-    }
-
-    @Test
-    void aTypedTimeIsTheNextMorningUpToTheNightsLastMomentButNeverAtTheShiftsStart() {
-        var date = LocalDate.of(2026, 12, 1);
-        var night = shift("22:00", "06:00", true);
-        assertThat(PunchDays.nextMorningUntil(date, night, null)).isEqualTo(LocalTime.of(10, 0));
-        assertThat(PunchDays.nextMorningUntil(date, night, night)).isEqualTo(LocalTime.of(10, 0));
-        // The next day's shift starts at 08:00: half way is 07:00.
-        assertThat(PunchDays.nextMorningUntil(date, night, shift("08:00", "16:00", false))).isEqualTo(LocalTime.of(7, 0));
-        // 16:00 to 14:00: four hours after the end would swallow the 16:00 start.
-        assertThat(PunchDays.nextMorningUntil(date, shift("16:00", "14:00", true), null)).isEqualTo(LocalTime.of(15, 59));
-        assertThat(PunchDays.nextMorningUntil(date, shift("23:30", "23:00", true), null)).isEqualTo(LocalTime.of(23, 29));
     }
 
     @Test

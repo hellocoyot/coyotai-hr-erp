@@ -18,9 +18,18 @@ export type CorrectionValues = {
 
 export const blankCorrection = (date: string): CorrectionValues => ({ date, type: 'CORRECTION', effect: 'REMOVE_MARKS', reason: '', add: [], remove: [] })
 
-/** The date a typed time is on, as the server picks it: up to `nextMorningUntil` a night shift's time is on the next date. */
-export const dateOfTime = (day: Pick<CorrectionDay, 'date' | 'nextMorningUntil'>, time: string): string =>
-  day.nextMorningUntil && time <= day.nextMorningUntil ? addDays(day.date, 1) : day.date
+/**
+ * The date a typed time is on, as the server picks it: a punch-out just after midnight (after a night shift a punch-in
+ * too) is on the next date, and a punch-in before a shift that starts at midnight is on the date before.
+ */
+export function dateOfTime(
+  day: Pick<CorrectionDay, 'date' | 'nextMorningUntil' | 'outNextMorningUntil' | 'inEveningBeforeFrom'>,
+  { kind, time }: NewPunchRow,
+): string {
+  const until = kind === 'IN' ? day.nextMorningUntil : day.outNextMorningUntil
+  if (until && time <= until) return addDays(day.date, 1)
+  return kind === 'IN' && day.inEveningBeforeFrom && time >= day.inEveningBeforeFrom ? addDays(day.date, -1) : day.date
+}
 
 /** The translation key of the first thing wrong with a request, or "" when it can be sent. */
 export function correctionProblem(v: CorrectionValues): string {

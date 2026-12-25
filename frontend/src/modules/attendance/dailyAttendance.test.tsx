@@ -43,7 +43,7 @@ const settings = { '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', t
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
   employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', date, status: 'PRESENT', branchName: 'Kochi', shiftName: 'Day shift',
-  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false,
+  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false, overtimeForHr: false,
   firstIn: `${date}T03:30:00Z`, lastOut: `${date}T13:00:00Z`, timeZone: 'Asia/Kolkata', ...over,
 })
 
@@ -145,6 +145,56 @@ test('HR sees the month totals of each person, then the days, and may calculate 
   const sent = calls.find((c) => c.method === 'POST')?.body as { from: string; to: string; employeeId?: string }
   expect(sent.from).toBe(`${month}-01`)
   expect(sent.employeeId).toBeUndefined()
+})
+
+test('days without a shift are counted under To check', async () => {
+  const totals = hr(true)['/api/v1/attendance/totals'] as object[]
+  show(<AttendancePage />, { ...hr(true), '/api/v1/attendance/totals': [{ ...totals[0], missingPunch: 0, overtimePendingMinutes: 0, noShift: 3 }] })
+  expect(await screen.findByText('3 days without a shift')).toBeDefined()
+})
+
+test('HR decides the overtime of someone without a sign-in; a rejection needs a reason', async () => {
+  const waiting = day(`${month}-02`, { overtimeMinutes: 120, overtimeStatus: 'PENDING', overtimeForHr: true })
+  const replies = { ...hr(true), '/api/v1/attendance/days': { canManage: true, total: 1, items: [waiting] }, 'POST /api/v1/attendance/days/overtime': new Response(null, { status: 204 }) }
+  const calls = show(<AttendancePage />, replies)
+  fireEvent.click(await screen.findByRole('button', { name: 'Day by day' }))
+  expect(await screen.findByText('No request was sent because the person had no sign-in. You decide this overtime here.')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+  expect((screen.getByRole('button', { name: 'Reject' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Approve overtime' }))
+  const sent = () => calls.find((c) => c.method === 'POST')
+  await waitFor(() => expect(sent()).toBeDefined())
+  expect(sent()).toMatchObject({ path: '/api/v1/attendance/days/overtime', body: { employeeId: 'e1', date: `${month}-02`, approve: true } })
+})
+
+test('overtime with a request, or seen by a manager, has no buttons here', async () => {
+  const waiting = day(`${month}-02`, { overtimeMinutes: 120, overtimeStatus: 'PENDING' })
+  show(<AttendancePage />, { ...hr(true), '/api/v1/attendance/days': { canManage: true, total: 1, items: [waiting] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Day by day' }))
+  expect(await screen.findByText('Overtime 2h 00m waiting for approval')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Approve overtime' })).toBeNull()
+})
+
+test('people who set up attendance see what is missing, with links; others see nothing', async () => {
+  const problems = [
+    { kind: 'NO_SHIFT', count: 1, names: ['Kochi'], people: 3 },
+    { kind: 'NO_HOLIDAYS', count: 7, names: ['Aluva', 'Kochi', 'Kollam', 'Pune', 'Thrissur'], year: 2027 },
+    { kind: 'NO_MANAGER', count: 1, names: ['Mira Das'] },
+  ]
+  const answers = { ...hr(true), '/api/v1/attendance/setup-check': problems, '/api/v1/leave-policies/coverage': { employees: 14, withoutPolicy: 2 } }
+  const calls = show(<AttendancePage />, answers)
+  expect(await screen.findByText('Asha Nair')).toBeDefined()
+  expect(screen.queryByText('Set-up to finish')).toBeNull()
+  expect(calls.some((c) => c.path === '/api/v1/attendance/setup-check')).toBe(false)
+  cleanup()
+  show(<AttendancePage />, { ...answers, '/api/v1/companies/mine': { permissions: ['attendance.view', 'attendance.setup', 'leave.setup'], companies: [], modules: ['attendance', 'leave'] } })
+  const box = within(await screen.findByRole('region', { name: 'Set-up to finish' }))
+  expect(box.getByText('3 people have no shift (Kochi). Their days are not worked out.')).toBeDefined()
+  expect(box.getByText('No holidays for 2027 in Aluva, Kochi, Kollam, Pune, Thrissur and 2 more. They would count as working days.')).toBeDefined()
+  expect(box.getByText('Mira Das has no manager. Requests go to the Company admins.')).toBeDefined()
+  expect(await box.findByText('2 of 14 people fit no policy and only have Loss of pay.')).toBeDefined()
+  expect(box.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/setup/shifts', '/setup/holidays', '/people/employees', '/setup/leave-policies'])
 })
 
 test('a manager without the manage right cannot calculate again', async () => {

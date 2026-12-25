@@ -359,6 +359,9 @@
     "month": {
       "locked": "That month is locked, so it cannot be changed. A Company admin can unlock it."
     },
+    "overtime": {
+      "not-for-hr": "This overtime is decided in the approval request, or it is already decided."
+    },
     "lock": {
       "year": "Choose a year between 2000 and 2100.",
       "not-finished": "Only a month that has ended can be locked.",
@@ -368,6 +371,7 @@
       "admin-only": "Only a Company admin can unlock a month.",
       "reason": "Write the reason for unlocking (at least 5 characters).",
       "missing-punch": "This month cannot be locked. Fix these missing punches or mark them absent first:",
+      "no-shift": "This month cannot be locked. These people have days without a shift. Give the person or the branch a shift that counts from the day shown, the first one this month:",
       "waiting": "This month cannot be locked. These requests are still waiting:"
     },
     "rules": {
@@ -395,7 +399,7 @@
       "no-change": "That would not change anything on this day.",
       "punch": "That punch is no longer on this day.",
       "other-day": "That time counts for another day.",
-      "off-night-in": "This was your weekly off. Add the evening punch-in too.",
+      "off-night-in": "This was your day off. Add the punch-in too.",
       "not-sent-back": "Only a request that was sent back can be changed.",
       "closed": "This request is already finished."
     },
@@ -2321,7 +2325,27 @@
         },
         "missing_one": "{{count}} missing punch",
         "missing_other": "{{count}} missing punches",
+        "noShift_one": "{{count}} day without a shift",
+        "noShift_other": "{{count}} days without a shift",
         "pending": "overtime waiting {{time}}",
+        "overtime": {
+          "about": "No request was sent because the person had no sign-in. You decide this overtime here.",
+          "approve": "Approve overtime",
+          "reject": "Reject",
+          "reason": "Why is it rejected?"
+        },
+        "setup": {
+          "title": "Set-up to finish",
+          "about": "Without this, days can be worked out wrong.",
+          "NO_SHIFT_one": "{{count}} person has no shift ({{names}}). The days are not worked out.",
+          "NO_SHIFT_other": "{{count}} people have no shift ({{names}}). Their days are not worked out.",
+          "NO_WEEKLY_OFF": "No weekly off in {{names}}. Every day counts as a working day.",
+          "NO_HOLIDAYS": "No holidays for {{year}} in {{names}}. They would count as working days.",
+          "NO_MANAGER_one": "{{names}} has no manager. Requests go to the Company admins.",
+          "NO_MANAGER_other": "{{count}} people have no manager ({{names}}). Their requests go to the Company admins.",
+          "more": "{{names}} and {{count}} more",
+          "open": "Set up"
+        },
         "recalculate": "Calculate again",
         "recalculateHint": "Calculate again works out this month again for the person chosen above, or for everyone you reach. Locked months are not changed.",
         "recalculated_one": "Done. {{count}} day was updated.",

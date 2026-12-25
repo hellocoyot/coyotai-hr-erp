@@ -62,11 +62,14 @@ public class DailyAttendance {
     private final CorrectionPayload payload;
     private final ModuleLookup modules;
     private final JdbcTemplate jdbc;
+    private final PunchDating dating;
 
     DailyAttendance(WorkCalendar calendar, PunchRepository punches, AttendanceDayRepository days,
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
-            CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc) {
+            CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc,
+            PunchDating dating) {
+        this.dating = dating;
         this.jdbc = jdbc;
         this.modules = modules;
         this.calendar = calendar;
@@ -92,8 +95,7 @@ public class DailyAttendance {
         if (to.isBefore(from) || from.plusDays(MOST_DAYS).isBefore(to)) {
             throw new AttendanceException("calendar.range");
         }
-        // One at a time for each person: two punches at once, or a punch while the hourly job runs, must not collide.
-        jdbc.queryForList("select pg_advisory_xact_lock(hashtext(?))", "attendance:" + employeeId);
+        PunchDating.oneAtATime(jdbc, employeeId);
         var now = clock.instant();
         var overtimeByDay = rules.overtimeByDay();
         var worked = calendar.days(employeeId, from, to);
@@ -138,7 +140,7 @@ public class DailyAttendance {
             for (var p : punched) {
                 entries.add(new Entry(p.getKind() == Punch.Kind.IN, p.getPunchedAt().atZone(zone).toLocalDateTime()));
             }
-            var closed = closed(day, zone, now);
+            var closed = closed(day, zone, now) && !stillIn(employeeId, day, punched, now.atZone(zone).toLocalDateTime());
             var result = DayCalculator.calculate(day, isEmployed, entries, closed, rule);
             if (!isEmployed && existing == null) {
                 continue;
@@ -174,6 +176,29 @@ public class DailyAttendance {
         return written;
     }
 
+    /** A punch of this day was added or cancelled: the punches after it may now count for another day. */
+    @Transactional
+    public void punchesChanged(UUID employeeId, LocalDate day) {
+        var moved = dating.settle(employeeId, day, day);
+        moved.add(day);
+        moved.forEach(d -> recalculate(employeeId, d, d));
+    }
+
+    /**
+     * The person's shift or calendar changed for past days: works out again which day each punch counts for, then the
+     * days themselves. Days before {@code from} only change when a punch of theirs is for the shift of {@code from}.
+     */
+    @Transactional
+    public int calendarChanged(UUID employeeId, LocalDate from, LocalDate to) {
+        var outside = dating.settle(employeeId, from, to);
+        outside.removeIf(d -> !d.isBefore(from) && !d.isAfter(to));
+        var count = recalculate(employeeId, from, to);
+        for (var day : outside) {
+            count += recalculate(employeeId, day, day);
+        }
+        return count;
+    }
+
     /** Calculates again, for each person who has days with this shift from that date, up to today. */
     @Transactional
     public int recalculateShiftUsers(UUID shiftId, LocalDate from) {
@@ -184,7 +209,7 @@ public class DailyAttendance {
         var start = from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from;
         var count = 0;
         for (var id : days.employeesWithShiftSince(shiftId, from)) {
-            count += recalculate(id, start, to);
+            count += calendarChanged(id, start, to);
         }
         return count;
     }
@@ -192,11 +217,21 @@ public class DailyAttendance {
     /** One person from a date up to today (at most the last 400 days), when they have any calculated days. */
     @Transactional
     public void recalculateFrom(UUID employeeId, LocalDate from) {
+        stretch(employeeId, from).ifPresent(start -> recalculate(employeeId, start, lastDay()));
+    }
+
+    /** The same after a change of shift, branch or weekly offs: the punches may count for other days now. */
+    @Transactional
+    public void calendarChangedFrom(UUID employeeId, LocalDate from) {
+        stretch(employeeId, from).ifPresent(start -> calendarChanged(employeeId, start, lastDay()));
+    }
+
+    private java.util.Optional<LocalDate> stretch(UUID employeeId, LocalDate from) {
         var to = lastDay();
         if (from.isAfter(to) || !days.existsByEmployeeId(employeeId)) {
-            return;
+            return java.util.Optional.empty();
         }
-        recalculate(employeeId, from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from, to);
+        return java.util.Optional.of(from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from);
     }
 
     /** The latest date it can be anywhere now; {@link #recalculate} leaves out the days a branch has not reached. */
@@ -216,6 +251,16 @@ public class DailyAttendance {
             }
         }
         return !local.isBefore(limit);
+    }
+
+    /** After midnight: the person is still in, and a punch-out now would still close the day. */
+    private boolean stillIn(UUID employeeId, WorkCalendar.WorkDay day, List<Punch> punched, java.time.LocalDateTime local) {
+        var next = day.date().plusDays(1);
+        if (punched.isEmpty() || punched.getLast().getKind() != Punch.Kind.IN
+                || local.isAfter(next.atTime(PunchDays.AFTER_OTHER_SHIFTS))) {
+            return false;
+        }
+        return !local.isAfter(PunchDays.lastOut(day, calendar.day(employeeId, next), List.of()));
     }
 
     /** True when Attendance went off before this day was over, and came back on a later day (or is still off). */
@@ -263,7 +308,7 @@ public class DailyAttendance {
         var saved = days.saveAndFlush(row);
         var user = people.userIdOf(saved.getEmployeeId());
         if (user.isEmpty()) {
-            return true; // no sign-in: overtime stays waiting
+            return true; // no sign-in, so nobody can ask for them: HR decides the overtime on the Attendance page
         }
         var date = DATE.format(saved.getWorkDate());
         if (!sameOvertime && saved.getOvertimeStatus() == OvertimeStatus.PENDING) {

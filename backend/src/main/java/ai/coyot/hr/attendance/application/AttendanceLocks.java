@@ -190,29 +190,38 @@ public class AttendanceLocks {
         }
     }
 
-    /** A month with missing punches or undecided requests cannot be locked. */
+    /** A month with missing punches, days without a shift or undecided requests cannot be locked. */
     private void requireNothingWaiting(UUID legalEntityId, LocalDate start) {
         var end = YearMonth.from(start).atEndOfMonth();
         var calculated = days.findByWorkDateBetween(start, end);
-        var missing = calculated.stream()
-                .filter(d -> d.getStatus() == AttendanceDay.Status.MISSING_PUNCH)
-                .filter(d -> legalEntityOn(d.getEmployeeId(), d.getWorkDate()).filter(legalEntityId::equals).isPresent())
-                .toList();
-        if (!missing.isEmpty()) {
-            throw new AttendanceException("lock.missing-punch",
-                    named(missing.stream().map(d -> Map.entry(d.getEmployeeId(), d.getWorkDate())).toList()));
-        }
+        refuseWith("lock.missing-punch", AttendanceDay.Status.MISSING_PUNCH, calculated, legalEntityId);
+        refuseWith("lock.no-shift", AttendanceDay.Status.NO_SHIFT, calculated, legalEntityId);
         var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
         corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
                 .forEach(c -> waiting.add(Map.entry(c.getEmployeeId(), c.getWorkDate())));
-        // Overtime of someone with no sign-in has no request that anyone could decide, so it does not hold up the lock.
-        calculated.stream().filter(d -> d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING
-                        && d.getOvertimeRequestId() != null)
+        // Also the overtime of someone with no sign-in: HR decides it on the Attendance page.
+        calculated.stream().filter(d -> d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING)
                 .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
         waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
         if (!waiting.isEmpty()) {
             throw new AttendanceException("lock.waiting", named(waiting));
         }
+    }
+
+    private void refuseWith(String code, AttendanceDay.Status status, List<AttendanceDay> calculated, UUID legalEntityId) {
+        var found = calculated.stream().filter(d -> d.getStatus() == status)
+                .filter(d -> legalEntityOn(d.getEmployeeId(), d.getWorkDate()).filter(legalEntityId::equals).isPresent())
+                .map(d -> Map.entry(d.getEmployeeId(), d.getWorkDate())).toList();
+        if (!found.isEmpty()) {
+            // Someone without a shift often has none all month: each person once, with their first such day.
+            throw new AttendanceException(code, named(status == AttendanceDay.Status.NO_SHIFT ? firstOfEach(found) : found));
+        }
+    }
+
+    private static List<Map.Entry<UUID, LocalDate>> firstOfEach(List<Map.Entry<UUID, LocalDate>> found) {
+        var first = new java.util.HashMap<UUID, LocalDate>();
+        found.forEach(f -> first.merge(f.getKey(), f.getValue(), (a, b) -> a.isBefore(b) ? a : b));
+        return first.entrySet().stream().map(e -> Map.entry(e.getKey(), e.getValue())).toList();
     }
 
     private List<String> named(List<Map.Entry<UUID, LocalDate>> found) {

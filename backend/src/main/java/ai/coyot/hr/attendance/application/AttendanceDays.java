@@ -62,7 +62,9 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean markedAbsent,
             /** The effect of an approved regularization. */
             String regularized,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requestWaiting) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requestWaiting,
+            /** Overtime that waits for HR here, because the person has no sign-in and so no request went out. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean overtimeForHr) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -191,8 +193,8 @@ public class AttendanceDays {
     // ----- HR: calculate again -----
 
     /**
-     * Calculates the days again for one person, or (no person) for everyone HR may reach, for up to 62 days. Locked
-     * months are left alone. Returns how many days changed.
+     * Calculates the days again (also which day each punch counts for) for one person, or (no person) for everyone HR
+     * may reach, for up to 62 days. Locked months are left alone. Returns how many days changed.
      */
     public int recalculate(UUID employeeId, LocalDate from, LocalDate to) {
         TenantContext.require(Permission.ATTENDANCE_MANAGE);
@@ -207,7 +209,7 @@ public class AttendanceDays {
         }
         var count = new int[1];
         for (var id : ids) {
-            transaction.executeWithoutResult(tx -> count[0] += daily.recalculate(id, from, to));
+            transaction.executeWithoutResult(tx -> count[0] += daily.calendarChanged(id, from, to));
         }
         return count[0];
     }
@@ -233,6 +235,35 @@ public class AttendanceDays {
             daily.recalculate(employeeId, date, date);
             audit.record("UPDATE", "Attendance day", row.getId(), "Marked " + date + " absent: " + why);
         });
+    }
+
+    /**
+     * HR decides the overtime of someone with no sign-in (owner's decision, 2026-12-25). Overtime of everyone else has
+     * a request and is decided there. A rejection needs a reason, as for requests.
+     */
+    public void decideOvertime(UUID employeeId, LocalDate date, boolean approve, String reason) {
+        var scope = TenantContext.require(Permission.ATTENDANCE_MANAGE);
+        var why = reason == null ? "" : reason.strip();
+        if (!approve && why.length() < 5 || why.length() > 500) {
+            throw new AttendanceException("punch.reason");
+        }
+        people.requireReachForChange(Permission.ATTENDANCE_MANAGE, employeeId);
+        transaction.executeWithoutResult(tx -> {
+            var row = row(employeeId, date);
+            locks.requireOpen(employeeId, date);
+            if (!overtimeForHr(row)) {
+                throw new AttendanceException("overtime.not-for-hr");
+            }
+            row.setOvertimeStatus(approve ? AttendanceDay.OvertimeStatus.APPROVED : AttendanceDay.OvertimeStatus.REJECTED);
+            row.touch(scope.userId(), clock.instant());
+            days.saveAndFlush(row);
+            audit.record("UPDATE", "Attendance day", row.getId(), (approve ? "Approved " : "Rejected ")
+                    + DailyAttendance.hours(row.getOvertimeMinutes()) + " overtime on " + date + (why.isEmpty() ? "" : ": " + why));
+        });
+    }
+
+    private static boolean overtimeForHr(AttendanceDay day) {
+        return day.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING && day.getOvertimeRequestId() == null;
     }
 
     private AttendanceDay row(UUID employeeId, LocalDate date) {
@@ -301,7 +332,7 @@ public class AttendanceDays {
                     d.getShiftId() == null ? null : shiftNames.get(d.getShiftId()), d.getWorkedMinutes(),
                     d.getLateMinutes(), d.getEarlyMinutes(), d.getOvertimeMinutes(), d.getOvertimeStatus(),
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
-                    d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key)));
+                    d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d)));
         }
         return out;
     }

@@ -7,43 +7,66 @@ import { api, errorCode } from '../../api/client'
 import { Field } from '../../components/Form'
 import type { DayView } from './attendanceValues'
 
-/** What HR can do on one day of the list: mark a missing punch Absent, with a reason. */
+type Decision = 'absent' | 'approve' | 'reject'
+
+/**
+ * What HR can do on one day of the list: mark a missing punch Absent with a reason, or decide the overtime of someone
+ * who has no sign-in (everyone else's goes to their manager as a request).
+ */
 export function DayActions({ day, canManage }: { day: DayView; canManage: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [marking, setMarking] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
   const who = { employeeId: day.employeeId, date: day.date }
   const act = useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.POST('/api/v1/attendance/days/absent', { body: { ...who, reason: reason.trim() } })
+    mutationFn: async (decision: Decision) => {
+      const { error, response } =
+        decision === 'absent'
+          ? await api.POST('/api/v1/attendance/days/absent', { body: { ...who, reason: reason.trim() } })
+          : await api.POST('/api/v1/attendance/days/overtime', {
+              body: { ...who, approve: decision === 'approve', reason: decision === 'reject' ? reason.trim() : undefined },
+            })
       if (!response.ok) throw new Error(errorCode(error))
     },
     onSuccess: async () => {
-      setMarking(false)
+      setAsking(false)
       toast.success(t('time.attendance.hr.saved'))
       await queryClient.invalidateQueries({ queryKey: ['attendance'] })
     },
     onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
   })
-  if (!canManage || day.status !== 'MISSING_PUNCH') return null
+  const absent = day.status === 'MISSING_PUNCH'
+  if (!canManage || (!absent && !day.overtimeForHr)) return null
+  const refuse = t(absent ? 'time.attendance.hr.markAbsent' : 'time.attendance.hr.overtime.reject')
   return (
     <div className="flex flex-col gap-2 pt-1">
-      {!marking && (
-        <div>
-          <Button size="sm" variant="outline" onClick={() => setMarking(true)}>
-            {t('time.attendance.hr.markAbsent')}
+      {!absent && <p className="text-sm text-muted-foreground">{t('time.attendance.hr.overtime.about')}</p>}
+      {!asking && (
+        <div className="flex flex-wrap gap-2">
+          {!absent && (
+            <Button size="sm" disabled={act.isPending} onClick={() => act.mutate('approve')}>
+              {t('time.attendance.hr.overtime.approve')}
+            </Button>
+          )}
+          <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => setAsking(true)}>
+            {refuse}
           </Button>
         </div>
       )}
-      {marking && (
+      {asking && (
         <div className="flex flex-col gap-2">
-          <Field label={t('time.attendance.hr.absentReason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Field
+            label={t(absent ? 'time.attendance.hr.absentReason' : 'time.attendance.hr.overtime.reason')}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
           <div className="flex gap-2">
-            <Button size="sm" disabled={act.isPending || reason.trim().length < 5} onClick={() => act.mutate()}>
-              {t('time.attendance.hr.markAbsent')}
+            <Button size="sm" disabled={act.isPending || reason.trim().length < 5} onClick={() => act.mutate(absent ? 'absent' : 'reject')}>
+              {refuse}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setMarking(false)}>
+            <Button size="sm" variant="outline" onClick={() => setAsking(false)}>
               {t('setup.cancel')}
             </Button>
           </div>

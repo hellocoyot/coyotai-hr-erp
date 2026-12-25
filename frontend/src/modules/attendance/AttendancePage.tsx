@@ -24,6 +24,7 @@ import { useCan } from '../tenancy/useCompanies'
 import { DayActions } from './DayActions'
 import { DayBadges, DayTimes } from './DayLine'
 import { PersonSearch } from '../employee/PersonSearch'
+import { SetupWarnings } from './SetupWarnings'
 import { currentMonth, type DayView, minutesText, monthRange, moveMonth } from './attendanceValues'
 
 const PAGE = 25
@@ -31,7 +32,7 @@ const PAGE = 25
 type Totals = components['schemas']['AttendanceTotals']
 
 /** Something about the month that is worth a look. */
-const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.overtimePendingMinutes > 0
+const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.noShift > 0 || p.overtimePendingMinutes > 0
 
 /** A number in the table; nothing to see (zero) stays in the background. */
 function Count({ value, text, className = '' }: { value: number; text?: string; className?: string }) {
@@ -115,6 +116,7 @@ export function AttendancePage() {
         hasNote(p) && (
           <div className="flex flex-wrap gap-1.5">
             {p.missingPunch > 0 && <Badge variant="destructive">{t('time.attendance.hr.missing', { count: p.missingPunch })}</Badge>}
+            {p.noShift > 0 && <Badge variant="destructive">{t('time.attendance.hr.noShift', { count: p.noShift })}</Badge>}
             {p.overtimePendingMinutes > 0 && <Badge variant="warning">{t('time.attendance.hr.pending', { time: minutesText(p.overtimePendingMinutes) })}</Badge>}
             {p.workedOffDays > 0 && <Badge variant="outline">{t('time.attendance.hr.workedOff', { count: p.workedOffDays })}</Badge>}
           </div>
@@ -159,6 +161,7 @@ export function AttendancePage() {
           </div>
         }
       />
+      <SetupWarnings />
       <Card className="gap-0 py-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">

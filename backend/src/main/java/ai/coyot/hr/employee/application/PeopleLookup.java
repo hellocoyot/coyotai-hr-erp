@@ -188,6 +188,23 @@ public class PeopleLookup {
         return out;
     }
 
+    /**
+     * Everyone employed on {@code day} whose job names no reporting manager. Someone others report to is left out: the
+     * head of a company has no manager. No permission check.
+     */
+    public List<UUID> withoutManager(LocalDate day) {
+        var everyone = allEmployeeIds();
+        if (everyone.isEmpty()) {
+            return List.of();
+        }
+        var working = jobs.applying(everyone, day).stream()
+                .filter(j -> j.getEmploymentStatus() != ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED).toList();
+        var managers = working.stream().map(ai.coyot.hr.employee.domain.EmployeeJob::getReportingManagerId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        return working.stream().filter(j -> j.getReportingManagerId() == null && !managers.contains(j.getEmployeeId()))
+                .map(ai.coyot.hr.employee.domain.EmployeeJob::getEmployeeId).toList();
+    }
+
     private static Terms terms(ai.coyot.hr.employee.domain.EmployeeJob j) {
         return new Terms(j.getValidFrom(), j.getValidTo(), j.getLegalEntityId(), j.getLocationId(),
                 j.getEmploymentTypeId(), j.getCategoryId(), j.getGradeId(),

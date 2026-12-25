@@ -1,6 +1,6 @@
 # Working time, leave and holidays: the plan for every company
 
-Written 2026-12-25 at the owner's request. **This is a plan only. Nothing in it is built until the owner says yes.**
+Written 2026-12-25 at the owner's request. **The owner accepted it the same day. Section 7 shows what is built.**
 It covers six Setup screens, because together they decide a person's day and later their pay: **Shifts · Attendance rules · Punching rules · Holidays · Leave types · Leave policies** (and the weekly offs on **Branches**).
 
 How it was checked: the specs 2.1 to 2.5, all past decisions, the program itself, 60 real-life situations put through the app's own day calculator, and 7 more through the whole app in a temporary test (removed afterwards). Leave requests, balances and payroll are not built yet, so those parts were checked on paper only.
@@ -152,7 +152,7 @@ The numbers are examples. Each client gives its own.
 
 ## 5. What must be fixed or added
 
-### Faults (wrong results; I recommend all of them before any real client)
+### Faults (all six fixed on 2026-12-25; the tables in section 4 show how it was before)
 - **F1. Punch-out after midnight or after a night shift.** One rule for all: a punch-out closes the shift the person is still in. After a night shift: up to 4 hours after its end (already your rule), also when another shift follows. After a day, evening or flexible shift: until 05:00 the next morning, or the start of the next shift if that is sooner. Later than that it stays Missing punch and HR checks.
 - **F2. Punch-in just before the next shift.** After someone has finished a shift, a punch-in up to 2 hours before their next shift starts belongs to that next shift, also just before midnight.
 - **F3. Days with "No shift" are hidden.** They are missing from the month totals and the Excel file, and do not stop the month lock. Show them, and do not lock until they are solved.
@@ -168,7 +168,7 @@ The numbers are examples. Each client gives its own.
 - **G5. 24-hour duty and double shifts.** Suggest: after the clients answer item 39.
 
 ## 6. Questions for the owner
-"Go with your suggestions" is enough.
+**Answered 2026-12-25: the owner accepted every suggestion, the six faults first.** Q4 (rate 2.0 in India) still waits for a labour-law consultant.
 
 - **Q1. Overtime when the person came late.** Should overtime count only after the shift's normal hours (start to end, minus the break) have been worked that day? *Suggest: yes.* In 10:00, out 19:00 gives no overtime; in 10:00, out 20:00 gives 1 hour; coming only after the shift gives none.
 - **Q2. Work on a weekly off or holiday.** You removed the approval on 2026-12-24; now you ask about it again. *Suggest: bring back one company setting, "Work on a day off must be approved by the manager", switched on. Until approved, it earns nothing. After approval it earns the comp off of the leave policy. Extra pay, and whether a person can get both, is decided with payroll (Phase 3), because state law may ask for both (section 8).*
@@ -180,11 +180,11 @@ The numbers are examples. Each client gives its own.
 
 Every change counts from the day it is built; earlier days keep their result.
 
-## 7. Order of work, once agreed
-1. F1, F2 and F6: which day a punch belongs to.
-2. Q1, Q3 and Q7: overtime, and the line on the shift form.
-3. Q2: approval of work on days off.
-4. F3, F4 and F5: warnings, totals and the lock.
+## 7. Order of work (agreed 2026-12-25)
+1. ✅ F1, F2 and F6: which day a punch belongs to. Built 2026-12-25.
+2. ✅ F3, F4 and F5: warnings, totals and the lock. Built 2026-12-25.
+3. Q1, Q3 and Q7: overtime, and the line on the shift form.
+4. Q2: approval of work on days off.
 5. G1 and G2.
 6. Step 2.6, leave in daily use, with the leave table above as its test list.
 7. One trial month with made-up companies: office, shop, factory, hospital, security, flexible. Every day is compared with an answer worked out by hand.

@@ -3,6 +3,7 @@ package ai.coyot.hr.attendance.api;
 import ai.coyot.hr.attendance.application.AttendanceDays;
 import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.attendance.application.AttendanceRules;
+import ai.coyot.hr.attendance.application.SetupCheck;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -39,6 +40,9 @@ class AttendanceController {
     record AbsentRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull String reason) {
     }
 
+    record OvertimeDecision(@NotNull UUID employeeId, @NotNull LocalDate date, boolean approve, String reason) {
+    }
+
     record LockRequest(@NotNull UUID legalEntityId, @NotNull LocalDate month) {
     }
 
@@ -48,8 +52,10 @@ class AttendanceController {
     private final AttendanceDays days;
     private final AttendanceRules rules;
     private final AttendanceLocks locks;
+    private final SetupCheck setup;
 
-    AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks) {
+    AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks, SetupCheck setup) {
+        this.setup = setup;
         this.days = days;
         this.rules = rules;
         this.locks = locks;
@@ -73,6 +79,17 @@ class AttendanceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void absent(@RequestBody AbsentRequest body) {
         days.markAbsent(body.employeeId(), body.date(), body.reason());
+    }
+
+    @PostMapping("/attendance/days/overtime")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void overtime(@RequestBody OvertimeDecision body) {
+        days.decideOvertime(body.employeeId(), body.date(), body.approve(), body.reason());
+    }
+
+    @GetMapping("/attendance/setup-check")
+    List<SetupCheck.Problem> setupCheck() {
+        return setup.problems();
     }
 
     @GetMapping("/attendance/totals")

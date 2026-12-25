@@ -42,13 +42,13 @@ class CalendarChanges {
             throw new OrganizationException("weeklyoff.month-locked");
         }
         rows.stream().map(AttendanceDay::getEmployeeId).distinct()
-                .forEach(id -> daily.recalculateFrom(id, change.from()));
+                .forEach(id -> daily.calendarChangedFrom(id, change.from()));
     }
 
     /** Another branch or a leaving date entered afterwards. Locked days keep what they were. */
     @EventListener
     void job(JobChanged change) {
-        daily.recalculateFrom(change.employeeId(), change.from());
+        daily.calendarChangedFrom(change.employeeId(), change.from());
     }
 
     private boolean locked(AttendanceDay day) {

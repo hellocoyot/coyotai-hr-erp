@@ -29,7 +29,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,7 +51,7 @@ public class AttendanceCorrections {
     private static final int MOST_LINES = 10;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
-    /** A punch to add. The date is worked out from the day's shift: after a night shift's midnight it is the next date. */
+    /** A punch to add. The date is worked out from the day's shift: a punch-out after midnight is on the next date. */
     public record NewPunch(Punch.Kind kind, LocalTime time) {
     }
 
@@ -64,7 +63,8 @@ public class AttendanceCorrections {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Punch.Kind kind,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String time,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean nextDay) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean nextDay,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayBefore) {
     }
 
     @Schema(name = "CorrectionRequest")
@@ -89,8 +89,12 @@ public class AttendanceCorrections {
             String blocked,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canRegularize,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasMarks,
-            /** Only when the day's shift runs past midnight: a time up to this one (HH:mm) is on the next date. */
+            /** Only when the day's shift runs past midnight: a punch-in up to this time (HH:mm) is on the next date. */
             String nextMorningUntil,
+            /** A punch-out up to this time (HH:mm) is on the next date. Empty when the shift starts at midnight. */
+            String outNextMorningUntil,
+            /** Only when the shift starts just after midnight: a punch-in from this time (HH:mm) is on the date before. */
+            String inEveningBeforeFrom,
             String status,
             View open) {
     }
@@ -99,7 +103,7 @@ public class AttendanceCorrections {
     private final AttendanceCorrectionLineRepository lines;
     private final AttendanceDayRepository days;
     private final PunchRepository punches;
-    private final PunchService punchService;
+    private final PunchDating dating;
     private final DailyAttendance daily;
     private final WorkCalendar calendar;
     private final AttendanceLocks locks;
@@ -112,7 +116,7 @@ public class AttendanceCorrections {
     private final Clock clock;
 
     AttendanceCorrections(AttendanceCorrectionRepository requests, AttendanceCorrectionLineRepository lines,
-            AttendanceDayRepository days, PunchRepository punches, PunchService punchService, DailyAttendance daily,
+            AttendanceDayRepository days, PunchRepository punches, PunchDating dating, DailyAttendance daily,
             WorkCalendar calendar, AttendanceLocks locks, AttendanceRules rules, CorrectionPayload payload,
             PeopleLookup people, OrganizationLookup organization, Approvals approvals, TransactionTemplate transaction,
             Clock clock) {
@@ -120,7 +124,7 @@ public class AttendanceCorrections {
         this.lines = lines;
         this.days = days;
         this.punches = punches;
-        this.punchService = punchService;
+        this.dating = dating;
         this.daily = daily;
         this.calendar = calendar;
         this.locks = locks;
@@ -156,14 +160,15 @@ public class AttendanceCorrections {
                     .filter(p -> !p.isCancelled()).map(p -> {
                         var local = p.getPunchedAt().atZone(zone(p.getLocationId()));
                         return new PunchLine(p.getId(), p.getKind(), CLOCK.format(local),
-                                local.toLocalDate().isAfter(date));
+                                local.toLocalDate().isAfter(date), local.toLocalDate().isBefore(date));
                     }).toList();
             var open = views(requests.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAscCreatedAtAsc(me, date, date)
                     .stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.OPEN).toList())
                     .stream().findFirst().orElse(null);
+            var times = times(me, date);
             return new Day(date, list, blocked, blocked == null && canRegularize(me, date),
                     row != null && (row.getLateMinutes() > 0 || row.getEarlyMinutes() > 0),
-                    nextMorningUntil(me, date).map(CLOCK::format).orElse(null),
+                    text(times.inUntil()), text(times.outUntil()), text(times.inFrom()),
                     row == null ? null : row.getStatus().name(), open);
         });
     }
@@ -253,7 +258,7 @@ public class AttendanceCorrections {
         if (request.getType() == Type.CORRECTION) {
             apply(request, event.decidedBy());
         }
-        daily.recalculate(employee, date, date);
+        daily.punchesChanged(employee, date);
     }
 
     private void apply(AttendanceCorrection request, UUID by) {
@@ -295,15 +300,27 @@ public class AttendanceCorrections {
         return locks.isLockedFor(me, date) ? "month.locked" : null;
     }
 
-    /** Up to which clock time a typed time is on the next date; empty when the day's shift does not run past midnight. */
-    private Optional<LocalTime> nextMorningUntil(UUID me, LocalDate date) {
-        var both = calendar.days(me, date, date.plusDays(1));
-        return Optional.ofNullable(PunchDays.nightShift(both.get(0)))
-                .map(night -> PunchDays.nextMorningUntil(date, night, both.get(1).shift()));
+    /** Which typed times of a day are on another date: see {@link Day}. */
+    private record Times(LocalTime inUntil, LocalTime outUntil, LocalTime inFrom) {
+
+        LocalDateTime at(LocalDate date, NewPunch punch) {
+            var in = punch.kind() == Punch.Kind.IN;
+            var until = in ? inUntil : outUntil;
+            if (until != null && !punch.time().isAfter(until)) {
+                return date.plusDays(1).atTime(punch.time());
+            }
+            return (in && inFrom != null && !punch.time().isBefore(inFrom) ? date.minusDays(1) : date).atTime(punch.time());
+        }
     }
 
-    private static LocalDateTime onDate(LocalDate date, LocalTime time, LocalTime nextMorningUntil) {
-        return (nextMorningUntil != null && !time.isAfter(nextMorningUntil) ? date.plusDays(1) : date).atTime(time);
+    private Times times(UUID me, LocalDate date) {
+        var both = calendar.days(me, date, date.plusDays(1));
+        return new Times(PunchDays.nextMorningUntil(true, both.get(0), both.get(1)),
+                PunchDays.nextMorningUntil(false, both.get(0), both.get(1)), PunchDays.eveningBeforeFrom(both.get(0)));
+    }
+
+    private static String text(LocalTime time) {
+        return time == null ? null : CLOCK.format(time);
     }
 
     /** Only once the day is over, and only on a working day. */
@@ -350,17 +367,20 @@ public class AttendanceCorrections {
         if (add.stream().anyMatch(p -> p.kind() == null || p.time() == null)) {
             throw new AttendanceException("correction.fields");
         }
-        var morning = nextMorningUntil(me, date).orElse(null);
-        var addedIns = add.stream().filter(p -> p.kind() == Punch.Kind.IN).map(p -> onDate(date, p.time(), morning))
-                .filter(at -> at.toLocalDate().equals(date)).toList();
-        for (var p : add) {
-            var local = onDate(date, p.time(), morning);
+        var times = times(me, date);
+        var stamps = add.stream().map(p -> new PunchDays.Stamp(p.kind() == Punch.Kind.IN, times.at(date, p), date)).toList();
+        for (var i = 0; i < add.size(); i++) {
+            var p = add.get(i);
+            var local = stamps.get(i).at();
+            var others = new ArrayList<>(stamps);
+            others.remove(i);
             if (local.atZone(zone(branch)).toInstant().isAfter(now)) {
                 throw new AttendanceException("punch.future");
             }
-            if (!punchService.businessDate(me, local, addedIns, remove).equals(date)) {
-                // A next-morning time is only refused on a weekly off with no punch-in for that night.
-                throw new AttendanceException(local.toLocalDate().isAfter(date) ? "correction.off-night-in" : "correction.other-day");
+            if (!dating.dayOf(me, p.kind(), local, others, remove).equals(date)) {
+                // On a day off a time after midnight needs a punch-in that shows the person worked.
+                var dayOff = calendar.day(me, date).kind() != WorkCalendar.Kind.WORKING;
+                throw new AttendanceException(dayOff && local.toLocalDate().isAfter(date) ? "correction.off-night-in" : "correction.other-day");
             }
             lineRows.add(new AttendanceCorrectionLine(saved.getId(), AttendanceCorrectionLine.Action.ADD, p.kind(), local, null));
         }

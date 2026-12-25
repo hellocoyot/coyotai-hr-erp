@@ -33,7 +33,6 @@ public class Punch extends TimeRecord {
     private Kind kind;
     @Column(updatable = false)
     private Instant punchedAt;
-    @Column(updatable = false)
     private LocalDate businessDate;
     @Enumerated(EnumType.STRING)
     @Column(updatable = false)
@@ -76,6 +75,11 @@ public class Punch extends TimeRecord {
     /** HR's reason, kept with a punch HR entered. */
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    /** The shift was entered or changed afterwards, so the punch counts for another day. Its time never changes. */
+    public void moveTo(LocalDate day) {
+        this.businessDate = day;
     }
 
     public void cancel(UUID by, Instant at, String why) {
