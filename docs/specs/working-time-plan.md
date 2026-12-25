@@ -165,7 +165,7 @@ The numbers are examples. Each client gives its own.
 - **G2. People who do not need to punch** (directors, owners). Suggest: yes. A tick on the employee, from a date: working days count as Present unless on leave.
 - **G3. A monthly shift plan** (roster: who works which shift on which day). Suggest: only when a client needs it. You said "not now" on 2026-12-20.
 - **G4. Overtime rules of other countries** (weekly limit, night rate, rest-day rate). Suggest: with the first client in that country.
-- **G5. 24-hour duty and double shifts.** Suggest: after the clients answer item 39. **The rules are written in section 9 (R2, R4); not built.**
+- **G5. 24-hour duty and double shifts.** Suggest: after the clients answer item 39. ✅ Built 2026-12-25 as rules R2 and R4 of section 9; how clients pay it is still to ask.
 
 ## 6. Questions for the owner
 **Answered 2026-12-25: the owner accepted every suggestion, the six faults first.** Q4 (rate 2.0 in India) still waits for a labour-law consultant.
@@ -187,7 +187,7 @@ Every change counts from the day it is built; earlier days keep their result.
 4. ✅ Q2: approval of work on days off. Built 2026-12-25, see "Work on days off" in [2.3](2.3-daily-attendance.md). Extra pay waits for payroll.
 5. ✅ G1 and G2. Built 2026-12-25, see "Set for one person" in [2.3](2.3-daily-attendance.md).
 6. Step 2.6, leave in daily use, with the leave table above as its test list.
-   Of the rules in section 9, R3 is ✅ built (2026-12-25). R1, R2 and R4 are written but **not built**; the owner says when each one starts.
+   Of the rules in section 9, R1 to R4 are all ✅ built (2026-12-25).
 7. One trial month with made-up companies: office, shop, factory, hospital, security, flexible. Every day is compared with an answer worked out by hand.
 8. Payroll (Phase 3) only after that.
 
