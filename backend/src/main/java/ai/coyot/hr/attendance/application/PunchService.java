@@ -347,18 +347,28 @@ public class PunchService {
 
     /** The branch and clock of the person's job now, or the reason they cannot punch. */
     private Found whereIWork(UUID me, Instant now) {
-        var placement = people.placementOn(me, now.atZone(java.time.ZoneOffset.UTC).toLocalDate());
-        if (placement.isEmpty() || placement.get().branchId() == null) {
-            return new Found("punch.no-branch", null, null);
+        // The job depends on the date, and the date on the job's branch: take the job whose own clock is on its day.
+        var utc = now.atZone(java.time.ZoneOffset.UTC).toLocalDate();
+        for (var date = utc.plusDays(1); !date.isBefore(utc.minusDays(1)); date = date.minusDays(1)) {
+            var job = people.placementOn(me, date).orElse(null);
+            var place = job == null || job.branchId() == null ? null : organization.place(job.branchId()).orElse(null);
+            if (place == null || !now.atZone(zone(place.timeZone())).toLocalDate().equals(date)) {
+                continue;
+            }
+            if (!job.exited()) {
+                return new Found(null, place, zone(place.timeZone()));
+            }
+            return lastNight(me, now, date).orElseGet(() -> new Found("punch.not-active", null, null));
         }
-        if (placement.get().exited()) {
-            return new Found("punch.not-active", null, null);
-        }
-        var place = organization.place(placement.get().branchId()).orElse(null);
-        if (place == null) {
-            return new Found("punch.no-branch", null, null);
-        }
-        return new Found(null, place, zone(place.timeZone()));
+        return new Found("punch.no-branch", null, null);
+    }
+
+    /** Someone who left today may still end the night shift of their last day. */
+    private Optional<Found> lastNight(UUID me, Instant now, LocalDate left) {
+        var before = people.placementOn(me, left.minusDays(1)).filter(p -> !p.exited() && p.branchId() != null)
+                .flatMap(p -> organization.place(p.branchId()));
+        return before.filter(place -> businessDate(me, now.atZone(zone(place.timeZone())).toLocalDateTime()).isBefore(left))
+                .map(place -> new Found(null, place, zone(place.timeZone())));
     }
 
     private static ZoneId zone(String name) {

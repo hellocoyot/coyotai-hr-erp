@@ -73,6 +73,28 @@ public class OrganizationLookup {
         return locations.findById(locationId).map(l -> l.getTimeZone());
     }
 
+    /**
+     * Today for the company: the latest date it is in any of its branches (UTC when it has none), so a change that
+     * counts "from today" never reaches a day that has already ended somewhere.
+     */
+    public java.time.LocalDate today(java.time.Instant now) {
+        return locations.findAll().stream().map(l -> dateIn(l.getTimeZone(), now)).max(java.time.LocalDate::compareTo)
+                .orElseGet(() -> dateIn("UTC", now));
+    }
+
+    /** Today on the branch's own clock. */
+    public java.time.LocalDate todayAt(UUID locationId, java.time.Instant now) {
+        return dateIn(timeZoneOf(locationId).orElse("UTC"), now);
+    }
+
+    private static java.time.LocalDate dateIn(String timeZone, java.time.Instant now) {
+        try {
+            return now.atZone(java.time.ZoneId.of(timeZone)).toLocalDate();
+        } catch (java.time.DateTimeException | NullPointerException e) {
+            return now.atZone(java.time.ZoneOffset.UTC).toLocalDate();
+        }
+    }
+
     /** The place of one branch of the current company. */
     public Optional<BranchPlace> place(UUID locationId) {
         return locations.findById(locationId).map(OrganizationLookup::place);

@@ -6,6 +6,7 @@ import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.OvertimeVersionRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.attendance.infrastructure.AttendanceSettingsRepository;
+import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,14 +51,16 @@ public class AttendanceRules {
     private final ObjectProvider<AttendanceLocks> locks;
     private final ObjectProvider<DailyAttendance> daily;
     private final PeopleLookup people;
+    private final OrganizationLookup organization;
 
     AttendanceRules(AttendanceSettingsRepository settings, OvertimeVersionRepository versions,
             ObjectProvider<AttendanceLocks> locks, ObjectProvider<DailyAttendance> daily, PeopleLookup people,
-            TransactionTemplate transaction, Clock clock) {
+            OrganizationLookup organization, TransactionTemplate transaction, Clock clock) {
         this.versions = versions;
         this.locks = locks;
         this.daily = daily;
         this.people = people;
+        this.organization = organization;
         this.settings = settings;
         this.transaction = transaction;
         this.clock = clock;
@@ -118,7 +121,7 @@ public class AttendanceRules {
                     || s.getOvertimeDailyLimitMinutes() != d.overtimeDailyLimitMinutes()
                     || s.isOvertimeNeedsApproval() != d.overtimeNeedsApproval()
                     || s.getOvertimeRateWorking().compareTo(working) != 0;
-            var from = d.overtimeFrom() != null ? d.overtimeFrom() : LocalDate.now(clock);
+            var from = d.overtimeFrom() != null ? d.overtimeFrom() : organization.today(clock.instant());
             OvertimeVersion changedVersion = null;
             if (overtimeChanged) {
                 if (locks.getObject().anyLocked(from)) {

@@ -78,7 +78,7 @@ public class LeaveSettingsService {
     /** One line for each legal company that is switched on. */
     public List<View> list() {
         TenantContext.require(Permission.LEAVE_SETUP);
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         return transaction.execute(tx -> organization.legalEntitiesByName().values().stream()
                 .filter(OrganizationLookup.Entry::active).sorted(Comparator.comparing(OrganizationLookup.Entry::name))
                 .map(e -> {
@@ -142,7 +142,7 @@ public class LeaveSettingsService {
             requireEntity(legalEntityId);
             var rows = joinerRules.findByLegalEntityIdOrderByValidFromAsc(legalEntityId);
             var unused = !policies.existsByLegalEntityId(legalEntityId);
-            var from = unused ? LeaveYear.BEGINNING : requestedFrom != null ? requestedFrom : LocalDate.now(clock);
+            var from = unused ? LeaveYear.BEGINNING : requestedFrom != null ? requestedFrom : organization.today(clock.instant());
             if (LeaveJoinerRule.ruleOn(rows, from) == rule) {
                 return;
             }
@@ -181,7 +181,7 @@ public class LeaveSettingsService {
     }
 
     private LocalDate nextFirstOf(int month) {
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         var first = LocalDate.of(today.getYear(), month, 1);
         return first.isBefore(today) ? first.plusYears(1) : first;
     }

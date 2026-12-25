@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -89,11 +90,14 @@ public class JobService {
     private final EmployeeAccess access;
     private final OrganizationLookup organization;
     private final CompanyService companies;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     JobService(EmployeeJobRepository jobs, EmployeeRepository employees, EmployeeAccess access,
-            OrganizationLookup organization, CompanyService companies, TransactionTemplate transaction, Clock clock) {
+            OrganizationLookup organization, CompanyService companies, ApplicationEventPublisher events,
+            TransactionTemplate transaction, Clock clock) {
+        this.events = events;
         this.jobs = jobs;
         this.employees = employees;
         this.access = access;
@@ -223,6 +227,7 @@ public class JobService {
         row.setReason(in.reason() == null || in.reason().isBlank() ? null : in.reason().strip());
         row.touch(by, clock.instant());
         jobs.saveAndFlush(row);
+        events.publishEvent(new JobChanged(employeeId, in.effectiveFrom()));
 
         if (!in.dateOfJoining().equals(employee.getDateOfJoining())) {
             employee.setDateOfJoining(in.dateOfJoining());

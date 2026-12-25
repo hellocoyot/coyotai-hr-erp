@@ -63,7 +63,7 @@ public class MyTimeService {
     /** The signed-in person's own view for {@code year} (this year when empty). */
     public View mine(Integer requestedYear) {
         var employeeId = people.myEmployeeId().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         var year = requestedYear == null ? today.getYear() : requestedYear;
         if (year < 2000 || year > 2100) {
             throw new AttendanceException("calendar.year");

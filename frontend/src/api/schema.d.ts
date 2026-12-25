@@ -10978,8 +10978,8 @@ export interface operations {
     };
     identifierTypes: {
         parameters: {
-            query: {
-                country: string;
+            query?: {
+                country?: string;
             };
             header?: never;
             path?: never;

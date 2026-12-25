@@ -400,7 +400,7 @@ public class HolidayService {
             for (var change : changes.entrySet()) {
                 var history = links.findByLocationIdAndYear(change.getKey(), year);
                 var from = requestedFrom != null ? requestedFrom
-                        : history.isEmpty() ? ShiftVersion.BEGINNING : LocalDate.now(clock);
+                        : history.isEmpty() ? ShiftVersion.BEGINNING : organization.todayAt(change.getKey(), clock.instant());
                 var affected = new HashSet<>(publicDates(calendarId));
                 history.stream().map(LocationHolidayCalendar::getCalendarId).filter(java.util.Objects::nonNull)
                         .forEach(c -> affected.addAll(publicDates(c)));

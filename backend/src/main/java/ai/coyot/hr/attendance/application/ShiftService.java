@@ -218,7 +218,7 @@ public class ShiftService {
         if (same) {
             return null;
         }
-        var from = d.appliesFrom() != null ? d.appliesFrom() : LocalDate.now(clock);
+        var from = d.appliesFrom() != null ? d.appliesFrom() : organization.today(clock.instant());
         if (locks.anyLocked(from)) {
             throw new AttendanceException("month.locked");
         }
@@ -322,7 +322,7 @@ public class ShiftService {
                 return;
             }
             var from = requestedFrom != null ? requestedFrom
-                    : history.isEmpty() ? ShiftVersion.BEGINNING : LocalDate.now(clock);
+                    : history.isEmpty() ? ShiftVersion.BEGINNING : organization.todayAt(locationId, clock.instant());
             var inForce = history.stream().filter(d -> !d.getValidFrom().isAfter(from)).reduce((a, b) -> b)
                     .map(LocationDefaultShift::getShiftId).orElse(null);
             if (java.util.Objects.equals(inForce, shiftId)) {
@@ -361,7 +361,7 @@ public class ShiftService {
                 var shift = row.getShiftId() == null ? null : names.get(row.getShiftId());
                 history.add(new Line(row.getValidFrom(), row.getShiftId(), shift == null ? null : shift.getName()));
             }
-            var today = LocalDate.now(clock);
+            var today = organization.today(clock.instant());
             var own = rows.stream().filter(r -> !r.getValidFrom().isAfter(today)).reduce((a, b) -> b);
             Shift current = null;
             var source = Source.NONE;

@@ -86,6 +86,12 @@ public class AttendanceLocks {
         return legalEntityOn(employeeId, day).map(e -> isLocked(e, day)).orElse(false);
     }
 
+    /** Whether the legal company of this branch has the day's month locked. */
+    boolean isLockedAt(UUID locationId, LocalDate day) {
+        return locationId != null
+                && organization.branch(locationId).map(b -> isLocked(b.legalEntityId(), day)).orElse(false);
+    }
+
     boolean isLocked(UUID legalEntityId, LocalDate day) {
         return locks.findByLegalEntityIdAndMonthStart(legalEntityId, YearMonth.from(day).atDay(1))
                 .map(AttendanceLock::isLocked).orElse(false);
@@ -149,6 +155,8 @@ public class AttendanceLocks {
         if (!YearMonth.from(start).atEndOfMonth().isBefore(today.minusDays(1))) {
             throw new AttendanceException("lock.not-finished");
         }
+        // Saved on its own first: overtime found now must reach its approver even when the lock is then refused.
+        calculateAgain(legalEntityId, start);
         transaction.executeWithoutResult(tx -> {
             var entity = organization.legalEntitiesByName().values().stream()
                     .filter(e -> e.id().equals(legalEntityId)).findFirst()
@@ -168,15 +176,25 @@ public class AttendanceLocks {
         });
     }
 
+    /** Everyone who worked for the legal company on any day of the month. */
+    private void calculateAgain(UUID legalEntityId, LocalDate start) {
+        var end = YearMonth.from(start).atEndOfMonth();
+        for (var id : transaction.execute(tx -> people.allEmployeeIds())) {
+            transaction.executeWithoutResult(tx -> {
+                var branches = new java.util.HashSet<>(people.branchByDay(id, start, end).values());
+                if (branches.stream().anyMatch(b -> organization.branch(b)
+                        .filter(found -> found.legalEntityId().equals(legalEntityId)).isPresent())) {
+                    daily.getObject().recalculate(id, start, end);
+                }
+            });
+        }
+    }
+
     /** A month with missing punches or undecided requests cannot be locked. */
     private void requireNothingWaiting(UUID legalEntityId, LocalDate start) {
         var end = YearMonth.from(start).atEndOfMonth();
-        for (var id : people.allEmployeeIds()) {
-            if (legalEntityOn(id, end).or(() -> legalEntityOn(id, start)).filter(legalEntityId::equals).isPresent()) {
-                daily.getObject().recalculate(id, start, end);
-            }
-        }
-        var missing = days.findByWorkDateBetween(start, end).stream()
+        var calculated = days.findByWorkDateBetween(start, end);
+        var missing = calculated.stream()
                 .filter(d -> d.getStatus() == AttendanceDay.Status.MISSING_PUNCH)
                 .filter(d -> legalEntityOn(d.getEmployeeId(), d.getWorkDate()).filter(legalEntityId::equals).isPresent())
                 .toList();
@@ -187,6 +205,10 @@ public class AttendanceLocks {
         var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
         corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
                 .forEach(c -> waiting.add(Map.entry(c.getEmployeeId(), c.getWorkDate())));
+        // Overtime of someone with no sign-in has no request that anyone could decide, so it does not hold up the lock.
+        calculated.stream().filter(d -> d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING
+                        && d.getOvertimeRequestId() != null)
+                .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
         waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
         if (!waiting.isEmpty()) {
             throw new AttendanceException("lock.waiting", named(waiting));

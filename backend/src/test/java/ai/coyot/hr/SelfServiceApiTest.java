@@ -192,6 +192,8 @@ class SelfServiceApiTest extends IntegrationTest {
     @Test
     void anEmployeeReadsTheirOwnIdNumbersAndBankAccountsAndTheKindsOfIdButNotSomeoneElses() throws Exception {
         assertThat(JsonPath.<List<String>>read(mvcGet(asha, API + "/identifier-types?country=IN"), "$[*].code")).contains("PAN");
+        // With no country: the kinds of the countries the company works in, for someone who may not see those companies.
+        assertThat(JsonPath.<List<String>>read(mvcGet(asha, API + "/identifier-types"), "$[*].countryCode")).isNotEmpty().containsOnly("IN");
         send(managerA, put(API + "/" + ashaId + "/identifiers/IN/PAN"), "{\"value\":\"ABCDE1234F\"}").andExpect(status().isOk());
         assertThat(JsonPath.<String>read(mvcGet(asha, API + "/" + ashaId + "/identifiers"), "$[0].value")).isEqualTo("ABCDE1234F");
         mvc.perform(get(API + "/" + ashaId + "/identifiers").cookie(ravi.session())).andExpect(status().isForbidden());

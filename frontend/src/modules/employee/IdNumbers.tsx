@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { IdCard } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,29 +8,14 @@ import { Input } from '@/components/ui/input'
 import { api, errorCode } from '../../api/client'
 import { SectionCard } from '../../components/SectionCard'
 
-/** The countries of the company's legal companies, so each person is offered those countries' ID numbers. */
-function useCountries() {
-  return useQuery({
-    queryKey: ['organization', 'legal-entities', 'countries'],
-    queryFn: async () => {
-      const { data } = await api.GET('/api/v1/organization/legal-entities')
-      const countries = [...new Set((data?.items ?? []).filter((e) => e.active).map((e) => e.countryCode))]
-      return countries.length > 0 ? countries : ['IN']
-    },
-  })
-}
-
 /** Government ID numbers: shown masked unless the person may see them; checked for shape when saved. */
 export function IdNumbers({ employeeId, canEdit }: { employeeId: string; canEdit: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const countries = useCountries()
-  const types = useQueries({
-    queries: (countries.data ?? []).map((country) => ({
-      queryKey: ['employees', 'id-types', country],
-      queryFn: async () => (await api.GET('/api/v1/employees/identifier-types', { params: { query: { country } } })).data ?? [],
-      staleTime: Infinity,
-    })),
+  // With no country asked for, the server gives the kinds of every country the company works in.
+  const types = useQuery({
+    queryKey: ['employees', 'id-types'],
+    queryFn: async () => (await api.GET('/api/v1/employees/identifier-types', { params: { query: {} } })).data ?? [],
   })
   const saved = useQuery({
     queryKey: ['employees', employeeId, 'identifiers'],
@@ -62,8 +47,9 @@ export function IdNumbers({ employeeId, canEdit }: { employeeId: string; canEdit
     },
   })
 
-  const all = types.flatMap((q) => q.data ?? [])
+  const all = types.data ?? []
   const masked = saved.data?.some((s) => s.masked)
+  if (types.isSuccess && all.length === 0) return null // no ID kinds are set up for the company's countries
   return (
     <SectionCard icon={IdCard} title={t('employees.ids.title')} about={t(masked ? 'employees.ids.maskedAbout' : 'employees.ids.about')} padded={false}>
       {saved.isError && <p role="alert" className="p-4 sm:p-5">{t('error.unknown')}</p>}

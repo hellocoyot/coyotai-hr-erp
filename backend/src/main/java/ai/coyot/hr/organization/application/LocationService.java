@@ -76,9 +76,12 @@ public class LocationService {
     private final Records records;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final OrganizationLookup organization;
 
     LocationService(LocationRepository locations, LegalEntityRepository entities, WeeklyOffRepository weeklyOffs,
-            Records records, Clock clock, org.springframework.context.ApplicationEventPublisher events) {
+            Records records, Clock clock, org.springframework.context.ApplicationEventPublisher events,
+            OrganizationLookup organization) {
+        this.organization = organization;
         this.events = events;
         this.clock = clock;
         this.locations = locations;
@@ -91,7 +94,7 @@ public class LocationService {
         return records.page(locations, Sort.by(Sort.Order.asc("name").ignoreCase()), page, size, found -> {
             var offs = weeklyOffs.findByLocationIdInOrderByDayOfWeek(found.stream().map(Location::getId).toList())
                     .stream().collect(Collectors.groupingBy(WeeklyOff::getLocationId));
-            var today = LocalDate.now(clock);
+            var today = organization.today(clock.instant());
             return found.stream().map(l -> {
                 var history = WeeklyOffHistory.of(offs.getOrDefault(l.getId(), List.of()));
                 var inForce = history.versions().stream().filter(v -> !v.from().isAfter(today))
@@ -140,7 +143,7 @@ public class LocationService {
      */
     private void saveWeeklyOffs(UUID locationId, List<Off> offs, LocalDate requestedFrom) {
         var history = WeeklyOffHistory.of(weeklyOffs.findByLocationId(locationId));
-        var from = requestedFrom != null ? requestedFrom : LocalDate.now(clock);
+        var from = requestedFrom != null ? requestedFrom : organization.todayAt(locationId, clock.instant());
         if (history.versions().isEmpty() && offs.isEmpty()) {
             return;
         }

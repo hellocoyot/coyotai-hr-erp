@@ -5,6 +5,7 @@ import ai.coyot.hr.employee.domain.EmployeeIdentifier;
 import ai.coyot.hr.employee.infrastructure.EmployeeIdentifierRepository;
 import ai.coyot.hr.employee.infrastructure.EmployeeRepository;
 import ai.coyot.hr.privacy.FieldCipher;
+import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -58,6 +59,7 @@ public class IdentifierService {
     private final EmployeeIdentifierRepository identifiers;
     private final EmployeeRepository employees;
     private final EmployeeAccess access;
+    private final OrganizationLookup organization;
     private final FieldCipher cipher;
     private final AuditLog audit;
     private final JdbcTemplate jdbc;
@@ -65,10 +67,11 @@ public class IdentifierService {
     private final Clock clock;
 
     IdentifierService(EmployeeIdentifierRepository identifiers, EmployeeRepository employees, EmployeeAccess access,
-            FieldCipher cipher, AuditLog audit, JdbcTemplate jdbc, TransactionTemplate transaction, Clock clock) {
+            OrganizationLookup organization, FieldCipher cipher, AuditLog audit, JdbcTemplate jdbc, TransactionTemplate transaction, Clock clock) {
         this.identifiers = identifiers;
         this.employees = employees;
         this.access = access;
+        this.organization = organization;
         this.cipher = cipher;
         this.audit = audit;
         this.jdbc = jdbc;
@@ -76,18 +79,27 @@ public class IdentifierService {
         this.clock = clock;
     }
 
-    /** The ID number types of a country, for the form. */
+    /** The ID number types of a country; with no country, those of every country the company has a legal company in. */
     public List<TypeView> types(String countryCode) {
         // The names of the ID kinds are not private: any signed-in member of a company may read them (a person's own
         // profile page needs them to label their own numbers).
         if (TenantContext.current().tenantId() == null) {
             TenantContext.require(Permission.EMPLOYEE_VIEW);
         }
-        return jdbc.query("""
+        var countries = countryCode != null ? List.of(countryCode.strip()) : transaction.execute(tx -> companyCountries());
+        return countries.stream().flatMap(country -> jdbc.query("""
                 select country_code, code, label, hint from identifier_types
                 where country_code = ? order by sort_order
                 """, (row, i) -> new TypeView(row.getString("country_code").strip(), row.getString("code"),
-                row.getString("label"), row.getString("hint")), countryCode == null ? "" : countryCode.strip());
+                row.getString("label"), row.getString("hint")), country).stream()).toList();
+    }
+
+    /** India when the company has no legal company yet. */
+    private List<String> companyCountries() {
+        var found = organization.legalEntitiesByName().values().stream().filter(OrganizationLookup.Entry::active)
+                .map(e -> organization.countryOfLegalEntity(e.id()).orElse(null)).filter(java.util.Objects::nonNull)
+                .map(String::strip).distinct().sorted().toList();
+        return found.isEmpty() ? List.of("IN") : found;
     }
 
     public List<View> list(UUID employeeId) {

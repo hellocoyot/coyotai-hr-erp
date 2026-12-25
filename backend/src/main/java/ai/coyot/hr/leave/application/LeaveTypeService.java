@@ -7,11 +7,11 @@ import ai.coyot.hr.leave.infrastructure.LeavePolicyRepository;
 import ai.coyot.hr.leave.infrastructure.LeavePolicyRuleRepository;
 import ai.coyot.hr.leave.infrastructure.LeaveTypeRepository;
 import ai.coyot.hr.tenancy.application.CompanyCreated;
+import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -47,11 +47,13 @@ public class LeaveTypeService {
     private final LeavePolicyRuleRepository rules;
     private final LeavePolicyRepository policies;
     private final JdbcTemplate jdbc;
+    private final OrganizationLookup organization;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     LeaveTypeService(LeaveTypeRepository types, LeavePolicyRuleRepository rules, LeavePolicyRepository policies,
-            JdbcTemplate jdbc, TransactionTemplate transaction, Clock clock) {
+            JdbcTemplate jdbc, OrganizationLookup organization, TransactionTemplate transaction, Clock clock) {
+        this.organization = organization;
         this.types = types;
         this.rules = rules;
         this.policies = policies;
@@ -144,7 +146,7 @@ public class LeaveTypeService {
 
     /** The names of the policies whose rules include this type today or from a later date. */
     private List<String> policiesGiving(UUID typeId) {
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         var givesNowOrLater = new HashMap<UUID, Boolean>();
         for (var row : rules.findByLeaveTypeIdOrderByValidFromAsc(typeId)) { // oldest first
             var before = givesNowOrLater.getOrDefault(row.getPolicyId(), false);

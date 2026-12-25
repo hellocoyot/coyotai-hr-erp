@@ -7,6 +7,7 @@ import ai.coyot.hr.leave.domain.LeavePolicyRule;
 import ai.coyot.hr.leave.domain.LeaveRule;
 import ai.coyot.hr.leave.domain.LeaveType;
 import ai.coyot.hr.leave.infrastructure.LeaveTypeRepository;
+import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -69,10 +70,12 @@ public class LeaveCheckService {
     private final LeaveSettingsService settings;
     private final PeopleLookup people;
     private final DaysOffWorked daysOff;
+    private final OrganizationLookup organization;
     private final Clock clock;
 
     LeaveCheckService(PolicyBook book, LeaveTypeRepository types, LeaveSettingsService settings, PeopleLookup people,
-            DaysOffWorked daysOff, Clock clock) {
+            DaysOffWorked daysOff, OrganizationLookup organization, Clock clock) {
+        this.organization = organization;
         this.book = book;
         this.types = types;
         this.settings = settings;
@@ -84,7 +87,7 @@ public class LeaveCheckService {
     /** How many employed people there are today, and how many of them fit no policy. */
     public Coverage coverage() {
         TenantContext.require(Permission.LEAVE_SETUP);
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         var pages = book.open();
         var everyone = people.termsOn(today).values();
         return new Coverage(everyone.size(),
@@ -93,7 +96,7 @@ public class LeaveCheckService {
 
     public Check check(UUID employeeId) {
         TenantContext.require(Permission.LEAVE_SETUP);
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         var facts = people.ruleFacts(employeeId, today)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var job = facts.jobs().stream().filter(j -> j.appliesOn(today)).findFirst()

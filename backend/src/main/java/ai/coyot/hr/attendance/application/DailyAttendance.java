@@ -17,6 +17,7 @@ import ai.coyot.hr.workflow.ApprovalType;
 import ai.coyot.hr.workflow.Approvals;
 import ai.coyot.hr.workflow.StepDef;
 import ai.coyot.hr.workflow.StepKind;
+import ai.coyot.hr.workflow.WorkflowException;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -32,6 +33,7 @@ import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,11 +61,13 @@ public class DailyAttendance {
     private final ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections;
     private final CorrectionPayload payload;
     private final ModuleLookup modules;
+    private final JdbcTemplate jdbc;
 
     DailyAttendance(WorkCalendar calendar, PunchRepository punches, AttendanceDayRepository days,
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
-            CorrectionPayload payload, ModuleLookup modules) {
+            CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.modules = modules;
         this.calendar = calendar;
         this.punches = punches;
@@ -88,6 +92,8 @@ public class DailyAttendance {
         if (to.isBefore(from) || from.plusDays(MOST_DAYS).isBefore(to)) {
             throw new AttendanceException("calendar.range");
         }
+        // One at a time for each person: two punches at once, or a punch while the hourly job runs, must not collide.
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext(?))", "attendance:" + employeeId);
         var now = clock.instant();
         var overtimeByDay = rules.overtimeByDay();
         var worked = calendar.days(employeeId, from, to);
@@ -124,7 +130,8 @@ public class DailyAttendance {
                 continue;
             }
             var today = now.atZone(zone).toLocalDate();
-            if (day.date().isAfter(today) || locks.isLockedFor(employeeId, day.date())) {
+            if (day.date().isAfter(today) || locks.isLockedFor(employeeId, day.date())
+                    || (existing != null && locks.isLockedAt(existing.getLocationId(), day.date()))) {
                 continue;
             }
             var entries = new ArrayList<Entry>();
@@ -170,7 +177,7 @@ public class DailyAttendance {
     /** Calculates again, for each person who has days with this shift from that date, up to today. */
     @Transactional
     public int recalculateShiftUsers(UUID shiftId, LocalDate from) {
-        var to = clock.instant().atZone(ZoneOffset.UTC).toLocalDate();
+        var to = lastDay();
         if (from.isAfter(to)) {
             return 0;
         }
@@ -185,11 +192,16 @@ public class DailyAttendance {
     /** One person from a date up to today (at most the last 400 days), when they have any calculated days. */
     @Transactional
     public void recalculateFrom(UUID employeeId, LocalDate from) {
-        var to = clock.instant().atZone(ZoneOffset.UTC).toLocalDate();
+        var to = lastDay();
         if (from.isAfter(to) || !days.existsByEmployeeId(employeeId)) {
             return;
         }
         recalculate(employeeId, from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from, to);
+    }
+
+    /** The latest date it can be anywhere now; {@link #recalculate} leaves out the days a branch has not reached. */
+    private LocalDate lastDay() {
+        return clock.instant().atZone(ZoneOffset.UTC).toLocalDate().plusDays(1);
     }
 
     /** True when the day is over for the branch: past midnight, and past the 4-hour window after a night shift. */
@@ -295,6 +307,10 @@ public class DailyAttendance {
             return;
         }
         days.findByOvertimeRequestId(event.requestId()).ifPresent(day -> {
+            if (locks.isLockedFor(day.getEmployeeId(), day.getWorkDate())
+                    || locks.isLockedAt(day.getLocationId(), day.getWorkDate())) {
+                throw new WorkflowException("month.locked");
+            }
             day.setOvertimeStatus(event.outcome() == ApprovalFinished.Outcome.APPROVED
                     ? OvertimeStatus.APPROVED : OvertimeStatus.REJECTED);
             day.touch(event.decidedBy(), clock.instant());

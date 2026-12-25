@@ -286,7 +286,7 @@ class EmployeeController {
     }
 
     @GetMapping("/identifier-types")
-    List<IdentifierService.TypeView> identifierTypes(@RequestParam String country) {
+    List<IdentifierService.TypeView> identifierTypes(@RequestParam(required = false) String country) {
         return identifiers.types(country);
     }
 

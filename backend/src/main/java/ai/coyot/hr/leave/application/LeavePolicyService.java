@@ -161,7 +161,7 @@ public class LeavePolicyService {
         return transaction.execute(tx -> {
             var pages = book.open();
             var names = typesInOrder();
-            var today = LocalDate.now(clock);
+            var today = organization.today(clock.instant());
             return pages.policies().stream().map(LeavePolicy::getLegalEntityId).distinct()
                     .flatMap(e -> pages.inOrder(e, today).stream()).map(p -> view(p, pages, names)).toList();
         });
@@ -356,7 +356,7 @@ public class LeavePolicyService {
     }
 
     private LocalDate day(LocalDate requested) {
-        var from = requested == null ? LocalDate.now(clock) : requested;
+        var from = requested == null ? organization.today(clock.instant()) : requested;
         if (from.isBefore(EARLIEST) || from.isAfter(LATEST)) {
             throw new LeaveException("leave-policy.date");
         }
@@ -412,7 +412,7 @@ public class LeavePolicyService {
 
     /** Today, or the policy's first day when it starts later. */
     private LocalDate shownDay(List<LeavePolicyPeople> rows) {
-        var today = LocalDate.now(clock);
+        var today = organization.today(clock.instant());
         var starts = rows.getFirst().getValidFrom();
         return starts.isAfter(today) ? starts : today;
     }

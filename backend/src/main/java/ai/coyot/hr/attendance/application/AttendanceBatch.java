@@ -68,9 +68,14 @@ public class AttendanceBatch {
         this.clock = clock;
     }
 
+    /** How far back a day may still have been open when it was last calculated: a night shift ends on the next day. */
+    private static final int DAYS_STILL_ENDING = 2;
+
     /**
-     * Calculates everything that is still open for each person: from the day after their last calculated day (or their
-     * first punch the first time) and any day still "in progress", up to today. Returns the number of days written.
+     * Calculates everything that is still open for each person: from the last calculated day (or their first punch the
+     * first time) and any day still "in progress", up to today. The last days are calculated again, because someone
+     * who punched out had their result before the day was over, and overtime only counts once it is. Returns the
+     * number of days written.
      */
     public int calculateClosedDays() {
         var today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate().plusDays(1);
@@ -90,7 +95,10 @@ public class AttendanceBatch {
         LocalDate start;
         var last = days.findFirstByEmployeeIdOrderByWorkDateDesc(employeeId);
         if (last.isPresent()) {
-            start = last.get().getWorkDate().plusDays(1);
+            var latest = last.get().getWorkDate();
+            // Only days that have a result: the days before someone's first punch stay empty.
+            start = days.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employeeId, latest.minusDays(DAYS_STILL_ENDING), latest)
+                    .getFirst().getWorkDate();
             var open = days.findFirstByEmployeeIdAndStatusOrderByWorkDateAsc(employeeId, AttendanceDay.Status.IN_PROGRESS);
             if (open.isPresent() && open.get().getWorkDate().isBefore(start)) {
                 start = open.get().getWorkDate();
