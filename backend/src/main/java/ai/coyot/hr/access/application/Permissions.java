@@ -58,7 +58,7 @@ public class Permissions implements PermissionLookup {
                 ? a.getBuiltin().permissions()
                 : customPermissions.getOrDefault(a.getRoleId(), List.of()).stream()
                         .flatMap(p -> Permission.of(p.getPermission()).stream())
-                        .filter(p -> p != Permission.ROLES_MANAGE)
+                        .filter(p -> !p.readyMadeRolesOnly())
                         .collect(Collectors.toSet()),
                 a.getScopeType(), a.getScopeIds())).toList();
         return new Granted(Grant.combine(grants),

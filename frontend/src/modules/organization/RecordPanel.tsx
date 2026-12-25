@@ -41,7 +41,9 @@ type Props<T extends Item> = {
   fields: (values: FormValues, editing: T | null) => FieldSpec[]
   blank: FormValues
   toForm: (item: T) => FormValues
-  describe?: (item: T) => string
+  describe?: (item: T) => ReactNode
+  /** The lines under a name are long: on a phone the buttons go below them. */
+  roomy?: boolean
   /** Who may add and change; others only see the list. */
   permission?: string
   /** Allows changes regardless of company permissions (the platform area). */
@@ -131,7 +133,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
           {items.data.map((item) => (
             <ListRow
               key={item.id}
-              compact
+              compact={!props.roomy}
               icon={icon}
               title={item.name}
               off={!item.active}
@@ -216,16 +218,19 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
         )
       })}
       {props.extra?.(form, props.item)}
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${save.error.message}`, t('error.check'))}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
-        <Button busy={save.isPending}>{t('setup.save')}</Button>
-        <PlainButton type="button" variant="outline" size="lg" onClick={props.close}>
-          {t('setup.cancel')}
-        </PlainButton>
+      {/* Stays in sight, however long the form is. */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-6 flex flex-col gap-2 border-t bg-background px-5 py-4">
+        {save.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {t(`error.${save.error.message}`, t('error.check'))}
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <PlainButton type="button" variant="outline" size="lg" onClick={props.close}>
+            {t('setup.cancel')}
+          </PlainButton>
+          <Button busy={save.isPending}>{t('setup.save')}</Button>
+        </div>
       </div>
     </form>
   )

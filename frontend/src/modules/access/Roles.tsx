@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useWatch } from 'react-hook-form'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -6,35 +7,76 @@ import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { SectionCard } from '../../components/SectionCard'
 import { type FormValues, RecordPanel } from '../organization/RecordPanel'
+import { useCompanies } from '../tenancy/useCompanies'
+import { ALL_PERMISSIONS, permissionGroupsFor, withoutPermission, withPermission } from './permissions'
 import { BUILTIN_ROLES } from './roleOptions'
 
-/** Permissions a company's own role may include. Managing roles is never one of them. */
-const PERMISSIONS = ['organization.view', 'organization.edit', 'members.view', 'members.manage', 'audit.view', 'notifications.manage', 'workflow.manage']
 const key = (permission: string) => permission.replace('.', '_')
+const chosenIn = (values: FormValues) => ALL_PERMISSIONS.map((p) => p.code).filter((code) => values[key(code)] === 'yes')
 
 function PermissionBoxes({ form }: { form: UseFormReturn<FormValues> }) {
   const { t } = useTranslation()
-  const values = useWatch({ control: form.control }) as FormValues
+  const id = useId()
+  const groups = permissionGroupsFor(useCompanies().data?.modules ?? [])
+  const chosen = chosenIn(useWatch({ control: form.control }) as FormValues)
+  const choose = (code: string, on: boolean) => {
+    const next = on ? withPermission(chosen, code) : withoutPermission(chosen, code)
+    for (const p of ALL_PERMISSIONS) form.setValue(key(p.code), next.includes(p.code) ? 'yes' : '')
+  }
   return (
-    <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
-      <legend className="px-1 text-sm font-semibold">{t('access.allows')}</legend>
-      {PERMISSIONS.map((permission) => (
-        <label key={permission} className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={values[key(permission)] === 'yes'}
-            onChange={(event) => form.setValue(key(permission), event.target.checked ? 'yes' : '')}
-          />
-          {t(`access.permission.${key(permission)}`)}
-        </label>
+    <div className="flex flex-col gap-4">
+      <div>
+        <h3 className="font-semibold">{t('access.allows')}</h3>
+        <p className="text-sm text-muted-foreground">{t('access.allowsHint')}</p>
+      </div>
+      {groups.map((group) => (
+        <fieldset key={group.key} className="min-w-0">
+          <legend className="mb-1.5 text-sm font-semibold">{t(`access.group.${group.key}`)}</legend>
+          <div className="divide-y rounded-lg border">
+            {group.permissions.map(({ code, wide }) => (
+              <label key={code} className="flex items-start gap-3 px-3.5 py-2.5 text-sm has-checked:bg-accent/40">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  aria-labelledby={`${id}-${code}`}
+                  aria-describedby={wide ? `${id}-${code}-wide` : undefined}
+                  checked={chosen.includes(code)}
+                  onChange={(event) => choose(code, event.target.checked)}
+                />
+                <span className="min-w-0">
+                  <span id={`${id}-${code}`}>{t(`access.permission.${key(code)}`)}</span>
+                  {wide && (
+                    <span id={`${id}-${code}-wide`} className="block text-xs text-muted-foreground">
+                      {t('access.wideOnly')}
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       ))}
-    </fieldset>
+      <p className="text-sm text-muted-foreground">{t('access.readyMadeOnly')}</p>
+    </div>
   )
+}
+
+/** What a role allows, one line for each group. */
+function Allows({ permissions }: { permissions: string[] }) {
+  const { t } = useTranslation()
+  const groups = permissionGroupsFor(useCompanies().data?.modules ?? [])
+    .map((group) => ({ key: group.key, names: group.permissions.filter((p) => permissions.includes(p.code)).map((p) => t(`access.permission.${key(p.code)}`)) }))
+    .filter((group) => group.names.length > 0)
+  if (groups.length === 0) return t('access.allowsNothing')
+  return groups.map((group) => (
+    <span key={group.key} className="block">
+      <span className="font-medium text-foreground">{t(`access.group.${group.key}`)}:</span> {group.names.join(', ')}
+    </span>
+  ))
 }
 
 export function Roles() {
   const { t } = useTranslation()
-  const names = (permissions: string[]) => permissions.map((p) => t(`access.permission.${key(p)}`)).join(', ')
 
   return (
     <RecordPanel<components['schemas']['RoleView']>
@@ -42,6 +84,7 @@ export function Roles() {
       title={t('setup.tabs.roles')}
       description={t('setup.about.roles')}
       permission="roles.manage"
+      roomy
       addLabel={t('access.addRole')}
       listTitle={t('access.own')}
       emptyText={t('access.noOwnRoles')}
@@ -59,18 +102,19 @@ export function Roles() {
         </SectionCard>
       }
       list={() => api.GET('/api/v1/access/roles')}
-      describe={(role) => names(role.permissions)}
-      blank={{ name: '', ...Object.fromEntries(PERMISSIONS.map((p) => [key(p), ''])) }}
+      describe={(role) => <Allows permissions={role.permissions} />}
+      blank={{ name: '', ...Object.fromEntries(ALL_PERMISSIONS.map((p) => [key(p.code), ''])) }}
       toForm={(role) => ({
         name: role.name,
-        ...Object.fromEntries(PERMISSIONS.map((p) => [key(p), role.permissions.includes(p) ? 'yes' : ''])),
+        ...Object.fromEntries(ALL_PERMISSIONS.map((p) => [key(p.code), role.permissions.includes(p.code) ? 'yes' : ''])),
       })}
       fields={() => [{ name: 'name', label: t('setup.name'), required: true }]}
       extra={(form) => <PermissionBoxes form={form} />}
       save={(role, values) => {
         const body = {
           name: values.name,
-          permissions: PERMISSIONS.filter((p) => values[key(p)] === 'yes'),
+          // Choices of a module that is off are not shown, but stay in the role for when it is on again.
+          permissions: chosenIn(values),
           version: role?.version,
         }
         return role

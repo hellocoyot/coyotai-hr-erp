@@ -68,6 +68,14 @@ public enum Permission {
         return companyWide;
     }
 
+    /**
+     * Never part of a company's own role: giving roles, and reading ID numbers, bank accounts and salary (the owner's
+     * rule: salaries are for the Company admin, Payroll admin and Finance only).
+     */
+    public boolean readyMadeRolesOnly() {
+        return this == ROLES_MANAGE || this == EMPLOYEE_VIEW_SENSITIVE;
+    }
+
     public static Optional<Permission> of(String code) {
         return Arrays.stream(values()).filter(p -> p.code.equals(code)).findFirst();
     }

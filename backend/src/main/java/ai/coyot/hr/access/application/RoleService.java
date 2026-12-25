@@ -94,7 +94,7 @@ public class RoleService {
     public UUID save(UUID id, Long version, String name, List<String> wanted) {
         var scope = TenantContext.require(Permission.ROLES_MANAGE);
         for (var code : wanted) {
-            if (Permission.of(code).filter(p -> p != Permission.ROLES_MANAGE).isEmpty()) {
+            if (Permission.of(code).filter(p -> !p.readyMadeRolesOnly()).isEmpty()) {
                 throw new AccessException("permission.invalid");
             }
         }

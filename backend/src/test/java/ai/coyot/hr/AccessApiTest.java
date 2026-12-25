@@ -1,6 +1,7 @@
 package ai.coyot.hr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,10 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ai.coyot.hr.identity.domain.User;
 import ai.coyot.hr.identity.infrastructure.UserRepository;
 import ai.coyot.hr.tenancy.application.CompanyService;
+import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -101,6 +104,37 @@ class AccessApiTest extends IntegrationTest {
     void aCustomRoleCanNeverManageRoles() throws Exception {
         send(adminA, post("/api/v1/access/roles"), "{\"name\":\"Sneaky\",\"permissions\":[\"roles.manage\"]}")
                 .andExpect(jsonPath("$.code").value("permission.invalid"));
+    }
+
+    @Test
+    void anOwnRoleMayHaveEveryPermissionExceptGivingRolesAndSeeingSalaries() throws Exception {
+        send(adminA, post("/api/v1/access/roles"),
+                "{\"name\":\"Pay reader\",\"permissions\":[\"employee.view\",\"employee.view_sensitive\"]}")
+                .andExpect(jsonPath("$.code").value("permission.invalid"));
+        var all = Arrays.stream(Permission.values()).filter(p -> !p.readyMadeRolesOnly()).map(Permission::code)
+                .toArray(String[]::new);
+        assertThat(all).hasSize(Permission.values().length - 2);
+        var role = createRole(adminA, "Everything", all);
+        assign(adminA, staff, "{\"roleId\":\"%s\",\"scopeType\":\"COMPANY\"}".formatted(role))
+                .andExpect(status().isNoContent());
+
+        // Even a role saved with it before this rule does not give it.
+        asCompany(companyA, () -> new JdbcTemplate(dataSource).update(
+                "insert into role_permissions (id, tenant_id, role_id, permission) values (?, ?, ?, ?)", UUID.randomUUID(), companyA, UUID.fromString(role), "employee.view_sensitive"));
+        mvc.perform(get("/api/v1/companies/mine").cookie(staff.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions", containsInAnyOrder(all)));
+    }
+
+    @Test
+    void anOwnRoleForAttendanceOpensAttendanceAndNothingElse() throws Exception {
+        var role = createRole(adminA, "Attendance clerk", "organization.view", "employee.view", "attendance.view");
+        assign(adminA, staff, "{\"roleId\":\"%s\",\"scopeType\":\"COMPANY\"}".formatted(role))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/employees").cookie(staff.session())).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/punches?from=2026-12-01&to=2026-12-02").cookie(staff.session())).andExpect(status().isOk());
+        for (var path : List.of("/api/v1/shifts/branch-defaults", "/api/v1/leave-types", "/api/v1/audit", "/api/v1/access/people")) {
+            mvc.perform(get(path).cookie(staff.session())).andExpect(status().isForbidden());
+        }
     }
 
     @Test

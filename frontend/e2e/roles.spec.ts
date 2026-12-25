@@ -17,7 +17,10 @@ test('invite a person, make a role and give it to them', async ({ page }) => {
   await goTo(page, 'Roles')
   await page.getByRole('button', { name: 'Make your own role' }).click()
   await page.getByLabel('Name', { exact: true }).fill(`Coordinator ${stamp}`)
-  await page.getByLabel('See company setup').check()
+  await page.getByLabel('Give people their shift').check()
+  // What it needs to work is ticked with it.
+  await expect(page.getByLabel('See employees')).toBeChecked()
+  await expect(page.getByLabel('See company setup')).toBeChecked()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: `Coordinator ${stamp}` })).toBeVisible()
 
