@@ -6,7 +6,7 @@ import { controlClass } from '../../components/Form'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import type { FormValues } from './RecordPanel'
-import { DAYS, WEEKS } from './weeklyOffs'
+import { DAYS, offsText, WEEKS } from './weeklyOffs'
 import { cn } from 'cn'
 
 export function WeeklyOffFields({ form, branch }: { form: UseFormReturn<FormValues>; branch?: components['schemas']['BranchView'] | null }) {
@@ -77,9 +77,7 @@ export function WeeklyOffFields({ form, branch }: { form: UseFormReturn<FormValu
                   <li key={version.from}>
                     {version.from === '1970-01-01' ? t('setup.branch.offsBefore') : t('setup.branch.offsSince', { date: formatDate(version.from, dateFormat) })}
                     {': '}
-                    {version.weeklyOffs.length === 0
-                      ? t('setup.branch.offsNone')
-                      : version.weeklyOffs.map((o) => `${t(`setup.day.${o.dayOfWeek}`)}${o.weeks.length < 5 ? ` (${o.weeks.join(', ')})` : ''}${o.halfDay ? ` ${t('setup.branch.halfOff')}` : ''}`).join(', ')}
+                    {offsText(t, version.weeklyOffs)}
                   </li>
                 ))}
               </ul>

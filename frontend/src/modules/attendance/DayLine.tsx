@@ -13,6 +13,7 @@ export function DayBadges({ day }: { day: DayView }) {
       {day.lateMinutes > 0 && <Badge variant="warning">{t('time.attendance.late', { time: minutesText(day.lateMinutes) })}</Badge>}
       {day.earlyMinutes > 0 && <Badge variant="warning">{t('time.attendance.early', { time: minutesText(day.earlyMinutes) })}</Badge>}
       {day.workedOnOffDay && <Badge variant={day.dayOffStatus === 'PENDING' ? 'warning' : 'outline'}>{t(`time.attendance.workedOff.${day.dayOffStatus}`)}</Badge>}
+      {day.punchNotNeeded && day.status === 'PRESENT' && <Badge variant="outline">{t('time.attendance.punchNotNeeded')}</Badge>}
       {day.markedAbsent && <Badge variant="outline">{t('time.attendance.markedAbsent')}</Badge>}
       {day.regularized && <Badge variant="outline">{t('time.attendance.regularized')}</Badge>}
       {day.requestWaiting && <Badge variant="warning">{t('time.attendance.requestWaiting')}</Badge>}

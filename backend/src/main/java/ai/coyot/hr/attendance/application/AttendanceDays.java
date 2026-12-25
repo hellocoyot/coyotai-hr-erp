@@ -68,7 +68,9 @@ public class AttendanceDays {
             /** The approval of work on a weekly off or holiday; NONE when it needs none, or the day is not over. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.OvertimeStatus dayOffStatus,
             /** Work on a day off that waits for HR here, for the same reason as overtime. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffForHr) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffForHr,
+            /** The person does not need to punch, so a working day without punches counts as Present. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNotNeeded) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -108,6 +110,7 @@ public class AttendanceDays {
     private final TransactionTemplate transaction;
     private final AttendanceCorrectionRepository corrections;
     private final AttendanceLocks locks;
+    private final PersonalTime personal;
     private final Approvals approvals;
     private final AuditLog audit;
     private final Clock clock;
@@ -115,7 +118,8 @@ public class AttendanceDays {
     AttendanceDays(AttendanceDayRepository days, ShiftRepository shifts, PunchService punches, DailyAttendance daily,
             PeopleLookup people, OrganizationLookup organization, TransactionTemplate transaction,
             AttendanceCorrectionRepository corrections, AttendanceLocks locks, Approvals approvals, AuditLog audit,
-            Clock clock) {
+            PersonalTime personal, Clock clock) {
+        this.personal = personal;
         this.corrections = corrections;
         this.locks = locks;
         this.approvals = approvals;
@@ -353,6 +357,7 @@ public class AttendanceDays {
                     .filter(c -> c.getEffect() != null)
                     .forEach(c -> effects.put(c.getEmployeeId() + " " + c.getWorkDate(), c.getEffect().name()));
         }
+        var punchNeeded = personal.punchNeeded(labels.keySet());
         for (var d : rows) {
             var key = d.getEmployeeId() + " " + d.getWorkDate();
             var label = labels.get(d.getEmployeeId());
@@ -363,7 +368,8 @@ public class AttendanceDays {
                     d.getLateMinutes(), d.getEarlyMinutes(), d.getOvertimeMinutes(), d.getOvertimeStatus(),
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
                     d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d),
-                    d.getDayOffStatus(), dayOffForHr(d)));
+                    d.getDayOffStatus(), dayOffForHr(d), punchNeeded.containsKey(d.getEmployeeId())
+                            && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate())));
         }
         return out;
     }

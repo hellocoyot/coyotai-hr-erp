@@ -143,6 +143,9 @@ public class DailyAttendance {
             }
             var closed = closed(day, zone, now) && !stillIn(employeeId, day, punched, now.atZone(zone).toLocalDateTime());
             var result = DayCalculator.calculate(day, isEmployed, entries, closed, rule);
+            if (!day.punchNeeded()) {
+                result = DayCalculator.withoutPunching(result, day.kind(), closed);
+            }
             if (!isEmployed && existing == null) {
                 continue;
             }
@@ -220,6 +223,15 @@ public class DailyAttendance {
     @Transactional
     public void recalculateFrom(UUID employeeId, LocalDate from) {
         stretch(employeeId, from).ifPresent(start -> recalculate(employeeId, start, lastDay()));
+    }
+
+    /** The same, also for someone who has no calculated days yet. */
+    @Transactional
+    public void calculateFrom(UUID employeeId, LocalDate from) {
+        var to = lastDay();
+        if (!from.isAfter(to)) {
+            recalculate(employeeId, from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from, to);
+        }
     }
 
     /** The same after a change of shift, branch or weekly offs: the punches may count for other days now. */

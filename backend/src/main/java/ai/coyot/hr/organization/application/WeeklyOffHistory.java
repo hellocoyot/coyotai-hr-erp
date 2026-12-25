@@ -66,8 +66,13 @@ public final class WeeklyOffHistory {
 
     /** The rule that makes {@code day} a weekly off, if any (a whole-day rule wins over a half-day one). */
     public java.util.Optional<Rule> ruleFor(LocalDate day) {
+        return ruleFor(on(day), day);
+    }
+
+    /** The same for a given pattern, for example a person's own. */
+    public static java.util.Optional<Rule> ruleFor(List<Rule> rules, LocalDate day) {
         var week = weekOfMonth(day);
-        return on(day).stream()
+        return rules.stream()
                 .filter(r -> r.dayOfWeek() == day.getDayOfWeek().getValue() && r.weeks().contains(week))
                 .min(Comparator.comparing(Rule::halfDay));
     }

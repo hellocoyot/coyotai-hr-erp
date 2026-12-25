@@ -117,6 +117,22 @@ final class DayCalculator {
                 overtimeMinutes(day, shift, late, lastOut, worked, overtime), false, firstIn, lastOut);
     }
 
+    /**
+     * The result of someone who does not need to punch: once it is over, a working day is Present whatever was punched,
+     * never late, early, or with overtime. A weekly off or holiday stays one; punches that do not pair up are no problem.
+     */
+    static Result withoutPunching(Result r, Kind kind, boolean closed) {
+        if (r.status() == Status.NOT_EMPLOYED) {
+            return r;
+        }
+        if (kind == Kind.WORKING) {
+            return new Result(closed ? Status.PRESENT : Status.IN_PROGRESS, r.workedMinutes(), 0, 0, 0, false, r.firstIn(),
+                    r.lastOut());
+        }
+        return r.status() != Status.MISSING_PUNCH ? r
+                : new Result(kind == Kind.WEEKLY_OFF ? Status.WEEKLY_OFF : Status.HOLIDAY, 0, 0, 0, 0, false, r.firstIn(), r.lastOut());
+    }
+
     /** What may be laid over the plain result: HR's Absent mark, or an approved regularization. */
     enum Override { REMOVE_MARKS, PRESENT, HALF_DAY }
 

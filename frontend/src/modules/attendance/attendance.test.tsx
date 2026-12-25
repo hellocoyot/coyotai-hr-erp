@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
 import { HolidaySetup } from './HolidaySetup'
 import { MyTimePage } from './MyTimePage'
+import { PersonalTimeCards } from './PersonalTimeCards'
 import { ShiftCard } from './ShiftCard'
 import { ShiftForm } from './ShiftForm'
 import { ShiftSetup } from './ShiftSetup'
@@ -15,12 +16,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** Renders a page with the server's answers replaced; anything not listed is "not found". */
+/** Renders a page with the server's answers replaced; anything not listed is "not found". Returns what was asked. */
 function show(page: React.ReactNode, replies: Record<string, unknown>) {
+  const calls: { method: string; body?: unknown }[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
-      const reply = replies[new URL(request.url).pathname]
+      const path = new URL(request.url).pathname
+      calls.push({ method: request.method, body: request.method === 'GET' ? undefined : await request.clone().json() })
+      const reply = replies[`${request.method} ${path}`] ?? replies[path]
+      if (reply instanceof Response) return reply
       return reply === undefined ? new Response(null, { status: 404 }) : Response.json(reply)
     }),
   )
@@ -29,6 +34,7 @@ function show(page: React.ReactNode, replies: Record<string, unknown>) {
       <MemoryRouter>{page}</MemoryRouter>
     </QueryClientProvider>,
   )
+  return calls
 }
 
 const shift = (over: Record<string, unknown>) => ({
@@ -127,6 +133,49 @@ test('the shift card says where the shift comes from and only shows the change b
   cleanup()
   show(<ShiftCard employeeId="e1" name="Asha Nair" />, reply(true))
   expect(await screen.findByRole('button', { name: 'Change shift' })).toBeDefined()
+})
+
+const workingTime = (over: object = {}) => ({
+  weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }], ownWeeklyOffs: false, weeklyOffHistory: [], punchNeeded: true, punchingHistory: [], canChange: true, ...over,
+})
+
+test('HR gives a person weekly offs of their own from a date, or the branch\'s again', async () => {
+  const path = '/api/v1/employees/e1/working-time'
+  const calls = show(<PersonalTimeCards employeeId="e1" name="Asha Nair" />, { [path]: workingTime(), [`PUT ${path}/weekly-offs`]: new Response(null, { status: 204 }) })
+  expect(await screen.findByText("The branch's weekly offs")).toBeDefined()
+  expect(screen.getByText('Sunday')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Change weekly offs' }))
+  // It starts with what counts today; Sunday becomes a working day and Wednesday the day off.
+  fireEvent.change(await screen.findByLabelText('Sunday'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('Wednesday'), { target: { value: 'full' } })
+  fireEvent.change(screen.getByLabelText(/Starts on/), { target: { value: '2027-01-04' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+  expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ weeklyOffs: [{ dayOfWeek: 3, halfDay: false, weeks: [1, 2, 3, 4, 5] }], validFrom: '2027-01-04' })
+  cleanup()
+  const history = [{ validFrom: '2026-12-28', own: true, weeklyOffs: [{ dayOfWeek: 3, weeks: [1, 3], halfDay: true }] }]
+  const again = show(<PersonalTimeCards employeeId="e1" name="Asha Nair" />, { [path]: workingTime({ ownWeeklyOffs: true, weeklyOffs: history[0].weeklyOffs, weeklyOffHistory: history }), [`PUT ${path}/weekly-offs`]: new Response(null, { status: 204 }) })
+  expect(await screen.findByText(/^From 28.*: Wednesday \(1, 3\) Half day off$/)).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Change weekly offs' }))
+  fireEvent.change(await screen.findByLabelText('Which weekly offs count'), { target: { value: 'branch' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(again.some((c) => c.method === 'PUT')).toBe(true))
+  expect(again.find((c) => c.method === 'PUT')?.body).not.toHaveProperty('weeklyOffs')
+})
+
+test('HR says that a person does not need to punch; others only see it', async () => {
+  const path = '/api/v1/employees/e1/working-time'
+  const calls = show(<PersonalTimeCards employeeId="e1" name="Asha Nair" />, { [path]: workingTime(), [`PUT ${path}/punching`]: new Response(null, { status: 204 }) })
+  expect(await screen.findByText('Needs to punch')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Change punching' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Does not need to punch/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ punchNeeded: false })
+  cleanup()
+  show(<PersonalTimeCards employeeId="e1" name="Asha Nair" />, { [path]: workingTime({ punchNeeded: false, canChange: false }) })
+  expect(await screen.findByText('Does not need to punch')).toBeDefined()
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
 test('the shift card is left out for a person who may not see shifts', async () => {

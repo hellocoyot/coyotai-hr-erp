@@ -38,14 +38,14 @@ Every setting counts from a date, so old days never change by themselves.
 | Company | Shift | Break | Full / half day | Weekly off | Fits today? |
 |---|---|---|---|---|---|
 | **Office** | 09:00–18:00 | 60 min | 8 / 4 h | Sunday, or Saturday and Sunday, or 2nd and 4th Saturday | ✅ Yes |
-| **Shop, clinic** | 10:00–19:00 | 60 min | 8 / 4 h | One day for the whole branch | ⚠️ Only when everyone has the same day off (gap G1) |
+| **Shop, clinic** | 10:00–19:00 | 60 min | 8 / 4 h | One day for the whole branch | ✅ One day for the branch, or each person's own (G1 built 2026-12-25) |
 | **Restaurant with two sittings** (11–15 and 19–23) | 11:00–23:00 | 240 min | 8 / 4 h | One day for the whole branch | ⚠️ Yes for hours; work past midnight breaks (fault F1) |
 | **Factory, three shifts** | 06:00–14:00, 14:00–22:00, 22:00–06:00 | 30 min | 7.5 / 3.75 h | One day for the whole branch | ⚠️ HR changes shifts by hand (up to 200 people at once); faults F1 and F2 |
-| **Security, 12 hours**, 8 normal and the rest overtime | 08:00–16:30 and 20:00–04:30 | 30 min | 8 / 4 h | Different for each guard | ⚠️ Overtime works (3 h 30 min); gap G1. A shift set as 08:00–20:00 gives **no** overtime |
-| **Hospital** | Day, evening and night shifts as in a factory | 30 min | 7.5 / 3.75 h | Different for each nurse | ❌ Not yet: G1, F1, F2; 24-hour duty (G5) |
+| **Security, 12 hours**, 8 normal and the rest overtime | 08:00–16:30 and 20:00–04:30 | 30 min | 8 / 4 h | Different for each guard | ✅ Overtime works (3 h 30 min); own weekly offs since 2026-12-25. ⚠️ A shift set as 08:00–20:00 gives **no** overtime |
+| **Hospital** | Day, evening and night shifts as in a factory | 30 min | 7.5 / 3.75 h | Different for each nurse | ⚠️ G1, F1 and F2 are built (2026-12-25); 24-hour duty is still open (G5) |
 | **IT, flexible hours** | Flexible, 07:00–22:00 | 60 min | 8 / 4 h | Saturday and Sunday | ✅ Yes, until someone works past midnight (F1) |
 | **Field and sales staff** | Any, without the GPS check | 60 min | 8 / 4 h | As the branch | ✅ Yes, if they punch on their phone |
-| **Directors and others who never punch** | – | – | – | – | ❌ Absent every day (gap G2) |
+| **Directors and others who never punch** | – | – | – | – | ✅ Present on working days (G2 built 2026-12-25) |
 | **Outside India** | As above, with the branch's own time zone | | | For example Saturday and Sunday | ⚠️ Attendance yes. Weekly overtime (USA) and night rates (UAE) no. Clock changes: item 50 |
 
 The numbers are examples. Each client gives its own.
@@ -113,7 +113,7 @@ The numbers are examples. Each client gives its own.
 | Night shift that ends on a holiday morning | ✅ An ordinary night; the holiday itself stays free | Keep |
 | Half Saturday, works the half | ✅ Present | Keep |
 | Half Saturday, stays until 18:00 or later | ⚠️ Present; the extra hours earn nothing | Q3 |
-| Different weekly offs for people in one branch | ❌ Not possible | G1 |
+| Different weekly offs for people in one branch | ✅ Each person can have their own, from a date (built 2026-12-25) | G1 |
 | Optional holiday | ❌ Absent, because picking is not built yet | Step 2.6 |
 | No calendar for the new year | ❌ Holidays become working days, no warning | F4 |
 
@@ -185,7 +185,7 @@ Every change counts from the day it is built; earlier days keep their result.
 2. ✅ F3, F4 and F5: warnings, totals and the lock. Built 2026-12-25.
 3. ✅ Q1, Q3 and Q7: overtime, and the line on the shift form. Built 2026-12-25. Two points settled by the owner while building: within the late grace a person counts as on time for overtime too, and on a half Saturday overtime starts after half of the shift's **normal** hours (Q3 said half of the full-day hours).
 4. ✅ Q2: approval of work on days off. Built 2026-12-25, see "Work on days off" in [2.3](2.3-daily-attendance.md). Extra pay waits for payroll.
-5. G1 and G2.
+5. ✅ G1 and G2. Built 2026-12-25, see "Set for one person" in [2.3](2.3-daily-attendance.md).
 6. Step 2.6, leave in daily use, with the leave table above as its test list.
 7. One trial month with made-up companies: office, shop, factory, hospital, security, flexible. Every day is compared with an answer worked out by hand.
 8. Payroll (Phase 3) only after that.

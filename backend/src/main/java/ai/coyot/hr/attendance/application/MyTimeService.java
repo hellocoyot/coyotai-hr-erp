@@ -2,17 +2,19 @@ package ai.coyot.hr.attendance.application;
 
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.organization.application.WeeklyOffHistory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Function;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-/** A person's own working time: today's shift, the branch's weekly offs and the holidays of a year (read only). */
+/** A person's own working time: today's shift, the weekly offs (their own, else the branch's) and the holidays of a year (read only). */
 @Service
 public class MyTimeService {
 
@@ -47,11 +49,13 @@ public class MyTimeService {
     private final OrganizationLookup organization;
     private final HolidayService holidays;
     private final WorkCalendar calendar;
+    private final PersonalTime personal;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     MyTimeService(PeopleLookup people, OrganizationLookup organization, HolidayService holidays, WorkCalendar calendar,
-            TransactionTemplate transaction, Clock clock) {
+            PersonalTime personal, TransactionTemplate transaction, Clock clock) {
+        this.personal = personal;
         this.people = people;
         this.organization = organization;
         this.holidays = holidays;
@@ -75,13 +79,17 @@ public class MyTimeService {
                 return new View(year, null, now.shift(), now.shiftSource(), List.of(), null, 0, List.of());
             }
             var history = organization.weeklyOffs(branch);
-            var offs = history.on(today).stream().map(r -> new Off(r.dayOfWeek(), r.weeks(), r.halfDay())).toList();
+            var own = personal.weeklyOffs(employeeId);
+            Function<LocalDate, List<WeeklyOffHistory.Rule>> pattern =
+                    date -> own.apply(date) != null ? own.apply(date) : history.on(date);
+            var offs = pattern.apply(today).stream().map(r -> new Off(r.dayOfWeek(), r.weeks(), r.halfDay())).toList();
             var found = holidays.calendarOf(branch, year);
             var list = found.isEmpty() ? List.<Holiday>of()
                     : holidays.forBranch(branch, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).entrySet().stream()
                             .sorted(java.util.Map.Entry.comparingByKey())
                             .map(e -> new Holiday(e.getKey(), e.getValue().name(), e.getValue().optional(),
-                                    history.ruleFor(e.getKey()).filter(r -> !r.halfDay()).isPresent())).toList();
+                                    WeeklyOffHistory
+                                            .ruleFor(pattern.apply(e.getKey()), e.getKey()).filter(r -> !r.halfDay()).isPresent())).toList();
             var names = organization.branchNames(List.of(branch));
             return new View(year, names.get(branch), now.shift(), now.shiftSource(), offs,
                     found.map(c -> c.getName()).orElse(null), found.map(c -> c.getOptionalLimit()).orElse(0), list);

@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The one place that answers "for this person on this day: which shift, and is it a working day, a weekly off or a
  * holiday?". Attendance calculation, leave and the dashboards ask here, so the rules live (and are tested) once.
  *
- * <p>Rules: the branch is the one in the person's job on that day (no job, no branch: an ordinary working day with no
+ * <p>Rules: a person's own weekly offs count instead of the branch's from the date they were given. The branch is the one in the person's job on that day (no job, no branch: an ordinary working day with no
  * shift). A day that is a whole-day weekly off is a weekly off even when a holiday falls on it (it does not count
  * twice; the holiday name is still given). A public holiday beats a half-day weekly off. An optional holiday changes
  * nothing here: it only takes effect when a person picks it (leave, step 2.6). The shift is the person's own from the
@@ -50,10 +50,16 @@ public class WorkCalendar {
     /**
      * One day of one person. {@code halfDayOff}: a working day whose half is a weekly off. {@code holidayName}: a
      * public holiday on this day (also when the day is a whole weekly off). {@code optionalHolidayName}: an optional
-     * holiday that anyone may pick.
+     * holiday that anyone may pick. {@code punchNeeded}: false when the person counts as present without punching.
      */
     public record WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
-            UUID locationId, ShiftSource shiftSource, ShiftRules shift) {
+            UUID locationId, ShiftSource shiftSource, ShiftRules shift, boolean punchNeeded) {
+
+        /** Someone who needs to punch, as almost everyone. */
+        public WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
+                UUID locationId, ShiftSource shiftSource, ShiftRules shift) {
+            this(date, kind, halfDayOff, holidayName, optionalHolidayName, locationId, shiftSource, shift, true);
+        }
     }
 
     private final PeopleLookup people;
@@ -63,10 +69,12 @@ public class WorkCalendar {
     private final EmployeeShiftRepository employeeShifts;
     private final LocationDefaultShiftRepository defaults;
     private final ShiftVersionRepository versions;
+    private final PersonalTime personal;
 
     WorkCalendar(PeopleLookup people, OrganizationLookup organization, HolidayService holidays,
             ShiftRepository shifts, EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults,
-            ShiftVersionRepository versions) {
+            ShiftVersionRepository versions, PersonalTime personal) {
+        this.personal = personal;
         this.people = people;
         this.organization = organization;
         this.holidays = holidays;
@@ -94,6 +102,8 @@ public class WorkCalendar {
             holidayByBranch.put(branch, holidays.forBranch(branch, from, to));
             defaultShift.put(branch, defaults.findByLocationIdOrderByValidFromAsc(branch));
         }
+        var ownOffs = personal.weeklyOffs(employeeId);
+        var punchNeeded = personal.punchNeeded(employeeId);
         var own = employeeShifts.findByEmployeeIdOrderByValidFromAsc(employeeId);
         var shiftsById = new HashMap<UUID, Shift>();
         shifts.findAll().forEach(s -> shiftsById.put(s.getId(), s));
@@ -107,7 +117,9 @@ public class WorkCalendar {
             var holiday = branch == null ? null : holidayByBranch.get(branch).get(date);
             var publicName = holiday != null && !holiday.optional() ? holiday.name() : null;
             var optionalName = holiday != null && holiday.optional() ? holiday.name() : null;
-            var off = branch == null ? java.util.Optional.<WeeklyOffHistory.Rule>empty() : weekly.get(branch).ruleFor(date);
+            var mine = ownOffs.apply(date);
+            var off = branch == null ? java.util.Optional.<WeeklyOffHistory.Rule>empty()
+                    : WeeklyOffHistory.ruleFor(mine != null ? mine : weekly.get(branch).on(date), date);
             var kind = Kind.WORKING;
             var halfOff = false;
             if (off.isPresent() && !off.get().halfDay()) {
@@ -128,7 +140,8 @@ public class WorkCalendar {
                 source = ShiftSource.BRANCH_DEFAULT;
             }
             out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source,
-                    rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date)));
+                    rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date),
+                    punchNeeded.test(date)));
         }
         return out;
     }

@@ -532,6 +532,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/working-time/weekly-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setWeeklyOffs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/working-time/punching": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPunching"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{employeeId}/shifts": {
         parameters: {
             query?: never;
@@ -2884,6 +2916,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/working-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workingTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/team": {
         parameters: {
             query?: never;
@@ -3747,6 +3795,22 @@ export interface components {
             ifsc?: string;
             /** Format: int64 */
             version?: number;
+        };
+        PersonWeeklyOff: {
+            /** Format: int32 */
+            dayOfWeek: number;
+            weeks: number[];
+            halfDay: boolean;
+        };
+        PersonWeeklyOffsRequest: {
+            weeklyOffs?: components["schemas"]["PersonWeeklyOff"][];
+            /** Format: date */
+            validFrom: string;
+        };
+        PersonPunchingRequest: {
+            punchNeeded?: boolean;
+            /** Format: date */
+            validFrom: string;
         };
         ShiftAssignRequest: {
             /** Format: uuid */
@@ -4834,6 +4898,7 @@ export interface components {
             /** @enum {string} */
             dayOffStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
             dayOffForHr: boolean;
+            punchNotNeeded: boolean;
         };
         Extra: {
             key: string;
@@ -5190,6 +5255,25 @@ export interface components {
             ifsc?: string;
             salaryAccount: boolean;
             active: boolean;
+        };
+        PersonPunchingLine: {
+            /** Format: date */
+            validFrom: string;
+            punchNeeded: boolean;
+        };
+        PersonWeeklyOffLine: {
+            /** Format: date */
+            validFrom: string;
+            own: boolean;
+            weeklyOffs: components["schemas"]["PersonWeeklyOff"][];
+        };
+        PersonWorkingTime: {
+            weeklyOffs: components["schemas"]["PersonWeeklyOff"][];
+            ownWeeklyOffs: boolean;
+            weeklyOffHistory: components["schemas"]["PersonWeeklyOffLine"][];
+            punchNeeded: boolean;
+            punchingHistory: components["schemas"]["PersonPunchingLine"][];
+            canChange: boolean;
         };
         PersonShiftLine: {
             /** Format: date */
@@ -6642,6 +6726,54 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setWeeklyOffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonWeeklyOffsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setPunching: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonPunchingRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11054,6 +11186,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["History"];
+                };
+            };
+        };
+    };
+    workingTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PersonWorkingTime"];
                 };
             };
         };

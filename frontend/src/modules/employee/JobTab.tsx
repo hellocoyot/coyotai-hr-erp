@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { PersonalTimeCards } from '../attendance/PersonalTimeCards'
 import { ShiftCard } from '../attendance/ShiftCard'
 import { useModulesOn } from '../tenancy/useCompanies'
 import { Details } from './Details'
@@ -83,6 +84,7 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
       {/* Side by side where there is room; one alone takes the whole width. */}
       <div className="flex flex-wrap gap-5 *:min-w-0 *:flex-[1_1_20rem] empty:hidden">
         {hasAttendance && <ShiftCard employeeId={employeeId} name={name} />}
+        {hasAttendance && <PersonalTimeCards employeeId={employeeId} name={name} />}
         <PayCard employeeId={employeeId} hasJob={!!current || !!upcoming} />
       </div>
 

@@ -362,6 +362,9 @@
     "overtime": {
       "not-for-hr": "This overtime is decided in the approval request, or it is already decided."
     },
+    "weekly-offs": {
+      "pattern": "Check the weekly offs: each day once, with at least one week ticked."
+    },
     "day-off": {
       "not-for-hr": "This work on a day off is decided in the approval request, or it is already decided."
     },
@@ -2127,6 +2130,28 @@
       "history": "Shift history",
       "line": "From {{date}}: {{shift}}"
     },
+    "own": {
+      "history": "History",
+      "fromHint": "Days before this date keep what they had. A locked month never changes.",
+      "offs": {
+        "title": "Weekly offs",
+        "own": "Their own weekly offs",
+        "branch": "The branch's weekly offs",
+        "which": "Which weekly offs count",
+        "change": "Change weekly offs",
+        "changeTitle": "Weekly offs for {{name}}"
+      },
+      "punch": {
+        "title": "Punching",
+        "needed": "Needs to punch",
+        "neededAbout": "Days are worked out from the punches",
+        "free": "Does not need to punch",
+        "freeAbout": "Working days count as present",
+        "hint": "For directors and owners. Every working day counts as present, without late marks and without overtime. Weekly offs and holidays stay days off.",
+        "change": "Change punching",
+        "changeTitle": "Punching for {{name}}"
+      }
+    },
     "my": {
       "title": "Holidays and time",
       "about": "The next holiday, your shift, and which days of the week you work.",
@@ -2408,6 +2433,7 @@
         "running": "Not ended yet"
       },
       "markedAbsent": "Marked absent by HR",
+      "punchNotNeeded": "No punch needed",
       "regularized": "Regularized",
       "requestWaiting": "Request waiting"
     },

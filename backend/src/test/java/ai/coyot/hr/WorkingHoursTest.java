@@ -95,6 +95,8 @@ class WorkingHoursTest extends IntegrationTest {
     @Autowired TransactionTemplate transaction;
     @Autowired AttendanceBatch batch;
     @Autowired ai.coyot.hr.attendance.application.DaysOffWorked daysOffWorked;
+    @Autowired ai.coyot.hr.attendance.infrastructure.EmployeeWeeklyOffsRepository ownOffRows;
+    @Autowired ai.coyot.hr.attendance.infrastructure.EmployeePunchingRepository punchingRows;
 
     UUID company;
     Person admin;
@@ -702,6 +704,161 @@ class WorkingHoursTest extends IntegrationTest {
         assertThat(JsonPath.<String>read(day(ravi, SUNDAY), "$.dayOffStatus")).isEqualTo("PENDING");
         send(admin, post(decide), body + "true}").andExpect(status().isNoContent());
         assertThat(JsonPath.<String>read(day(ravi, SUNDAY), "$.dayOffStatus")).isEqualTo("APPROVED");
+    }
+
+    // ----- one person's own weekly offs, and people who do not need to punch -----
+
+    private static final String EVERY = "\"weeks\":[1,2,3,4,5]";
+    private static final String WEDNESDAYS = "[{\"dayOfWeek\":3," + EVERY + ",\"halfDay\":false}]";
+
+    private ResultActions ownOffs(Person who, String employeeId, String pattern, LocalDate from) throws Exception {
+        return send(who, put("/api/v1/employees/" + employeeId + "/working-time/weekly-offs"),
+                "{\"weeklyOffs\":" + pattern + ",\"validFrom\":\"" + from + "\"}");
+    }
+
+    private ResultActions punching(Person who, String employeeId, boolean needed, LocalDate from) throws Exception {
+        return send(who, put("/api/v1/employees/" + employeeId + "/working-time/punching"),
+                "{\"punchNeeded\":" + needed + ",\"validFrom\":\"" + from + "\"}");
+    }
+
+    private String workingTime(String employeeId) throws Exception {
+        return read(admin, "/api/v1/employees/" + employeeId + "/working-time");
+    }
+
+    private String statusOf(LocalDate date) throws Exception {
+        return JsonPath.read(day(ashaId, date), "$.status");
+    }
+
+    private void calculate(LocalDate from, LocalDate to) throws Exception {
+        send(admin, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + from + "\",\"to\":\""
+                + to + "\"}").andExpect(status().isOk());
+    }
+
+    @Test
+    void ownWeeklyOffsCountFromTheirDateInsteadOfTheBranchs() throws Exception {
+        sundayWork(); // the branch is closed on Sundays
+        clock.now = LATER.plusDays(6).atTime(12, 0).atZone(INDIA).toInstant(); // Sunday 3 January 2027
+        calculate(LATER.minusDays(5), LATER.plusDays(5));
+        var wednesday = LATER.plusDays(2);
+        assertThat(statusOf(wednesday)).isEqualTo("ABSENT");
+        ownOffs(admin, ashaId, WEDNESDAYS, LATER).andExpect(status().isNoContent());
+        assertThat(statusOf(wednesday)).isEqualTo("WEEKLY_OFF");
+        assertThat(statusOf(LATER.minusDays(5))).isEqualTo("ABSENT"); // the Wednesday before the date
+        assertThat(statusOf(SUNDAY)).isEqualTo("WEEKLY_OFF");
+        clock.now = LATER.plusDays(7).atTime(12, 0).atZone(INDIA).toInstant();
+        calculate(LATER, LATER.plusDays(6));
+        assertThat(statusOf(LATER.plusDays(6))).isEqualTo("ABSENT"); // her Sundays are working days now
+        // Work on her own day off goes to her manager like any other day off.
+        worked(ashaId, wednesday, "18:00");
+        assertThat(dayOffStatus(wednesday)).isEqualTo("PENDING");
+        var view = workingTime(ashaId);
+        assertThat(JsonPath.<Boolean>read(view, "$.ownWeeklyOffs")).isTrue();
+        assertThat(JsonPath.<List<Integer>>read(view, "$.weeklyOffs[*].dayOfWeek")).containsExactly(3);
+        assertThat(JsonPath.<List<Integer>>read(read(asha, "/api/v1/me/time"), "$.weeklyOffs[*].dayOfWeek")).containsExactly(3);
+        // Back to the branch's from Thursday: Wednesday keeps what it was.
+        ownOffs(admin, ashaId, "null", LATER.plusDays(3)).andExpect(status().isNoContent());
+        assertThat(statusOf(wednesday)).isEqualTo("WEEKLY_OFF");
+        assertThat(statusOf(LATER.plusDays(6))).isEqualTo("WEEKLY_OFF");
+        view = workingTime(ashaId);
+        assertThat(JsonPath.<Boolean>read(view, "$.ownWeeklyOffs")).isFalse();
+        assertThat(JsonPath.<List<Integer>>read(view, "$.weeklyOffs[*].dayOfWeek")).containsExactly(7);
+        assertThat(JsonPath.<List<Boolean>>read(view, "$.weeklyOffHistory[*].own")).containsExactly(true, false);
+    }
+
+    @Test
+    void ownWeeklyOffsMayBeHalfInSomeWeeksOrNone() throws Exception {
+        sundayWork();
+        clock.now = LATER.plusDays(8).atTime(12, 0).atZone(INDIA).toInstant();
+        // The first Saturday of the month is half: 2 January 2027 is one.
+        ownOffs(admin, ashaId, "[{\"dayOfWeek\":6,\"weeks\":[1,3],\"halfDay\":true}]", LATER).andExpect(status().isNoContent());
+        worked(ashaId, LATER.plusDays(5), "13:00");
+        assertThat(statusOf(LATER.plusDays(5))).isEqualTo("PRESENT");
+        ownOffs(admin, ashaId, "[]", LATER).andExpect(status().isNoContent());
+        assertThat(statusOf(LATER.plusDays(5))).isEqualTo("HALF_DAY");
+        assertThat(statusOf(LATER.plusDays(6))).isEqualTo("ABSENT");
+        assertThat(JsonPath.<Boolean>read(workingTime(ashaId), "$.ownWeeklyOffs")).isTrue();
+    }
+
+    @Test
+    void ownWeeklyOffsAndPunchingAreCheckedAndProtected() throws Exception {
+        sundayWork();
+        for (var wrong : List.of("[{\"dayOfWeek\":8," + EVERY + ",\"halfDay\":false}]", "[{\"dayOfWeek\":3,\"weeks\":[],\"halfDay\":false}]",
+                "[{\"dayOfWeek\":3," + EVERY + ",\"halfDay\":false},{\"dayOfWeek\":3,\"weeks\":[1],\"halfDay\":true}]")) {
+            ownOffs(admin, ashaId, wrong, LATER).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("weekly-offs.pattern"));
+        }
+        ownOffs(asha, ashaId, WEDNESDAYS, LATER).andExpect(status().isForbidden());
+        punching(asha, ashaId, false, LATER).andExpect(status().isForbidden());
+        var mine = company;
+        company = companies.createCompany("Other " + UUID.randomUUID(), null);
+        var stranger = person(true);
+        company = mine;
+        ownOffs(stranger, ashaId, WEDNESDAYS, LATER).andExpect(status().is4xxClientError());
+        punching(stranger, ashaId, false, LATER).andExpect(status().is4xxClientError());
+        send(stranger, get("/api/v1/employees/" + ashaId + "/working-time"), "").andExpect(status().is4xxClientError());
+        assertThat(JsonPath.<List<?>>read(workingTime(ashaId), "$.weeklyOffHistory")).isEmpty();
+        assertThat(JsonPath.<List<?>>read(workingTime(ashaId), "$.punchingHistory")).isEmpty();
+        // The rows themselves are closed to another company.
+        ownOffs(admin, ashaId, WEDNESDAYS, LATER).andExpect(status().isNoContent());
+        punching(admin, ashaId, false, LATER).andExpect(status().isNoContent());
+        var other = TenantContext.runAs(new TenantContext.Scope(null, companies.createCompany("Third " + UUID.randomUUID(), null)),
+                () -> List.of(ownOffRows.findAll().size(), punchingRows.findAll().size(),
+                        ownOffRows.findByEmployeeIdOrderByValidFromAsc(UUID.fromString(ashaId)).size()));
+        assertThat(other).containsExactly(0, 0, 0);
+        // A locked month takes no change.
+        clock.now = MONDAY.plusMonths(1).atTime(12, 0).atZone(INDIA).toInstant();
+        punching(admin, ashaId, false, MONDAY.withDayOfMonth(1)).andExpect(status().isNoContent());
+        lock().andExpect(status().isNoContent());
+        ownOffs(admin, ashaId, WEDNESDAYS, MONDAY).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("month.locked"));
+        punching(admin, ashaId, true, MONDAY).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("month.locked"));
+    }
+
+    @Test
+    void someoneWhoDoesNotNeedToPunchIsPresentOnWorkingDays() throws Exception {
+        sundayWork();
+        clock.now = LATER.plusDays(3).atTime(12, 0).atZone(INDIA).toInstant(); // Thursday
+        calculate(SUNDAY.minusDays(1), LATER.plusDays(2));
+        assertThat(statusOf(LATER)).isEqualTo("ABSENT");
+        // A forgotten punch-out, and a late short day with an evening that would have been overtime.
+        hrPunch(ashaId, "IN", LATER.plusDays(1), "09:00");
+        hrPunch(ashaId, "IN", LATER.plusDays(2), "13:00");
+        hrPunch(ashaId, "OUT", LATER.plusDays(2), "15:00");
+        punching(admin, ashaId, false, LATER).andExpect(status().isNoContent());
+        assertThat(statusOf(SUNDAY.minusDays(1))).isEqualTo("ABSENT"); // before the date
+        assertThat(statusOf(SUNDAY)).isEqualTo("WEEKLY_OFF");
+        for (var i = 0; i < 3; i++) {
+            var row = day(ashaId, LATER.plusDays(i));
+            assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo("PRESENT");
+            assertThat(JsonPath.<Integer>read(row, "$.lateMinutes")).isZero();
+            assertThat(JsonPath.<Integer>read(row, "$.overtimeMinutes")).isZero();
+            assertThat(JsonPath.<Boolean>read(row, "$.punchNotNeeded")).isTrue();
+        }
+        assertThat(statusOf(LATER.plusDays(3))).isEqualTo("IN_PROGRESS"); // today is not over
+        assertThat(asCompany(batch::sendAlerts)).isZero();
+        // From Tuesday she punches again.
+        punching(admin, ashaId, true, LATER.plusDays(1)).andExpect(status().isNoContent());
+        assertThat(statusOf(LATER)).isEqualTo("PRESENT");
+        assertThat(statusOf(LATER.plusDays(1))).isEqualTo("MISSING_PUNCH");
+        assertThat(asCompany(batch::sendAlerts)).isOne();
+    }
+
+    @Test
+    void aDirectorWithoutAShiftOrPunchesDoesNotHoldUpTheLock() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        clock.now = MONDAY.plusMonths(1).atTime(12, 0).atZone(INDIA).toInstant();
+        var check = read(admin, "/api/v1/attendance/setup-check");
+        assertThat(JsonPath.<List<Integer>>read(check, "$[?(@.kind=='NO_SHIFT')].people")).containsExactly(1);
+        assertThat(JsonPath.<List<String>>read(check, "$[*].kind")).contains("NO_WEEKLY_OFF");
+        lock().andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("lock.no-shift"));
+        punching(admin, ashaId, false, LocalDate.of(2026, 11, 1)).andExpect(status().isNoContent());
+        ownOffs(admin, ashaId, WEDNESDAYS, LocalDate.of(2026, 11, 1)).andExpect(status().isNoContent());
+        assertThat(JsonPath.<List<String>>read(read(admin, "/api/v1/attendance/setup-check"), "$[*].kind"))
+                .doesNotContain("NO_SHIFT", "NO_WEEKLY_OFF");
+        // November 2026 has 30 days, 4 of them Wednesdays; the days were filled at once, though she never punched.
+        var totals = read(admin, "/api/v1/attendance/totals?from=2026-11-01&to=2026-11-30");
+        assertThat(JsonPath.<Integer>read(totals, "$[0].present")).isEqualTo(26);
+        assertThat(JsonPath.<Integer>read(totals, "$[0].weeklyOffs")).isEqualTo(4);
+        lock().andExpect(status().isNoContent());
     }
 
     // ----- two punches at the same moment -----
