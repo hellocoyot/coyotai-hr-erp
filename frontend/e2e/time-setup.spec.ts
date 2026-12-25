@@ -29,7 +29,7 @@ test('HR adds a shift and a holiday calendar with a holiday, and see it listed',
   await page.getByLabel('Name *').fill(calendarName)
   await page.getByLabel('Year *').fill('2031')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const card = page.locator('[data-slot="card"], li').filter({ hasText: calendarName }).first()
+  const card = page.getByRole('listitem').filter({ hasText: calendarName }).first()
   await expect(card).toBeVisible()
 
   await card.getByRole('button', { name: 'Holidays', exact: true }).click()

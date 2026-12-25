@@ -51,4 +51,8 @@ test('approvals: the inbox, sending a request, cancelling it, and the chain sett
   // The company may or may not have saved its own chain, so accept either line.
   await expect(page.getByText(/Using (the standard|your own) chain\./).first()).toBeVisible()
   await shot('21-chains')
+  // A chain opens to be changed.
+  await page.getByRole('button', { name: /^Change: / }).first().click()
+  await expect(page.getByLabel('Who decides').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
 })

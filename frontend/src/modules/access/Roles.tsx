@@ -1,9 +1,10 @@
 import { useWatch } from 'react-hook-form'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Card } from '@/components/ui/card'
+import { ShieldCheck } from 'lucide-react'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
+import { SectionCard } from '../../components/SectionCard'
 import { type FormValues, RecordPanel } from '../organization/RecordPanel'
 import { BUILTIN_ROLES } from './roleOptions'
 
@@ -45,19 +46,17 @@ export function Roles() {
       listTitle={t('access.own')}
       emptyText={t('access.noOwnRoles')}
       intro={
-        <Card className="gap-0 overflow-hidden py-0">
-          <h2 className="border-b bg-muted px-4 py-2.5 font-sans text-xs font-semibold text-muted-foreground sm:px-5">
-            {t('access.readyMade')}
-          </h2>
-          <ul className="divide-y">
+        <SectionCard icon={ShieldCheck} title={t('access.readyMade')} padded={false}>
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-3">
             {BUILTIN_ROLES.map((role) => (
-              <li key={role} className="px-4 py-3.5 sm:px-5">
-                <p className="font-medium">{t(`access.builtin.${role}`)}</p>
-                <p className="text-sm text-muted-foreground">{t(`access.builtinAbout.${role}`)}</p>
+              // Each box draws its own lines, so they meet whatever the number of columns.
+              <li key={role} className="-mb-px border-b px-4 py-4 sm:border-e sm:px-5">
+                <p className="font-semibold">{t(`access.builtin.${role}`)}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{t(`access.builtinAbout.${role}`)}</p>
               </li>
             ))}
           </ul>
-        </Card>
+        </SectionCard>
       }
       list={() => api.GET('/api/v1/access/roles')}
       describe={(role) => names(role.permissions)}

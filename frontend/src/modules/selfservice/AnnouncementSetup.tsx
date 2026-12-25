@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Megaphone, Plus } from 'lucide-react'
+import { Eye, Megaphone, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
@@ -102,41 +102,51 @@ export function AnnouncementSetup() {
       )}
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
       {list.isSuccess && list.data.length === 0 && <EmptyState icon={Megaphone}>{t('me.announcements.setupNone')}</EmptyState>}
-      {list.isSuccess &&
-        list.data.map((a) => (
-          <Card key={a.id} className={`gap-2 p-5 ${a.active ? '' : 'opacity-60'}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{a.title}</h2>
-              {!a.active && <Badge variant="outline">{t('me.announcements.off')}</Badge>}
-            </div>
-            <p className="line-clamp-3 text-sm break-words whitespace-pre-line">{a.body}</p>
-            <p className="text-sm text-muted-foreground">
-              {a.scopeType === 'COMPANY' ? t('me.policies.scope.COMPANY') : `${t(`me.policies.scope.${a.scopeType}`)}: ${names.get(a.scopeId ?? '') ?? ''}`} ·{' '}
-              {t('me.announcements.posted', { date: formatDate(a.postedAt.slice(0, 10), dateFormat) })}
-              {a.expiresOn && ` · ${t('me.announcements.until', { date: formatDate(a.expiresOn, dateFormat) })}`}
-              {a.fileName && (
+      {list.isSuccess && list.data.length > 0 && (
+        <ListCard label={t('setup.tabs.announcements')}>
+          {list.data.map((a) => (
+            <ListRow
+              key={a.id}
+              icon={Megaphone}
+              title={a.title}
+              off={!a.active}
+              badges={!a.active && <Badge variant="outline">{t('me.announcements.off')}</Badge>}
+              actions={
                 <>
-                  {' · '}
-                  <a className="underline-offset-4 hover:underline" href={`/api/v1/announcements/${a.id}/file`} download>
-                    {a.fileName}
-                  </a>
+                  <Button size="sm" variant="outline" onClick={() => setReading(a)}>
+                    {t('me.announcements.whoRead')}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', announcement: a })}>
+                    {t('employees.docs.change')}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: a.id, active: !a.active })}>
+                    {t(a.active ? 'me.policies.switchOff' : 'me.policies.switchOn')}
+                  </Button>
                 </>
-              )}
-            </p>
-            <p className="text-sm">{t('me.announcements.readCount', { read: a.readCount, total: a.recipients })}</p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button size="sm" variant="outline" onClick={() => setReading(a)}>
-                {t('me.announcements.whoRead')}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', announcement: a })}>
-                {t('employees.docs.change')}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: a.id, active: !a.active })}>
-                {t(a.active ? 'me.policies.switchOff' : 'me.policies.switchOn')}
-              </Button>
-            </div>
-          </Card>
-        ))}
+              }
+            >
+              <p className="mt-0.5 line-clamp-2 break-words whitespace-pre-line">{a.body}</p>
+              <p className="mt-1.5 break-words text-muted-foreground">
+                {a.scopeType === 'COMPANY' ? t('me.policies.scope.COMPANY') : `${t(`me.policies.scope.${a.scopeType}`)}: ${names.get(a.scopeId ?? '') ?? ''}`} ·{' '}
+                {t('me.announcements.posted', { date: formatDate(a.postedAt.slice(0, 10), dateFormat) })}
+                {a.expiresOn && ` · ${t('me.announcements.until', { date: formatDate(a.expiresOn, dateFormat) })}`}
+                {a.fileName && (
+                  <>
+                    {' · '}
+                    <a className="font-medium text-accent-foreground underline-offset-4 hover:underline" href={`/api/v1/announcements/${a.id}/file`} download>
+                      {a.fileName}
+                    </a>
+                  </>
+                )}
+              </p>
+              <p className="mt-1.5 flex items-center gap-1.5 font-medium">
+                <Eye aria-hidden className="size-4 text-primary" />
+                {t('me.announcements.readCount', { read: a.readCount, total: a.recipients })}
+              </p>
+            </ListRow>
+          ))}
+        </ListCard>
+      )}
       <Sheet open={!!mode} onOpenChange={(open) => !open && setMode(undefined)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>

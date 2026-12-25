@@ -64,6 +64,9 @@ test('the reports stand by subject, and one the app does not know yet is not los
   expect(await screen.findByRole('link', { name: 'Employees by branch' })).toBeDefined()
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['People', 'Access and security', 'Company setup'])
   expect(screen.getByRole('link', { name: 'Brand new report' }).getAttribute('href')).toBe('/reports/brand-new')
+  // Each report says what it is for; one without a note yet lists what it shows.
+  expect(screen.getByText('How many people each branch has')).toBeDefined()
+  expect(screen.getByText('Branch, Total employees, Share of total (%)')).toBeDefined()
   fireEvent.click(screen.getByRole('link', { name: 'Employees by branch' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Employees by branch' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'All reports' }).getAttribute('href')).toBe('/reports')

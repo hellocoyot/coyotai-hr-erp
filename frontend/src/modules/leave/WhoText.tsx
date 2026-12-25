@@ -3,7 +3,7 @@ import { useJobChoices } from '../employee/useJobChoices'
 import type { Audience } from './leaveValues'
 
 /** Who a policy is for, in one line. */
-export function WhoText({ people }: { people: Audience }) {
+export function WhoText({ people, heading }: { people: Audience; heading?: boolean }) {
   const { t } = useTranslation()
   const choices = useJobChoices().data
   const names = (ids: string[], items: { id: string; name: string }[] | undefined) => ids.map((id) => items?.find((i) => i.id === id)?.name ?? '…').join(', ')
@@ -13,5 +13,6 @@ export function WhoText({ people }: { people: Audience }) {
     names(people.categoryIds, choices?.categories),
     names(people.gradeIds, choices?.grades),
   ].filter(Boolean)
-  return <p className="text-sm">{t('leave.policy.for', { who: parts.length === 0 ? t('leave.policy.everyone') : parts.join(' · ') })}</p>
+  const text = t('leave.policy.for', { who: parts.length === 0 ? t('leave.policy.everyone') : parts.join(' · ') })
+  return heading ? <>{text}</> : <p className="text-sm">{text}</p>
 }

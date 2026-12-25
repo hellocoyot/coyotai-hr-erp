@@ -936,7 +936,8 @@
       "UPDATE": "Changed",
       "DELETE": "Deleted",
       "ACCESS": "Viewed"
-    }
+    },
+    "details": "Show the details"
   },
   "notifications": {
     "open": "Notifications ({{count}} unread)",
@@ -957,7 +958,8 @@
     "message": "Message",
     "wordingSaved": "Wording saved",
     "wordingReset": "Original wording restored",
-    "useOriginal": "Use the original wording"
+    "useOriginal": "Use the original wording",
+    "yours": "Your wording"
   },
   "approvals": {
     "title": "Approvals",
@@ -1083,7 +1085,8 @@
       "useDefault": "Use the standard chain",
       "saved": "Chain saved",
       "reset": "Back to the standard chain",
-      "note": "Requests already under way keep the steps they started with."
+      "note": "Requests already under way keep the steps they started with.",
+      "some": "only for some requests"
     },
     "mine": {
       "about": "The requests you sent and how each one stands. The latest is on top.",
@@ -1207,6 +1210,23 @@
     "option": {
       "active": "Active",
       "inactive": "Inactive"
+    },
+    "hint": {
+      "employees": "Everyone, with their job, branch and contact details",
+      "new-joinings": "Who joined, and when",
+      "department-wise": "How many people each department has",
+      "branch-wise": "How many people each branch has",
+      "attendance-days": "Each person's day: shift, hours, late and absent",
+      "punches": "Every punch in and out, with its time and place",
+      "pending-documents": "Compulsory documents that are still missing",
+      "letters": "The letters that were made, for whom and by whom",
+      "people": "Who can sign in, and whether they are active",
+      "audit-log": "Who changed what, and when",
+      "legal-companies": "The registered companies, with country and currency",
+      "branches": "Offices and sites, with address and time zone",
+      "departments": "Teams and how they sit under each other",
+      "job-titles": "The list of job titles",
+      "grades": "The list of grades"
     }
   },
   "employees": {
@@ -2267,7 +2287,8 @@
         "unlocked": "Month unlocked.",
         "isLocked": "locked",
         "isOpen": "open",
-        "reason": "Reason for unlocking {{month}} of {{company}}"
+        "reason": "Reason for unlocking {{month}} of {{company}}",
+        "running": "Not ended yet"
       },
       "markedAbsent": "Marked absent by HR",
       "regularized": "Regularized",

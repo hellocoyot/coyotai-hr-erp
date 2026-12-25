@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, Plus } from 'lucide-react'
+import { Clock, MapPin, Moon, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import { controlClass, Field } from '../../components/Form'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
+import { SectionCard } from '../../components/SectionCard'
 import { useJobChoices } from '../employee/useJobChoices'
 import { ShiftForm, type ShiftMode } from './ShiftForm'
 import { describeShift, hoursText } from './shiftValues'
@@ -73,41 +74,50 @@ export function ShiftSetup() {
       )}
       {shifts.isError && <p role="alert">{t('error.unknown')}</p>}
       {shifts.isSuccess && shifts.data.length === 0 && <EmptyState icon={Clock}>{t('time.shifts.none')}</EmptyState>}
-      {shifts.isSuccess &&
-        shifts.data.map((s) => (
-          <Card key={s.id} className={`gap-2 p-5 ${s.active ? '' : 'opacity-60'}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{s.name}</h2>
-              <Badge variant="secondary">{s.code}</Badge>
-              {s.flexible && <Badge variant="outline">{t('time.shifts.flexibleBadge')}</Badge>}
-              {!s.active && <Badge variant="outline">{t('setup.off')}</Badge>}
-            </div>
-            <p className="text-sm">{describeShift(t, s)}</p>
-            <p className="text-sm text-muted-foreground">
-              {t('time.shifts.summary', { full: hoursText(s.fullDayMinutes), half: hoursText(s.halfDayMinutes), rest: s.breakMinutes })}
-              {!s.flexible && ` · ${t('time.shifts.graceSummary', { late: s.lateGraceMinutes, early: s.earlyGraceMinutes })}`}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', shift: s })}>
-                {t('setup.edit')}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: s.id, active: !s.active })}>
-                {t(s.active ? 'setup.switchOff' : 'setup.switchOn')}
-              </Button>
-            </div>
-          </Card>
-        ))}
+      {shifts.isSuccess && shifts.data.length > 0 && (
+        <ListCard label={t('setup.tabs.shifts')}>
+          {shifts.data.map((s) => (
+            <ListRow
+              key={s.id}
+              icon={s.crossesMidnight ? Moon : Clock}
+              title={s.name}
+              off={!s.active}
+              badges={
+                <>
+                  <Badge variant="secondary">{s.code}</Badge>
+                  {s.flexible && <Badge variant="outline">{t('time.shifts.flexibleBadge')}</Badge>}
+                  {!s.active && <Badge variant="outline">{t('setup.off')}</Badge>}
+                </>
+              }
+              actions={
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', shift: s })}>
+                    {t('setup.edit')}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: s.id, active: !s.active })}>
+                    {t(s.active ? 'setup.switchOff' : 'setup.switchOn')}
+                  </Button>
+                </>
+              }
+            >
+              <p className="mt-0.5 font-medium tabular-nums">{describeShift(t, s)}</p>
+              <p className="text-muted-foreground">
+                {t('time.shifts.summary', { full: hoursText(s.fullDayMinutes), half: hoursText(s.halfDayMinutes), rest: s.breakMinutes })}
+                {!s.flexible && ` · ${t('time.shifts.graceSummary', { late: s.lateGraceMinutes, early: s.earlyGraceMinutes })}`}
+              </p>
+            </ListRow>
+          ))}
+        </ListCard>
+      )}
       {shifts.isSuccess && (choices.data?.branches.length ?? 0) > 0 && (
-        <Card className="gap-3 p-5">
-          <div>
-            <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.shifts.defaultTitle')}</h2>
-            <p className="text-sm text-muted-foreground">{t('time.shifts.defaultAbout')}</p>
+        <SectionCard icon={MapPin} title={t('time.shifts.defaultTitle')} about={t('time.shifts.defaultAbout')} padded={false}>
+          <div className="grid items-end gap-x-4 gap-y-1.5 border-b bg-muted/60 p-4 sm:grid-cols-[14rem_1fr] sm:px-5">
+            <Field label={t('time.countsFrom')} type="date" value={countsFrom} onChange={(e) => setCountsFrom(e.target.value)} />
+            <p className="text-sm text-muted-foreground sm:pb-2.5">{t('time.countsFromHint')}</p>
           </div>
-          <Field label={t('time.countsFrom')} type="date" value={countsFrom} onChange={(e) => setCountsFrom(e.target.value)} />
-          <p className="text-sm text-muted-foreground">{t('time.countsFromHint')}</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="divide-y">
             {(choices.data?.branches ?? []).filter((b) => b.active).map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 sm:px-5">
                 <label htmlFor={`default-${b.id}`} className="text-sm font-medium">
                   {b.name}
                 </label>
@@ -130,7 +140,7 @@ export function ShiftSetup() {
               </li>
             ))}
           </ul>
-        </Card>
+        </SectionCard>
       )}
       <Sheet open={!!mode} onOpenChange={(open) => !open && setMode(undefined)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

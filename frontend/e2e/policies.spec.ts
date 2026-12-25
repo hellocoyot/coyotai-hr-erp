@@ -23,7 +23,7 @@ test('HR adds a company policy, replaces its file and switches it off', async ({
   await page.getByLabel('Short note (optional)').fill('Read once a year')
   await page.getByLabel('File', { exact: true }).setInputFiles(pdf('e2e-policy.pdf'))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const card = page.locator('[data-slot="card"]', { hasText: title })
+  const card = page.getByRole('listitem').filter({ hasText: title })
   await expect(card).toContainText('Everyone in the company')
   await expect(card).toContainText('e2e-policy.pdf')
 

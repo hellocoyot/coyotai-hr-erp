@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { UserSearch } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { SectionCard } from '../../components/SectionCard'
 import { PersonSearch } from '../attendance/PersonSearch'
 import { type DateFormat, formatDate } from '../company/format'
 import { daysText, isPeriodic, Refused, refusedText } from './leaveValues'
@@ -23,11 +24,7 @@ export function LeaveCheckCard({ dateFormat }: { dateFormat: DateFormat }) {
     },
   })
   return (
-    <Card className="gap-4 p-5">
-      <div>
-        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('leave.check.title')}</h2>
-        <p className="text-sm text-muted-foreground">{t('leave.check.about')}</p>
-      </div>
+    <SectionCard icon={UserSearch} title={t('leave.check.title')} about={t('leave.check.about')}>
       <PersonSearch label={t('leave.check.person')} value={person.id} valueLabel={person.label} onChange={(id, label) => setPerson({ id, label })} />
       {check.isLoading && (
         <div role="status" aria-label={t('app.loading')}>
@@ -74,6 +71,6 @@ export function LeaveCheckCard({ dateFormat }: { dateFormat: DateFormat }) {
           </ul>
         </div>
       )}
-    </Card>
+    </SectionCard>
   )
 }

@@ -3,12 +3,12 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Button, Field } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { SectionCard } from '../../components/SectionCard'
 import { letterError } from './letterValues'
 import { Building2 } from 'lucide-react'
 import { EmptyState } from '../../components/EmptyState'
@@ -71,31 +71,32 @@ function SigningCard({ signing }: { signing: Signing }) {
     onError: fail,
   })
   return (
-    <Card className="gap-4 p-5">
-      <h2 className="text-[1.0625rem] leading-snug font-semibold">{signing.legalEntityName}</h2>
-      <form
-        className="grid gap-4 sm:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          save.mutate()
-        }}
-      >
-        <Field label={t('letters.signerName')} value={name} maxLength={120} readOnly={save.isPending} onChange={(event) => type({ name: event.target.value })} />
-        <Field label={t('letters.signerTitle')} value={title} maxLength={120} readOnly={save.isPending} onChange={(event) => type({ title: event.target.value })} />
-        <div className="sm:col-span-2">
-          <Button busy={save.isPending}>{t('setup.save')}</Button>
+    <SectionCard icon={Building2} title={signing.legalEntityName} padded={false}>
+      <div className="grid lg:grid-cols-2">
+        <form
+          className="flex flex-col gap-4 p-4 sm:p-5"
+          onSubmit={(event) => {
+            event.preventDefault()
+            save.mutate()
+          }}
+        >
+          <Field label={t('letters.signerName')} value={name} maxLength={120} readOnly={save.isPending} onChange={(event) => type({ name: event.target.value })} />
+          <Field label={t('letters.signerTitle')} value={title} maxLength={120} readOnly={save.isPending} onChange={(event) => type({ title: event.target.value })} />
+          <div>
+            <Button busy={save.isPending}>{t('setup.save')}</Button>
+          </div>
+          {problem && (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          )}
+        </form>
+        <div className="grid content-start gap-4 border-t bg-muted/60 p-4 sm:grid-cols-2 sm:p-5 lg:border-s lg:border-t-0">
+          <PictureBox signing={signing} which="signature" has={signing.hasSignature} onChanged={refresh} onProblem={setProblem} />
+          <PictureBox signing={signing} which="stamp" has={signing.hasStamp} onChanged={refresh} onProblem={setProblem} />
         </div>
-      </form>
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <PictureBox signing={signing} which="signature" has={signing.hasSignature} onChanged={refresh} onProblem={setProblem} />
-        <PictureBox signing={signing} which="stamp" has={signing.hasStamp} onChanged={refresh} onProblem={setProblem} />
       </div>
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -130,15 +131,17 @@ function PictureBox(props: { signing: Signing; which: Picture; has: boolean; onC
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium">{t(`letters.${props.which}`)}</p>
-      {props.has ? (
-        <img
-          alt={t(`letters.${props.which}`)}
-          className="max-h-24 max-w-48 rounded border bg-white object-contain p-1"
-          src={`/api/v1/letter-signing/${props.signing.legalEntityId}/${props.which}?v=${props.signing.version}`}
-        />
-      ) : (
-        <p className="text-sm text-muted-foreground">{t('letters.noPicture')}</p>
-      )}
+      <div className="grid h-28 place-items-center rounded-lg border border-dashed border-input bg-white p-2">
+        {props.has ? (
+          <img
+            alt={t(`letters.${props.which}`)}
+            className="max-h-full max-w-full object-contain"
+            src={`/api/v1/letter-signing/${props.signing.legalEntityId}/${props.which}?v=${props.signing.version}`}
+          />
+        ) : (
+          <p className="text-center text-sm text-muted-foreground">{t('letters.noPicture')}</p>
+        )}
+      </div>
       <input
         ref={input}
         type="file"
@@ -151,7 +154,7 @@ function PictureBox(props: { signing: Signing; which: Picture; has: boolean; onC
           if (file) upload.mutate(file)
         }}
       />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <PlainButton type="button" variant="outline" size="sm" disabled={upload.isPending} onClick={() => input.current?.click()}>
           {t(props.has ? 'letters.replacePicture' : 'letters.addPicture')}
         </PlainButton>

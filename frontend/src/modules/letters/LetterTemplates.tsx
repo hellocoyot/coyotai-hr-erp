@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Mail } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { Button, Field, controlClass } from '../../components/Form'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { insertField, letterError, type TemplateView, wordingProblem } from './letterValues'
 import { openPdf, useLetterTemplates } from './useLetterTemplates'
@@ -29,21 +30,23 @@ export function LetterTemplates() {
       )}
       {templates.isError && <p role="alert">{t('error.unknown')}</p>}
       {templates.isSuccess && (
-        <Card className="gap-0 overflow-hidden py-0">
-          <ul className="divide-y">
-            {templates.data.map((x) => (
-              <li key={x.kind} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <div className="min-w-0">
-                  <p className="font-medium break-words">{x.name}</p>
-                  <p className="text-sm text-muted-foreground">{t('letters.templateLine', { kind: t(`letters.kind.${x.kind}`), version: x.templateVersion })}</p>
-                </div>
-                <PlainButton variant="ghost" size="sm" onClick={() => setEditing(x)}>
+        <ListCard label={t('setup.tabs.letter-templates')}>
+          {templates.data.map((x) => (
+            <ListRow
+              key={x.kind}
+              compact
+              icon={Mail}
+              title={x.name}
+              actions={
+                <PlainButton variant="outline" size="sm" onClick={() => setEditing(x)}>
                   {x.canEdit ? t('setup.edit') : t('letters.view')}
                 </PlainButton>
-              </li>
-            ))}
-          </ul>
-        </Card>
+              }
+            >
+              <p className="text-muted-foreground">{t('letters.templateLine', { kind: t(`letters.kind.${x.kind}`), version: x.templateVersion })}</p>
+            </ListRow>
+          ))}
+        </ListCard>
       )}
       <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(undefined)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl" aria-describedby={undefined}>
@@ -109,7 +112,7 @@ function TemplateForm({ template, close }: { template: TemplateView; close: () =
   const canEdit = template.canEdit
   return (
     <div className="flex flex-col gap-4 px-5 pb-6">
-      {template.name.includes('SAMPLE') && <p className="rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950/20">{t('letters.sampleNote')}</p>}
+      {template.name.includes('SAMPLE') && <p className="rounded-lg bg-warning-soft px-3.5 py-3 text-sm text-warning">{t('letters.sampleNote')}</p>}
       <Field label={t('letters.name')} value={name} maxLength={120} disabled={!canEdit} onChange={(event) => setName(event.target.value)} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="letter-body" className="text-sm font-medium">

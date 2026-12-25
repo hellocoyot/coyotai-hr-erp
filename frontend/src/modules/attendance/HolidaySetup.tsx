@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { useJobChoices } from '../employee/useJobChoices'
 import { CalendarBranches } from './CalendarBranches'
@@ -88,46 +88,57 @@ export function HolidaySetup() {
       )}
       {list.isError && <p role="alert">{t('error.unknown')}</p>}
       {list.isSuccess && list.data.length === 0 && <EmptyState icon={CalendarDays}>{t('time.holidays.none')}</EmptyState>}
-      {list.isSuccess &&
-        list.data.map((c) => (
-          <Card key={c.id} className={`gap-2 p-5 ${c.active ? '' : 'opacity-60'}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[1.0625rem] leading-snug font-semibold break-words">{c.name}</h2>
-              <Badge variant="secondary">{c.year}</Badge>
-              {c.country && <Badge variant="outline">{c.country}</Badge>}
-              {c.sample && <Badge variant="warning">{t('time.holidays.sampleBadge')}</Badge>}
-              {!c.active && <Badge variant="outline">{t('setup.off')}</Badge>}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t('time.holidays.summary', { count: c.holidayCount, limit: c.optionalLimit })}
-              {' · '}
-              {c.branchIds.length === 0 ? t('time.holidays.noBranchYet') : c.branchIds.map((id) => branchNames.get(id) ?? '').filter(Boolean).join(', ')}
-            </p>
-            {c.sample && <p className="text-sm">{t('time.holidays.sampleCheck')}</p>}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button size="sm" variant="outline" onClick={() => setOpen({ kind: 'holidays', calendar: c })}>
-                {t('time.holidays.holidays')}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setOpen({ kind: 'branches', calendar: c })}>
-                {t('time.holidays.branches')}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setOpen({ kind: 'form', mode: { kind: 'edit', calendar: c } })}>
-                {t('setup.edit')}
-              </Button>
-              <Button size="sm" variant="outline" disabled={copy.isPending} onClick={() => copy.mutate(c)}>
-                {t('time.holidays.copy', { year: c.year + 1 })}
-              </Button>
-              {c.sample && (
-                <Button size="sm" disabled={confirm.isPending} onClick={() => confirm.mutate(c.id)}>
-                  {t('time.holidays.confirm')}
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: c.id, active: !c.active })}>
-                {t(c.active ? 'setup.switchOff' : 'setup.switchOn')}
-              </Button>
-            </div>
-          </Card>
-        ))}
+      {list.isSuccess && list.data.length > 0 && (
+        <ListCard label={t('setup.tabs.holidays')}>
+          {list.data.map((c) => (
+            <ListRow
+              key={c.id}
+              icon={CalendarDays}
+              title={c.name}
+              off={!c.active}
+              badges={
+                <>
+                  <Badge variant="info">{c.year}</Badge>
+                  {c.country && <Badge variant="outline">{c.country}</Badge>}
+                  {c.sample && <Badge variant="warning">{t('time.holidays.sampleBadge')}</Badge>}
+                  {!c.active && <Badge variant="outline">{t('setup.off')}</Badge>}
+                </>
+              }
+              actions={
+                <>
+                  {c.sample && (
+                    <Button size="sm" disabled={confirm.isPending} onClick={() => confirm.mutate(c.id)}>
+                      {t('time.holidays.confirm')}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => setOpen({ kind: 'holidays', calendar: c })}>
+                    {t('time.holidays.holidays')}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setOpen({ kind: 'branches', calendar: c })}>
+                    {t('time.holidays.branches')}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setOpen({ kind: 'form', mode: { kind: 'edit', calendar: c } })}>
+                    {t('setup.edit')}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={copy.isPending} onClick={() => copy.mutate(c)}>
+                    {t('time.holidays.copy', { year: c.year + 1 })}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: c.id, active: !c.active })}>
+                    {t(c.active ? 'setup.switchOff' : 'setup.switchOn')}
+                  </Button>
+                </>
+              }
+            >
+              <p className="mt-0.5 text-muted-foreground">
+                {t('time.holidays.summary', { count: c.holidayCount, limit: c.optionalLimit })}
+                {' · '}
+                {c.branchIds.length === 0 ? t('time.holidays.noBranchYet') : c.branchIds.map((id) => branchNames.get(id) ?? '').filter(Boolean).join(', ')}
+              </p>
+              {c.sample && <p className="mt-0.5">{t('time.holidays.sampleCheck')}</p>}
+            </ListRow>
+          ))}
+        </ListCard>
+      )}
       <Sheet open={!!open} onOpenChange={(next) => !next && setOpen(undefined)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>

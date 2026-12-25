@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Plus } from 'lucide-react'
+import { BookOpen, Download, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
@@ -64,48 +64,57 @@ export function PolicySetup() {
       )}
       {policies.isError && <p role="alert">{t('error.unknown')}</p>}
       {policies.isSuccess && policies.data.length === 0 && <EmptyState icon={BookOpen}>{t('me.policies.setupNone')}</EmptyState>}
-      {policies.isSuccess &&
-        policies.data.map((p) => (
-          <Card key={p.id} className={`gap-2 p-5 ${p.active ? '' : 'opacity-60'}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <a className="font-semibold break-words underline-offset-4 hover:underline" href={`/api/v1/policies/${p.id}/file`} download>
-                {p.title}
+      {policies.isSuccess && policies.data.length > 0 && (
+        <ListCard label={t('setup.tabs.policies')}>
+          {policies.data.map((p) => (
+            <ListRow
+              key={p.id}
+              icon={BookOpen}
+              title={p.title}
+              off={!p.active}
+              badges={!p.active && <Badge variant="outline">{t('me.policies.off')}</Badge>}
+              actions={
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'replace', policy: p })}>
+                    {t('employees.docs.replace')}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', policy: p })}>
+                    {t('employees.docs.change')}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: p.id, active: !p.active })}>
+                    {t(p.active ? 'me.policies.switchOff' : 'me.policies.switchOn')}
+                  </Button>
+                </>
+              }
+            >
+              {p.note && <p className="mt-0.5 break-words whitespace-pre-line">{p.note}</p>}
+              <p className="mt-0.5 break-words text-muted-foreground">
+                {p.scopeType === 'COMPANY' ? t('me.policies.scope.COMPANY') : `${t(`me.policies.scope.${p.scopeType}`)}: ${names.get(p.scopeId ?? '') ?? ''}`} ·{' '}
+                {t('me.policies.updated', { date: formatDate(p.fileUploadedAt.slice(0, 10), dateFormat) })}
+              </p>
+              <a className="mt-1.5 flex w-fit items-center gap-1.5 font-medium break-all text-accent-foreground underline-offset-4 hover:underline" href={`/api/v1/policies/${p.id}/file`} download>
+                <Download aria-hidden className="size-4 shrink-0" />
+                {p.fileName}
               </a>
-              {!p.active && <Badge variant="outline">{t('me.policies.off')}</Badge>}
-            </div>
-            {p.note && <p className="text-sm break-words whitespace-pre-line">{p.note}</p>}
-            <p className="text-sm text-muted-foreground">
-              {p.scopeType === 'COMPANY' ? t('me.policies.scope.COMPANY') : `${t(`me.policies.scope.${p.scopeType}`)}: ${names.get(p.scopeId ?? '') ?? ''}`} · {p.fileName} ·{' '}
-              {t('me.policies.updated', { date: formatDate(p.fileUploadedAt.slice(0, 10), dateFormat) })}
-            </p>
-            {p.olderFiles.length > 0 && (
-              <details className="text-sm">
-                <summary className="cursor-pointer text-muted-foreground">{t('employees.docs.older', { count: p.olderFiles.length })}</summary>
-                <ul className="mt-1 flex flex-col gap-1 ps-2">
-                  {p.olderFiles.map((f) => (
-                    <li key={f.id}>
-                      <a className="underline-offset-4 hover:underline" href={`/api/v1/policies/${p.id}/file?older=${f.id}`} download>
-                        {f.fileName}
-                      </a>{' '}
-                      <span className="text-muted-foreground">{t('employees.docs.replacedOn', { date: formatDate(f.replacedAt.slice(0, 10), dateFormat) })}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'replace', policy: p })}>
-                {t('employees.docs.replace')}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', policy: p })}>
-                {t('employees.docs.change')}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: p.id, active: !p.active })}>
-                {t(p.active ? 'me.policies.switchOff' : 'me.policies.switchOn')}
-              </Button>
-            </div>
-          </Card>
-        ))}
+              {p.olderFiles.length > 0 && (
+                <details className="mt-1.5">
+                  <summary className="w-fit cursor-pointer text-muted-foreground">{t('employees.docs.older', { count: p.olderFiles.length })}</summary>
+                  <ul className="mt-1 flex flex-col gap-1 ps-4">
+                    {p.olderFiles.map((f) => (
+                      <li key={f.id}>
+                        <a className="underline-offset-4 hover:underline" href={`/api/v1/policies/${p.id}/file?older=${f.id}`} download>
+                          {f.fileName}
+                        </a>{' '}
+                        <span className="text-muted-foreground">{t('employees.docs.replacedOn', { date: formatDate(f.replacedAt.slice(0, 10), dateFormat) })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </ListRow>
+          ))}
+        </ListCard>
+      )}
       <Sheet open={!!mode} onOpenChange={(open) => !open && setMode(undefined)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>

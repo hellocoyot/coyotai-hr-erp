@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lock, LockOpen } from 'lucide-react'
+import { BellRing, ChevronLeft, ChevronRight, FilePen, Lock, LockOpen, Timer } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { cn } from 'cn'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Field } from '../../components/Form'
+import { CheckField, Field } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { SaveBar, SectionCard } from '../../components/SectionCard'
 import { useCan } from '../tenancy/useCompanies'
 import { minutesOfHours } from './shiftValues'
 
@@ -86,43 +88,37 @@ function RulesForm({ rules }: { rules: Rules }) {
     onError: (error) => setProblem(t(`error.${error.message}`, t('error.unknown'))),
   })
   return (
-    <Card className="gap-4 p-5">
-      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.attendance.rules.overtimeTitle')}</h2>
-      <p className="text-sm text-muted-foreground">{t('time.attendance.rules.overtimeAbout')}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t('time.attendance.rules.min')} type="number" inputMode="numeric" min={0} max={600} value={min} onChange={(e) => setMin(e.target.value)} />
-        <Field label={t('time.attendance.rules.limit')} type="number" inputMode="decimal" step="0.5" min={0.5} max={16} value={limit} onChange={(e) => setLimit(e.target.value)} />
-        <Field label={t('time.attendance.rules.rateWorking')} type="number" inputMode="decimal" step="0.05" min={1} max={5} value={working} onChange={(e) => setWorking(e.target.value)} />
-      </div>
-      <p className="text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
-        <span>
-          {t('time.attendance.rules.approval')}
-          <span className="block text-muted-foreground">{t('time.attendance.rules.approvalHint')}</span>
-        </span>
-      </label>
-      <Field label={t('time.attendance.rules.overtimeFrom')} type="date" value={overtimeFrom} onChange={(e) => setOvertimeFrom(e.target.value)} />
-      <p className="text-sm text-muted-foreground">{t('time.countsFromHint')}</p>
-      <h2 className="pt-2 font-semibold">{t('time.attendance.rules.alertsTitle')}</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t('time.attendance.rules.alertIn')} type="number" inputMode="numeric" min={5} max={480} value={alertIn} onChange={(e) => setAlertIn(e.target.value)} />
-        <Field label={t('time.attendance.rules.alertOut')} type="number" inputMode="numeric" min={5} max={480} value={alertOut} onChange={(e) => setAlertOut(e.target.value)} />
-      </div>
-      <p className="text-sm text-muted-foreground">{t('time.attendance.rules.alertsHint')}</p>
-      <h2 className="pt-2 font-semibold">{t('time.attendance.rules.requestsTitle')}</h2>
-      <Field label={t('time.attendance.rules.requestLimit')} type="number" inputMode="numeric" min={0} max={100} value={requests} onChange={(e) => setRequests(e.target.value)} />
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      <div>
-        <Button disabled={save.isPending} onClick={() => save.mutate()}>
+    <div className="flex flex-col gap-5">
+      <SectionCard icon={Timer} title={t('time.attendance.rules.overtimeTitle')} about={t('time.attendance.rules.overtimeAbout')}>
+        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label={t('time.attendance.rules.min')} type="number" inputMode="numeric" min={0} max={600} value={min} onChange={(e) => setMin(e.target.value)} />
+          <Field label={t('time.attendance.rules.limit')} type="number" inputMode="decimal" step="0.5" min={0.5} max={16} value={limit} onChange={(e) => setLimit(e.target.value)} />
+          <Field label={t('time.attendance.rules.rateWorking')} type="number" inputMode="decimal" step="0.05" min={1} max={5} value={working} onChange={(e) => setWorking(e.target.value)} />
+        </div>
+        <p className="-mt-1.5 text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
+        <CheckField label={t('time.attendance.rules.approval')} hint={t('time.attendance.rules.approvalHint')} checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+        <div className="grid items-end gap-x-4 gap-y-1.5 sm:grid-cols-[16rem_1fr]">
+          <Field label={t('time.attendance.rules.overtimeFrom')} type="date" value={overtimeFrom} onChange={(e) => setOvertimeFrom(e.target.value)} />
+          <p className="text-sm text-muted-foreground sm:pb-2.5">{t('time.countsFromHint')}</p>
+        </div>
+      </SectionCard>
+      <SectionCard icon={BellRing} title={t('time.attendance.rules.alertsTitle')} about={t('time.attendance.rules.alertsHint')}>
+        <div className="grid items-end gap-4 sm:grid-cols-2">
+          <Field label={t('time.attendance.rules.alertIn')} type="number" inputMode="numeric" min={5} max={480} value={alertIn} onChange={(e) => setAlertIn(e.target.value)} />
+          <Field label={t('time.attendance.rules.alertOut')} type="number" inputMode="numeric" min={5} max={480} value={alertOut} onChange={(e) => setAlertOut(e.target.value)} />
+        </div>
+      </SectionCard>
+      <SectionCard icon={FilePen} title={t('time.attendance.rules.requestsTitle')}>
+        <div className="sm:max-w-md">
+          <Field label={t('time.attendance.rules.requestLimit')} type="number" inputMode="numeric" min={0} max={100} value={requests} onChange={(e) => setRequests(e.target.value)} />
+        </div>
+      </SectionCard>
+      <SaveBar problem={problem}>
+        <Button size="lg" disabled={save.isPending} onClick={() => save.mutate()}>
           {t('setup.save')}
         </Button>
-      </div>
-    </Card>
+      </SaveBar>
+    </div>
   )
 }
 
@@ -169,47 +165,70 @@ function MonthLocks() {
     return y < today.getFullYear() || (y === today.getFullYear() && m - 1 < today.getMonth())
   }
   const entities = [...new Set((months.data?.months ?? []).map((m) => m.legalEntityId))]
+  const close = () => {
+    setUnlocking(undefined)
+    setReason('')
+    setProblem('')
+  }
+  const trouble = problem && (
+    <div role="alert" className="rounded-lg bg-danger-soft px-3.5 py-3 text-sm text-danger">
+      {problem}
+      {blockers.map((item) => (
+        <span key={item} className="block">
+          {item}
+        </span>
+      ))}
+    </div>
+  )
   return (
-    <Card className="gap-4 p-5">
-      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.attendance.lock.title')}</h2>
-      <p className="text-sm text-muted-foreground">{t('time.attendance.lock.about')}</p>
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => setYear(year - 1)}>
-          {year - 1}
-        </Button>
-        <span className="font-medium tabular-nums">{year}</span>
-        <Button variant="outline" size="sm" onClick={() => setYear(year + 1)}>
-          {year + 1}
-        </Button>
-      </div>
+    <SectionCard
+      icon={Lock}
+      title={t('time.attendance.lock.title')}
+      about={t('time.attendance.lock.about')}
+      action={
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" aria-label={String(year - 1)} onClick={() => setYear(year - 1)}>
+            <ChevronLeft aria-hidden className="rtl:rotate-180" />
+          </Button>
+          <span className="w-14 text-center font-semibold tabular-nums">{year}</span>
+          <Button variant="outline" size="icon-sm" aria-label={String(year + 1)} onClick={() => setYear(year + 1)}>
+            <ChevronRight aria-hidden className="rtl:rotate-180" />
+          </Button>
+        </div>
+      }
+    >
+      {!unlocking && trouble}
       {months.isPending && <Skeleton className="h-24 w-full" />}
       {months.isError && <p role="alert">{t('error.unknown')}</p>}
       {months.isSuccess &&
         entities.map((id) => {
           const own = months.data.months.filter((m) => m.legalEntityId === id)
           return (
-            <div key={id} className="flex flex-col gap-2">
-              <h3 className="font-medium break-words">{own[0].legalEntityName}</h3>
-              <ul className="grid gap-2 sm:grid-cols-2">
+            <div key={id} className="flex flex-col gap-2.5">
+              <h3 className="font-sans text-sm font-semibold break-words">{own[0].legalEntityName}</h3>
+              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {own.map((m) => {
                   const name = new Date(`${m.monthStart}T00:00:00`).toLocaleDateString(undefined, { month: 'long' })
+                  const over = finished(m.monthStart)
                   return (
-                    <li key={m.monthStart} className="flex items-center justify-between gap-2 rounded-lg border p-2">
-                      <span className="flex items-center gap-2 text-sm">
-                        {m.locked ? <Lock aria-hidden className="size-4" /> : <LockOpen aria-hidden className="size-4 text-muted-foreground" />}
+                    <li key={m.monthStart} className={cn('flex min-h-13 items-center justify-between gap-2 rounded-lg border py-2 ps-3.5 pe-2 text-sm', m.locked && 'border-primary/30 bg-accent/60', !m.locked && !over && 'border-dashed text-muted-foreground')}>
+                      <span className="flex items-center gap-2.5 font-medium">
+                        {m.locked ? <Lock aria-hidden className="size-4 text-primary" /> : <LockOpen aria-hidden className="size-4 text-muted-foreground" />}
                         {name}
                         <span className="sr-only">{t(m.locked ? 'time.attendance.lock.isLocked' : 'time.attendance.lock.isOpen')}</span>
                       </span>
                       {m.locked ? (
                         months.data.canUnlock && (
-                          <Button size="sm" variant="outline" onClick={() => { setUnlocking(m); setProblem('') }}>
+                          <Button size="sm" variant="ghost" onClick={() => { setUnlocking(m); setProblem(''); setBlockers([]) }}>
                             {t('time.attendance.lock.unlock')}
                           </Button>
                         )
-                      ) : (
-                        <Button size="sm" variant="outline" disabled={!finished(m.monthStart) || change.isPending} onClick={() => change.mutate({ month: m, unlock: false })}>
+                      ) : over ? (
+                        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ month: m, unlock: false })}>
                           {t('time.attendance.lock.lock')}
                         </Button>
+                      ) : (
+                        <span className="pe-1.5 text-xs">{t('time.attendance.lock.running')}</span>
                       )}
                     </li>
                   )
@@ -218,33 +237,27 @@ function MonthLocks() {
             </div>
           )
         })}
-      {unlocking && (
-        <div className="flex flex-col gap-3 rounded-lg border p-3">
-          <Field label={t('time.attendance.lock.reason', { month: unlocking.monthStart.slice(0, 7), company: unlocking.legalEntityName })} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <div className="flex gap-2">
-            <Button disabled={change.isPending || reason.trim().length < 5} onClick={() => change.mutate({ month: unlocking, unlock: true })}>
-              {t('time.attendance.lock.unlock')}
-            </Button>
-            <Button variant="outline" onClick={() => setUnlocking(undefined)}>
-              {t('setup.cancel')}
-            </Button>
-          </div>
-        </div>
-      )}
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-          {blockers.length > 0 && (
-            <span className="mt-1 block">
-              {blockers.map((item) => (
-                <span key={item} className="block">
-                  {item}
-                </span>
-              ))}
-            </span>
+      <Sheet open={!!unlocking} onOpenChange={(open) => !open && close()}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>{t('time.attendance.lock.unlock')}</SheetTitle>
+          </SheetHeader>
+          {unlocking && (
+            <div className="flex flex-col gap-4 px-5 pb-6">
+              <Field label={t('time.attendance.lock.reason', { month: unlocking.monthStart.slice(0, 7), company: unlocking.legalEntityName })} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+              {trouble}
+              <div className="flex flex-col gap-2">
+                <Button size="lg" disabled={change.isPending || reason.trim().length < 5} onClick={() => change.mutate({ month: unlocking, unlock: true })}>
+                  {t('time.attendance.lock.unlock')}
+                </Button>
+                <Button size="lg" variant="outline" onClick={close}>
+                  {t('setup.cancel')}
+                </Button>
+              </div>
+            </div>
           )}
-        </p>
-      )}
-    </Card>
+        </SheetContent>
+      </Sheet>
+    </SectionCard>
   )
 }

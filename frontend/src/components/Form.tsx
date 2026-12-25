@@ -53,6 +53,19 @@ export const TextareaField = forwardRef<HTMLTextAreaElement, TextareaHTMLAttribu
   },
 )
 
+/** A setting that is on or off, with a line that says what it does. */
+export function CheckField({ label, hint, ...input }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string }) {
+  return (
+    <label className="flex items-start gap-3 rounded-lg border p-3.5 text-sm transition-colors has-checked:border-primary/40 has-checked:bg-accent/40">
+      <input type="checkbox" className="mt-0.5" {...input} />
+      <span className="min-w-0">
+        <span className="font-medium">{label}</span>
+        {hint && <span className="mt-0.5 block text-muted-foreground">{hint}</span>}
+      </span>
+    </label>
+  )
+}
+
 /** The submit button of a form. */
 export function Button({ busy, children }: { busy?: boolean; children: ReactNode }) {
   return (

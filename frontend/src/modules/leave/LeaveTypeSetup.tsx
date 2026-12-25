@@ -1,15 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { CalendarHeart, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { Button as SubmitButton, Field } from '../../components/Form'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { type LeaveType, Refused, refusedText } from './leaveValues'
 import { useLeaveTypes } from './useLeave'
@@ -48,20 +48,22 @@ export function LeaveTypeSetup() {
       )}
       {types.isError && <p role="alert">{t('error.unknown')}</p>}
       {types.isSuccess && (
-        <Card className="gap-0 py-0">
-          <ul className="divide-y">
-            {types.data.map((type) => (
-              <li key={type.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
-                <div className={`flex min-w-0 flex-col gap-1 ${type.active ? '' : 'opacity-60'}`}>
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium break-words">{type.name}</span>
-                    <Badge variant="secondary">{type.shortCode}</Badge>
-                    <Badge variant={type.paid ? 'success' : 'outline'}>{t(type.paid ? 'leave.types.paid' : 'leave.types.unpaid')}</Badge>
-                    {!type.active && <Badge variant="outline">{t('setup.off')}</Badge>}
-                  </span>
-                  {type.kind !== 'STANDARD' && <span className="text-sm text-muted-foreground">{t(`leave.types.kind.${type.kind}`)}</span>}
-                </div>
-                <div className="flex gap-2">
+        <ListCard label={t('setup.tabs.leave-types')}>
+          {types.data.map((type) => (
+            <ListRow
+              key={type.id}
+              icon={CalendarHeart}
+              title={type.name}
+              off={!type.active}
+              badges={
+                <>
+                  <Badge variant="secondary">{type.shortCode}</Badge>
+                  <Badge variant={type.paid ? 'success' : 'outline'}>{t(type.paid ? 'leave.types.paid' : 'leave.types.unpaid')}</Badge>
+                  {!type.active && <Badge variant="outline">{t('setup.off')}</Badge>}
+                </>
+              }
+              actions={
+                <>
                   <Button size="sm" variant="outline" aria-label={`${t('setup.edit')}: ${type.name}`} onClick={() => setEditing(type)}>
                     {t('setup.edit')}
                   </Button>
@@ -69,6 +71,7 @@ export function LeaveTypeSetup() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      className="text-muted-foreground"
                       aria-label={`${t(type.active ? 'setup.switchOff' : 'setup.switchOn')}: ${type.name}`}
                       disabled={toggle.isPending}
                       onClick={() => toggle.mutate(type)}
@@ -76,11 +79,13 @@ export function LeaveTypeSetup() {
                       {t(type.active ? 'setup.switchOff' : 'setup.switchOn')}
                     </Button>
                   )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                </>
+              }
+            >
+              {type.kind !== 'STANDARD' && <p className="text-muted-foreground">{t(`leave.types.kind.${type.kind}`)}</p>}
+            </ListRow>
+          ))}
+        </ListCard>
       )}
       <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(undefined)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

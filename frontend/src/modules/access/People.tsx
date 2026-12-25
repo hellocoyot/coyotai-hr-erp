@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { UserPlus } from 'lucide-react'
+import { Search, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -23,6 +23,7 @@ import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
 import { ExportButton } from '../dataio/ExportButton'
 import { PageHeader } from '../../components/PageHeader'
+import { initials } from '../../app/initials'
 import { useMe } from '../identity/useMe'
 import { useCan } from '../tenancy/useCompanies'
 import { InviteForm } from './InvitePanel'
@@ -35,7 +36,7 @@ type Person = components['schemas']['Person']
 // One row on a computer, a stacked card on a phone.
 // On a phone the status sits top right beside the name, so nothing is stacked needlessly.
 const columns =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_6rem_12rem] @2xl:items-center @2xl:gap-4'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_5.5rem_13.5rem] @2xl:items-center @2xl:gap-4'
 
 export function People() {
   const { t } = useTranslation()
@@ -107,15 +108,6 @@ export function People() {
           </div>
         }
       />
-      <Input
-        type="search"
-        className="max-w-sm"
-        aria-label={t('access.search')}
-        placeholder={t('access.search')}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-
       {people.isPending && (
         <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-2">
           {[1, 2, 3].map((row) => (
@@ -126,6 +118,17 @@ export function People() {
       {people.isError && <p role="alert">{t('error.unknown')}</p>}
       {people.isSuccess && (
         <Card className="@container gap-0 overflow-hidden py-0">
+          <div className="relative border-b p-4 sm:px-5">
+            <Search aria-hidden className="absolute start-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground sm:start-8" />
+            <Input
+              type="search"
+              className="max-w-md ps-9"
+              aria-label={t('access.search')}
+              placeholder={t('access.search')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
           <div aria-hidden className={`${columns} hidden border-b bg-secondary text-xs font-semibold text-muted-foreground @2xl:grid`}>
             <span>{t('access.name')}</span>
             <span>{t('access.roles')}</span>
@@ -139,15 +142,20 @@ export function People() {
               const self = person.email === me?.email
               const names = roleNames(person)
               return (
-                <li key={person.id} className={columns}>
-                  <div className="order-1 min-w-0">
-                    <p className="font-medium">
-                      {person.fullName}
-                      {self && <span className="ms-2 text-xs text-muted-foreground">{t('access.you')}</span>}
-                    </p>
-                    <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+                <li key={person.id} className={`${columns} transition-colors hover:bg-muted/50`}>
+                  <div className="order-1 flex min-w-0 items-center gap-3">
+                    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${active ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'}`}>
+                      {initials(person.fullName)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold break-words">
+                        {person.fullName}
+                        {self && <span className="ms-2 text-xs font-normal text-muted-foreground">{t('access.you')}</span>}
+                      </p>
+                      <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+                    </div>
                   </div>
-                  <div className="order-3 col-span-2 flex min-w-0 flex-wrap gap-1 @2xl:order-2 @2xl:col-span-1">
+                  <div className="order-3 col-span-2 flex min-w-0 flex-wrap gap-1 ps-12 @2xl:order-2 @2xl:ps-0 @2xl:col-span-1">
                     {active && names.map((name) => <Badge key={name} variant="secondary">{name}</Badge>)}
                     {active && names.length === 0 && (
                       <span className="text-sm text-muted-foreground">{t('access.noRole')}</span>
@@ -158,7 +166,7 @@ export function People() {
                       {t(active ? 'access.active' : 'access.removed')}
                     </Badge>
                   </div>
-                  <div className="order-4 col-span-2 -ms-3 flex flex-wrap gap-1 @2xl:order-4 @2xl:col-span-1 @2xl:ms-0 @2xl:justify-end">
+                  <div className="order-4 col-span-2 ms-9 flex flex-wrap gap-1 @2xl:order-4 @2xl:col-span-1 @2xl:ms-0 @2xl:justify-end">
                     {active && canAssign && (
                       <Button variant="ghost" size="sm" onClick={() => setEditing(person)}>
                         {t('access.changeRoles')}

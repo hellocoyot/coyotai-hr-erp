@@ -4,12 +4,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Field, SelectField } from '../../components/Form'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
+import { requestIcon } from './requestIcons'
 import { usePeople } from './usePeople'
 
 type Chain = components['schemas']['ApprovalChainSetting']
@@ -32,7 +34,8 @@ const toRows = (chain: Chain): Row[] =>
     value: s.conditionValue ?? '',
   }))
 
-function Editor({ chain, choices }: { chain: Chain; choices: Choice[] }) {
+/** The steps of one chain, to change, reorder or put back. */
+function Editor({ chain, choices, close }: { chain: Chain; choices: Choice[]; close: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const people = usePeople().data ?? []
@@ -66,9 +69,9 @@ function Editor({ chain, choices }: { chain: Chain; choices: Choice[] }) {
       if (!response.ok) throw new Error((error as { code?: string } | undefined)?.code ?? 'unknown')
     },
     onSuccess: async () => {
-      setProblem('')
       toast.success(t('approvals.chain.saved'))
       await refresh()
+      close()
     },
     onError: (error) => setProblem(t(`error.${error.message}`, t('error.unknown'))),
   })
@@ -79,20 +82,16 @@ function Editor({ chain, choices }: { chain: Chain; choices: Choice[] }) {
     onSuccess: async () => {
       toast.success(t('approvals.chain.reset'))
       await refresh()
+      close()
     },
   })
 
   return (
-    <Card className="gap-3 p-5">
-      <div>
-        <h2 className="text-[1.0625rem] leading-snug font-semibold">{chain.label}</h2>
-        <p className="text-sm text-muted-foreground">
-          {chain.customised ? t('approvals.chain.custom') : t('approvals.chain.default')}
-        </p>
-      </div>
+    <div className="flex flex-col gap-4 px-5 pb-6">
+      <p className="-mt-3 text-sm text-muted-foreground">{t('approvals.chain.note')}</p>
       <ol className="flex flex-col gap-3">
         {rows.map((row, index) => (
-          <li key={index} className="flex flex-col gap-2 rounded-lg bg-background max-sm:not-first:border-t max-sm:not-first:pt-3 sm:border sm:p-3">
+          <li key={index} className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3.5">
             <div className="flex flex-wrap items-center gap-2 sm:items-end">
               <span className="text-sm font-semibold sm:pb-2.5">{index + 1}.</span>
               <div className="min-w-0 max-sm:order-1 max-sm:basis-full sm:flex-1">
@@ -175,28 +174,57 @@ function Editor({ chain, choices }: { chain: Chain; choices: Choice[] }) {
           {problem}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div>
         <Button type="button" variant="outline" disabled={rows.length >= 10} onClick={() => setRows([...rows, { kind: 'COMPANY_ADMINS', role: '', userId: '', field: '', op: '', value: '' }])}>
           <Plus aria-hidden />
           {t('approvals.chain.addStep')}
         </Button>
-        <Button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Button type="button" size="lg" disabled={save.isPending} onClick={() => save.mutate()}>
           {t('setup.save')}
         </Button>
         {chain.customised && (
-          <Button type="button" variant="ghost" disabled={reset.isPending} onClick={() => reset.mutate()}>
+          <Button type="button" size="lg" variant="outline" disabled={reset.isPending} onClick={() => reset.mutate()}>
             {t('approvals.chain.useDefault')}
           </Button>
         )}
+        <Button type="button" size="lg" variant="ghost" onClick={close}>
+          {t('setup.cancel')}
+        </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t('approvals.chain.note')}</p>
-    </Card>
+    </div>
   )
 }
 
-/** Setup screen: who approves each kind of request. */
+/** Who decides, step by step, in one line each. */
+function Steps({ chain, choices }: { chain: Chain; choices: Choice[] }) {
+  const { t } = useTranslation()
+  const people = usePeople().data ?? []
+  const who = (step: Chain['steps'][number]) => {
+    if (step.kind === 'ROLE') return step.builtin ? t(`access.builtin.${step.builtin}`) : choices.find((c) => c.roleId === step.roleId)?.name
+    if (step.kind === 'PERSON') return people.find((p) => p.id === step.userId)?.name
+    return undefined
+  }
+  return (
+    <ol className="mt-2 flex flex-col gap-1.5">
+      {chain.steps.map((step, index) => (
+        <li key={index} className="flex items-start gap-2.5">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground tabular-nums">{index + 1}</span>
+          <span className="min-w-0 break-words">
+            {who(step) ?? t(`approvals.kind_.${step.kind}`)}
+            {step.conditionField && <span className="text-muted-foreground"> ({t('approvals.chain.some')})</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Setup → Approval chains: who approves each kind of request; one opens to change its steps. */
 export function ChainsPage() {
   const { t } = useTranslation()
+  const [open, setOpen] = useState<Chain>()
   const chains = useQuery({
     queryKey: ['approvals', 'chains'],
     queryFn: async () => (await api.GET('/api/v1/approvals/chains')).data ?? [],
@@ -210,13 +238,33 @@ export function ChainsPage() {
       <PageHeader title={t('approvals.chain.title')} description={t('approvals.chain.about')} />
       {(chains.isPending || choices.isPending) && <Skeleton className="h-40 w-full" />}
       {chains.isError && <p role="alert">{t('error.unknown')}</p>}
-      <div className="flex flex-col gap-4">
-        {chains.data && choices.data &&
-          chains.data.map((chain) => (
-            // A new key loads the saved or default chain into the editor.
-            <Editor key={`${chain.type}-${chain.customised}-${JSON.stringify(chain.steps)}`} chain={chain} choices={choices.data} />
+      {chains.data && choices.data && (
+        <ListCard label={t('approvals.chain.title')}>
+          {chains.data.map((chain) => (
+            <ListRow
+              key={chain.type}
+              icon={requestIcon(chain.type)}
+              title={chain.label}
+              actions={
+                <Button variant="outline" size="sm" aria-label={`${t('setup.edit')}: ${chain.label}`} onClick={() => setOpen(chain)}>
+                  {t('setup.edit')}
+                </Button>
+              }
+            >
+              <p className="text-muted-foreground">{chain.customised ? t('approvals.chain.custom') : t('approvals.chain.default')}</p>
+              <Steps chain={chain} choices={choices.data} />
+            </ListRow>
           ))}
-      </div>
+        </ListCard>
+      )}
+      <Sheet open={!!open} onOpenChange={(next) => !next && setOpen(undefined)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-xl" aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>{open?.label}</SheetTitle>
+          </SheetHeader>
+          {open && choices.data && <Editor key={open.type} chain={open} choices={choices.data} close={() => setOpen(undefined)} />}
+        </SheetContent>
+      </Sheet>
     </>
   )
 }

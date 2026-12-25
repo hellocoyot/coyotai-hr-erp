@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Layers, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { errorCode } from '../../api/client'
 import { Button, Field, SelectField, TextareaField } from '../../components/Form'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
+import { PageIcon } from '../../components/pageIcon'
 import { useCan } from '../tenancy/useCompanies'
 import { EmptyState } from '../../components/EmptyState'
 
@@ -67,6 +68,7 @@ async function ensureOk(result: Promise<Result>) {
 export function RecordPanel<T extends Item>(props: Props<T>) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const icon = useContext(PageIcon) ?? Layers
   // The form stays mounted while the panel slides away, so it never flashes empty.
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<{ item: T | null; opened: number }>({ item: null, opened: 0 })
@@ -100,7 +102,7 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
           <div className="flex flex-wrap gap-2">
             {props.tools}
             {canChange && (
-              <PlainButton onClick={() => show(null)}>
+              <PlainButton className="max-sm:order-first" onClick={() => show(null)}>
                 <Plus />
                 {props.addLabel ?? t('setup.add')}
               </PlainButton>
@@ -121,39 +123,36 @@ export function RecordPanel<T extends Item>(props: Props<T>) {
         <EmptyState>{props.emptyText}</EmptyState>
       )}
       {items.isSuccess && items.data.length > 0 && props.listTitle && (
-        <h2 className="-mb-2 text-sm font-semibold">{props.listTitle}</h2>
+        <h2 className="-mb-2 text-[1.0625rem] leading-snug font-semibold">{props.listTitle}</h2>
       )}
       {items.isSuccess && (items.data.length > 0 || !props.emptyText) && (
-        <Card className="gap-0 overflow-hidden py-0">
-          {items.data.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('setup.empty')}</p>}
-          <ul className="divide-y">
-            {items.data.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <div className={`min-w-0 ${item.active ? '' : 'text-muted-foreground'}`}>
-                  <p className="font-medium break-words">
-                    {item.name}
-                    {!item.active && (
-                      <Badge variant="outline" className="ms-2 align-middle">
-                        {t('setup.off')}
-                      </Badge>
-                    )}
-                  </p>
-                  {props.describe?.(item) && <p className="text-sm text-muted-foreground">{props.describe(item)}</p>}
-                </div>
-                {canChange && (
-                  <div className="flex shrink-0 max-sm:-me-2 max-sm:[&>button]:px-2 sm:gap-1">
-                    <PlainButton variant="ghost" size="sm" onClick={() => show(item)}>
+        <ListCard label={props.listTitle ?? props.title}>
+          {items.data.length === 0 && <li className="p-8 text-center text-muted-foreground">{t('setup.empty')}</li>}
+          {items.data.map((item) => (
+            <ListRow
+              key={item.id}
+              compact
+              icon={icon}
+              title={item.name}
+              off={!item.active}
+              badges={!item.active && <Badge variant="outline">{t('setup.off')}</Badge>}
+              actions={
+                canChange && (
+                  <>
+                    <PlainButton variant="outline" size="sm" onClick={() => show(item)}>
                       {t('setup.edit')}
                     </PlainButton>
-                    <PlainButton variant="ghost" size="sm" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>
+                    <PlainButton variant="ghost" size="sm" className="text-muted-foreground" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>
                       {t(item.active ? 'setup.switchOff' : 'setup.switchOn')}
                     </PlainButton>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+                  </>
+                )
+              }
+            >
+              {props.describe?.(item) && <p className="text-muted-foreground">{props.describe(item)}</p>}
+            </ListRow>
+          ))}
+        </ListCard>
       )}
 
       <Sheet open={open} onOpenChange={setOpen}>

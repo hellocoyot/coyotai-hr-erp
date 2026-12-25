@@ -21,7 +21,9 @@ import { ChainsPage } from '../workflow/ChainsPage'
 import { WordingPage } from '../notification/WordingPage'
 import { SettingsPage } from '../company/SettingsPage'
 import { meets, screenNeeds } from '../../app/moduleNeeds'
+import { PageIcon } from '../../components/pageIcon'
 import { SetupHub } from './SetupHub'
+import { setupGroups } from './setupSections'
 import { Branches, Departments, LegalEntities, SimpleList } from './sections'
 
 // Each section with the permission needed to see it.
@@ -54,6 +56,8 @@ const sections = {
 } as const
 type Section = keyof typeof sections
 
+const icons = new Map(setupGroups.flatMap((g) => g.sections.map((s) => [s.key, s.icon])))
+
 /** The Setup front page, or one setup screen with a way back. The menu is in the app's frame. */
 export function SetupPage() {
   const { t } = useTranslation()
@@ -71,7 +75,7 @@ export function SetupPage() {
         <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
         {t('setup.backToSetup')}
       </Link>
-      {sections[current].element}
+      <PageIcon.Provider value={icons.get(current)}>{sections[current].element}</PageIcon.Provider>
     </div>
   )
 }

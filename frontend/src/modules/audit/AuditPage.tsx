@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { PageHeader } from '../../components/PageHeader'
+import { Pager } from '../../components/Pager'
 import { Field, SelectField } from '../../components/Form'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { formatDate, formatTime } from '../company/format'
@@ -27,12 +27,12 @@ function Changes({ entry }: { entry: Entry }) {
   const { t } = useTranslation()
   const rows = Object.entries(entry.changes ?? {})
   if (rows.length === 0) return null
-  return (
-    <dl className="mt-1 grid gap-x-3 gap-y-0.5 text-xs sm:grid-cols-[max-content_1fr]">
+  const list = (
+    <dl className="mt-2 grid gap-x-4 gap-y-1 rounded-lg bg-muted/70 px-3.5 py-2.5 text-xs sm:grid-cols-[max-content_minmax(0,1fr)]">
       {rows.map(([field, change]) => (
         <div key={field} className="contents">
           <dt className="text-muted-foreground">{words(field)}</dt>
-          <dd>
+          <dd className="min-w-0 break-words">
             {change.hidden ? (
               t('audit.hidden')
             ) : entry.action === 'UPDATE' ? (
@@ -48,6 +48,14 @@ function Changes({ entry }: { entry: Entry }) {
         </div>
       ))}
     </dl>
+  )
+  // What was before and after a change is why people come here. A new or deleted record lists every value, so that waits for a tap.
+  if (entry.action === 'UPDATE') return list
+  return (
+    <details className="mt-1.5">
+      <summary className="w-fit cursor-pointer text-xs font-semibold text-accent-foreground">{t('audit.details')}</summary>
+      {list}
+    </details>
   )
 }
 
@@ -118,30 +126,23 @@ export function AuditPage() {
           {log.data.items.length === 0 && <p className="p-8 text-center text-muted-foreground">{t('audit.none')}</p>}
           <ul className="divide-y">
             {log.data.items.map((entry) => (
-              <li key={entry.id} className="px-4 py-3.5 sm:px-5 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={entry.action === 'DELETE' ? 'destructive' : entry.action === 'CREATE' ? 'success' : 'secondary'}>{t(`audit.action.${entry.action}`)}</Badge>
-                  <span className="font-medium">{entry.summary ?? entry.entityType}</span>
+              <li key={entry.id} className="flex flex-col gap-x-4 gap-y-1.5 px-4 py-3.5 text-sm sm:flex-row sm:px-5">
+                <span className="sm:w-20 sm:shrink-0">
+                  <Badge variant={entry.action === 'DELETE' ? 'destructive' : entry.action === 'CREATE' ? 'success' : entry.action === 'UPDATE' ? 'info' : 'secondary'}>{t(`audit.action.${entry.action}`)}</Badge>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span className="min-w-0 font-semibold break-words">{entry.summary ?? entry.entityType}</span>
+                    <span className="text-muted-foreground tabular-nums">{when(entry.at)}</span>
+                  </div>
+                  <p className="break-words text-muted-foreground">{entry.actor ?? t('audit.system')}</p>
+                  <Changes entry={entry} />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {entry.actor ?? t('audit.system')} · {when(entry.at)}
-                </p>
-                <Changes entry={entry} />
               </li>
             ))}
           </ul>
+          <Pager page={page} pages={pages} onPage={setPage} />
         </Card>
-      )}
-      {pages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            {t('platform.previous')}
-          </Button>
-          <span>{t('platform.pageOf', { page: page + 1, pages })}</span>
-          <Button variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
-            {t('platform.next')}
-          </Button>
-        </div>
       )}
     </>
   )

@@ -20,7 +20,7 @@ test('HR posts an announcement, changes it, sees who has read it and switches it
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Message *').fill('The office is closed on Monday.')
   await page.getByRole('button', { name: 'Post', exact: true }).click()
-  const card = page.locator('[data-slot="card"]', { hasText: title })
+  const card = page.getByRole('listitem').filter({ hasText: title })
   await expect(card).toContainText('Everyone in the company')
   await expect(card).toContainText(/of \d+ have read it/)
 

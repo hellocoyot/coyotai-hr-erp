@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Building2, CalendarClock, Hash, ImageIcon, type LucideIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Button, Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
+import { SaveBar, SectionCard } from '../../components/SectionCard'
 import { useCan } from '../tenancy/useCompanies'
 import { type DateFormat, formatDate, formatTime, type TimeFormat } from './format'
 import { useCompanySettings } from './useCompanySettings'
@@ -22,15 +23,11 @@ const WEEK_STARTS: WeekStart[] = ['MONDAY', 'SUNDAY', 'SATURDAY']
 // A fixed day, so each choice shows the same example every time the page is drawn.
 const SAMPLE_DAY = new Date(2026, 11, 17)
 
-function Section({ title, about, children }: { title: string; about: string; children: React.ReactNode }) {
+function Section({ icon, title, about, children }: { icon: LucideIcon; title: string; about: string; children: React.ReactNode }) {
   return (
-    <Card className="gap-4 p-5">
-      <div>
-        <h2 className="text-[1.0625rem] leading-snug font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{about}</p>
-      </div>
+    <SectionCard icon={icon} title={title} about={about}>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -86,7 +83,7 @@ function Form({ settings, canEdit }: { settings: Settings; canEdit: boolean }) {
       }}
     >
       <fieldset disabled={bare} className="flex flex-col gap-5">
-        <Section title={t('company.profile')} about={t('company.profileAbout')}>
+        <Section icon={Building2} title={t('company.profile')} about={t('company.profileAbout')}>
           <Field
             label={t('company.displayName')}
             value={values.displayName}
@@ -102,7 +99,7 @@ function Form({ settings, canEdit }: { settings: Settings; canEdit: boolean }) {
           <Field label={t('company.website')} value={values.website} onChange={(e) => set('website', e.target.value)} />
         </Section>
 
-        <Section title={t('company.display')} about={t('company.displayAbout')}>
+        <Section icon={CalendarClock} title={t('company.display')} about={t('company.displayAbout')}>
           <SelectField
             label={t('company.dateFormat')}
             value={values.dateFormat}
@@ -149,7 +146,7 @@ function Form({ settings, canEdit }: { settings: Settings; canEdit: boolean }) {
           </SelectField>
         </Section>
 
-        <Section title={t('company.employeeNumbers')} about={t('company.employeeNumbersAbout')}>
+        <Section icon={Hash} title={t('company.employeeNumbers')} about={t('company.employeeNumbersAbout')}>
           <Field
             label={t('company.prefix')}
             maxLength={10}
@@ -167,21 +164,16 @@ function Form({ settings, canEdit }: { settings: Settings; canEdit: boolean }) {
               </option>
             ))}
           </SelectField>
-          <p className="text-sm sm:col-span-2">
+          <p className="rounded-lg bg-accent/60 px-3.5 py-2.5 text-sm sm:col-span-2">
             {t('company.example')} <strong>{example(1)}</strong>, <strong>{example(2)}</strong>, <strong>{example(42)}</strong>
           </p>
         </Section>
       </fieldset>
 
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
       {canEdit ? (
-        <div className="max-w-xs">
+        <SaveBar problem={problem}>
           <Button busy={save.isPending}>{t('setup.save')}</Button>
-        </div>
+        </SaveBar>
       ) : (
         <p className="text-sm text-muted-foreground">{t('company.readOnly')}</p>
       )}
@@ -224,13 +216,9 @@ function LogoCard({ logoId, canEdit }: { logoId?: string; canEdit: boolean }) {
     onError: () => toast.error(t('error.unknown')),
   })
   return (
-    <Card className="gap-4 p-5">
-      <div>
-        <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('company.logo')}</h2>
-        <p className="text-sm text-muted-foreground">{t('company.logoAbout')}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="grid h-16 w-40 place-items-center rounded-lg border bg-background p-2">
+    <SectionCard icon={ImageIcon} title={t('company.logo')} about={t('company.logoAbout')}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+        <div className="grid h-20 w-48 place-items-center rounded-lg border border-dashed border-input bg-muted/60 p-2.5">
           {logoId ? (
             <img src={`/api/v1/company/logo?v=${logoId}`} alt={t('company.logoAlt')} className="max-h-full max-w-full object-contain" />
           ) : (
@@ -238,7 +226,7 @@ function LogoCard({ logoId, canEdit }: { logoId?: string; canEdit: boolean }) {
           )}
         </div>
         {canEdit && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-1 basis-60 flex-wrap gap-2">
             <input
               ref={input}
               type="file"
@@ -259,11 +247,11 @@ function LogoCard({ logoId, canEdit }: { logoId?: string; canEdit: boolean }) {
                 {t('company.logoRemove')}
               </PlainButton>
             )}
+            <p className="basis-full text-xs text-muted-foreground">{t('company.logoRules')}</p>
           </div>
         )}
       </div>
-      {canEdit && <p className="text-xs text-muted-foreground">{t('company.logoRules')}</p>}
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -282,7 +270,7 @@ function ShowChecklistAgain() {
     onError: () => toast.error(t('error.unknown')),
   })
   return (
-    <PlainButton variant="outline" className="self-start" disabled={show.isPending} onClick={() => show.mutate()}>
+    <PlainButton variant="outline" className="h-auto min-h-9 max-w-full self-start text-start whitespace-normal" disabled={show.isPending} onClick={() => show.mutate()}>
       {t('company.showChecklist')}
     </PlainButton>
   )

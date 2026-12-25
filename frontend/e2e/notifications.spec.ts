@@ -29,6 +29,8 @@ test('the bell, personal notification choices and the company wording', async ({
 
   await goTo(page, 'Notification messages')
   await expect(page.getByRole('heading', { name: 'General messages from your company' })).toBeVisible()
-  await expect(page.getByText('You can use: {title}, {message}')).toBeVisible()
   await shot('18-wording')
+  await page.getByRole('button', { name: 'Change: General messages from your company' }).click()
+  await expect(page.getByText('You can use: {title}, {message}')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
 })

@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, CalendarHeart, CalendarPlus, CalendarX2, History as HistoryIcon, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { ListCard, ListRow } from '../../components/ListCard'
+import { PageHeader } from '../../components/PageHeader'
+import { SectionCard } from '../../components/SectionCard'
 import { type DateFormat, formatDate } from '../company/format'
 import { LeavePolicyForm } from './LeavePolicyForm'
 import { LeaveRuleForm, LeaveRuleRemove } from './LeaveRuleForm'
@@ -43,7 +45,7 @@ export function LeavePolicyPage({ id, settings, policies, dateFormat, back, open
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['leave'] }),
   })
   const backButton = (
-    <Button variant="ghost" size="sm" className="self-start" onClick={back}>
+    <Button variant="ghost" size="sm" className="-ms-2.5 -mb-3 self-start text-muted-foreground" onClick={back}>
       <ArrowLeft aria-hidden className="rtl:rotate-180" />
       {t('leave.policy.back')}
     </Button>
@@ -72,74 +74,86 @@ export function LeavePolicyPage({ id, settings, policies, dateFormat, back, open
   return (
     <>
       {backButton}
-      <Card className="gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold break-words">{policy.name}</h1>
-          {policy.sample && <Badge variant="warning">{t('leave.policy.sample')}</Badge>}
-          {!policy.active && <Badge variant="outline">{t('setup.off')}</Badge>}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {settings.find((s) => s.legalEntityId === policy.legalEntityId)?.legalEntityName} · {t('leave.policy.since', { date: formatDate(policy.startsOn, dateFormat) })}
-        </p>
-        <WhoText people={policy.people} />
-        {policy.nextPeopleChange && <p className="text-sm">{t('leave.policy.nextChange', { date: formatDate(policy.nextPeopleChange, dateFormat) })}</p>}
-        {policy.sample && <p className="text-sm">{t('leave.policy.sampleAbout')}</p>}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {policy.sample && (
-            <Button size="sm" disabled={confirm.isPending} onClick={() => confirm.mutate()}>
-              {t('leave.policy.confirm')}
+      <PageHeader
+        title={policy.name}
+        description={`${settings.find((s) => s.legalEntityId === policy.legalEntityId)?.legalEntityName} · ${t('leave.policy.since', { date: formatDate(policy.startsOn, dateFormat) })}`}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setPanel({ kind: 'copy' })}>
+              {t('leave.policy.copy')}
             </Button>
-          )}
-          <Button size="sm" variant="outline" onClick={() => setPanel({ kind: 'people' })}>
-            {t('leave.policy.change')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setPanel({ kind: 'copy' })}>
-            {t('leave.policy.copy')}
-          </Button>
-        </div>
-      </Card>
+            <Button variant={policy.sample ? 'outline' : 'default'} onClick={() => setPanel({ kind: 'people' })}>
+              {t('leave.policy.change')}
+            </Button>
+            {policy.sample && (
+              <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+                {t('leave.policy.confirm')}
+              </Button>
+            )}
+          </div>
+        }
+      />
+      <SectionCard
+        icon={UsersRound}
+        title={<WhoText people={policy.people} heading />}
+        about={policy.nextPeopleChange && t('leave.policy.nextChange', { date: formatDate(policy.nextPeopleChange, dateFormat) })}
+        padded={false}
+        action={
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {policy.sample && <Badge variant="warning">{t('leave.policy.sample')}</Badge>}
+            {!policy.active && <Badge variant="outline">{t('setup.off')}</Badge>}
+          </div>
+        }
+      >
+        {policy.sample && <p className="px-4 py-3.5 text-sm sm:px-5">{t('leave.policy.sampleAbout')}</p>}
+      </SectionCard>
       <section className="flex flex-col gap-3">
         <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('leave.policy.types')}</h2>
-        {given.map((type) => {
-          const r = ruleOf(type)!
-          return (
-            <Card key={type.id} className="gap-2 p-5">
-              <h3 className="font-medium">{type.name}</h3>
-              <ul className="list-disc ps-5 text-sm text-muted-foreground">
-                {describeRule(t, r.rule).map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              {r.nextChange && <p className="text-sm">{t('leave.policy.nextChange', { date: formatDate(r.nextChange, dateFormat) })}</p>}
-              <div className="flex gap-2 pt-1">
-                <Button size="sm" variant="outline" aria-label={`${t('setup.edit')}: ${type.name}`} onClick={() => setPanel({ kind: 'rule', type, rule: r.rule })}>
-                  {t('setup.edit')}
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={`${t('leave.policy.takeOut')}: ${type.name}`} onClick={() => setPanel({ kind: 'remove', type })}>
-                  {t('leave.policy.takeOut')}
-                </Button>
-              </div>
-            </Card>
-          )
-        })}
-        <Card className="gap-1 p-5">
-          <h3 className="font-medium">{types.data.find((type) => type.kind === 'LOSS_OF_PAY')?.name}</h3>
-          <p className="text-sm text-muted-foreground">{t('leave.policy.lossOfPay')}</p>
-        </Card>
+        <ListCard label={t('leave.policy.types')}>
+          {given.map((type) => {
+            const r = ruleOf(type)!
+            return (
+              <ListRow
+                key={type.id}
+                icon={CalendarHeart}
+                title={type.name}
+                actions={
+                  <>
+                    <Button size="sm" variant="outline" aria-label={`${t('setup.edit')}: ${type.name}`} onClick={() => setPanel({ kind: 'rule', type, rule: r.rule })}>
+                      {t('setup.edit')}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="text-muted-foreground" aria-label={`${t('leave.policy.takeOut')}: ${type.name}`} onClick={() => setPanel({ kind: 'remove', type })}>
+                      {t('leave.policy.takeOut')}
+                    </Button>
+                  </>
+                }
+              >
+                <ul className="mt-1 list-disc ps-4 text-muted-foreground marker:text-primary/50">
+                  {describeRule(t, r.rule).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                {r.nextChange && <p className="mt-1">{t('leave.policy.nextChange', { date: formatDate(r.nextChange, dateFormat) })}</p>}
+              </ListRow>
+            )
+          })}
+          <ListRow icon={CalendarX2} title={types.data.find((type) => type.kind === 'LOSS_OF_PAY')?.name}>
+            <p className="mt-0.5 text-muted-foreground">{t('leave.policy.lossOfPay')}</p>
+          </ListRow>
+        </ListCard>
         {notGiven.length > 0 && (
-          <Card className="gap-3 p-5">
-            <h3 className="font-medium">{t('leave.policy.notGiven')}</h3>
-            <ul className="flex flex-col gap-2">
+          <SectionCard icon={CalendarPlus} title={t('leave.policy.notGiven')} padded={false}>
+            <ul className="divide-y">
               {notGiven.map((type) => (
-                <li key={type.id} className="flex items-center justify-between gap-2 text-sm">
-                  {type.name}
+                <li key={type.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium sm:px-5">
+                  <span className="min-w-0 break-words">{type.name}</span>
                   <Button size="sm" variant="outline" aria-label={`${t('setup.add')}: ${type.name}`} onClick={() => setPanel({ kind: 'rule', type })}>
                     {t('setup.add')}
                   </Button>
                 </li>
               ))}
             </ul>
-          </Card>
+          </SectionCard>
         )}
       </section>
       <History lines={history} dateFormat={dateFormat} />
@@ -171,11 +185,10 @@ export function LeavePolicyPage({ id, settings, policies, dateFormat, back, open
 function History({ lines, dateFormat }: { lines: HistoryLine[]; dateFormat: DateFormat }) {
   const { t } = useTranslation()
   return (
-    <Card className="gap-3 p-5">
-      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('leave.history.title')}</h2>
-      <ul className="flex flex-col gap-3 text-sm">
+    <SectionCard icon={HistoryIcon} title={t('leave.history.title')} padded={false}>
+      <ul className="divide-y text-sm">
         {lines.map((line, i) => (
-          <li key={i}>
+          <li key={i} className="px-4 py-3 sm:px-5">
             <span className="font-medium">{t('leave.history.from', { date: formatDate(line.validFrom, dateFormat) })}</span> {t(`leave.history.kind.${line.kind}`, { type: line.leaveType })}
             {line.changes.map((c) => (
               <span key={c.field} className="block">
@@ -188,6 +201,6 @@ function History({ lines, dateFormat }: { lines: HistoryLine[]; dateFormat: Date
           </li>
         ))}
       </ul>
-    </Card>
+    </SectionCard>
   )
 }
