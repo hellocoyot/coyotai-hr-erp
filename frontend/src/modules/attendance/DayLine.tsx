@@ -12,7 +12,7 @@ export function DayBadges({ day }: { day: DayView }) {
       <Badge variant={statusLook[day.status].variant}>{t(`time.attendance.status.${day.status}`)}</Badge>
       {day.lateMinutes > 0 && <Badge variant="warning">{t('time.attendance.late', { time: minutesText(day.lateMinutes) })}</Badge>}
       {day.earlyMinutes > 0 && <Badge variant="warning">{t('time.attendance.early', { time: minutesText(day.earlyMinutes) })}</Badge>}
-      {day.workedOnOffDay && <Badge variant="outline">{t('time.attendance.workedOff')}</Badge>}
+      {day.workedOnOffDay && <Badge variant={day.dayOffStatus === 'PENDING' ? 'warning' : 'outline'}>{t(`time.attendance.workedOff.${day.dayOffStatus}`)}</Badge>}
       {day.markedAbsent && <Badge variant="outline">{t('time.attendance.markedAbsent')}</Badge>}
       {day.regularized && <Badge variant="outline">{t('time.attendance.regularized')}</Badge>}
       {day.requestWaiting && <Badge variant="warning">{t('time.attendance.requestWaiting')}</Badge>}

@@ -1908,6 +1908,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/days/day-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dayOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/days/absent": {
         parameters: {
             query?: never;
@@ -3793,8 +3809,9 @@ export interface components {
             version?: number;
             /** Format: int32 */
             correctionMonthlyLimit?: number;
+            dayOffNeedsApproval?: boolean;
             /** Format: date */
-            overtimeFrom?: string;
+            rulesFrom?: string;
         };
         ChainBody: {
             steps: components["schemas"]["StepBody"][];
@@ -4189,7 +4206,7 @@ export interface components {
             /** Format: date */
             month: string;
         };
-        OvertimeDecision: {
+        DayDecision: {
             /** Format: uuid */
             employeeId: string;
             /** Format: date */
@@ -4814,6 +4831,9 @@ export interface components {
             regularized?: string;
             requestWaiting: boolean;
             overtimeForHr: boolean;
+            /** @enum {string} */
+            dayOffStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+            dayOffForHr: boolean;
         };
         Extra: {
             key: string;
@@ -5407,6 +5427,8 @@ export interface components {
             overtimeApprovedMinutes: number;
             /** Format: int32 */
             overtimePendingMinutes: number;
+            /** Format: int32 */
+            workedOffPendingDays: number;
         };
         AttendanceSetupProblem: {
             /** @enum {string} */
@@ -5434,6 +5456,7 @@ export interface components {
             version: number;
             /** Format: int32 */
             correctionMonthlyLimit: number;
+            dayOffNeedsApproval: boolean;
         };
         AttendanceLockList: {
             months: components["schemas"]["AttendanceMonth"][];
@@ -9534,7 +9557,29 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OvertimeDecision"];
+                "application/json": components["schemas"]["DayDecision"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    dayOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayDecision"];
             };
         };
         responses: {

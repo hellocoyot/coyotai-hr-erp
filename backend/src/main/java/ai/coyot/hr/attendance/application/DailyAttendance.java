@@ -39,13 +39,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Works out each person's days from their punches, shift and calendar, keeps the result, and asks for approval of
- * overtime. The arithmetic itself is {@link DayCalculator}. Locked months are never touched. Overtime is only counted
- * once the day is closed.
+ * overtime and of work on a day off. The arithmetic itself is {@link DayCalculator}. Locked months are never touched.
+ * Overtime is only counted, and both are only sent for approval, once the day is closed.
  */
 @Service
 public class DailyAttendance {
 
     static final String OVERTIME_TYPE = "attendance.overtime";
+    static final String DAY_OFF_TYPE = "attendance.dayoff";
     static final int MOST_DAYS = WorkCalendar.MOST_DAYS;
 
     private final WorkCalendar calendar;
@@ -97,7 +98,7 @@ public class DailyAttendance {
         }
         PunchDating.oneAtATime(jdbc, employeeId);
         var now = clock.instant();
-        var overtimeByDay = rules.overtimeByDay();
+        var rulesByDay = rules.byDay();
         var worked = calendar.days(employeeId, from, to);
         var employed = people.employedDays(employeeId, from, to);
         var stored = new HashMap<LocalDate, AttendanceDay>();
@@ -114,8 +115,8 @@ public class DailyAttendance {
                 .forEach(c -> regularized.put(c.getWorkDate(), DayCalculator.Override.valueOf(c.getEffect().name())));
         var breaks = modules.breaksOf(TenantContext.current().tenantId(), "attendance");
         for (var day : worked) {
-            var overtime = overtimeByDay.apply(day.date());
-            var rule = new OvertimeRule(overtime.minMinutes(), overtime.dailyLimitMinutes());
+            var dayRules = rulesByDay.apply(day.date());
+            var rule = new OvertimeRule(dayRules.overtimeMinMinutes(), dayRules.overtimeDailyLimitMinutes());
             var existing = stored.get(day.date());
             var location = day.locationId();
             var zone = location == null ? null : zones.computeIfAbsent(location, this::zone);
@@ -126,7 +127,7 @@ public class DailyAttendance {
             var isEmployed = employed.contains(day.date());
             if (zone == null) {
                 if (existing != null && existing.getStatus() != AttendanceDay.Status.NOT_EMPLOYED) {
-                    write(existing, DayCalculator.calculate(day, false, List.of(), true, rule), day, now, overtime.needsApproval(), null, false);
+                    write(existing, DayCalculator.calculate(day, false, List.of(), true, rule), day, now, dayRules, null, false);
                     written++;
                 }
                 continue;
@@ -152,6 +153,7 @@ public class DailyAttendance {
                 }
                 if (day.kind() == WorkCalendar.Kind.WORKING) {
                     cancelPending(existing.getOvertimeStatus(), existing.getOvertimeRequestId());
+                    cancelPending(existing.getDayOffStatus(), existing.getDayOffRequestId());
                     days.delete(existing);
                     written++;
                     continue;
@@ -166,7 +168,7 @@ public class DailyAttendance {
                 row.setMarkedAbsentReason(null); // the punches were put right
             }
             result = DayCalculator.adjust(result, day.kind(), row.getMarkedAbsentReason() != null, regularized.get(day.date()));
-            if (write(row, result, day, now, overtime.needsApproval(), zone, closed)) {
+            if (write(row, result, day, now, dayRules, zone, closed)) {
                 written++;
             }
         }
@@ -271,16 +273,18 @@ public class DailyAttendance {
 
     /** Saves the result when anything changed, and sends what now needs approval. Returns whether it did. */
     private boolean write(AttendanceDay row, DayCalculator.Result r, WorkCalendar.WorkDay day, Instant now,
-            boolean needsApproval, ZoneId zone, boolean closed) {
+            AttendanceRules.DayRules rules, ZoneId zone, boolean closed) {
         var status = AttendanceDay.Status.valueOf(r.status().name());
         var shiftId = day.shift() == null ? null : day.shift().id();
         var firstIn = r.firstIn() == null || zone == null ? null : r.firstIn().atZone(zone).toInstant();
         var lastOut = r.lastOut() == null || zone == null ? null : r.lastOut().atZone(zone).toInstant();
         var sameOvertime = r.overtimeMinutes() == row.getOvertimeMinutes()
                 && (r.overtimeMinutes() == 0 || row.getOvertimeStatus() != OvertimeStatus.NONE);
+        var dayOffAsks = closed && r.workedOnOffDay() && rules.dayOffNeedsApproval();
+        var sameDayOff = sameDayOff(row, r, status, dayOffAsks);
         var unchanged = row.getId() != null && row.getStatus() == status && row.getWorkedMinutes() == r.workedMinutes()
                 && row.getLateMinutes() == r.lateMinutes() && row.getEarlyMinutes() == r.earlyMinutes()
-                && row.isWorkedOnOffDay() == r.workedOnOffDay() && sameOvertime
+                && row.isWorkedOnOffDay() == r.workedOnOffDay() && sameOvertime && sameDayOff
                 && java.util.Objects.equals(row.getLocationId(), day.locationId())
                 && java.util.Objects.equals(row.getShiftId(), shiftId)
                 && java.util.Objects.equals(row.getFirstIn(), firstIn) && java.util.Objects.equals(row.getLastOut(), lastOut);
@@ -292,7 +296,12 @@ public class DailyAttendance {
             row.setOvertimeRequestId(null);
             row.setOvertimeMinutes(r.overtimeMinutes());
             row.setOvertimeStatus(r.overtimeMinutes() == 0 ? OvertimeStatus.NONE
-                    : needsApproval ? OvertimeStatus.PENDING : OvertimeStatus.APPROVED);
+                    : rules.overtimeNeedsApproval() ? OvertimeStatus.PENDING : OvertimeStatus.APPROVED);
+        }
+        if (!sameDayOff) {
+            cancelPending(row.getDayOffStatus(), row.getDayOffRequestId());
+            row.setDayOffRequestId(null);
+            row.setDayOffStatus(dayOffAsks ? OvertimeStatus.PENDING : OvertimeStatus.NONE);
         }
         row.setStatus(status);
         row.setLocationId(day.locationId());
@@ -308,7 +317,7 @@ public class DailyAttendance {
         var saved = days.saveAndFlush(row);
         var user = people.userIdOf(saved.getEmployeeId());
         if (user.isEmpty()) {
-            return true; // no sign-in, so nobody can ask for them: HR decides the overtime on the Attendance page
+            return true; // no sign-in, so nobody can ask for them: HR decides on the Attendance page
         }
         var date = DATE.format(saved.getWorkDate());
         if (!sameOvertime && saved.getOvertimeStatus() == OvertimeStatus.PENDING) {
@@ -317,8 +326,27 @@ public class DailyAttendance {
                     Map.of("Date", date, "Worked", hours(saved.getWorkedMinutes()),
                             "Overtime", hours(saved.getOvertimeMinutes())))));
         }
+        if (!sameDayOff && saved.getDayOffStatus() == OvertimeStatus.PENDING) {
+            saved.setDayOffRequestId(approvals.submitFor(user.get(), new Approvals.Submission(DAY_OFF_TYPE,
+                    "Work on a day off, " + date + ": " + hours(saved.getWorkedMinutes()), null, saved.getId().toString(),
+                    Map.of("Date", date, "Day off", status == AttendanceDay.Status.HOLIDAY ? "Holiday" : "Weekly off",
+                            "Worked", hours(saved.getWorkedMinutes())))));
+        }
         days.saveAndFlush(saved);
         return true;
+    }
+
+    /**
+     * Whether the approval of work on a day off stays as it is. A decision holds for the hours it was made for, also when
+     * the company stops asking; a waiting request goes when nothing is asked any more, and is sent again when it would
+     * now show other hours or another kind of day off.
+     */
+    private static boolean sameDayOff(AttendanceDay row, DayCalculator.Result r, AttendanceDay.Status status, boolean asks) {
+        return switch (row.getDayOffStatus()) {
+            case NONE -> !asks;
+            case PENDING -> asks && row.getWorkedMinutes() == r.workedMinutes() && row.getStatus() == status;
+            case APPROVED, REJECTED -> r.workedOnOffDay() && row.getWorkedMinutes() == r.workedMinutes();
+        };
     }
 
     private void cancelPending(OvertimeStatus status, UUID requestId) {
@@ -347,29 +375,48 @@ public class DailyAttendance {
     // ----- the manager's decision -----
 
     @EventListener
-    void overtimeDecided(ApprovalFinished event) {
-        if (!OVERTIME_TYPE.equals(event.type()) || event.outcome() == ApprovalFinished.Outcome.CANCELLED) {
+    void decided(ApprovalFinished event) {
+        if (event.outcome() == ApprovalFinished.Outcome.CANCELLED) {
             return;
         }
-        days.findByOvertimeRequestId(event.requestId()).ifPresent(day -> {
-            if (locks.isLockedFor(day.getEmployeeId(), day.getWorkDate())
-                    || locks.isLockedAt(day.getLocationId(), day.getWorkDate())) {
-                throw new WorkflowException("month.locked");
-            }
-            day.setOvertimeStatus(event.outcome() == ApprovalFinished.Outcome.APPROVED
-                    ? OvertimeStatus.APPROVED : OvertimeStatus.REJECTED);
-            day.touch(event.decidedBy(), clock.instant());
-            days.saveAndFlush(day);
-        });
+        var status = event.outcome() == ApprovalFinished.Outcome.APPROVED ? OvertimeStatus.APPROVED : OvertimeStatus.REJECTED;
+        if (OVERTIME_TYPE.equals(event.type())) {
+            days.findByOvertimeRequestId(event.requestId()).ifPresent(day -> {
+                requireOpen(day);
+                day.setOvertimeStatus(status);
+                day.touch(event.decidedBy(), clock.instant());
+                days.saveAndFlush(day);
+            });
+        } else if (DAY_OFF_TYPE.equals(event.type())) {
+            days.findByDayOffRequestId(event.requestId()).ifPresent(day -> {
+                requireOpen(day);
+                day.setDayOffStatus(status);
+                day.touch(event.decidedBy(), clock.instant());
+                days.saveAndFlush(day);
+            });
+        }
     }
 
-    /** The kind of request, so the company can set who approves overtime (default: the reporting manager). */
+    private void requireOpen(AttendanceDay day) {
+        if (locks.isLockedFor(day.getEmployeeId(), day.getWorkDate())
+                || locks.isLockedAt(day.getLocationId(), day.getWorkDate())) {
+            throw new WorkflowException("month.locked");
+        }
+    }
+
+    /** The kinds of request, so the company can set who approves each (default: the reporting manager). */
     @Configuration
     static class Types {
 
         @Bean
         ApprovalType overtime() {
             return new ApprovalType(OVERTIME_TYPE, "Overtime", false, List.of(),
+                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)));
+        }
+
+        @Bean
+        ApprovalType dayOffWork() {
+            return new ApprovalType(DAY_OFF_TYPE, "Work on a day off", false, List.of(),
                     List.of(StepDef.of(StepKind.REPORTING_MANAGER)));
         }
     }

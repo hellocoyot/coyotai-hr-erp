@@ -362,6 +362,9 @@
     "overtime": {
       "not-for-hr": "This overtime is decided in the approval request, or it is already decided."
     },
+    "day-off": {
+      "not-for-hr": "This work on a day off is decided in the approval request, or it is already decided."
+    },
     "lock": {
       "year": "Choose a year between 2000 and 2100.",
       "not-finished": "Only a month that has ended can be locked.",
@@ -2275,7 +2278,12 @@
       },
       "late": "Late {{time}}",
       "early": "Left early {{time}}",
-      "workedOff": "Worked on a day off",
+      "workedOff": {
+        "NONE": "Worked on a day off",
+        "PENDING": "Worked on a day off, waiting for approval",
+        "APPROVED": "Worked on a day off, approved",
+        "REJECTED": "Worked on a day off, not approved"
+      },
       "worked": "Worked {{time}}",
       "overtime": {
         "NONE": "Overtime {{time}}",
@@ -2329,9 +2337,15 @@
         "noShift_one": "{{count}} day without a shift",
         "noShift_other": "{{count}} days without a shift",
         "pending": "overtime waiting {{time}}",
-        "overtime": {
-          "about": "No request was sent because the person had no sign-in. You decide this overtime here.",
-          "approve": "Approve overtime",
+        "decide": {
+          "about": {
+            "overtime": "No request was sent because the person had no sign-in. You decide this overtime here.",
+            "dayOff": "No request was sent because the person had no sign-in. You decide this work on a day off here."
+          },
+          "approve": {
+            "overtime": "Approve overtime",
+            "dayOff": "Approve work on the day off"
+          },
           "reject": "Reject",
           "reason": "Why is it rejected?"
         },
@@ -2352,6 +2366,8 @@
         "recalculated_one": "Done. {{count}} day was updated.",
         "recalculated_other": "Done. {{count}} days were updated.",
         "waitingOnly": "Only days with something waiting",
+        "workedOffWaiting_one": "{{count}} day off worked, waiting for approval",
+        "workedOffWaiting_other": "{{count}} days off worked, waiting for approval",
         "workedOff_one": "worked on {{count}} day off",
         "workedOff_other": "worked on {{count}} days off",
         "markAbsent": "Mark absent",
@@ -2359,8 +2375,8 @@
         "saved": "Saved."
       },
       "rules": {
-        "about": "Overtime, missing-punch alerts, correction requests and month locks.",
-        "overtimeTitle": "Overtime",
+        "about": "Overtime, work on days off, missing-punch alerts, correction requests and month locks.",
+        "overtimeTitle": "Overtime and work on days off",
         "overtimeAbout": "Overtime is the time worked after the shift ends. Someone who came late makes up the late minutes first. On a half day off it starts after half of the shift's normal hours. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
         "min": "Shortest overtime that counts (minutes)",
         "limit": "Most overtime in a day (hours)",
@@ -2368,6 +2384,8 @@
         "rateHint": "The rate is kept for payroll. Nothing is paid from here.",
         "approval": "Overtime must be approved by the reporting manager",
         "approvalHint": "Overtime that is not approved is shown but not counted. When this is off, overtime counts at once.",
+        "dayOffApproval": "Work on a day off must be approved by the reporting manager",
+        "dayOffApprovalHint": "For weekly offs and holidays. Until it is approved, the work earns no compensatory off. When this is off, it earns at once.",
         "alertsTitle": "Missing punch alerts",
         "alertIn": "Tell a person they have not punched in after (minutes past the shift start)",
         "alertOut": "Tell a person they have not punched out after (minutes past the shift end)",
@@ -2375,7 +2393,7 @@
         "saved": "Saved.",
         "requestsTitle": "Correction requests",
         "requestLimit": "Most requests a person may send for one month (0 = no limit)",
-        "overtimeFrom": "New overtime rules count from"
+        "rulesFrom": "New rules count from"
       },
       "lock": {
         "title": "Lock a month",
@@ -2501,7 +2519,7 @@
       "credit": "How the days are given",
       "days": "Days per year",
       "daysCase": "Days for each case",
-      "workedAbout": "Working a full day on a weekly off or holiday earns 1 day; half a day earns half. The hours come from the person's shift.",
+      "workedAbout": "Working a full day on a weekly off or holiday earns 1 day; half a day earns half. The hours come from the person's shift. If the attendance rules ask for the manager's approval, only approved work earns.",
       "compOffValidDays": "Lapses after this many days",
       "usable": "Can be used",
       "usableMonths": "Months after joining",

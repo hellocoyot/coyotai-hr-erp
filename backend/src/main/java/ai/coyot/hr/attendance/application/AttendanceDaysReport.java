@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @Component
 class AttendanceDaysReport implements ReportDefinition {
 
-    /** Sent as the filter "waiting": overtime or a request that nobody has decided yet. */
+    /** Sent as the filter "waiting": overtime, work on a day off or a request that nobody has decided yet. */
     private static final String WAITING = "waiting";
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -69,7 +69,8 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Column("early", "Left early (minutes)", Type.NUMBER, false),
                 new Column("overtime", "Overtime (minutes)", Type.NUMBER, true),
                 new Column("overtimeStatus", "Overtime approval", Type.TEXT, false),
-                new Column("workedOff", "Worked on a day off", Type.TEXT, false));
+                new Column("workedOff", "Worked on a day off", Type.TEXT, false),
+                new Column("dayOffStatus", "Day off approval", Type.TEXT, false));
     }
 
     @Override
@@ -116,16 +117,21 @@ class AttendanceDaysReport implements ReportDefinition {
             row.put("late", d.lateMinutes());
             row.put("early", d.earlyMinutes());
             row.put("overtime", d.overtimeMinutes());
-            row.put("overtimeStatus", d.overtimeMinutes() == 0 ? "" : switch (d.overtimeStatus()) {
-                case APPROVED -> "Approved";
-                case PENDING -> "Waiting";
-                case REJECTED -> "Rejected";
-                case NONE -> "";
-            });
+            row.put("overtimeStatus", d.overtimeMinutes() == 0 ? "" : label(d.overtimeStatus()));
             row.put("workedOff", d.workedOnOffDay() ? "Yes" : "");
+            row.put("dayOffStatus", label(d.dayOffStatus()));
             out.add(row);
         }
         return out;
+    }
+
+    private static String label(ai.coyot.hr.attendance.domain.AttendanceDay.OvertimeStatus s) {
+        return switch (s) {
+            case APPROVED -> "Approved";
+            case PENDING -> "Waiting";
+            case REJECTED -> "Rejected";
+            case NONE -> "";
+        };
     }
 
     private static String label(ai.coyot.hr.attendance.domain.AttendanceDay.Status s) {

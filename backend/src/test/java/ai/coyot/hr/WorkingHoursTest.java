@@ -94,6 +94,7 @@ class WorkingHoursTest extends IntegrationTest {
     @Autowired PasswordEncoder encoder;
     @Autowired TransactionTemplate transaction;
     @Autowired AttendanceBatch batch;
+    @Autowired ai.coyot.hr.attendance.application.DaysOffWorked daysOffWorked;
 
     UUID company;
     Person admin;
@@ -567,6 +568,142 @@ class WorkingHoursTest extends IntegrationTest {
         send(admin, post(decide), body + "true}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("month.locked"));
     }
 
+    // ----- work on a weekly off or holiday (days from 25 December 2026) -----
+
+    /** 27 December 2026 is a Sunday; it is noon on the Monday after. */
+    private static final LocalDate SUNDAY = LATER.minusDays(1);
+
+    private String sundayWork() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var version = JsonPath.<Integer>read(read(admin, ORG + "/branches"), "$.items[0].version");
+        send(admin, put(ORG + "/branches/" + kochi), "{\"name\":\"Kochi\",\"legalEntityId\":\"" + entity + "\",\"timeZone\":\"" + INDIA
+                + "\",\"version\":" + version + ",\"weeklyOffs\":[{\"dayOfWeek\":7,\"weeks\":[1,2,3,4,5],\"halfDay\":false}],"
+                + "\"weeklyOffsFrom\":\"2026-01-01\"}").andExpect(status().is2xxSuccessful());
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        clock.now = LATER.atTime(12, 0).atZone(INDIA).toInstant();
+        worked(ashaId, SUNDAY, "18:00");
+        return kochi;
+    }
+
+    private void worked(String employeeId, LocalDate date, String until) throws Exception {
+        hrPunch(employeeId, "IN", date, "09:00");
+        hrPunch(employeeId, "OUT", date, until);
+    }
+
+    private String dayOffStatus(LocalDate date) throws Exception {
+        return JsonPath.read(day(ashaId, date), "$.dayOffStatus");
+    }
+
+    /** The minutes of each day off that earn something. */
+    private List<Integer> earning() {
+        return asCompany(() -> daysOffWorked.between(UUID.fromString(ashaId), LocalDate.of(2026, 11, 1), LATER).stream()
+                .map(w -> w.workedMinutes()).toList());
+    }
+
+    private String waitingDayOff() throws Exception {
+        var ids = JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[?(@.type=='attendance.dayoff')].id");
+        assertThat(ids).hasSize(1);
+        return ids.getFirst();
+    }
+
+    @Test
+    void workOnADayOffEarnsNothingUntilTheManagerApprovesIt() throws Exception {
+        sundayWork();
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("PENDING");
+        assertThat(earning()).isEmpty();
+        send(mgr, post("/api/v1/approvals/" + waitingDayOff() + "/approve"), "").andExpect(status().isNoContent());
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("APPROVED");
+        assertThat(earning()).containsExactly(480);
+        // Other hours are asked again; the hours stay on the day when the manager says no.
+        hrPunch(ashaId, "OUT", SUNDAY, "19:00");
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("PENDING");
+        assertThat(earning()).isEmpty();
+        send(mgr, post("/api/v1/approvals/" + waitingDayOff() + "/reject"), "{\"note\":\"Not agreed\"}").andExpect(status().isNoContent());
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("REJECTED");
+        assertThat(JsonPath.<Integer>read(day(ashaId, SUNDAY), "$.workedMinutes")).isEqualTo(540);
+        assertThat(earning()).isEmpty();
+    }
+
+    @Test
+    void aDayOffThatIsNotOverIsNotAskedYetAndEarnsNothing() throws Exception {
+        sundayWork();
+        send(mgr, post("/api/v1/approvals/" + waitingDayOff() + "/approve"), "").andExpect(status().isNoContent());
+        clock.now = SUNDAY.plusDays(7).atTime(19, 0).atZone(INDIA).toInstant();
+        worked(ashaId, SUNDAY.plusDays(7), "18:00");
+        assertThat(dayOffStatus(SUNDAY.plusDays(7))).isEqualTo("NONE");
+        assertThat(JsonPath.<Boolean>read(day(ashaId, SUNDAY.plusDays(7)), "$.workedOnOffDay")).isTrue();
+        assertThat(asCompany(() -> daysOffWorked.between(UUID.fromString(ashaId), SUNDAY, SUNDAY.plusDays(7)))).hasSize(1);
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].type")).isEmpty();
+    }
+
+    @Test
+    void aMonthWithWaitingDayOffWorkCannotBeLocked() throws Exception {
+        sundayWork();
+        clock.now = LATER.plusDays(7).atTime(12, 0).atZone(INDIA).toInstant();
+        lock("2026-12-01").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("lock.waiting"))
+                .andExpect(jsonPath("$.items[0]").value("Asha Test, " + SUNDAY));
+        assertThat(JsonPath.<Integer>read(read(admin, "/api/v1/attendance/totals?from=2026-12-01&to=2026-12-31"), "$[0].workedOffPendingDays")).isOne();
+        var request = waitingDayOff();
+        send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
+        lock("2026-12-01").andExpect(status().isNoContent());
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void earlierDaysOffKeepTheirResult() throws Exception {
+        sundayWork();
+        worked(ashaId, SUNDAY.minusDays(7), "18:00");
+        assertThat(dayOffStatus(SUNDAY.minusDays(7))).isEqualTo("NONE");
+        assertThat(earning()).containsExactly(480);
+    }
+
+    @Test
+    void theCompanyCanSwitchTheApprovalOffFromADate() throws Exception {
+        sundayWork();
+        var rules = read(admin, "/api/v1/attendance/rules");
+        assertThat(JsonPath.<Boolean>read(rules, "$.dayOffNeedsApproval")).isTrue();
+        var off = rules.replace("\"dayOffNeedsApproval\":true", "\"dayOffNeedsApproval\":false");
+        off = off.substring(0, off.length() - 1) + ",\"rulesFrom\":\"";
+        send(admin, put("/api/v1/attendance/rules"), off + LATER + "\"}").andExpect(status().isNoContent());
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("PENDING"); // before the date, so it still waits
+        rules = read(admin, "/api/v1/attendance/rules");
+        var on = rules.replace("\"dayOffNeedsApproval\":false", "\"dayOffNeedsApproval\":true");
+        send(admin, put("/api/v1/attendance/rules"), on.substring(0, on.length() - 1) + ",\"rulesFrom\":\"" + LATER + "\"}")
+                .andExpect(status().isNoContent());
+        rules = read(admin, "/api/v1/attendance/rules").replace("\"dayOffNeedsApproval\":true", "\"dayOffNeedsApproval\":false");
+        send(admin, put("/api/v1/attendance/rules"), rules.substring(0, rules.length() - 1) + ",\"rulesFrom\":\"" + SUNDAY + "\"}")
+                .andExpect(status().isNoContent());
+        assertThat(dayOffStatus(SUNDAY)).isEqualTo("NONE");
+        assertThat(earning()).containsExactly(480);
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].type")).isEmpty();
+    }
+
+    @Test
+    void hrDecidesDayOffWorkOfSomeoneWithoutASignIn() throws Exception {
+        var kochi = sundayWork();
+        var ravi = employee("Ravi");
+        job(ravi, kochi, "2026-01-01", "ACTIVE", mgrId);
+        worked(ravi, SUNDAY, "14:00");
+        assertThat(JsonPath.<Boolean>read(day(ravi, SUNDAY), "$.dayOffForHr")).isTrue();
+        assertThat(JsonPath.<Boolean>read(day(ashaId, SUNDAY), "$.dayOffForHr")).isFalse();
+        var decide = "/api/v1/attendance/days/day-off";
+        var body = "{\"employeeId\":\"" + ravi + "\",\"date\":\"" + SUNDAY + "\",\"approve\":";
+        send(admin, post(decide), body.replace(ravi, ashaId) + "true}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("day-off.not-for-hr"));
+        send(admin, post(decide), body + "false}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("punch.reason"));
+        send(asha, post(decide), body + "true}").andExpect(status().isForbidden());
+        // Another company does not reach him.
+        var mine = company;
+        company = companies.createCompany("Other " + UUID.randomUUID(), null);
+        var stranger = person(true);
+        company = mine;
+        send(stranger, post(decide), body + "true}").andExpect(status().is4xxClientError());
+        assertThat(JsonPath.<String>read(day(ravi, SUNDAY), "$.dayOffStatus")).isEqualTo("PENDING");
+        send(admin, post(decide), body + "true}").andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(day(ravi, SUNDAY), "$.dayOffStatus")).isEqualTo("APPROVED");
+    }
+
     // ----- two punches at the same moment -----
 
     @Test
@@ -624,7 +761,11 @@ class WorkingHoursTest extends IntegrationTest {
     }
 
     private ResultActions lock() throws Exception {
-        return send(admin, post("/api/v1/attendance/months/lock"), "{\"legalEntityId\":\"" + entity + "\",\"month\":\"2026-11-01\"}");
+        return lock("2026-11-01");
+    }
+
+    private ResultActions lock(String month) throws Exception {
+        return send(admin, post("/api/v1/attendance/months/lock"), "{\"legalEntityId\":\"" + entity + "\",\"month\":\"" + month + "\"}");
     }
 
     private String entity(String name) throws Exception {

@@ -199,8 +199,9 @@ public class AttendanceLocks {
         var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
         corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
                 .forEach(c -> waiting.add(Map.entry(c.getEmployeeId(), c.getWorkDate())));
-        // Also the overtime of someone with no sign-in: HR decides it on the Attendance page.
-        calculated.stream().filter(d -> d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING)
+        // Also the overtime and day-off work of someone with no sign-in: HR decides it on the Attendance page.
+        calculated.stream().filter(d -> d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING
+                        || d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING)
                 .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
         waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
         if (!waiting.isEmpty()) {

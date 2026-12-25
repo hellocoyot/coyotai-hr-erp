@@ -6,7 +6,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** The overtime rules from {@code validFrom} on. The latest version up to a day is the one that day uses. */
+/** The overtime rules, and whether work on a day off needs approval, from {@code validFrom} on. The latest version up to a day is the one that day uses. */
 @Audited("Overtime rules")
 @Entity
 @Table(name = "attendance_rule_versions")
@@ -17,6 +17,7 @@ public class OvertimeVersion extends TimeRecord {
     private int overtimeDailyLimitMinutes;
     private boolean overtimeNeedsApproval;
     private BigDecimal overtimeRateWorking;
+    private boolean dayOffNeedsApproval;
 
     protected OvertimeVersion() {
     }
@@ -25,16 +26,18 @@ public class OvertimeVersion extends TimeRecord {
         this.validFrom = validFrom;
     }
 
-    /** Takes the overtime rules of the settings as they are now. */
+    /** Takes these rules of the settings as they are now. */
     public void copy(AttendanceSettings s) {
         overtimeMinMinutes = s.getOvertimeMinMinutes();
         overtimeDailyLimitMinutes = s.getOvertimeDailyLimitMinutes();
         overtimeNeedsApproval = s.isOvertimeNeedsApproval();
         overtimeRateWorking = s.getOvertimeRateWorking();
+        dayOffNeedsApproval = s.isDayOffNeedsApproval();
     }
 
     public LocalDate getValidFrom() { return validFrom; }
     public int getOvertimeMinMinutes() { return overtimeMinMinutes; }
     public int getOvertimeDailyLimitMinutes() { return overtimeDailyLimitMinutes; }
     public boolean isOvertimeNeedsApproval() { return overtimeNeedsApproval; }
+    public boolean isDayOffNeedsApproval() { return dayOffNeedsApproval; }
 }

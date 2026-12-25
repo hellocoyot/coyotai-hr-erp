@@ -118,6 +118,7 @@ export function AttendancePage() {
             {p.missingPunch > 0 && <Badge variant="destructive">{t('time.attendance.hr.missing', { count: p.missingPunch })}</Badge>}
             {p.noShift > 0 && <Badge variant="destructive">{t('time.attendance.hr.noShift', { count: p.noShift })}</Badge>}
             {p.overtimePendingMinutes > 0 && <Badge variant="warning">{t('time.attendance.hr.pending', { time: minutesText(p.overtimePendingMinutes) })}</Badge>}
+            {p.workedOffPendingDays > 0 && <Badge variant="warning">{t('time.attendance.hr.workedOffWaiting', { count: p.workedOffPendingDays })}</Badge>}
             {p.workedOffDays > 0 && <Badge variant="outline">{t('time.attendance.hr.workedOff', { count: p.workedOffDays })}</Badge>}
           </div>
         ),

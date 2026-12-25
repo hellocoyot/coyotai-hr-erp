@@ -43,7 +43,7 @@ const settings = { '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', t
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
   employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', date, status: 'PRESENT', branchName: 'Kochi', shiftName: 'Day shift',
-  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false, overtimeForHr: false,
+  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false, overtimeForHr: false, dayOffStatus: 'NONE', dayOffForHr: false,
   firstIn: `${date}T03:30:00Z`, lastOut: `${date}T13:00:00Z`, timeZone: 'Asia/Kolkata', ...over,
 })
 
@@ -168,6 +168,27 @@ test('HR decides the overtime of someone without a sign-in; a rejection needs a 
   expect(sent()).toMatchObject({ path: '/api/v1/attendance/days/overtime', body: { employeeId: 'e1', date: `${month}-02`, approve: true } })
 })
 
+test('HR decides work on a day off of someone without a sign-in', async () => {
+  const waiting = day(`${month}-02`, { status: 'WEEKLY_OFF', workedOnOffDay: true, dayOffStatus: 'PENDING', dayOffForHr: true })
+  const replies = { ...hr(true), '/api/v1/attendance/days': { canManage: true, total: 1, items: [waiting] }, 'POST /api/v1/attendance/days/day-off': new Response(null, { status: 204 }) }
+  const calls = show(<AttendancePage />, replies)
+  fireEvent.click(await screen.findByRole('button', { name: 'Day by day' }))
+  expect(await screen.findByText('Worked on a day off, waiting for approval')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+  fireEvent.change(screen.getByLabelText('Why is it rejected?'), { target: { value: 'Not agreed' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+  const sent = () => calls.find((c) => c.method === 'POST')
+  await waitFor(() => expect(sent()).toBeDefined())
+  expect(sent()).toMatchObject({ path: '/api/v1/attendance/days/day-off', body: { employeeId: 'e1', date: `${month}-02`, approve: false, reason: 'Not agreed' } })
+})
+
+test('days off worked that wait for approval are counted under To check', async () => {
+  const totals = hr(true)['/api/v1/attendance/totals'] as object[]
+  show(<AttendancePage />, { ...hr(true), '/api/v1/attendance/totals': [{ ...totals[0], workedOffDays: 3, workedOffPendingDays: 2 }] })
+  expect(await screen.findByText('2 days off worked, waiting for approval')).toBeDefined()
+  expect(screen.getByText('worked on 3 days off')).toBeDefined()
+})
+
 test('overtime with a request, or seen by a manager, has no buttons here', async () => {
   const waiting = day(`${month}-02`, { overtimeMinutes: 120, overtimeStatus: 'PENDING' })
   show(<AttendancePage />, { ...hr(true), '/api/v1/attendance/days': { canManage: true, total: 1, items: [waiting] } })
@@ -236,7 +257,7 @@ test('the Excel file follows the view: the month totals, the days, or only the d
   expect(file().searchParams.has('f.waiting')).toBe(false)
 })
 
-const rules = { overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0 }
+const rules = { dayOffNeedsApproval: true, overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0 }
 const months = (canUnlock: boolean) => ({
   canUnlock,
   months: Array.from({ length: 12 }, (_, i) => ({
@@ -258,9 +279,13 @@ test('the rules are saved with their version, and a bad number is not sent', asy
   expect(calls.some((c) => c.method === 'PUT')).toBe(false)
   fireEvent.change(screen.getByLabelText('Rate on a working day'), { target: { value: '1.75' } })
   fireEvent.change(limit, { target: { value: '3' } })
+  const dayOff = screen.getByRole('checkbox', { name: /Work on a day off must be approved/ })
+  expect((dayOff as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(dayOff)
+  fireEvent.change(screen.getByLabelText('New rules count from'), { target: { value: '2027-01-01' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
-  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ overtimeDailyLimitMinutes: 180, overtimeRateWorking: 1.75, overtimeNeedsApproval: true, version: 4 })
+  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ overtimeDailyLimitMinutes: 180, overtimeRateWorking: 1.75, overtimeNeedsApproval: true, dayOffNeedsApproval: false, rulesFrom: '2027-01-01', version: 4 })
 })
 
 test('only a Company admin sees Unlock, and it asks for a reason first', async () => {

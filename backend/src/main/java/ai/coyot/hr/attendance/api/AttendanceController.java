@@ -34,13 +34,13 @@ class AttendanceController {
     record RulesRequest(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             @NotNull BigDecimal overtimeRateWorking,
             int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
-            LocalDate overtimeFrom) {
+            Boolean dayOffNeedsApproval, LocalDate rulesFrom) {
     }
 
     record AbsentRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull String reason) {
     }
 
-    record OvertimeDecision(@NotNull UUID employeeId, @NotNull LocalDate date, boolean approve, String reason) {
+    record DayDecision(@NotNull UUID employeeId, @NotNull LocalDate date, boolean approve, String reason) {
     }
 
     record LockRequest(@NotNull UUID legalEntityId, @NotNull LocalDate month) {
@@ -83,8 +83,14 @@ class AttendanceController {
 
     @PostMapping("/attendance/days/overtime")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void overtime(@RequestBody OvertimeDecision body) {
+    void overtime(@RequestBody DayDecision body) {
         days.decideOvertime(body.employeeId(), body.date(), body.approve(), body.reason());
+    }
+
+    @PostMapping("/attendance/days/day-off")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void dayOff(@RequestBody DayDecision body) {
+        days.decideDayOff(body.employeeId(), body.date(), body.approve(), body.reason());
     }
 
     @GetMapping("/attendance/setup-check")
@@ -114,7 +120,7 @@ class AttendanceController {
         rules.save(new AttendanceRules.Details(body.overtimeMinMinutes(), body.overtimeDailyLimitMinutes(),
                 body.overtimeNeedsApproval(), body.overtimeRateWorking(),
                 body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version(),
-                body.correctionMonthlyLimit(), body.overtimeFrom()));
+                body.correctionMonthlyLimit(), body.dayOffNeedsApproval(), body.rulesFrom()));
     }
 
     @GetMapping("/attendance/months")

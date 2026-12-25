@@ -18,9 +18,12 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Setup → Attendance rules: overtime limits and rates, and when the missing-punch alerts go out. */
+/** Setup → Attendance rules: overtime limits and rates, approval of work on days off, and when the missing-punch alerts go out. */
 @Service
 public class AttendanceRules {
+
+    /** The day this approval was built (owner, 2026-12-25). Work on earlier days off earns without it. */
+    static final LocalDate DAY_OFF_APPROVAL_FROM = LocalDate.of(2026, 12, 25);
 
     @Schema(name = "AttendanceRulesView")
     public record View(
@@ -31,16 +34,19 @@ public class AttendanceRules {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingInAlertMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingOutAlertMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int correctionMonthlyLimit) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int correctionMonthlyLimit,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffNeedsApproval) {
     }
 
     public record Details(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             BigDecimal overtimeRateWorking, int missingInAlertMinutes,
-            int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit, LocalDate overtimeFrom) {
+            int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
+            Boolean dayOffNeedsApproval, LocalDate rulesFrom) {
     }
 
-    /** What the calculation of one day needs from the overtime rules. */
-    record Overtime(int minMinutes, int dailyLimitMinutes, boolean needsApproval) {
+    /** What the calculation of one day needs from these rules. */
+    record DayRules(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
+            boolean dayOffNeedsApproval) {
     }
 
     private final AttendanceSettingsRepository settings;
@@ -71,15 +77,20 @@ public class AttendanceRules {
         return settings.findAll().stream().findFirst().orElseGet(AttendanceSettings::new);
     }
 
-    /** The overtime rules of each day: the latest dated version up to then, else the rules as they are now. */
-    Function<LocalDate, Overtime> overtimeByDay() {
+    /** The rules of each day: the latest dated version up to then, else the rules as they are now. */
+    Function<LocalDate, DayRules> byDay() {
         var s = current();
-        var now = new Overtime(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval());
+        var now = new DayRules(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval(),
+                s.isDayOffNeedsApproval());
         var dated = versions.findAllByOrderByValidFromAsc();
-        return date -> dated.stream().filter(v -> !v.getValidFrom().isAfter(date)).reduce((a, b) -> b)
-                .map(v -> new Overtime(v.getOvertimeMinMinutes(), v.getOvertimeDailyLimitMinutes(),
-                        v.isOvertimeNeedsApproval()))
-                .orElse(now);
+        return date -> {
+            var rules = dated.stream().filter(v -> !v.getValidFrom().isAfter(date)).reduce((a, b) -> b)
+                    .map(v -> new DayRules(v.getOvertimeMinMinutes(), v.getOvertimeDailyLimitMinutes(),
+                            v.isOvertimeNeedsApproval(), v.isDayOffNeedsApproval()))
+                    .orElse(now);
+            return date.isBefore(DAY_OFF_APPROVAL_FROM) ? new DayRules(rules.overtimeMinMinutes(),
+                    rules.overtimeDailyLimitMinutes(), rules.overtimeNeedsApproval(), false) : rules;
+        };
     }
 
     public View get() {
@@ -117,13 +128,15 @@ public class AttendanceRules {
                 throw new AttendanceException("record.changed");
             }
             var working = d.overtimeRateWorking().setScale(2, java.math.RoundingMode.HALF_UP);
-            var overtimeChanged = s.getOvertimeMinMinutes() != d.overtimeMinMinutes()
+            var dayOffApproval = d.dayOffNeedsApproval() == null ? s.isDayOffNeedsApproval() : d.dayOffNeedsApproval();
+            var rulesChanged = s.isDayOffNeedsApproval() != dayOffApproval
+                    || s.getOvertimeMinMinutes() != d.overtimeMinMinutes()
                     || s.getOvertimeDailyLimitMinutes() != d.overtimeDailyLimitMinutes()
                     || s.isOvertimeNeedsApproval() != d.overtimeNeedsApproval()
                     || s.getOvertimeRateWorking().compareTo(working) != 0;
-            var from = d.overtimeFrom() != null ? d.overtimeFrom() : organization.today(clock.instant());
+            var from = d.rulesFrom() != null ? d.rulesFrom() : organization.today(clock.instant());
             OvertimeVersion changedVersion = null;
-            if (overtimeChanged) {
+            if (rulesChanged) {
                 if (locks.getObject().anyLocked(from)) {
                     throw new AttendanceException("month.locked");
                 }
@@ -141,6 +154,7 @@ public class AttendanceRules {
             s.setOvertimeDailyLimitMinutes(d.overtimeDailyLimitMinutes());
             s.setOvertimeNeedsApproval(d.overtimeNeedsApproval());
             s.setOvertimeRateWorking(working);
+            s.setDayOffNeedsApproval(dayOffApproval);
             var version = changedVersion;
             if (version != null) {
                 version.copy(s);
@@ -168,6 +182,7 @@ public class AttendanceRules {
     private static View view(AttendanceSettings s, long version) {
         return new View(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval(),
                 s.getOvertimeRateWorking(), s.getMissingInAlertMinutes(),
-                s.getMissingOutAlertMinutes(), version, s.getCorrectionMonthlyLimit());
+                s.getMissingOutAlertMinutes(), version, s.getCorrectionMonthlyLimit(),
+                s.isDayOffNeedsApproval());
     }
 }

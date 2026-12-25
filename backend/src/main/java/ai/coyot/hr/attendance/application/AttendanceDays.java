@@ -64,7 +64,11 @@ public class AttendanceDays {
             String regularized,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requestWaiting,
             /** Overtime that waits for HR here, because the person has no sign-in and so no request went out. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean overtimeForHr) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean overtimeForHr,
+            /** The approval of work on a weekly off or holiday; NONE when it needs none, or the day is not over. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.OvertimeStatus dayOffStatus,
+            /** Work on a day off that waits for HR here, for the same reason as overtime. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffForHr) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -91,7 +95,8 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedOffDays,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimeApprovedMinutes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimePendingMinutes) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimePendingMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedOffPendingDays) {
     }
 
     private final AttendanceDayRepository days;
@@ -214,7 +219,7 @@ public class AttendanceDays {
         return count[0];
     }
 
-    // ----- HR: mark a missing punch Absent, decide day-off work -----
+    // ----- HR: mark a missing punch Absent, decide overtime and work on a day off -----
 
     public void markAbsent(UUID employeeId, LocalDate date, String reason) {
         var scope = TenantContext.require(Permission.ATTENDANCE_MANAGE);
@@ -242,6 +247,29 @@ public class AttendanceDays {
      * a request and is decided there. A rejection needs a reason, as for requests.
      */
     public void decideOvertime(UUID employeeId, LocalDate date, boolean approve, String reason) {
+        decide(employeeId, date, approve, reason, row -> {
+            if (!overtimeForHr(row)) {
+                throw new AttendanceException("overtime.not-for-hr");
+            }
+            row.setOvertimeStatus(approve ? AttendanceDay.OvertimeStatus.APPROVED : AttendanceDay.OvertimeStatus.REJECTED);
+            return DailyAttendance.hours(row.getOvertimeMinutes()) + " overtime on ";
+        });
+    }
+
+    /** The same for work on a weekly off or holiday. */
+    public void decideDayOff(UUID employeeId, LocalDate date, boolean approve, String reason) {
+        decide(employeeId, date, approve, reason, row -> {
+            if (!dayOffForHr(row)) {
+                throw new AttendanceException("day-off.not-for-hr");
+            }
+            row.setDayOffStatus(approve ? AttendanceDay.OvertimeStatus.APPROVED : AttendanceDay.OvertimeStatus.REJECTED);
+            return DailyAttendance.hours(row.getWorkedMinutes()) + " work on the day off ";
+        });
+    }
+
+    /** Checks and saves a decision of HR; {@code decision} sets it and says in words what was decided. */
+    private void decide(UUID employeeId, LocalDate date, boolean approve, String reason,
+            java.util.function.Function<AttendanceDay, String> decision) {
         var scope = TenantContext.require(Permission.ATTENDANCE_MANAGE);
         var why = reason == null ? "" : reason.strip();
         if (!approve && why.length() < 5 || why.length() > 500) {
@@ -251,19 +279,20 @@ public class AttendanceDays {
         transaction.executeWithoutResult(tx -> {
             var row = row(employeeId, date);
             locks.requireOpen(employeeId, date);
-            if (!overtimeForHr(row)) {
-                throw new AttendanceException("overtime.not-for-hr");
-            }
-            row.setOvertimeStatus(approve ? AttendanceDay.OvertimeStatus.APPROVED : AttendanceDay.OvertimeStatus.REJECTED);
+            var what = decision.apply(row);
             row.touch(scope.userId(), clock.instant());
             days.saveAndFlush(row);
-            audit.record("UPDATE", "Attendance day", row.getId(), (approve ? "Approved " : "Rejected ")
-                    + DailyAttendance.hours(row.getOvertimeMinutes()) + " overtime on " + date + (why.isEmpty() ? "" : ": " + why));
+            audit.record("UPDATE", "Attendance day", row.getId(),
+                    (approve ? "Approved " : "Rejected ") + what + date + (why.isEmpty() ? "" : ": " + why));
         });
     }
 
     private static boolean overtimeForHr(AttendanceDay day) {
         return day.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING && day.getOvertimeRequestId() == null;
+    }
+
+    private static boolean dayOffForHr(AttendanceDay day) {
+        return day.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING && day.getDayOffRequestId() == null;
     }
 
     private AttendanceDay row(UUID employeeId, LocalDate date) {
@@ -281,6 +310,7 @@ public class AttendanceDays {
         return (root, query, cb) -> {
             var any = new ArrayList<Predicate>();
             any.add(cb.equal(root.get("overtimeStatus"), AttendanceDay.OvertimeStatus.PENDING));
+            any.add(cb.equal(root.get("dayOffStatus"), AttendanceDay.OvertimeStatus.PENDING));
             open.forEach(c -> any.add(cb.and(cb.equal(root.get("employeeId"), c.getEmployeeId()),
                     cb.equal(root.get("workDate"), c.getWorkDate()))));
             return cb.or(any.toArray(Predicate[]::new));
@@ -332,14 +362,15 @@ public class AttendanceDays {
                     d.getShiftId() == null ? null : shiftNames.get(d.getShiftId()), d.getWorkedMinutes(),
                     d.getLateMinutes(), d.getEarlyMinutes(), d.getOvertimeMinutes(), d.getOvertimeStatus(),
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
-                    d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d)));
+                    d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d),
+                    d.getDayOffStatus(), dayOffForHr(d)));
         }
         return out;
     }
 
     private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows) {
         int present = 0, half = 0, absent = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
-                workedOff = 0, worked = 0, otApproved = 0, otPending = 0;
+                workedOff = 0, worked = 0, otApproved = 0, otPending = 0, workedOffPending = 0;
         for (var d : rows) {
             switch (d.getStatus()) {
                 case PRESENT -> present++;
@@ -354,6 +385,7 @@ public class AttendanceDays {
             late += d.getLateMinutes() > 0 ? 1 : 0;
             early += d.getEarlyMinutes() > 0 ? 1 : 0;
             workedOff += d.isWorkedOnOffDay() ? 1 : 0;
+            workedOffPending += d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING ? 1 : 0;
             worked += d.getWorkedMinutes();
             if (d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.APPROVED) {
                 otApproved += d.getOvertimeMinutes();
@@ -362,6 +394,7 @@ public class AttendanceDays {
             }
         }
         return new Totals(id, label == null ? "" : label.number(), label == null ? "" : label.name(), present, half,
-                absent, off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending);
+                absent, off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending,
+                workedOffPending);
     }
 }

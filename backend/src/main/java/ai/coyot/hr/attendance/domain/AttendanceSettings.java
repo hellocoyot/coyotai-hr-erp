@@ -5,7 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
-/** The company's overtime rules and alert timings (one row per company; none yet means the defaults). */
+/** The company's overtime and day-off rules and alert timings (one row per company; none yet means the defaults). */
 @Audited("Attendance rules")
 @Entity
 @Table(name = "attendance_settings")
@@ -15,6 +15,7 @@ public class AttendanceSettings extends TimeRecord {
     private int overtimeDailyLimitMinutes = 240;
     private boolean overtimeNeedsApproval = true;
     private BigDecimal overtimeRateWorking = new BigDecimal("1.50");
+    private boolean dayOffNeedsApproval = true;
     private int missingInAlertMinutes = 30;
     private int missingOutAlertMinutes = 60;
     /** 0 means no limit. */
@@ -28,6 +29,8 @@ public class AttendanceSettings extends TimeRecord {
     public void setOvertimeNeedsApproval(boolean v) { overtimeNeedsApproval = v; }
     public BigDecimal getOvertimeRateWorking() { return overtimeRateWorking; }
     public void setOvertimeRateWorking(BigDecimal v) { overtimeRateWorking = v; }
+    public boolean isDayOffNeedsApproval() { return dayOffNeedsApproval; }
+    public void setDayOffNeedsApproval(boolean v) { dayOffNeedsApproval = v; }
     public int getMissingInAlertMinutes() { return missingInAlertMinutes; }
     public void setMissingInAlertMinutes(int v) { missingInAlertMinutes = v; }
     public int getMissingOutAlertMinutes() { return missingOutAlertMinutes; }

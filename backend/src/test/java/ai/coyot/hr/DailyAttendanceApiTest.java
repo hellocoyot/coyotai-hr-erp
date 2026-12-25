@@ -199,10 +199,10 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var file = "/api/v1/reports/attendance-days/run?size=50&f.from=" + day.minusDays(1) + "&f.to=" + day;
         assertThat(JsonPath.<Integer>read(mvcGet(hrA, file), "$.total")).isEqualTo(2);
         assertThat(JsonPath.<List<String>>read(mvcGet(hrA, file + "&f.waiting=waiting"), "$.rows[*][0]")).containsExactly(day.toString());
-        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.0, 0, 0, 0.5, 0);
+        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.0, 0, 0, 0.5, 0, 0);
         send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
         assertThat(JsonPath.<Integer>read(mvcGet(hrA, file + "&f.waiting=waiting"), "$.total")).isZero();
-        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.5, 0, 0, 0.0, 0);
+        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.5, 0, 0, 0.0, 0, 0);
         assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.overtimeStatus")).isEqualTo("APPROVED");
         assertThat(JsonPath.<Integer>read(totals(hrA, day, day), "$[0].overtimeApprovedMinutes")).isEqualTo(30);
         // Cancelling the punch-out leaves a missing punch: no hours, no overtime.
@@ -839,7 +839,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
     }
 
     private static String countsFrom(String rules, LocalDate from) {
-        return rules.substring(0, rules.length() - 1) + ",\"overtimeFrom\":\"" + from + "\"}";
+        return rules.substring(0, rules.length() - 1) + ",\"rulesFrom\":\"" + from + "\"}";
     }
 
     private static String rulesWith(int version, String extra) {

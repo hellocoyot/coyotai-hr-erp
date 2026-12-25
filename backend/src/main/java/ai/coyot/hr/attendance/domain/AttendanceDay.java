@@ -29,6 +29,10 @@ public class AttendanceDay extends TimeRecord {
     private OvertimeStatus overtimeStatus = OvertimeStatus.NONE;
     private UUID overtimeRequestId;
     private boolean workedOnOffDay;
+    /** The approval of work on a weekly off or holiday. NONE: not needed, or nothing to approve (yet). */
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private OvertimeStatus dayOffStatus = OvertimeStatus.NONE;
+    private UUID dayOffRequestId;
     private Instant firstIn;
     private Instant lastOut;
     private Instant calculatedAt;
@@ -64,6 +68,10 @@ public class AttendanceDay extends TimeRecord {
     public void setOvertimeRequestId(UUID v) { overtimeRequestId = v; }
     public boolean isWorkedOnOffDay() { return workedOnOffDay; }
     public void setWorkedOnOffDay(boolean v) { workedOnOffDay = v; }
+    public OvertimeStatus getDayOffStatus() { return dayOffStatus; }
+    public void setDayOffStatus(OvertimeStatus v) { dayOffStatus = v; }
+    public UUID getDayOffRequestId() { return dayOffRequestId; }
+    public void setDayOffRequestId(UUID v) { dayOffRequestId = v; }
     public Instant getFirstIn() { return firstIn; }
     public void setFirstIn(Instant v) { firstIn = v; }
     public Instant getLastOut() { return lastOut; }

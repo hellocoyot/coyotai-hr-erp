@@ -106,9 +106,9 @@ The numbers are examples. Each client gives its own.
 |---|---|---|
 | Not working on them | ✅ Weekly off / Holiday | Keep |
 | Holiday on a weekly off | ✅ Weekly off, counted once | Keep |
-| Works the full day | ⚠️ Hours recorded. **1 comp off, automatically, without any approval**, when the policy gives it; nothing otherwise | Q2 |
-| Works 4 hours | ⚠️ Half a comp off, the same way | Q2 |
-| Works 09:00–22:00 (12 h) | ⚠️ 1 comp off; the extra 4 h earn nothing | Q2 |
+| Works the full day | ✅ Hours recorded. **1 comp off once the manager has approved the work** (days from 2026-12-25), when the policy gives it; nothing otherwise | Q2 |
+| Works 4 hours | ✅ Half a comp off, the same way | Q2 |
+| Works 09:00–22:00 (12 h) | ⚠️ 1 comp off after approval; the extra 4 h earn nothing (decided with payroll) | Q2 |
 | Night shift that **starts** on a holiday | ✅ Work on a holiday, all hours | Keep |
 | Night shift that ends on a holiday morning | ✅ An ordinary night; the holiday itself stays free | Keep |
 | Half Saturday, works the half | ✅ Present | Keep |
@@ -184,7 +184,7 @@ Every change counts from the day it is built; earlier days keep their result.
 1. ✅ F1, F2 and F6: which day a punch belongs to. Built 2026-12-25.
 2. ✅ F3, F4 and F5: warnings, totals and the lock. Built 2026-12-25.
 3. ✅ Q1, Q3 and Q7: overtime, and the line on the shift form. Built 2026-12-25. Two points settled by the owner while building: within the late grace a person counts as on time for overtime too, and on a half Saturday overtime starts after half of the shift's **normal** hours (Q3 said half of the full-day hours).
-4. Q2: approval of work on days off.
+4. ✅ Q2: approval of work on days off. Built 2026-12-25, see "Work on days off" in [2.3](2.3-daily-attendance.md). Extra pay waits for payroll.
 5. G1 and G2.
 6. Step 2.6, leave in daily use, with the leave table above as its test list.
 7. One trial month with made-up companies: office, shop, factory, hospital, security, flexible. Every day is compared with an answer worked out by hand.

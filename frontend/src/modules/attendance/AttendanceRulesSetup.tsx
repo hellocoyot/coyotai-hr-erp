@@ -18,7 +18,7 @@ import { minutesOfHours } from './shiftValues'
 type Rules = components['schemas']['AttendanceRulesView']
 type Month = components['schemas']['AttendanceMonth']
 
-/** Setup → Attendance rules: overtime, the missing-punch alerts, and locking finished months. */
+/** Setup → Attendance rules: overtime, work on days off, the missing-punch alerts, and locking finished months. */
 export function AttendanceRulesSetup() {
   const { t } = useTranslation()
   const canLock = useCan('attendance.lock')
@@ -55,7 +55,8 @@ function RulesForm({ rules }: { rules: Rules }) {
   const [alertIn, setAlertIn] = useState(String(rules.missingInAlertMinutes))
   const [alertOut, setAlertOut] = useState(String(rules.missingOutAlertMinutes))
   const [requests, setRequests] = useState(String(rules.correctionMonthlyLimit))
-  const [overtimeFrom, setOvertimeFrom] = useState('')
+  const [dayOffApproval, setDayOffApproval] = useState(rules.dayOffNeedsApproval)
+  const [rulesFrom, setRulesFrom] = useState('')
   const [problem, setProblem] = useState('')
   const save = useMutation({
     mutationFn: async () => {
@@ -74,7 +75,8 @@ function RulesForm({ rules }: { rules: Rules }) {
           missingInAlertMinutes: whole(alertIn),
           missingOutAlertMinutes: whole(alertOut),
           version: rules.version,
-          overtimeFrom: overtimeFrom || undefined,
+          dayOffNeedsApproval: dayOffApproval,
+          rulesFrom: rulesFrom || undefined,
           correctionMonthlyLimit: whole(requests),
         },
       })
@@ -97,8 +99,9 @@ function RulesForm({ rules }: { rules: Rules }) {
         </div>
         <p className="-mt-1.5 text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
         <CheckField label={t('time.attendance.rules.approval')} hint={t('time.attendance.rules.approvalHint')} checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+        <CheckField label={t('time.attendance.rules.dayOffApproval')} hint={t('time.attendance.rules.dayOffApprovalHint')} checked={dayOffApproval} onChange={(e) => setDayOffApproval(e.target.checked)} />
         <div className="grid items-end gap-x-4 gap-y-1.5 sm:grid-cols-[16rem_1fr]">
-          <Field label={t('time.attendance.rules.overtimeFrom')} type="date" value={overtimeFrom} onChange={(e) => setOvertimeFrom(e.target.value)} />
+          <Field label={t('time.attendance.rules.rulesFrom')} type="date" value={rulesFrom} onChange={(e) => setRulesFrom(e.target.value)} />
           <p className="text-sm text-muted-foreground sm:pb-2.5">{t('time.countsFromHint')}</p>
         </div>
       </SectionCard>

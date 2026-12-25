@@ -10,8 +10,8 @@ import type { DayView } from './attendanceValues'
 type Decision = 'absent' | 'approve' | 'reject'
 
 /**
- * What HR can do on one day of the list: mark a missing punch Absent with a reason, or decide the overtime of someone
- * who has no sign-in (everyone else's goes to their manager as a request).
+ * What HR can do on one day of the list: mark a missing punch Absent with a reason, or decide the overtime or the work on
+ * a day off of someone who has no sign-in (everyone else's goes to their manager as a request).
  */
 export function DayActions({ day, canManage }: { day: DayView; canManage: boolean }) {
   const { t } = useTranslation()
@@ -24,7 +24,7 @@ export function DayActions({ day, canManage }: { day: DayView; canManage: boolea
       const { error, response } =
         decision === 'absent'
           ? await api.POST('/api/v1/attendance/days/absent', { body: { ...who, reason: reason.trim() } })
-          : await api.POST('/api/v1/attendance/days/overtime', {
+          : await api.POST(day.dayOffForHr ? '/api/v1/attendance/days/day-off' : '/api/v1/attendance/days/overtime', {
               body: { ...who, approve: decision === 'approve', reason: decision === 'reject' ? reason.trim() : undefined },
             })
       if (!response.ok) throw new Error(errorCode(error))
@@ -37,16 +37,17 @@ export function DayActions({ day, canManage }: { day: DayView; canManage: boolea
     onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
   })
   const absent = day.status === 'MISSING_PUNCH'
-  if (!canManage || (!absent && !day.overtimeForHr)) return null
-  const refuse = t(absent ? 'time.attendance.hr.markAbsent' : 'time.attendance.hr.overtime.reject')
+  if (!canManage || (!absent && !day.overtimeForHr && !day.dayOffForHr)) return null
+  const kind = day.dayOffForHr ? 'dayOff' : 'overtime'
+  const refuse = t(absent ? 'time.attendance.hr.markAbsent' : 'time.attendance.hr.decide.reject')
   return (
     <div className="flex flex-col gap-2 pt-1">
-      {!absent && <p className="text-sm text-muted-foreground">{t('time.attendance.hr.overtime.about')}</p>}
+      {!absent && <p className="text-sm text-muted-foreground">{t(`time.attendance.hr.decide.about.${kind}`)}</p>}
       {!asking && (
         <div className="flex flex-wrap gap-2">
           {!absent && (
             <Button size="sm" disabled={act.isPending} onClick={() => act.mutate('approve')}>
-              {t('time.attendance.hr.overtime.approve')}
+              {t(`time.attendance.hr.decide.approve.${kind}`)}
             </Button>
           )}
           <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => setAsking(true)}>
@@ -57,7 +58,7 @@ export function DayActions({ day, canManage }: { day: DayView; canManage: boolea
       {asking && (
         <div className="flex flex-col gap-2">
           <Field
-            label={t(absent ? 'time.attendance.hr.absentReason' : 'time.attendance.hr.overtime.reason')}
+            label={t(absent ? 'time.attendance.hr.absentReason' : 'time.attendance.hr.decide.reason')}
             maxLength={500}
             value={reason}
             onChange={(e) => setReason(e.target.value)}

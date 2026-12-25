@@ -518,8 +518,8 @@ class LeaveSetupApiTest extends IntegrationTest {
     private void offDay(LocalDate day, int minutes) {
         asCompany(companyA, () -> new JdbcTemplate(dataSource).update("""
                 insert into attendance_days (id, tenant_id, employee_id, work_date, status, worked_minutes, late_minutes, early_minutes,
-                    overtime_minutes, overtime_status, worked_on_off_day, calculated_at, created_at, updated_at, version)
-                values (uuidv7(), ?, ?, ?, 'WEEKLY_OFF', ?, 0, 0, 0, 'NONE', true, now(), now(), now(), 0)
+                    overtime_minutes, overtime_status, worked_on_off_day, day_off_status, calculated_at, created_at, updated_at, version)
+                values (uuidv7(), ?, ?, ?, 'WEEKLY_OFF', ?, 0, 0, 0, 'NONE', true, 'APPROVED', now(), now(), now(), 0)
                 on conflict (tenant_id, employee_id, work_date) do update set status = 'WEEKLY_OFF', worked_minutes = excluded.worked_minutes,
                     worked_on_off_day = true""", companyA, UUID.fromString(asha), day, minutes));
     }
