@@ -65,7 +65,12 @@ class AttendanceTotalsReport implements ReportDefinition {
                 new Column("noShift", "No shift (days)", Type.NUMBER, true),
                 new Column("overtimeWaiting", "Overtime waiting for approval (hours)", Type.NUMBER, true),
                 new Column("workedOff", "Days off worked", Type.NUMBER, true),
-                new Column("workedOffWaiting", "Days off worked, waiting for approval", Type.NUMBER, true));
+                new Column("workedOffWaiting", "Days off worked, waiting for approval", Type.NUMBER, true),
+                new Column("overLimit", "Overtime over the limit (hours)", Type.NUMBER, false),
+                new Column("extraShifts", "Extra shifts", Type.NUMBER, false),
+                new Column("extraOvertime", "Extra shifts as overtime (hours)", Type.NUMBER, false),
+                new Column("extraWaiting", "Extra shifts waiting for approval", Type.NUMBER, false),
+                new Column("longDuty", "Long duties (days)", Type.NUMBER, false));
     }
 
     @Override
@@ -109,6 +114,11 @@ class AttendanceTotalsReport implements ReportDefinition {
             row.put("overtimeWaiting", hours(t.overtimePendingMinutes()));
             row.put("workedOff", t.workedOffDays());
             row.put("workedOffWaiting", t.workedOffPendingDays());
+            row.put("overLimit", hours(t.overLimitMinutes()));
+            row.put("extraShifts", t.extraShiftsApproved());
+            row.put("extraOvertime", hours(t.extraOvertimeApprovedMinutes()));
+            row.put("extraWaiting", t.extraShiftsPending());
+            row.put("longDuty", t.longDutyDays());
             out.add(row);
         }
         return out;

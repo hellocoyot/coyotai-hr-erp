@@ -12,6 +12,8 @@ import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
+import ai.coyot.hr.attendance.domain.ExtraShift;
+import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -56,12 +58,15 @@ public class AttendanceLocks {
     private final Clock clock;
     private final AttendanceDayRepository days;
     private final AttendanceCorrectionRepository corrections;
+    private final ExtraShiftRepository extraShifts;
     /** Asked for late: the calculation itself asks this class whether a month is locked. */
     private final ObjectProvider<DailyAttendance> daily;
 
     AttendanceLocks(AttendanceLockRepository locks, PeopleLookup people, OrganizationLookup organization,
             AuditLog audit, TransactionTemplate transaction, Clock clock, AttendanceDayRepository days,
-            AttendanceCorrectionRepository corrections, ObjectProvider<DailyAttendance> daily) {
+            AttendanceCorrectionRepository corrections, ObjectProvider<DailyAttendance> daily,
+            ExtraShiftRepository extraShifts) {
+        this.extraShifts = extraShifts;
         this.days = days;
         this.corrections = corrections;
         this.daily = daily;
@@ -195,6 +200,13 @@ public class AttendanceLocks {
         var end = YearMonth.from(start).atEndOfMonth();
         var calculated = days.findByWorkDateBetween(start, end);
         refuseWith("lock.missing-punch", AttendanceDay.Status.MISSING_PUNCH, calculated, legalEntityId);
+        var extra = extraShifts.findByWorkDateBetweenAndRemovedFalse(start, end);
+        var openExtra = extra.stream().filter(e -> e.getState() == ExtraShift.State.MISSING_PUNCH)
+                .map(e -> Map.entry(e.getEmployeeId(), e.getWorkDate()))
+                .filter(e -> legalEntityOn(e.getKey(), e.getValue()).filter(legalEntityId::equals).isPresent()).toList();
+        if (!openExtra.isEmpty()) {
+            throw new AttendanceException("lock.missing-punch", named(openExtra));
+        }
         refuseWith("lock.no-shift", AttendanceDay.Status.NO_SHIFT, calculated, legalEntityId);
         var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
         corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
@@ -203,6 +215,8 @@ public class AttendanceLocks {
         calculated.stream().filter(d -> d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING
                         || d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING)
                 .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
+        extra.stream().filter(e -> e.getApprovalStatus() == AttendanceDay.OvertimeStatus.PENDING)
+                .forEach(e -> waiting.add(Map.entry(e.getEmployeeId(), e.getWorkDate())));
         waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
         if (!waiting.isEmpty()) {
             throw new AttendanceException("lock.waiting", named(waiting));

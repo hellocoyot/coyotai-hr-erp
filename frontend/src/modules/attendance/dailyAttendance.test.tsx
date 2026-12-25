@@ -44,7 +44,7 @@ const settings = { '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', t
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
   employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', date, status: 'PRESENT', branchName: 'Kochi', shiftName: 'Day shift',
-  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false, overtimeForHr: false, dayOffStatus: 'NONE', dayOffForHr: false,
+  workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false, overtimeForHr: false, dayOffStatus: 'NONE', dayOffForHr: false, overLimitMinutes: 0, longDutyMinutes: 0, extraShifts: [],
   firstIn: `${date}T03:30:00Z`, lastOut: `${date}T13:00:00Z`, timeZone: 'Asia/Kolkata', ...over,
 })
 
@@ -133,7 +133,7 @@ const hr = (canManage: boolean) => ({
   ...settings,
   '/api/v1/companies/mine': { permissions: ['attendance.view', ...(canManage ? ['attendance.manage'] : [])], companies: [], modules: ['attendance', 'reports'] },
   '/api/v1/attendance/totals': [
-    { employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', present: 18, halfDays: 1, absent: 2, weeklyOffs: 4, holidays: 1, missingPunch: 1, noShift: 0, lateDays: 3, earlyDays: 0, workedOffDays: 0, workedMinutes: 9000, overtimeApprovedMinutes: 90, overtimePendingMinutes: 30 },
+    { employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', present: 18, halfDays: 1, absent: 2, weeklyOffs: 4, holidays: 1, missingPunch: 1, noShift: 0, lateDays: 3, earlyDays: 0, workedOffDays: 0, workedMinutes: 9000, overtimeApprovedMinutes: 90, overtimePendingMinutes: 30, extraShiftsApproved: 0, extraOvertimeApprovedMinutes: 0, extraShiftsPending: 0, overLimitMinutes: 0, longDutyDays: 0 },
   ],
   '/api/v1/attendance/days': { canManage, total: 1, items: [day(`${month}-02`, { status: 'MISSING_PUNCH', lastOut: null, workedMinutes: 0 })] },
 })
@@ -266,7 +266,7 @@ test('the Excel file follows the view: the month totals, the days, or only the d
   expect(file().searchParams.has('f.waiting')).toBe(false)
 })
 
-const rules = { dayOffNeedsApproval: true, overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0 }
+const rules = { dayOffNeedsApproval: true, overtimeMinMinutes: 30, overtimeDailyLimitMinutes: 240, overtimeNeedsApproval: true, overtimeRateWorking: 1.5, missingInAlertMinutes: 30, missingOutAlertMinutes: 60, version: 4, correctionMonthlyLimit: 0, extraShifts: false, extraShiftCounts: 'OVERTIME', extraShiftLimited: false, longDutyMinutes: 720 }
 const months = (canUnlock: boolean) => ({
   canUnlock,
   months: Array.from({ length: 12 }, (_, i) => ({
@@ -295,6 +295,94 @@ test('the rules are saved with their version, and a bad number is not sent', asy
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
   expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ overtimeDailyLimitMinutes: 180, overtimeRateWorking: 1.75, overtimeNeedsApproval: true, dayOffNeedsApproval: false, rulesFrom: '2027-01-01', version: 4 })
+})
+
+test('a company switches extra shifts on, chooses how they count, and can switch the long duty warning off', async () => {
+  const calls = show(<AttendanceRulesSetup />, {
+    '/api/v1/companies/mine': { permissions: ['attendance.setup'], companies: [], modules: ['attendance', 'reports'] },
+    '/api/v1/attendance/rules': rules,
+    'PUT /api/v1/attendance/rules': new Response(null, { status: 204 }),
+  })
+  const on = await screen.findByRole('checkbox', { name: /People can be given extra shifts/ })
+  expect(screen.queryByLabelText('An extra shift counts as')).toBeNull() // off: nothing more to choose
+  fireEvent.click(on)
+  expect(screen.getByRole('checkbox', { name: /The daily overtime limit also holds/ })).toBeDefined()
+  fireEvent.change(screen.getByLabelText('An extra shift counts as'), { target: { value: 'SECOND_SHIFT' } })
+  expect(screen.queryByRole('checkbox', { name: /The daily overtime limit also holds/ })).toBeNull()
+  const longDuty = screen.getByLabelText('Warn about duty longer than (hours)')
+  expect((longDuty as HTMLInputElement).value).toBe('12')
+  fireEvent.change(longDuty, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ extraShifts: true, extraShiftCounts: 'SECOND_SHIFT', extraShiftLimited: false, longDutyMinutes: 0 })
+})
+
+const night = { id: 's2', name: 'Night', startTime: '22:00:00', endTime: '06:00:00' }
+const extra = (over: Record<string, unknown> = {}) => ({
+  id: 'x1', employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', date: '2026-12-28', shift: night, state: 'WORKED', countsAs: 'OVERTIME', part: 'FULL',
+  workedMinutes: 480, overtimeMinutes: 480, overLimitMinutes: 0, approvalStatus: 'PENDING', forHr: false, ...over,
+})
+
+test('a day shows its extra shifts, the hours over the limit and a long duty', () => {
+  const badges = (over: Record<string, unknown>) => {
+    cleanup()
+    render(<DayBadges day={day(`${month}-02`, over) as never} />)
+  }
+  badges({ overLimitMinutes: 240, longDutyMinutes: 960, extraShifts: [extra()] })
+  expect(screen.getByText('4h 00m over the overtime limit, not counted')).toBeDefined()
+  expect(screen.getByText('Long duty: 16h 00m')).toBeDefined()
+  expect(screen.getByText('Extra shift Night: 8h 00m overtime, waiting for approval')).toBeDefined()
+  badges({ extraShifts: [extra({ countsAs: 'SECOND_SHIFT', approvalStatus: 'APPROVED' }), extra({ id: 'x2', countsAs: 'SECOND_SHIFT', part: 'HALF', workedMinutes: 270, approvalStatus: 'REJECTED' })] })
+  expect(screen.getByText('Extra shift Night: 1 shift, 8h 00m, approved')).toBeDefined()
+  expect(screen.getByText('Extra shift Night: half a shift, 4h 30m, not approved')).toBeDefined()
+  badges({ extraShifts: [extra({ state: 'NOT_WORKED', approvalStatus: 'NONE' })] })
+  expect(screen.getByText('Extra shift Night: not worked')).toBeDefined()
+})
+
+test('an extra shift is added and removed; a company without extra shifts sees no button', async () => {
+  const list = '/api/v1/attendance/extra-shifts'
+  const calls = show(<AttendancePage />, {
+    ...hr(true),
+    [list]: { enabled: true, canAdd: true, shifts: [night], items: [extra({ state: 'PLANNED', approvalStatus: 'NONE' })] },
+    [`POST ${list}/x1/remove`]: new Response(null, { status: 204 }),
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Extra shifts' }))
+  expect(await screen.findByText('Extra shift Night: planned')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Add extra shift' }))
+  expect(await screen.findByText('Choose a person.')).toBeDefined()
+  expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove the extra shift of Asha Nair' }))
+  expect(calls.some((c) => c.method === 'POST')).toBe(false) // asks first
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(calls.some((c) => c.path === `${list}/x1/remove`)).toBe(true))
+  cleanup()
+  show(<AttendancePage />, { ...hr(true), [list]: { enabled: false, canAdd: false, shifts: [], items: [] } })
+  await screen.findByText('Asha Nair')
+  expect(screen.queryByRole('button', { name: 'Extra shifts' })).toBeNull()
+})
+
+test('HR decides the extra shift of someone without a sign-in', async () => {
+  const waiting = day(`${month}-02`, { extraShifts: [extra({ forHr: true })] })
+  const calls = show(<AttendancePage />, {
+    ...hr(true), '/api/v1/attendance/days': { canManage: true, total: 1, items: [waiting] }, 'POST /api/v1/attendance/extra-shifts/x1/decide': new Response(null, { status: 204 }),
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Day by day' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve extra shift' }))
+  await waitFor(() => expect(calls.find((c) => c.path === '/api/v1/attendance/extra-shifts/x1/decide')?.body).toMatchObject({ approve: true }))
+})
+
+test('extra shifts and long duties are counted in the month', async () => {
+  const totals = hr(true)['/api/v1/attendance/totals'] as object[]
+  show(<AttendancePage />, { ...hr(true), '/api/v1/attendance/totals': [{ ...totals[0], extraShiftsPending: 1, extraShiftsApproved: 2.5, extraOvertimeApprovedMinutes: 480, longDutyDays: 2, overLimitMinutes: 90 }] })
+  for (const text of ['1 extra shift waiting for approval', '2.5 extra shifts', 'extra shifts: 8h 00m overtime', '2 long duties', '1h 30m over the overtime limit, not counted']) {
+    expect(await screen.findByText(text)).toBeDefined()
+  }
+})
+
+test('a person sees the extra shifts still to come', async () => {
+  show(<MyAttendancePage />, { ...settings, '/api/v1/me/attendance': [], '/api/v1/me/attendance/extra-shifts': [extra({ state: 'PLANNED', approvalStatus: 'NONE' })] })
+  expect(await screen.findByText('Your extra shifts')).toBeDefined()
+  expect(screen.getByText(/28.*2026 · Night, 22:00 to 06:00/)).toBeDefined()
 })
 
 test('only a Company admin sees Unlock, and it asks for a reason first', async () => {

@@ -16,6 +16,13 @@ public class AttendanceSettings extends TimeRecord {
     private boolean overtimeNeedsApproval = true;
     private BigDecimal overtimeRateWorking = new BigDecimal("1.50");
     private boolean dayOffNeedsApproval = true;
+    /** Whether people can be given extra shifts, how those count, and whether the daily overtime limit holds for them. */
+    private boolean extraShifts;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private ExtraShift.CountsAs extraShiftCounts = ExtraShift.CountsAs.OVERTIME;
+    private boolean extraShiftLimited;
+    /** HR is warned of a duty longer than this; 0 means never. */
+    private int longDutyMinutes = 720;
     private int missingInAlertMinutes = 30;
     private int missingOutAlertMinutes = 60;
     /** 0 means no limit. */
@@ -31,6 +38,14 @@ public class AttendanceSettings extends TimeRecord {
     public void setOvertimeRateWorking(BigDecimal v) { overtimeRateWorking = v; }
     public boolean isDayOffNeedsApproval() { return dayOffNeedsApproval; }
     public void setDayOffNeedsApproval(boolean v) { dayOffNeedsApproval = v; }
+    public boolean isExtraShifts() { return extraShifts; }
+    public void setExtraShifts(boolean v) { extraShifts = v; }
+    public ExtraShift.CountsAs getExtraShiftCounts() { return extraShiftCounts; }
+    public void setExtraShiftCounts(ExtraShift.CountsAs v) { extraShiftCounts = v; }
+    public boolean isExtraShiftLimited() { return extraShiftLimited; }
+    public void setExtraShiftLimited(boolean v) { extraShiftLimited = v; }
+    public int getLongDutyMinutes() { return longDutyMinutes; }
+    public void setLongDutyMinutes(int v) { longDutyMinutes = v; }
     public int getMissingInAlertMinutes() { return missingInAlertMinutes; }
     public void setMissingInAlertMinutes(int v) { missingInAlertMinutes = v; }
     public int getMissingOutAlertMinutes() { return missingOutAlertMinutes; }

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -20,6 +21,8 @@ import java.util.function.Function;
  * </ul>
  * A weekly off counts as a night only when the person punched in for it. Later than these limits a punch counts for its
  * own date, so the open day shows a missing punch and HR checks it.
+ *
+ * <p>Around a day with an extra shift the same limits hold for each of the shifts: see {@link #dayOfInWithExtras}.
  *
  * <p>Days before {@link #FROM} keep the rule they had, also when calculated again.
  */
@@ -62,7 +65,11 @@ final class PunchDays {
         if (old != null && (old.isBefore(FROM) || at.toLocalDate().isBefore(FROM))) {
             return old;
         }
-        var day = in ? dayOfIn(at, calendar, before) : dayOfOut(at, calendar, before);
+        var extras = !calendar.apply(at.toLocalDate()).extras().isEmpty()
+                || !calendar.apply(at.toLocalDate().minusDays(1)).extras().isEmpty()
+                || !calendar.apply(at.toLocalDate().plusDays(1)).extras().isEmpty();
+        var day = in ? extras ? dayOfInWithExtras(at, calendar, before) : dayOfIn(at, calendar, before)
+                : extras ? dayOfOutWithExtras(at, calendar, before) : dayOfOut(at, calendar, before);
         return day.isBefore(FROM) ? old : day;
     }
 
@@ -127,8 +134,87 @@ final class PunchDays {
         return at.isAfter(last) ? date : date.minusDays(1);
     }
 
+    // ----- around a day with an extra shift -----
+
+    /** The shifts of a day a punch may be for: also the night of a holiday, or of a weekly off the person came in for. */
+    private static List<Duty.Slot> shiftsOf(WorkCalendar.WorkDay day, List<Stamp> before) {
+        var all = new ArrayList<>(Duty.expected(day));
+        if (day.kind() != WorkCalendar.Kind.WORKING && isNight(day, before)) {
+            all.add(Duty.slot(day.date(), null, day.shift()));
+        }
+        all.sort(java.util.Comparator.comparing(Duty.Slot::start));
+        return all;
+    }
+
+    /**
+     * A punch-in is for the shift that is running, when it began today or the person already worked in it; else for the
+     * one that starts within {@link #BEFORE_SHIFT}; else for a night that is running or has just ended.
+     */
+    private static LocalDate dayOfInWithExtras(LocalDateTime at, Function<LocalDate, WorkCalendar.WorkDay> calendar, List<Stamp> before) {
+        var date = at.toLocalDate();
+        var yesterday = shiftsOf(calendar.apply(date.minusDays(1)), before);
+        var near = new ArrayList<>(yesterday);
+        near.addAll(shiftsOf(calendar.apply(date), before));
+        near.addAll(Duty.expected(calendar.apply(date.plusDays(1))));
+        var running = near.stream().filter(s -> !s.start().isAfter(at) && s.end().isAfter(at)).toList();
+        var known = running.stream().filter(s -> s.day().equals(date) || before.stream().anyMatch(p -> p.day().equals(s.day())))
+                .reduce((a, b) -> b);
+        if (known.isPresent()) {
+            return known.get().day();
+        }
+        var soon = near.stream().filter(s -> s.start().isAfter(at) && !at.isBefore(s.start().minus(BEFORE_SHIFT))).findFirst();
+        if (soon.isPresent()) {
+            return soon.get().day();
+        }
+        if (!running.isEmpty()) {
+            return running.getLast().day();
+        }
+        var last = Duty.last(yesterday);
+        return last != null && last.end().toLocalDate().equals(date) && !at.isAfter(last.end().plus(AFTER_NIGHT_SHIFT))
+                ? date.minusDays(1) : date;
+    }
+
+    private static LocalDate dayOfOutWithExtras(LocalDateTime at, Function<LocalDate, WorkCalendar.WorkDay> calendar, List<Stamp> before) {
+        var date = at.toLocalDate();
+        if (!before.isEmpty() && !before.getLast().day().isBefore(date)) {
+            return before.getLast().day();
+        }
+        var yesterday = calendar.apply(date.minusDays(1));
+        var today = calendar.apply(date);
+        if (!before.isEmpty() && before.getLast().in() && before.getLast().day().equals(yesterday.date())) {
+            var next = Duty.following(yesterday, today);
+            return at.isAfter(next != null ? Duty.workedOn(next) : lastOut(yesterday, today, before)) ? date : yesterday.date();
+        }
+        // Nobody is known to be in: the shift that ended last, unless another one has begun since.
+        var last = Duty.last(shiftsOf(yesterday, before));
+        if (last == null || !last.end().toLocalDate().equals(date)) {
+            return date;
+        }
+        var begun = shiftsOf(today, before).stream().anyMatch(s -> !s.start().isAfter(at));
+        return at.isAfter(last.end().plus(begun ? UNKNOWN_AFTER_NIGHT : AFTER_NIGHT_SHIFT)) ? date : yesterday.date();
+    }
+
+    /** The last moment somebody who is still in since {@code day} may punch out for it, or for the shift that follows on it. */
+    static LocalDateTime lastOutOfDuty(WorkCalendar.WorkDay day, WorkCalendar.WorkDay next, List<Stamp> punches) {
+        var following = Duty.following(day, next);
+        return following == null ? lastOut(day, next, punches) : Duty.last(Duty.expected(next)).end().plus(AFTER_NIGHT_SHIFT);
+    }
+
+    /** The end of the day's extra shifts, when that is on the next date; else null. */
+    static LocalDateTime extraEndNextDay(WorkCalendar.WorkDay day) {
+        var last = Duty.last(Duty.extras(day));
+        return last == null || !last.end().toLocalDate().isAfter(day.date()) ? null : last.end();
+    }
+
     /** The last moment a punch-out still closes {@code day} for someone who is still in. */
     static LocalDateTime lastOut(WorkCalendar.WorkDay day, WorkCalendar.WorkDay next, List<Stamp> punches) {
+        var extra = extraEndNextDay(day);
+        if (extra != null) {
+            var other = new WorkCalendar.WorkDay(day.date(), day.kind(), day.halfDayOff(), null, null, day.locationId(), day.shiftSource(), day.shift());
+            var limit = extra.plus(AFTER_NIGHT_SHIFT);
+            var own = lastOut(other, next, punches);
+            return own.isAfter(limit) ? own : limit;
+        }
         var morning = day.date().plusDays(1);
         if (isNight(day, punches)) {
             return morning.atTime(day.shift().endTime()).plus(AFTER_NIGHT_SHIFT);
@@ -190,6 +276,10 @@ final class PunchDays {
      */
     static LocalTime nextMorningUntil(boolean in, WorkCalendar.WorkDay day, WorkCalendar.WorkDay next) {
         var morning = day.date().plusDays(1);
+        var extra = extraEndNextDay(day);
+        if (extra != null) {
+            return nextMorningWithExtra(in, day, next, extra);
+        }
         var night = nightShift(day);
         var old = day.date().isBefore(FROM);
         if (night == null && (in || old)) {
@@ -204,9 +294,31 @@ final class PunchDays {
         return last.toLocalDate().isBefore(morning) ? null : last.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
     }
 
+    /** The same for a day whose extra shift ends the next morning. A punch-out reaches an hour past its end, also when the own shift starts then. */
+    private static LocalTime nextMorningWithExtra(boolean in, WorkCalendar.WorkDay day, WorkCalendar.WorkDay next, LocalDateTime extra) {
+        var morning = day.date().plusDays(1);
+        var last = extra.plus(AFTER_NIGHT_SHIFT);
+        var following = Duty.expected(next).stream().findFirst().orElse(null);
+        if (in && following != null && !following.start().minus(BEFORE_SHIFT).isAfter(last)) {
+            last = following.start().minus(BEFORE_SHIFT).minusNanos(1);
+        }
+        var first = day.shift() != null && !day.shift().flexible() ? Duty.slot(day.date(), null, day.shift()) : null;
+        for (var s : Duty.extras(day)) {
+            first = first == null || s.start().isBefore(first.start()) ? s : first;
+        }
+        var firstTomorrow = first.start().plusDays(1).minusMinutes(1);
+        if (last.isAfter(firstTomorrow)) {
+            var hour = extra.plusHours(1);
+            last = in || firstTomorrow.isAfter(hour) ? firstTomorrow : hour;
+        }
+        return last.toLocalDate().isBefore(morning) ? null : last.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+    }
+
     /** From this clock time on, a punch-in typed for a day whose shift starts just after midnight is the evening before; else {@code null}. */
     static LocalTime eveningBeforeFrom(WorkCalendar.WorkDay day) {
-        var start = start(day);
+        var own = start(day);
+        var extra = Duty.extras(day).stream().map(Duty.Slot::start).findFirst().orElse(null);
+        var start = own == null || extra != null && extra.isBefore(own) ? extra : own;
         return start == null || !day.date().isAfter(FROM) || !start.minus(BEFORE_SHIFT).toLocalDate().isBefore(day.date()) ? null
                 : start.minus(BEFORE_SHIFT).toLocalTime();
     }

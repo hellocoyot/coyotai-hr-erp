@@ -5,6 +5,7 @@ import ai.coyot.hr.attendance.domain.LocationDefaultShift;
 import ai.coyot.hr.attendance.domain.Shift;
 import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.LocationDefaultShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.ShiftVersionRepository;
@@ -47,18 +48,22 @@ public class WorkCalendar {
             int earlyGraceMinutes) {
     }
 
+    /** An extra shift that starts on the day, beside the person's own shift. */
+    public record Extra(UUID id, ShiftRules shift) {
+    }
+
     /**
      * One day of one person. {@code halfDayOff}: a working day whose half is a weekly off. {@code holidayName}: a
      * public holiday on this day (also when the day is a whole weekly off). {@code optionalHolidayName}: an optional
      * holiday that anyone may pick. {@code punchNeeded}: false when the person counts as present without punching.
      */
     public record WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
-            UUID locationId, ShiftSource shiftSource, ShiftRules shift, boolean punchNeeded) {
+            UUID locationId, ShiftSource shiftSource, ShiftRules shift, boolean punchNeeded, List<Extra> extras) {
 
-        /** Someone who needs to punch, as almost everyone. */
+        /** Someone who needs to punch and has no extra shift, as almost everyone. */
         public WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
                 UUID locationId, ShiftSource shiftSource, ShiftRules shift) {
-            this(date, kind, halfDayOff, holidayName, optionalHolidayName, locationId, shiftSource, shift, true);
+            this(date, kind, halfDayOff, holidayName, optionalHolidayName, locationId, shiftSource, shift, true, List.of());
         }
     }
 
@@ -70,10 +75,12 @@ public class WorkCalendar {
     private final LocationDefaultShiftRepository defaults;
     private final ShiftVersionRepository versions;
     private final PersonalTime personal;
+    private final ExtraShiftRepository extraShifts;
 
     WorkCalendar(PeopleLookup people, OrganizationLookup organization, HolidayService holidays,
             ShiftRepository shifts, EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults,
-            ShiftVersionRepository versions, PersonalTime personal) {
+            ShiftVersionRepository versions, PersonalTime personal, ExtraShiftRepository extraShifts) {
+        this.extraShifts = extraShifts;
         this.personal = personal;
         this.people = people;
         this.organization = organization;
@@ -111,6 +118,9 @@ public class WorkCalendar {
         versions.findAll(org.springframework.data.domain.Sort.by("validFrom"))
                 .forEach(v -> versionsByShift.computeIfAbsent(v.getShiftId(), k -> new ArrayList<>()).add(v));
 
+        var extras = new HashMap<LocalDate, List<ai.coyot.hr.attendance.domain.ExtraShift>>();
+        extraShifts.findByEmployeeIdAndWorkDateBetweenAndRemovedFalse(employeeId, from, to)
+                .forEach(e -> extras.computeIfAbsent(e.getWorkDate(), k -> new ArrayList<>()).add(e));
         var out = new ArrayList<WorkDay>();
         for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
             var branch = branchByDay.get(date);
@@ -141,9 +151,18 @@ public class WorkCalendar {
             }
             out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source,
                     rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date),
-                    punchNeeded.test(date)));
+                    punchNeeded.test(date), extrasOn(extras.get(date), date, shiftsById, versionsByShift)));
         }
         return out;
+    }
+
+    /** A shift changed to flexible hours since has no start or end to share the punches by: it is left out. */
+    private static List<Extra> extrasOn(List<ai.coyot.hr.attendance.domain.ExtraShift> rows, LocalDate date,
+            Map<UUID, Shift> shifts, Map<UUID, List<ShiftVersion>> versions) {
+        return rows == null ? List.of() : rows.stream()
+                .map(e -> new Extra(e.getId(), rules(shifts.get(e.getShiftId()), versions.get(e.getShiftId()), date)))
+                .filter(e -> e.shift() != null && !e.shift().flexible())
+                .sorted(java.util.Comparator.comparing(e -> e.shift().startTime())).toList();
     }
 
     private static UUID defaultOn(List<LocationDefaultShift> history, LocalDate date) {

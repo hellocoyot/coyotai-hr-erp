@@ -197,7 +197,7 @@ public class PunchService {
             }
             punch.touch(scope.userId(), now);
             var saved = punches.saveAndFlush(punch);
-            daily.recalculate(me, businessDate, businessDate);
+            daily.punched(me, businessDate);
             var repeat = earlier.filter(p -> p.getKind() == kind);
             return new Result(views(List.of(saved)).getFirst(),
                     repeat.map(p -> kind == Punch.Kind.IN ? "punch.already-in" : "punch.already-out").orElse(null),

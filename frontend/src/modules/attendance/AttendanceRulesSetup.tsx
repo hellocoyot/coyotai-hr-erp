@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRing, ChevronLeft, ChevronRight, FilePen, Lock, LockOpen, Timer } from 'lucide-react'
+import { BellRing, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, FilePen, Lock, LockOpen, Timer } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
-import { CheckField, Field } from '../../components/Form'
+import { CheckField, Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { SaveBar, SectionCard } from '../../components/SectionCard'
 import { useCan } from '../tenancy/useCompanies'
@@ -56,14 +56,19 @@ function RulesForm({ rules }: { rules: Rules }) {
   const [alertOut, setAlertOut] = useState(String(rules.missingOutAlertMinutes))
   const [requests, setRequests] = useState(String(rules.correctionMonthlyLimit))
   const [dayOffApproval, setDayOffApproval] = useState(rules.dayOffNeedsApproval)
+  const [extra, setExtra] = useState(rules.extraShifts)
+  const [counts, setCounts] = useState(rules.extraShiftCounts)
+  const [limited, setLimited] = useState(rules.extraShiftLimited)
+  const [longDuty, setLongDuty] = useState(rules.longDutyMinutes ? String(rules.longDutyMinutes / 60) : '')
   const [rulesFrom, setRulesFrom] = useState('')
   const [problem, setProblem] = useState('')
   const save = useMutation({
     mutationFn: async () => {
       const limitMinutes = minutesOfHours(limit)
+      const longDutyMinutes = longDuty.trim() ? minutesOfHours(longDuty) : 0
       const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN)
       const rate = (text: string) => Number(text.trim().replace(',', '.'))
-      if (limitMinutes === null || Number.isNaN(whole(min)) || Number.isNaN(whole(alertIn)) || Number.isNaN(whole(alertOut)) || Number.isNaN(whole(requests)) || !(rate(working) >= 1)) {
+      if (limitMinutes === null || longDutyMinutes === null || Number.isNaN(whole(min)) || Number.isNaN(whole(alertIn)) || Number.isNaN(whole(alertOut)) || Number.isNaN(whole(requests)) || !(rate(working) >= 1)) {
         throw new Error('rules.check')
       }
       const { error, response } = await api.PUT('/api/v1/attendance/rules', {
@@ -76,6 +81,10 @@ function RulesForm({ rules }: { rules: Rules }) {
           missingOutAlertMinutes: whole(alertOut),
           version: rules.version,
           dayOffNeedsApproval: dayOffApproval,
+          extraShifts: extra,
+          extraShiftCounts: counts,
+          extraShiftLimited: limited,
+          longDutyMinutes,
           rulesFrom: rulesFrom || undefined,
           correctionMonthlyLimit: whole(requests),
         },
@@ -100,9 +109,29 @@ function RulesForm({ rules }: { rules: Rules }) {
         <p className="-mt-1.5 text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
         <CheckField label={t('time.attendance.rules.approval')} hint={t('time.attendance.rules.approvalHint')} checked={approval} onChange={(e) => setApproval(e.target.checked)} />
         <CheckField label={t('time.attendance.rules.dayOffApproval')} hint={t('time.attendance.rules.dayOffApprovalHint')} checked={dayOffApproval} onChange={(e) => setDayOffApproval(e.target.checked)} />
+      </SectionCard>
+      <SectionCard icon={CalendarPlus} title={t('time.attendance.rules.extraTitle')} about={t('time.attendance.rules.extraAbout')}>
+        <CheckField label={t('time.attendance.rules.extra')} hint={t('time.attendance.rules.extraHint')} checked={extra} onChange={(e) => setExtra(e.target.checked)} />
+        {extra && (
+          <>
+            <div className="sm:max-w-md">
+              <SelectField label={t('time.attendance.rules.extraCounts')} value={counts} onChange={(e) => setCounts(e.target.value as Rules['extraShiftCounts'])}>
+                <option value="OVERTIME">{t('time.attendance.rules.extraAsOvertime')}</option>
+                <option value="SECOND_SHIFT">{t('time.attendance.rules.extraAsShift')}</option>
+              </SelectField>
+            </div>
+            {counts === 'OVERTIME' && <CheckField label={t('time.attendance.rules.extraLimited')} hint={t('time.attendance.rules.extraLimitedHint')} checked={limited} onChange={(e) => setLimited(e.target.checked)} />}
+          </>
+        )}
+        <div className="grid items-end gap-x-4 gap-y-1.5 sm:grid-cols-[16rem_1fr]">
+          <Field label={t('time.attendance.rules.longDuty')} type="number" inputMode="decimal" step="0.5" min={4} max={48} value={longDuty} onChange={(e) => setLongDuty(e.target.value)} />
+          <p className="text-sm text-muted-foreground sm:pb-1">{t('time.attendance.rules.longDutyHint')}</p>
+        </div>
+      </SectionCard>
+      <SectionCard icon={CalendarClock} title={t('time.attendance.rules.fromTitle')}>
         <div className="grid items-end gap-x-4 gap-y-1.5 sm:grid-cols-[16rem_1fr]">
           <Field label={t('time.attendance.rules.rulesFrom')} type="date" value={rulesFrom} onChange={(e) => setRulesFrom(e.target.value)} />
-          <p className="text-sm text-muted-foreground sm:pb-2.5">{t('time.countsFromHint')}</p>
+          <p className="text-sm text-muted-foreground sm:pb-2.5">{t('time.attendance.rules.fromHint')}</p>
         </div>
       </SectionCard>
       <SectionCard icon={BellRing} title={t('time.attendance.rules.alertsTitle')} about={t('time.attendance.rules.alertsHint')}>

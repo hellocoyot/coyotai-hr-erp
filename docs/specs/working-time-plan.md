@@ -199,17 +199,17 @@ These come from articles, not from the law text. Each state can have its own rul
 - **Kerala, work on a national or festival holiday:** one page says twice the wage **and** another day off ([Simpliance](https://simpliance.in/nfh_detail/kerala)). Ask before the pay part of Q2 is decided.
 - **UAE:** 25% extra for overtime and 50% extra at night ([Zoho](https://www.zoho.com/en-ae/payroll/academy/compliance/working-hours-overtime-and-ramadan-rules-in-uae.html)). **USA:** 1.5 times beyond 40 hours a week ([Deel](https://www.deel.com/blog/global-overtime-laws-by-country/)).
 
-## 9. Real hours, long duty, excused lateness and extra shifts (written 2026-12-25; **only R3 is built**)
+## 9. Real hours, long duty, excused lateness and extra shifts (written 2026-12-25; **all four are built**)
 R1 to R3 are the owner's recommendations. R4 and the points marked *(Claude)* were suggested by Claude; the owner asked to write all of it into this plan. All four are extras that the requirements document does not spell out. Like every rule here, each counts from a date, and earlier days and locked months do not change.
 
 **How it was before:** checked in the program on 2026-12-25. A person has one shift a day and nobody can mark a second one. The hours of a finished day are first in to last out, minus the break, and are saved in full. Only the overtime is cut at the company's daily limit, and nobody is told how much was cut. When a duty runs past the time the app can follow, the day shows Missing punch with 0 hours; the punches themselves are kept.
 
-### R1. All actual hours are recorded, apart from approval and payment limits
+### R1. All actual hours are recorded, apart from approval and payment limits ✅ Built 2026-12-25
 - The hours worked are always the real ones. An approval, a rejection or a limit never changes them.
 - *(Claude)* The day, the approval request and the reports show the overtime worked, the limit, and what is over it. Example: shift 06:00–14:00, out 22:00: "Overtime 8 h, limit 4 h, 4 h over the limit".
 - *(Claude)* A day with two separate shifts counts each one from its own in to its own out. Example: 06:00–14:00, home, then 18:00–22:00: the 4 hours at home are not work. For one shift, "first in to last out" stays as the owner decided.
 
-### R2. Duty may cross dates, but 24 hours of work is never assumed to be allowed
+### R2. Duty may cross dates, but 24 hours of work is never assumed to be allowed ✅ Built 2026-12-25
 - A long duty is recorded as it happened, on the day it starts, also past midnight.
 - *(Claude)* A company sets after how many hours without a break between duties HR gets a **warning** (for example 12). It is a warning only: it never hides, cuts or refuses hours.
 - The app never says that a long duty is legal. What each country and state allows, and the rest needed between duties, must be confirmed with a labour-law consultant.
@@ -227,17 +227,49 @@ Known answers (shift 09:00–18:00, 1-hour break, full day 8 h, grace 10 minutes
 | 19:00 | 8 h | Present, no overtime | Present, 1 h overtime |
 | 20:00 | 9 h | Present, 1 h overtime | Present, 2 h overtime |
 
-### R4. Extra shifts (double shifts), for every company
+### R4. Extra shifts (double shifts), for every company ✅ Built 2026-12-25
 1. The manager or HR adds an **extra shift** for one person on one day, before or after the work.
 2. The app then joins the punches to the right shift, also past midnight (evening then night, night then morning, 24-hour duty).
 3. A company setting says how it counts: **as overtime** (the starting choice) or **as a second shift** with its own pay.
 4. It counts for pay only after approval. The hours are recorded in any case (R1).
 5. Companies without double shifts change nothing. This is not a monthly shift plan (G3 stays "only when a client needs it").
 
-### Still to decide before building
-- **R3** is answered (owner, 2026-12-25): whoever approves picks one of the two, and leaving early has the same two choices. As built: see [2.4](2.4-attendance-corrections.md).
-- **R4: overtime limit.** Does the daily overtime limit apply to an extra shift that counts as overtime? *Suggest: no, because it was approved by itself.*
-- **R4: pay and rest.** How do a hospital, a factory and a security company pay double shifts (item 39)? Ask before building R4.
+**As built (R1, R2, R4).** Settings on Setup → Attendance rules, each company its own, counting from a date (nothing before 2026-12-25):
 
-### Suggested order
-✅ R3 first (small, for every company), then the "over the limit" part of R1, then R4 together with R2 and the rest of R1. The owner has not yet chosen whether they come before or after step 2.6.
+| Setting | Choices | Starts as |
+|---|---|---|
+| People can be given extra shifts | on, off | off |
+| An extra shift counts as | overtime (its hours), or a second shift (one whole or half shift) | overtime |
+| The daily overtime limit also holds for extra shifts | on, off (only when it counts as overtime) | off |
+| Warn about duty longer than | 4 to 48 hours, or empty for never | 12 hours |
+
+Known answers (morning 06:00–14:00, evening 14:00–22:00, night 22:00–06:00, no break, limit 4 h; extra shifts count as overtime unless the row says otherwise):
+
+| Own shift | Extra shift | Punches | Result |
+|---|---|---|---|
+| Morning | none | 06:00–22:00 | Present 16 h, overtime 4 h, 4 h over the limit, long duty 16 h |
+| Evening | night | 14:00–06:00 without punching in between | Present 8 h + extra 8 h overtime, long duty 16 h |
+| Evening | night, second shift | the same | Present 8 h + 1 extra shift |
+| Night | morning of the next day | 22:00–14:00 | Night: Present 8 h. Next day: extra 8 h |
+| Morning | evening and night | 06:00 to 14:00 the next day | Present 8 h + 8 h + 8 h; the next day Present 8 h; long duty 32 h |
+| Morning | night | 06:00–14:00, home, 22:00–06:00 | Present 8 h + extra 8 h, no long duty |
+| Evening | morning and night, nobody came for them | 13:30–22:10 | Present 8 h 40 min, both extra shifts "Not worked", nothing to approve |
+| Weekly off | night | 21:30–06:00 | Weekly off + extra 8 h overtime, no comp off for the same hours |
+
+Details, *(Claude)*; tell Claude if one should be different:
+- An extra shift belongs to the date it starts on. Someone who stays in without punching changes shift when the first one ends. A punch-in up to 2 hours before the extra shift is for the extra shift.
+- HR with the right to give people a shift, or the direct manager, adds and removes it, from 2026-12-25 up to a year ahead: at most 2 a day, fixed hours only, at most 2 hours of overlap (for handing over), never in a locked month.
+- Approval is always asked, once the day is over (approval type "Extra shift", first the reporting manager). HR decides for people without a sign-in. When the hours change later, it is asked again. Waiting approvals and missing punches of extra shifts hold up the month lock.
+- An extra shift worked for less than the shortest overtime does not count. Coming early for it is recorded, but is no overtime.
+- Work on a day off outside the extra shift is still work on a day off, with its own approval.
+- Someone who does not need to punch gets the extra shift as planned, after approval.
+- A pause of 2 hours or more ends a duty. The long duty stands on the day the duty began.
+- Extra shifts cannot be switched off from a date on which some still stand.
+
+### Decided, and still open
+- **R3** is answered (owner, 2026-12-25): whoever approves picks one of the two, and leaving early has the same two choices. As built: see [2.4](2.4-attendance-corrections.md).
+- **R4: overtime limit** is answered: each company chooses, starting with no (owner, 2026-12-25).
+- **Still open, for payroll:** at which rate a second shift is paid, and how a hospital, a factory and a security company pay double shifts (item 39). Nothing is paid from attendance yet.
+
+### Order
+R3 first, then R1, R4 and R2 (owner: "build all three", 2026-12-25). Step 2.6 is next.

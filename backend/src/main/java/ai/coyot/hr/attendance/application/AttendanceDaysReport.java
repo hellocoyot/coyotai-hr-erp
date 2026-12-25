@@ -69,7 +69,12 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Column("early", "Left early (minutes)", Type.NUMBER, false),
                 new Column("credit", "Credit for missed time (minutes)", Type.NUMBER, false),
                 new Column("overtime", "Overtime (minutes)", Type.NUMBER, true),
+                new Column("overLimit", "Overtime over the limit (minutes)", Type.NUMBER, false),
                 new Column("overtimeStatus", "Overtime approval", Type.TEXT, false),
+                new Column("extraShift", "Extra shift", Type.TEXT, false),
+                new Column("extraWorked", "Extra shift worked (hours)", Type.NUMBER, false),
+                new Column("extraStatus", "Extra shift approval", Type.TEXT, false),
+                new Column("longDuty", "Long duty (hours)", Type.NUMBER, false),
                 new Column("workedOff", "Worked on a day off", Type.TEXT, false),
                 new Column("dayOffStatus", "Day off approval", Type.TEXT, false));
     }
@@ -120,11 +125,31 @@ class AttendanceDaysReport implements ReportDefinition {
             row.put("credit", d.creditMinutes());
             row.put("overtime", d.overtimeMinutes());
             row.put("overtimeStatus", d.overtimeMinutes() == 0 ? "" : label(d.overtimeStatus()));
+            row.put("overLimit", d.overLimitMinutes() + d.extraShifts().stream().mapToInt(ExtraShiftService.View::overLimitMinutes).sum());
+            row.put("extraShift", joined(d, e -> e.shift().name()));
+            row.put("extraWorked", Math.round(d.extraShifts().stream().mapToInt(ExtraShiftService.View::workedMinutes).sum() / 6.0) / 10.0);
+            row.put("extraStatus", joined(d, e -> e.approvalStatus() == ai.coyot.hr.attendance.domain.AttendanceDay.OvertimeStatus.NONE
+                    ? label(e.state()) : label(e.approvalStatus())));
+            row.put("longDuty", Math.round(d.longDutyMinutes() / 6.0) / 10.0);
             row.put("workedOff", d.workedOnOffDay() ? "Yes" : "");
             row.put("dayOffStatus", label(d.dayOffStatus()));
             out.add(row);
         }
         return out;
+    }
+
+    private static String joined(AttendanceDays.View day, java.util.function.Function<ExtraShiftService.View, String> text) {
+        return day.extraShifts().stream().map(text).collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    private static String label(ai.coyot.hr.attendance.domain.ExtraShift.State s) {
+        return switch (s) {
+            case PLANNED -> "Planned";
+            case IN_PROGRESS -> "In progress";
+            case WORKED -> "Worked";
+            case NOT_WORKED -> "Not worked";
+            case MISSING_PUNCH -> "Missing punch";
+        };
     }
 
     private static String label(ai.coyot.hr.attendance.domain.AttendanceDay.OvertimeStatus s) {

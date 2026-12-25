@@ -23,6 +23,7 @@ import { useJobChoices } from '../employee/useJobChoices'
 import { useCan } from '../tenancy/useCompanies'
 import { DayActions } from './DayActions'
 import { DayBadges, DayTimes } from './DayLine'
+import { ExtraShiftsButton } from './ExtraShiftsSheet'
 import { PersonSearch } from '../employee/PersonSearch'
 import { SetupWarnings } from './SetupWarnings'
 import { currentMonth, type DayView, minutesText, monthRange, moveMonth } from './attendanceValues'
@@ -32,7 +33,7 @@ const PAGE = 25
 type Totals = components['schemas']['AttendanceTotals']
 
 /** Something about the month that is worth a look. */
-const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.noShift > 0 || p.overtimePendingMinutes > 0
+const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.noShift > 0 || p.overtimePendingMinutes > 0 || p.extraShiftsPending > 0 || p.extraShiftsApproved > 0 || p.extraOvertimeApprovedMinutes > 0 || p.overLimitMinutes > 0 || p.longDutyDays > 0
 
 /** A number in the table; nothing to see (zero) stays in the background. */
 function Count({ value, text, className = '' }: { value: number; text?: string; className?: string }) {
@@ -119,6 +120,11 @@ export function AttendancePage() {
             {p.noShift > 0 && <Badge variant="destructive">{t('time.attendance.hr.noShift', { count: p.noShift })}</Badge>}
             {p.overtimePendingMinutes > 0 && <Badge variant="warning">{t('time.attendance.hr.pending', { time: minutesText(p.overtimePendingMinutes) })}</Badge>}
             {p.workedOffPendingDays > 0 && <Badge variant="warning">{t('time.attendance.hr.workedOffWaiting', { count: p.workedOffPendingDays })}</Badge>}
+            {p.extraShiftsPending > 0 && <Badge variant="warning">{t('time.attendance.hr.extraWaiting', { count: p.extraShiftsPending })}</Badge>}
+            {p.longDutyDays > 0 && <Badge variant="warning">{t('time.attendance.hr.longDuty', { count: p.longDutyDays })}</Badge>}
+            {p.overLimitMinutes > 0 && <Badge variant="outline">{t('time.attendance.overLimit', { time: minutesText(p.overLimitMinutes) })}</Badge>}
+            {p.extraShiftsApproved > 0 && <Badge variant="outline">{t('time.attendance.hr.extraShifts', { count: p.extraShiftsApproved })}</Badge>}
+            {p.extraOvertimeApprovedMinutes > 0 && <Badge variant="outline">{t('time.attendance.hr.extraOvertime', { time: minutesText(p.extraOvertimeApprovedMinutes) })}</Badge>}
             {p.workedOffDays > 0 && <Badge variant="outline">{t('time.attendance.hr.workedOff', { count: p.workedOffDays })}</Badge>}
           </div>
         ),
@@ -147,6 +153,7 @@ export function AttendancePage() {
         description={t('time.attendance.hr.about')}
         action={
           <div className="flex flex-wrap gap-2">
+            <ExtraShiftsButton />
             {/* The file holds what the page shows: the totals of the month, or its days. */}
             <ExportButton
               report={view === 'totals' ? 'attendance-totals' : 'attendance-days'}

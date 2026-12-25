@@ -27,6 +27,10 @@ public class AttendanceDay extends TimeRecord {
     private int overtimeMinutes;
     /** Missed time that an approver credited; never part of the worked minutes. */
     private int creditMinutes;
+    /** Overtime worked beyond the company's daily limit; shown, not counted. */
+    private int overLimitMinutes;
+    /** The length of a duty that began on this day and was longer than the company's warning; else 0. */
+    private int longDutyMinutes;
     @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
     private OvertimeStatus overtimeStatus = OvertimeStatus.NONE;
     private UUID overtimeRequestId;
@@ -66,6 +70,10 @@ public class AttendanceDay extends TimeRecord {
     public void setOvertimeMinutes(int v) { overtimeMinutes = v; }
     public int getCreditMinutes() { return creditMinutes; }
     public void setCreditMinutes(int v) { creditMinutes = v; }
+    public int getOverLimitMinutes() { return overLimitMinutes; }
+    public void setOverLimitMinutes(int v) { overLimitMinutes = v; }
+    public int getLongDutyMinutes() { return longDutyMinutes; }
+    public void setLongDutyMinutes(int v) { longDutyMinutes = v; }
     public OvertimeStatus getOvertimeStatus() { return overtimeStatus; }
     public void setOvertimeStatus(OvertimeStatus v) { overtimeStatus = v; }
     public UUID getOvertimeRequestId() { return overtimeRequestId; }

@@ -11,6 +11,8 @@ import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
+import ai.coyot.hr.attendance.domain.ExtraShift;
+import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.function.Function;
@@ -25,6 +27,13 @@ public class AttendanceRules {
     /** The day this approval was built (owner, 2026-12-25). Work on earlier days off earns without it. */
     static final LocalDate DAY_OFF_APPROVAL_FROM = LocalDate.of(2026, 12, 25);
 
+    /** The day extra shifts and the long-duty warning were built (owner, 2026-12-25). Earlier days have neither. */
+    static final LocalDate EXTRA_SHIFTS_FROM = LocalDate.of(2026, 12, 25);
+
+    /** A warning below this many hours would mark ordinary days; above it, nothing. */
+    static final int LONG_DUTY_LEAST = 4 * 60;
+    static final int LONG_DUTY_MOST = 48 * 60;
+
     @Schema(name = "AttendanceRulesView")
     public record View(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimeMinMinutes,
@@ -35,18 +44,25 @@ public class AttendanceRules {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingOutAlertMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int correctionMonthlyLimit,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffNeedsApproval) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffNeedsApproval,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean extraShifts,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ExtraShift.CountsAs extraShiftCounts,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean extraShiftLimited,
+            /** 0: no warning. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyMinutes) {
     }
 
     public record Details(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
             BigDecimal overtimeRateWorking, int missingInAlertMinutes,
             int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
-            Boolean dayOffNeedsApproval, LocalDate rulesFrom) {
+            Boolean dayOffNeedsApproval, LocalDate rulesFrom, Boolean extraShifts, ExtraShift.CountsAs extraShiftCounts,
+            Boolean extraShiftLimited, Integer longDutyMinutes) {
     }
 
     /** What the calculation of one day needs from these rules. */
     record DayRules(int overtimeMinMinutes, int overtimeDailyLimitMinutes, boolean overtimeNeedsApproval,
-            boolean dayOffNeedsApproval) {
+            boolean dayOffNeedsApproval, boolean extraShifts, ExtraShift.CountsAs extraShiftCounts, boolean extraShiftLimited,
+            int longDutyMinutes) {
     }
 
     private final AttendanceSettingsRepository settings;
@@ -54,15 +70,18 @@ public class AttendanceRules {
     private final Clock clock;
 
     private final OvertimeVersionRepository versions;
+    private final ExtraShiftRepository extraShifts;
     private final ObjectProvider<AttendanceLocks> locks;
     private final ObjectProvider<DailyAttendance> daily;
     private final PeopleLookup people;
     private final OrganizationLookup organization;
 
     AttendanceRules(AttendanceSettingsRepository settings, OvertimeVersionRepository versions,
+            ExtraShiftRepository extraShifts,
             ObjectProvider<AttendanceLocks> locks, ObjectProvider<DailyAttendance> daily, PeopleLookup people,
             OrganizationLookup organization, TransactionTemplate transaction, Clock clock) {
         this.versions = versions;
+        this.extraShifts = extraShifts;
         this.locks = locks;
         this.daily = daily;
         this.people = people;
@@ -81,15 +100,17 @@ public class AttendanceRules {
     Function<LocalDate, DayRules> byDay() {
         var s = current();
         var now = new DayRules(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval(),
-                s.isDayOffNeedsApproval());
+                s.isDayOffNeedsApproval(), s.isExtraShifts(), s.getExtraShiftCounts(), s.isExtraShiftLimited(), s.getLongDutyMinutes());
         var dated = versions.findAllByOrderByValidFromAsc();
         return date -> {
             var rules = dated.stream().filter(v -> !v.getValidFrom().isAfter(date)).reduce((a, b) -> b)
                     .map(v -> new DayRules(v.getOvertimeMinMinutes(), v.getOvertimeDailyLimitMinutes(),
-                            v.isOvertimeNeedsApproval(), v.isDayOffNeedsApproval()))
+                            v.isOvertimeNeedsApproval(), v.isDayOffNeedsApproval(), v.isExtraShifts(), v.getExtraShiftCounts(),
+                            v.isExtraShiftLimited(), v.getLongDutyMinutes()))
                     .orElse(now);
             return date.isBefore(DAY_OFF_APPROVAL_FROM) ? new DayRules(rules.overtimeMinMinutes(),
-                    rules.overtimeDailyLimitMinutes(), rules.overtimeNeedsApproval(), false) : rules;
+                    rules.overtimeDailyLimitMinutes(), rules.overtimeNeedsApproval(), false,
+                    false, rules.extraShiftCounts(), rules.extraShiftLimited(), 0) : rules;
         };
     }
 
@@ -120,6 +141,10 @@ public class AttendanceRules {
         if (d.correctionMonthlyLimit() != null && (d.correctionMonthlyLimit() < 0 || d.correctionMonthlyLimit() > 100)) {
             throw new AttendanceException("rules.limit");
         }
+        if (d.longDutyMinutes() != null && d.longDutyMinutes() != 0
+                && (d.longDutyMinutes() < LONG_DUTY_LEAST || d.longDutyMinutes() > LONG_DUTY_MOST)) {
+            throw new AttendanceException("rules.long-duty");
+        }
         transaction.executeWithoutResult(tx -> {
             var s = settings.findAll().stream().findFirst().orElse(null);
             if (s == null) {
@@ -129,7 +154,13 @@ public class AttendanceRules {
             }
             var working = d.overtimeRateWorking().setScale(2, java.math.RoundingMode.HALF_UP);
             var dayOffApproval = d.dayOffNeedsApproval() == null ? s.isDayOffNeedsApproval() : d.dayOffNeedsApproval();
-            var rulesChanged = s.isDayOffNeedsApproval() != dayOffApproval
+            var extra = d.extraShifts() == null ? s.isExtraShifts() : d.extraShifts();
+            var counts = d.extraShiftCounts() == null ? s.getExtraShiftCounts() : d.extraShiftCounts();
+            var limited = d.extraShiftLimited() == null ? s.isExtraShiftLimited() : d.extraShiftLimited();
+            var longDuty = d.longDutyMinutes() == null ? s.getLongDutyMinutes() : d.longDutyMinutes();
+            var rulesChanged = s.isExtraShifts() != extra || s.getExtraShiftCounts() != counts || s.isExtraShiftLimited() != limited
+                    || s.getLongDutyMinutes() != longDuty
+                    || s.isDayOffNeedsApproval() != dayOffApproval
                     || s.getOvertimeMinMinutes() != d.overtimeMinMinutes()
                     || s.getOvertimeDailyLimitMinutes() != d.overtimeDailyLimitMinutes()
                     || s.isOvertimeNeedsApproval() != d.overtimeNeedsApproval()
@@ -139,6 +170,9 @@ public class AttendanceRules {
             if (rulesChanged) {
                 if (locks.getObject().anyLocked(from)) {
                     throw new AttendanceException("month.locked");
+                }
+                if (s.isExtraShifts() && !extra && extraShifts.existsByWorkDateGreaterThanEqualAndRemovedFalse(from)) {
+                    throw new AttendanceException("rules.extra-in-use");
                 }
                 var dated = versions.findAllByOrderByValidFromAsc();
                 if (dated.isEmpty()) { // keep the rules that applied until now for the days before
@@ -155,6 +189,10 @@ public class AttendanceRules {
             s.setOvertimeNeedsApproval(d.overtimeNeedsApproval());
             s.setOvertimeRateWorking(working);
             s.setDayOffNeedsApproval(dayOffApproval);
+            s.setExtraShifts(extra);
+            s.setExtraShiftCounts(counts);
+            s.setExtraShiftLimited(limited);
+            s.setLongDutyMinutes(longDuty);
             var version = changedVersion;
             if (version != null) {
                 version.copy(s);
@@ -183,6 +221,6 @@ public class AttendanceRules {
         return new View(s.getOvertimeMinMinutes(), s.getOvertimeDailyLimitMinutes(), s.isOvertimeNeedsApproval(),
                 s.getOvertimeRateWorking(), s.getMissingInAlertMinutes(),
                 s.getMissingOutAlertMinutes(), version, s.getCorrectionMonthlyLimit(),
-                s.isDayOffNeedsApproval());
+                s.isDayOffNeedsApproval(), s.isExtraShifts(), s.getExtraShiftCounts(), s.isExtraShiftLimited(), s.getLongDutyMinutes());
     }
 }

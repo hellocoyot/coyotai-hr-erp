@@ -10,35 +10,43 @@ import type { DayView } from './attendanceValues'
 type Decision = 'absent' | 'approve' | 'reject'
 
 /**
- * What HR can do on one day of the list: mark a missing punch Absent with a reason, or decide the overtime or the work on
- * a day off of someone who has no sign-in (everyone else's goes to their manager as a request).
+ * What HR can do on one day of the list: mark a missing punch Absent with a reason, or decide the overtime, the work on a
+ * day off or an extra shift of someone who has no sign-in (everyone else's goes to their manager as a request).
  */
 export function DayActions({ day, canManage }: { day: DayView; canManage: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
+  const extra = day.extraShifts.find((e) => e.forHr)
   const who = { employeeId: day.employeeId, date: day.date }
+  const absent = day.status === 'MISSING_PUNCH'
+  // One question at a time; the next one shows once this one is answered.
+  const kind = day.dayOffForHr ? 'dayOff' : day.overtimeForHr ? 'overtime' : 'extra'
   const act = useMutation({
     mutationFn: async (decision: Decision) => {
       const { error, response } =
         decision === 'absent'
           ? await api.POST('/api/v1/attendance/days/absent', { body: { ...who, reason: reason.trim() } })
-          : await api.POST(day.dayOffForHr ? '/api/v1/attendance/days/day-off' : '/api/v1/attendance/days/overtime', {
+          : kind === 'extra'
+            ? await api.POST('/api/v1/attendance/extra-shifts/{id}/decide', {
+                params: { path: { id: extra!.id } },
+                body: { approve: decision === 'approve', reason: decision === 'reject' ? reason.trim() : undefined },
+              })
+            : await api.POST(day.dayOffForHr ? '/api/v1/attendance/days/day-off' : '/api/v1/attendance/days/overtime', {
               body: { ...who, approve: decision === 'approve', reason: decision === 'reject' ? reason.trim() : undefined },
             })
       if (!response.ok) throw new Error(errorCode(error))
     },
     onSuccess: async () => {
       setAsking(false)
+      setReason('')
       toast.success(t('time.attendance.hr.saved'))
       await queryClient.invalidateQueries({ queryKey: ['attendance'] })
     },
     onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
   })
-  const absent = day.status === 'MISSING_PUNCH'
-  if (!canManage || (!absent && !day.overtimeForHr && !day.dayOffForHr)) return null
-  const kind = day.dayOffForHr ? 'dayOff' : 'overtime'
+  if (!canManage || (!absent && !day.overtimeForHr && !day.dayOffForHr && !extra)) return null
   const refuse = t(absent ? 'time.attendance.hr.markAbsent' : 'time.attendance.hr.decide.reject')
   return (
     <div className="flex flex-col gap-2 pt-1">

@@ -19,10 +19,12 @@ import jakarta.servlet.http.Cookie;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,6 +99,7 @@ class WorkingHoursTest extends IntegrationTest {
     @Autowired ai.coyot.hr.attendance.application.DaysOffWorked daysOffWorked;
     @Autowired ai.coyot.hr.attendance.infrastructure.EmployeeWeeklyOffsRepository ownOffRows;
     @Autowired ai.coyot.hr.attendance.infrastructure.EmployeePunchingRepository punchingRows;
+    @Autowired ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository extraRows;
 
     UUID company;
     Person admin;
@@ -942,6 +945,423 @@ class WorkingHoursTest extends IntegrationTest {
         send(mgr, post("/api/v1/approvals/" + excuse(LATER) + "/reject"), "{\"note\":\"No strike that day\"}").andExpect(status().isNoContent());
         isDay(LATER, "PRESENT", 540, 0, 60);
         assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.lateMinutes")).isEqualTo(60);
+    }
+
+    // ----- extra shifts, hours over the limit and long duty (rules R1, R2 and R4) -----
+
+    private static final LocalDate TUESDAY = LATER.plusDays(1);
+    private static final String EXTRAS = "/api/v1/attendance/extra-shifts";
+
+    private void rules(String more, LocalDate from) throws Exception {
+        var version = JsonPath.<Integer>read(read(admin, "/api/v1/attendance/rules"), "$.version");
+        tryRules(more, from, version).andExpect(status().is2xxSuccessful());
+    }
+
+    private ResultActions tryRules(String more, LocalDate from, int version) throws Exception {
+        return send(admin, put("/api/v1/attendance/rules"), "{\"overtimeMinMinutes\":30,\"overtimeDailyLimitMinutes\":240,"
+                + "\"overtimeNeedsApproval\":true,\"overtimeRateWorking\":1.5,\"missingInAlertMinutes\":30,\"missingOutAlertMinutes\":60,"
+                + "\"version\":" + version + ",\"rulesFrom\":\"" + from + "\"" + more + "}");
+    }
+
+    /** A hospital with three shifts of 8 hours and no break; Asha has the morning, the evening or the night. */
+    private Map<String, String> hospital(String own) throws Exception {
+        clock.now = LATER.minusDays(3).atTime(12, 0).atZone(INDIA).toInstant();
+        var kochi = branch("Kochi", INDIA, entity);
+        var out = new java.util.HashMap<String, String>();
+        out.put("office", shift(kochi, "09:00", "18:00", 60, 480, 240));
+        out.put("morning", free("Morning", "06:00", "14:00"));
+        out.put("evening", free("Evening", "14:00", "22:00"));
+        out.put("night", free("Night", "22:00", "06:00"));
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        give(out.get(own), LocalDate.of(2026, 1, 1)).andExpect(status().is2xxSuccessful());
+        rules(",\"extraShifts\":true", LocalDate.of(2026, 12, 25));
+        return out;
+    }
+
+    private String free(String name, String start, String end) throws Exception {
+        return created("/api/v1/shifts", "{\"name\":\"" + name + "\",\"code\":\"" + name + "\",\"flexible\":false,\"startTime\":\"" + start
+                + "\",\"endTime\":\"" + end + "\",\"breakMinutes\":0,\"fullDayMinutes\":480,\"halfDayMinutes\":240,\"lateGraceMinutes\":10,"
+                + "\"earlyGraceMinutes\":10}");
+    }
+
+    private ResultActions extra(Person who, LocalDate date, String shift) throws Exception {
+        return send(who, post(EXTRAS), "{\"employeeId\":\"" + ashaId + "\",\"date\":\"" + date + "\",\"shiftId\":\"" + shift + "\"}");
+    }
+
+    private String added(LocalDate date, String shift) throws Exception {
+        return JsonPath.read(extra(mgr, date, shift).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    /** Punches as "I14:00" or "O06:00", each "+" one day after Monday; then the morning of the day after the last one. */
+    private void works(String... punches) throws Exception {
+        var last = LATER;
+        for (var text : punches) {
+            var later = text.lastIndexOf('+') + 1;
+            last = LATER.plusDays(later);
+            punch(asha, text.charAt(later) == 'I' ? "IN" : "OUT", last.atTime(LocalTime.parse(text.substring(later + 1))), INDIA);
+        }
+        everyHour(last.plusDays(1).atTime(11, 10), last.plusDays(1).atTime(12, 10), INDIA);
+    }
+
+    /** The own shift: status, worked and overtime. */
+    private void own(LocalDate date, String status, int worked, int overtime) throws Exception {
+        var day = day(ashaId, date);
+        assertThat(List.of(JsonPath.<String>read(day, "$.status"), JsonPath.<Integer>read(day, "$.workedMinutes"),
+                JsonPath.<Integer>read(day, "$.overtimeMinutes"))).as(day).isEqualTo(List.of(status, worked, overtime));
+    }
+
+    /** An extra shift of the day: state, part, worked, overtime and approval. */
+    private void extraIs(LocalDate date, int index, String state, String part, int worked, int overtime, String approval) throws Exception {
+        var day = day(ashaId, date);
+        var e = "$.extraShifts[" + index + "].";
+        assertThat(List.of(JsonPath.<String>read(day, e + "state"), JsonPath.<String>read(day, e + "part"), JsonPath.<Integer>read(day, e + "workedMinutes"),
+                JsonPath.<Integer>read(day, e + "overtimeMinutes"), JsonPath.<String>read(day, e + "approvalStatus"))).as(day)
+                .isEqualTo(List.of(state, part, worked, overtime, approval));
+    }
+
+    private int longDuty(LocalDate date) throws Exception {
+        return JsonPath.read(day(ashaId, date), "$.longDutyMinutes");
+    }
+
+    @Test
+    void theHoursOverTheOvertimeLimitAreShownAndNotCounted() throws Exception {
+        hospital("morning");
+        works("I06:00", "O22:00");
+        own(LATER, "PRESENT", 960, 240);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.overLimitMinutes")).isEqualTo(240);
+        var request = JsonPath.<String>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[0].id");
+        assertThat(read(mgr, "/api/v1/approvals/" + request)).contains("Over the limit", "4h 00m more, not counted (limit 4h 00m a day)");
+        assertThat(JsonPath.<Integer>read(read(admin, "/api/v1/attendance/totals?from=" + LATER + "&to=" + LATER), "$[0].overLimitMinutes")).isEqualTo(240);
+    }
+
+    @Test
+    void anEveningNurseWhoStaysForTheNightHasBothShifts() throws Exception {
+        var shifts = hospital("evening");
+        var id = added(LATER, shifts.get("night"));
+        assertThat(JsonPath.<List<String>>read(read(asha, "/api/v1/me/attendance/extra-shifts"), "$[*].id")).containsExactly(id);
+        punch(asha, "IN", LATER.atTime(14, 0), INDIA);
+        everyHour(LATER.atTime(14, 10), TUESDAY.atTime(5, 10), INDIA);
+        assertThat(statusOf(LATER)).isEqualTo("IN_PROGRESS");
+        assertThat(JsonPath.<List<String>>read(read(asha, "/api/v1/me/punches/today"), "$.punches[*].kind")).containsExactly("IN");
+        punch(asha, "OUT", TUESDAY.atTime(6, 0), INDIA);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "NONE"); // the night is not over until ten
+        everyHour(TUESDAY.atTime(6, 10), TUESDAY.atTime(12, 10), INDIA);
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        assertThat(longDuty(LATER)).isEqualTo(960);
+        // Only the approval makes it count.
+        var totals = "/api/v1/attendance/totals?from=" + LATER + "&to=" + LATER;
+        assertThat(JsonPath.<Integer>read(read(admin, totals), "$[0].extraOvertimeApprovedMinutes")).isZero();
+        assertThat(JsonPath.<Integer>read(read(admin, totals), "$[0].extraShiftsPending")).isEqualTo(1);
+        var inbox = read(mgr, "/api/v1/approvals/inbox");
+        assertThat(JsonPath.<List<String>>read(inbox, "$.items[*].type")).containsExactly("attendance.extrashift");
+        approve(mgr, JsonPath.read(inbox, "$.items[0].id"), "{}").andExpect(status().is2xxSuccessful());
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "APPROVED");
+        assertThat(JsonPath.<Integer>read(read(admin, totals), "$[0].extraOvertimeApprovedMinutes")).isEqualTo(480);
+        assertThat(JsonPath.<Integer>read(read(admin, totals), "$[0].workedMinutes")).isEqualTo(960);
+        // Calculating again changes nothing.
+        calculate(LATER, TUESDAY);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "APPROVED");
+    }
+
+    @Test
+    void anExtraShiftAddedAfterwardsPutsThePunchesRightAndRemovingItTakesItBack() throws Exception {
+        var shifts = hospital("evening");
+        works("I14:00", "+O06:00");
+        own(LATER, "MISSING_PUNCH", 0, 0);
+        var id = added(LATER, shifts.get("night"));
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        send(mgr, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(status().isNoContent());
+        own(LATER, "MISSING_PUNCH", 0, 0);
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].id")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(day(ashaId, LATER), "$.extraShifts")).isEmpty();
+    }
+
+    @Test
+    void punchingOutAndInBetweenTheShiftsGivesTheSame() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("night"));
+        works("I13:50", "O21:58", "I22:03", "+O06:05");
+        own(LATER, "PRESENT", 488, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 482, 482, "PENDING");
+        assertThat(longDuty(LATER)).isEqualTo(975);
+    }
+
+    @Test
+    void aNightFollowedByAnExtraMorningIsSharedOverTwoDays() throws Exception {
+        var shifts = hospital("night");
+        added(TUESDAY, shifts.get("morning"));
+        works("I22:00", "+O14:00", "+I22:00", "++O06:00");
+        own(LATER, "PRESENT", 480, 0);
+        own(TUESDAY, "PRESENT", 480, 0);
+        extraIs(TUESDAY, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        assertThat(longDuty(LATER)).isEqualTo(960);
+        assertThat(longDuty(TUESDAY)).isZero(); // eight hours at home in between
+    }
+
+    @Test
+    void twentyFourHoursWithTwoExtraShifts() throws Exception {
+        var shifts = hospital("morning");
+        added(LATER, shifts.get("evening"));
+        added(LATER, shifts.get("night"));
+        works("I06:00", "+O06:05");
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        extraIs(LATER, 1, "WORKED", "FULL", 485, 485, "PENDING");
+        assertThat(longDuty(LATER)).isEqualTo(1445);
+        assertThat(statusOf(TUESDAY)).isEqualTo("ABSENT"); // the next morning was not worked
+        extra(mgr, LATER, shifts.get("office")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("extra.too-many"));
+    }
+
+    @Test
+    void aGuardWhoStaysIntoTheNextDaysOwnShiftHasAllThree() throws Exception {
+        var shifts = hospital("morning");
+        added(LATER, shifts.get("evening"));
+        added(LATER, shifts.get("night"));
+        works("I06:00", "+O14:00");
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        extraIs(LATER, 1, "WORKED", "FULL", 480, 480, "PENDING");
+        own(TUESDAY, "PRESENT", 480, 0);
+        assertThat(longDuty(LATER)).isEqualTo(1920);
+        assertThat(longDuty(TUESDAY)).isZero();
+    }
+
+    @Test
+    void theHoursAtHomeBetweenTwoShiftsAreNotWork() throws Exception {
+        var shifts = hospital("morning");
+        added(LATER, shifts.get("night"));
+        works("I06:00", "O14:00", "I22:00", "+O06:00");
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        assertThat(longDuty(LATER)).isZero();
+    }
+
+    @Test
+    void anExtraShiftBeforeTheOwnOneAndNormalOvertimeAfterIt() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("morning"));
+        works("I06:00", "O23:00");
+        own(LATER, "PRESENT", 540, 60);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+    }
+
+    @Test
+    void anExtraShiftNobodyCameForChangesNothing() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("morning"));
+        added(LATER, shifts.get("night"));
+        works("I13:30", "O22:10");
+        own(LATER, "PRESENT", 520, 0);
+        extraIs(LATER, 0, "NOT_WORKED", "NONE", 0, 0, "NONE");
+        extraIs(LATER, 1, "NOT_WORKED", "NONE", 0, 0, "NONE");
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].id")).isEmpty();
+    }
+
+    @Test
+    void onlyTheExtraShiftWorkedLeavesTheOwnShiftAbsent() throws Exception {
+        var shifts = hospital("morning");
+        added(LATER, shifts.get("night"));
+        works("I22:00", "+O02:30");
+        own(LATER, "ABSENT", 0, 0);
+        extraIs(LATER, 0, "WORKED", "HALF", 270, 270, "PENDING");
+    }
+
+    @Test
+    void anExtraShiftWithoutAPunchOutIsAMissingPunchAndHoldsUpTheLock() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("night"));
+        works("I14:00", "O22:00", "I22:05");
+        assertThat(statusOf(LATER)).isEqualTo("MISSING_PUNCH");
+        extraIs(LATER, 0, "MISSING_PUNCH", "NONE", 0, 0, "NONE");
+        hrPunch(ashaId, "OUT", TUESDAY, "06:00");
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 475, 475, "PENDING");
+    }
+
+    @Test
+    void onADayOffTheHoursOfAnExtraShiftDoNotAlsoEarnCompOff() throws Exception {
+        var shifts = hospital("morning");
+        ownOffs(admin, ashaId, "[{\"dayOfWeek\":1,\"weeks\":[1,2,3,4,5],\"halfDay\":false}]", LATER).andExpect(status().is2xxSuccessful());
+        added(LATER, shifts.get("night"));
+        works("I21:30", "+O06:00");
+        own(LATER, "WEEKLY_OFF", 0, 0);
+        assertThat(JsonPath.<Boolean>read(day(ashaId, LATER), "$.workedOnOffDay")).isFalse();
+        extraIs(LATER, 0, "WORKED", "FULL", 510, 480, "PENDING"); // half an hour early is work, but no overtime
+        assertThat(earning()).isEmpty();
+    }
+
+    @Test
+    void onADayOffWorkBeforeTheExtraShiftIsStillWorkOnADayOff() throws Exception {
+        var shifts = hospital("morning");
+        ownOffs(admin, ashaId, "[{\"dayOfWeek\":1,\"weeks\":[1,2,3,4,5],\"halfDay\":false}]", LATER).andExpect(status().is2xxSuccessful());
+        added(LATER, shifts.get("evening"));
+        works("I06:00", "O22:00");
+        own(LATER, "WEEKLY_OFF", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].type"))
+                .containsExactlyInAnyOrder("attendance.dayoff", "attendance.extrashift");
+    }
+
+    @Test
+    void theCompanyChoosesHowAnExtraShiftCountsAndWhetherTheLimitHolds() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("night"));
+        works("I14:00", "+O06:00");
+        rules(",\"extraShiftLimited\":true", LocalDate.of(2026, 12, 25));
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 240, "PENDING");
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.extraShifts[0].overLimitMinutes")).isEqualTo(240);
+        rules(",\"extraShiftCounts\":\"SECOND_SHIFT\"", LocalDate.of(2026, 12, 25));
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 0, "PENDING");
+        var inbox = read(mgr, "/api/v1/approvals/inbox");
+        assertThat(JsonPath.<List<String>>read(inbox, "$.items[*].id")).hasSize(1);
+        approve(mgr, JsonPath.read(inbox, "$.items[0].id"), "{}").andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<Double>read(read(admin, "/api/v1/attendance/totals?from=" + LATER + "&to=" + LATER), "$[0].extraShiftsApproved")).isEqualTo(1.0);
+        // From Tuesday it counts as overtime again: Monday keeps its rule.
+        rules(",\"extraShiftCounts\":\"OVERTIME\"", TUESDAY);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 0, "APPROVED");
+        // Switching off is refused while a later extra shift stands.
+        added(TUESDAY, shifts.get("night"));
+        var version = JsonPath.<Integer>read(read(admin, "/api/v1/attendance/rules"), "$.version");
+        tryRules(",\"extraShifts\":false", TUESDAY, version).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("rules.extra-in-use"));
+    }
+
+    @Test
+    void theLongDutyWarningFollowsTheCompanysHoursAndCanBeOff() throws Exception {
+        hospital("morning");
+        works("I06:00", "O10:00", "I10:45", "O19:30"); // 13 and a half hours; the pause is not a rest
+        assertThat(longDuty(LATER)).isEqualTo(810);
+        rules(",\"longDutyMinutes\":840", LATER);
+        assertThat(longDuty(LATER)).isZero();
+        rules(",\"longDutyMinutes\":600", LATER);
+        assertThat(longDuty(LATER)).isEqualTo(810);
+        rules(",\"longDutyMinutes\":0", LATER);
+        assertThat(longDuty(LATER)).isZero();
+        var version = JsonPath.<Integer>read(read(admin, "/api/v1/attendance/rules"), "$.version");
+        tryRules(",\"longDutyMinutes\":60", LATER, version).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("rules.long-duty"));
+    }
+
+    @Test
+    void remindersKnowAboutExtraShifts() throws Exception {
+        var shifts = hospital("morning");
+        added(LATER, shifts.get("evening"));
+        added(LATER, shifts.get("night"));
+        punch(asha, "IN", LATER.atTime(6, 0), INDIA);
+        for (var hour = 7; hour < 24 + 14; hour++) { // in for all three, and then for her own shift on Tuesday
+            clock.now = LATER.atStartOfDay().plusHours(hour).plusMinutes(35).atZone(INDIA).toInstant();
+            asCompany(() -> batch.sendAlerts());
+        }
+        assertThat(alerts()).isEmpty();
+        clock.now = TUESDAY.atTime(15, 5).atZone(INDIA).toInstant();
+        asCompany(() -> batch.sendAlerts());
+        assertThat(alerts()).containsExactly("attendance.missing-out");
+    }
+
+    private List<String> alerts() throws Exception {
+        return JsonPath.<List<String>>read(read(asha, "/api/v1/notifications?page=0&size=50"), "$.items[*].type").stream()
+                .filter(t -> t.startsWith("attendance.missing")).toList();
+    }
+
+    @Test
+    void aForgottenPunchOutOfAnExtraNightCanBeAskedForByThePerson() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("night"));
+        works("I14:00");
+        everyHour(TUESDAY.atTime(11, 10), TUESDAY.atTime(12, 10), INDIA);
+        assertThat(statusOf(LATER)).isEqualTo("MISSING_PUNCH");
+        var ask = "{\"date\":\"" + LATER + "\",\"type\":\"CORRECTION\",\"reason\":\"Forgot to punch out\",\"add\":[{\"kind\":\"OUT\",\"time\":\"06:00\"}],\"remove\":[]}";
+        send(asha, post("/api/v1/me/corrections"), ask).andExpect(status().is2xxSuccessful());
+        approve(mgr, JsonPath.read(read(mgr, "/api/v1/approvals/inbox"), "$.items[0].id"), "{}").andExpect(status().is2xxSuccessful());
+        own(LATER, "PRESENT", 480, 0);
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+    }
+
+    @Test
+    void anExtraNightAtTheEndOfTheMonthBelongsToItsFirstDay() throws Exception {
+        var shifts = hospital("evening");
+        var last = LocalDate.of(2026, 12, 31);
+        added(last, shifts.get("night"));
+        works("+++I14:00", "++++O06:00");
+        own(last, "PRESENT", 480, 0);
+        extraIs(last, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        assertThat(JsonPath.<Integer>read(read(admin, "/api/v1/attendance/totals?from=2027-01-01&to=2027-01-31"), "$[0].extraShiftsPending")).isZero();
+    }
+
+    @Test
+    void newHoursOfTheShiftReachTheExtraShiftToo() throws Exception {
+        var shifts = hospital("evening");
+        added(LATER, shifts.get("night"));
+        works("I14:00", "+O06:00");
+        var night = JsonPath.<List<Integer>>read(read(admin, "/api/v1/shifts"), "$[?(@.id=='" + shifts.get("night") + "')].version").get(0);
+        send(admin, put("/api/v1/shifts/" + shifts.get("night")), "{\"name\":\"Night\",\"code\":\"Night\",\"flexible\":false,\"startTime\":\"22:00\","
+                + "\"endTime\":\"06:00\",\"breakMinutes\":60,\"fullDayMinutes\":420,\"halfDayMinutes\":240,\"lateGraceMinutes\":10,\"earlyGraceMinutes\":10,"
+                + "\"appliesFrom\":\"" + LATER + "\",\"version\":" + night + "}").andExpect(status().is2xxSuccessful());
+        extraIs(LATER, 0, "WORKED", "FULL", 420, 420, "PENDING");
+    }
+
+    @Test
+    void extraShiftsAreCheckedAndProtected() throws Exception {
+        var shifts = hospital("evening");
+        extra(asha, LATER, shifts.get("night")).andExpect(status().isForbidden());
+        extra(mgr, LATER, shifts.get("office")).andExpect(jsonPath("$.code").value("extra.overlap"));
+        extra(mgr, LATER, shifts.get("evening")).andExpect(jsonPath("$.code").value("extra.overlap"));
+        extra(mgr, LocalDate.of(2026, 12, 24), shifts.get("night")).andExpect(jsonPath("$.code").value("extra.date"));
+        extra(mgr, LATER, UUID.randomUUID().toString()).andExpect(jsonPath("$.code").value("shift.unknown"));
+        var idle = employee("Nobody");
+        send(admin, post(EXTRAS), "{\"employeeId\":\"" + idle + "\",\"date\":\"" + LATER + "\",\"shiftId\":\"" + shifts.get("night") + "\"}")
+                .andExpect(jsonPath("$.code").value("extra.not-employed"));
+        var id = added(LATER, shifts.get("night"));
+        extra(admin, LATER, shifts.get("night")).andExpect(jsonPath("$.code").value("extra.twice"));
+        send(asha, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(status().isForbidden());
+        send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":true}").andExpect(jsonPath("$.code").value("extra.not-for-hr"));
+        rules(",\"extraShifts\":false", LATER.plusDays(30));
+        extra(mgr, LATER.plusDays(31), shifts.get("night")).andExpect(jsonPath("$.code").value("extra.off"));
+        // Another company sees and changes nothing of it.
+        var home = company;
+        company = companies.createCompany("Other " + UUID.randomUUID(), null);
+        var stranger = person(true);
+        assertThat(JsonPath.<List<String>>read(read(stranger, EXTRAS), "$.items[*].id")).isEmpty();
+        send(stranger, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(status().isNotFound());
+        send(stranger, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":true}").andExpect(status().isNotFound());
+        extra(stranger, LATER, shifts.get("night")).andExpect(status().is4xxClientError());
+        assertThat(asCompany(() -> extraRows.findAll())).isEmpty();
+        company = home;
+        assertThat(asCompany(() -> extraRows.findAll())).hasSize(1);
+    }
+
+    @Test
+    void aLockedMonthRefusesExtraShiftsAndWaitsForTheirApproval() throws Exception {
+        var shifts = hospital("evening");
+        var id = added(LATER, shifts.get("night"));
+        clock.now = LocalDate.of(2027, 1, 20).atTime(12, 0).atZone(INDIA).toInstant();
+        for (var p : List.of("IN 2026-12-28 14:00", "OUT 2026-12-29 06:00")) {
+            var t = p.split(" ");
+            hrPunch(ashaId, t[0], LocalDate.parse(t[1]), t[2]);
+        }
+        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        lock("2026-12-01").andExpect(jsonPath("$.code").value("lock.waiting"));
+        approve(mgr, JsonPath.read(read(mgr, "/api/v1/approvals/inbox"), "$.items[0].id"), "{}").andExpect(status().is2xxSuccessful());
+        lock("2026-12-01").andExpect(status().isNoContent());
+        send(mgr, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(jsonPath("$.code").value("month.locked"));
+        extra(mgr, TUESDAY, shifts.get("night")).andExpect(jsonPath("$.code").value("month.locked"));
+        extra(mgr, LocalDate.of(2027, 1, 1), shifts.get("night")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void someoneWithoutASignInIsDecidedByHrAndSomeoneWhoNeedNotPunchWorksAsPlanned() throws Exception {
+        var shifts = hospital("evening");
+        var ravi = employee("Ravi");
+        job(ravi, JsonPath.<List<String>>read(read(admin, ORG + "/branches"), "$.items[*].id").get(0), "2026-01-01", "ACTIVE", mgrId);
+        punching(admin, ravi, false, LATER).andExpect(status().is2xxSuccessful());
+        var body = "{\"employeeId\":\"" + ravi + "\",\"date\":\"" + LATER + "\",\"shiftId\":\"" + shifts.get("night") + "\"}";
+        var id = JsonPath.<String>read(send(mgr, post(EXTRAS), body).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        everyHour(TUESDAY.atTime(11, 10), TUESDAY.atTime(12, 10), INDIA);
+        var e = JsonPath.<List<Map<String, Object>>>read(day(ravi, LATER), "$.extraShifts").getFirst();
+        assertThat(e).containsEntry("state", "WORKED").containsEntry("workedMinutes", 480).containsEntry("forHr", true);
+        send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":false}").andExpect(jsonPath("$.code").value("punch.reason"));
+        send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":true}").andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(day(ravi, LATER), "$.extraShifts[0].approvalStatus")).isEqualTo("APPROVED");
     }
 
     // ----- two punches at the same moment -----

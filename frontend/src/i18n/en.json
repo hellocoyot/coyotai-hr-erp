@@ -387,7 +387,9 @@
       "rate": "The overtime rate must be between 1 and 5.",
       "alert": "Each alert time must be between 5 and 480 minutes.",
       "check": "Check the numbers: whole minutes, hours as 2 or 2.5, rates such as 1.5.",
-      "limit": "The monthly limit is from 0 to 100."
+      "limit": "The monthly limit is from 0 to 100.",
+      "long-duty": "The long-duty warning is from 4 to 48 hours, or empty for never.",
+      "extra-in-use": "There are extra shifts on or after this date. Remove them first, or choose a later date."
     },
     "attendance": {
       "range": "Choose at most 62 days, with the first day before the last.",
@@ -455,6 +457,20 @@
     },
     "leave-check": {
       "no-job": "This person has no job on record today, so no leave policy can apply."
+    },
+    "extra": {
+      "person": "Choose a person.",
+      "shift": "Choose a shift.",
+      "date": "Choose a day from 25 December 2026 on, at most a year ahead.",
+      "note": "The note is too long.",
+      "off": "Extra shifts are switched off on this day. See Setup, Attendance rules.",
+      "twice": "This person already has this extra shift on this day.",
+      "too-many": "A person can have at most 2 extra shifts on a day.",
+      "flexible": "Choose a shift with fixed hours. A flexible shift has no start or end.",
+      "overlap": "This shift overlaps another shift of this person by more than 2 hours.",
+      "beside-locked": "It follows on a shift in a locked month. Open that month first.",
+      "not-for-hr": "This extra shift does not wait for HR.",
+      "not-employed": "This person has no job on this day."
     }
   },
   "company": {
@@ -2378,11 +2394,13 @@
         "decide": {
           "about": {
             "overtime": "No request was sent because the person had no sign-in. You decide this overtime here.",
-            "dayOff": "No request was sent because the person had no sign-in. You decide this work on a day off here."
+            "dayOff": "No request was sent because the person had no sign-in. You decide this work on a day off here.",
+            "extra": "No request was sent because the person had no sign-in. You decide this extra shift here."
           },
           "approve": {
             "overtime": "Approve overtime",
-            "dayOff": "Approve work on the day off"
+            "dayOff": "Approve work on the day off",
+            "extra": "Approve extra shift"
           },
           "reject": "Reject",
           "reason": "Why is it rejected?"
@@ -2410,10 +2428,17 @@
         "workedOff_other": "worked on {{count}} days off",
         "markAbsent": "Mark absent",
         "absentReason": "Why is this day absent?",
-        "saved": "Saved."
+        "saved": "Saved.",
+        "extraWaiting_one": "{{count}} extra shift waiting for approval",
+        "extraWaiting_other": "{{count}} extra shifts waiting for approval",
+        "extraShifts_one": "{{count}} extra shift",
+        "extraShifts_other": "{{count}} extra shifts",
+        "extraOvertime": "extra shifts: {{time}} overtime",
+        "longDuty_one": "{{count}} long duty",
+        "longDuty_other": "{{count}} long duties"
       },
       "rules": {
-        "about": "Overtime, work on days off, missing-punch alerts, correction requests and month locks.",
+        "about": "Overtime, extra shifts, work on days off, missing-punch alerts, correction requests and month locks.",
         "overtimeTitle": "Overtime and work on days off",
         "overtimeAbout": "Overtime is the time worked after the shift ends. Someone who came late makes up the late minutes first. On a half day off it starts after half of the shift's normal hours. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
         "min": "Shortest overtime that counts (minutes)",
@@ -2431,7 +2456,20 @@
         "saved": "Saved.",
         "requestsTitle": "Correction requests",
         "requestLimit": "Most requests a person may send for one month (0 = no limit)",
-        "rulesFrom": "New rules count from"
+        "rulesFrom": "New rules count from",
+        "extraTitle": "Extra shifts and long duty",
+        "extraAbout": "For companies where someone sometimes works a second shift, such as an evening nurse who stays for the night. Companies without extra shifts leave this off.",
+        "extra": "People can be given extra shifts",
+        "extraHint": "HR or the manager adds one under People, Attendance, before or after the work. It counts only once it is approved.",
+        "extraCounts": "An extra shift counts as",
+        "extraAsOvertime": "Overtime: its hours",
+        "extraAsShift": "A second shift: one whole or half shift",
+        "extraLimited": "The daily overtime limit also holds for extra shifts",
+        "extraLimitedHint": "The hours over the limit are shown, but not counted.",
+        "longDuty": "Warn about duty longer than (hours)",
+        "longDutyHint": "Empty: never. It is only a warning: no hours are changed. A pause of 2 hours or more ends a duty. Ask a labour-law consultant how long a duty may be.",
+        "fromTitle": "From when",
+        "fromHint": "For the rules on overtime, days off, extra shifts and long duty. Empty: today. Earlier days and locked months do not change."
       },
       "lock": {
         "title": "Lock a month",
@@ -2449,7 +2487,9 @@
       "punchNotNeeded": "No punch needed",
       "regularized": "Regularized",
       "credit": "Credit {{time}}",
-      "requestWaiting": "Request waiting"
+      "requestWaiting": "Request waiting",
+      "overLimit": "{{time}} over the overtime limit, not counted",
+      "longDuty": "Long duty: {{time}}"
     },
     "correction": {
       "title": "Ask for a correction",
@@ -2489,7 +2529,43 @@
       }
     },
     "countsFrom": "The change counts from",
-    "countsFromHint": "Leave empty for today. Days before keep the old setting."
+    "countsFromHint": "Leave empty for today. Days before keep the old setting.",
+    "extra": {
+      "title": "Extra shifts",
+      "about": "One more shift for one person on one day, beside their own. Add it before or after the work.",
+      "list": "Added, latest first",
+      "none": "No extra shifts yet.",
+      "date": "Day it starts",
+      "shift": "Extra shift",
+      "choose": "Choose a shift",
+      "note": "Note (optional)",
+      "add": "Add extra shift",
+      "added": "Extra shift added.",
+      "remove": "Remove",
+      "removeOf": "Remove the extra shift of {{name}}",
+      "removed": "Extra shift removed.",
+      "sure": "Remove this extra shift? The hours then count as if it had never been added.",
+      "mine": "Your extra shifts",
+      "named": "{{name}}, {{from}} to {{to}}",
+      "overtime": "{{time}} overtime",
+      "part": {
+        "FULL": "1 shift, {{time}}",
+        "HALF": "half a shift, {{time}}",
+        "NONE": "less than half a shift, {{time}}"
+      },
+      "state": {
+        "PLANNED": "Extra shift {{name}}: planned",
+        "IN_PROGRESS": "Extra shift {{name}}: in progress",
+        "NOT_WORKED": "Extra shift {{name}}: not worked",
+        "MISSING_PUNCH": "Extra shift {{name}}: missing punch"
+      },
+      "worked": {
+        "NONE": "Extra shift {{name}}: {{counts}}",
+        "PENDING": "Extra shift {{name}}: {{counts}}, waiting for approval",
+        "APPROVED": "Extra shift {{name}}: {{counts}}, approved",
+        "REJECTED": "Extra shift {{name}}: {{counts}}, not approved"
+      }
+    }
   },
   "leave": {
     "days_one": "{{count}} day",

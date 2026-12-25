@@ -6,7 +6,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** The overtime rules, and whether work on a day off needs approval, from {@code validFrom} on. The latest version up to a day is the one that day uses. */
+/** The overtime, day-off, extra-shift and long-duty rules from {@code validFrom} on. The latest version up to a day is the one that day uses. */
 @Audited("Overtime rules")
 @Entity
 @Table(name = "attendance_rule_versions")
@@ -18,6 +18,11 @@ public class OvertimeVersion extends TimeRecord {
     private boolean overtimeNeedsApproval;
     private BigDecimal overtimeRateWorking;
     private boolean dayOffNeedsApproval;
+    private boolean extraShifts;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private ExtraShift.CountsAs extraShiftCounts;
+    private boolean extraShiftLimited;
+    private int longDutyMinutes;
 
     protected OvertimeVersion() {
     }
@@ -33,6 +38,10 @@ public class OvertimeVersion extends TimeRecord {
         overtimeNeedsApproval = s.isOvertimeNeedsApproval();
         overtimeRateWorking = s.getOvertimeRateWorking();
         dayOffNeedsApproval = s.isDayOffNeedsApproval();
+        extraShifts = s.isExtraShifts();
+        extraShiftCounts = s.getExtraShiftCounts();
+        extraShiftLimited = s.isExtraShiftLimited();
+        longDutyMinutes = s.getLongDutyMinutes();
     }
 
     public LocalDate getValidFrom() { return validFrom; }
@@ -40,4 +49,8 @@ public class OvertimeVersion extends TimeRecord {
     public int getOvertimeDailyLimitMinutes() { return overtimeDailyLimitMinutes; }
     public boolean isOvertimeNeedsApproval() { return overtimeNeedsApproval; }
     public boolean isDayOffNeedsApproval() { return dayOffNeedsApproval; }
+    public boolean isExtraShifts() { return extraShifts; }
+    public ExtraShift.CountsAs getExtraShiftCounts() { return extraShiftCounts; }
+    public boolean isExtraShiftLimited() { return extraShiftLimited; }
+    public int getLongDutyMinutes() { return longDutyMinutes; }
 }

@@ -2,6 +2,8 @@ package ai.coyot.hr.attendance.application;
 
 import ai.coyot.hr.attendance.domain.AttendanceCorrection;
 import ai.coyot.hr.attendance.domain.AttendanceDay;
+import ai.coyot.hr.attendance.domain.ExtraShift;
+import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository;
 import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.workflow.Approvals;
@@ -72,7 +74,13 @@ public class AttendanceDays {
             /** The person does not need to punch, so a working day without punches counts as Present. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNotNeeded,
             /** Missed time credited by the approver of an excuse; not part of the worked minutes. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int creditMinutes) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int creditMinutes,
+            /** Overtime worked beyond the daily limit; not counted. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overLimitMinutes,
+            /** The length of a duty that began on this day, when it was longer than the company's warning; else 0. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyMinutes,
+            /** The extra shifts of the day; their hours are not in the worked minutes above. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ExtraShiftService.View> extraShifts) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -100,7 +108,14 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimeApprovedMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overtimePendingMinutes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedOffPendingDays) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int workedOffPendingDays,
+            /** Approved extra shifts that count as a shift of their own; half a shift is 0.5. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double extraShiftsApproved,
+            /** The approved overtime of extra shifts that count as overtime; not part of the overtime above. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int extraOvertimeApprovedMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int extraShiftsPending,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overLimitMinutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyDays) {
     }
 
     private final AttendanceDayRepository days;
@@ -114,13 +129,17 @@ public class AttendanceDays {
     private final AttendanceLocks locks;
     private final PersonalTime personal;
     private final Approvals approvals;
+    private final ExtraShiftService extras;
+    private final ExtraShiftRepository extraRows;
     private final AuditLog audit;
     private final Clock clock;
 
     AttendanceDays(AttendanceDayRepository days, ShiftRepository shifts, PunchService punches, DailyAttendance daily,
             PeopleLookup people, OrganizationLookup organization, TransactionTemplate transaction,
             AttendanceCorrectionRepository corrections, AttendanceLocks locks, Approvals approvals, AuditLog audit,
-            PersonalTime personal, Clock clock) {
+            PersonalTime personal, ExtraShiftService extras, ExtraShiftRepository extraRows, Clock clock) {
+        this.extras = extras;
+        this.extraRows = extraRows;
         this.personal = personal;
         this.corrections = corrections;
         this.locks = locks;
@@ -181,10 +200,13 @@ public class AttendanceDays {
             var labels = people.labels(rows.stream().map(AttendanceDay::getEmployeeId).distinct().toList());
             var byPerson = new HashMap<UUID, List<AttendanceDay>>();
             rows.forEach(d -> byPerson.computeIfAbsent(d.getEmployeeId(), k -> new ArrayList<>()).add(d));
+            var extraByPerson = new HashMap<UUID, List<ExtraShift>>();
+            extraRows.findByWorkDateBetweenAndRemovedFalse(from, to)
+                    .forEach(e -> extraByPerson.computeIfAbsent(e.getEmployeeId(), k -> new ArrayList<>()).add(e));
             var out = new ArrayList<Totals>();
             for (var entry : byPerson.entrySet()) {
                 var label = labels.get(entry.getKey());
-                out.add(total(entry.getKey(), label, entry.getValue()));
+                out.add(total(entry.getKey(), label, entry.getValue(), extraByPerson.getOrDefault(entry.getKey(), List.of())));
             }
             out.sort(Comparator.comparing(Totals::employeeName, String.CASE_INSENSITIVE_ORDER));
             return out.size() > most ? out.subList(0, most) : out;
@@ -317,6 +339,9 @@ public class AttendanceDays {
             var any = new ArrayList<Predicate>();
             any.add(cb.equal(root.get("overtimeStatus"), AttendanceDay.OvertimeStatus.PENDING));
             any.add(cb.equal(root.get("dayOffStatus"), AttendanceDay.OvertimeStatus.PENDING));
+            extraRows.findByApprovalStatusAndWorkDateBetweenAndRemovedFalse(AttendanceDay.OvertimeStatus.PENDING, from, to)
+                    .forEach(e -> any.add(cb.and(cb.equal(root.get("employeeId"), e.getEmployeeId()),
+                            cb.equal(root.get("workDate"), e.getWorkDate()))));
             open.forEach(c -> any.add(cb.and(cb.equal(root.get("employeeId"), c.getEmployeeId()),
                     cb.equal(root.get("workDate"), c.getWorkDate()))));
             return cb.or(any.toArray(Predicate[]::new));
@@ -360,6 +385,7 @@ public class AttendanceDays {
                     .forEach(c -> effects.put(c.getEmployeeId() + " " + c.getWorkDate(), c.getEffect().name()));
         }
         var punchNeeded = personal.punchNeeded(labels.keySet());
+        var extraByDay = extras.byDay(rows);
         for (var d : rows) {
             var key = d.getEmployeeId() + " " + d.getWorkDate();
             var label = labels.get(d.getEmployeeId());
@@ -371,14 +397,16 @@ public class AttendanceDays {
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
                     d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d),
                     d.getDayOffStatus(), dayOffForHr(d), punchNeeded.containsKey(d.getEmployeeId())
-                            && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate()), d.getCreditMinutes()));
+                            && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate()), d.getCreditMinutes(),
+                    d.getOverLimitMinutes(), d.getLongDutyMinutes(), extraByDay.getOrDefault(key, List.of())));
         }
         return out;
     }
 
-    private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows) {
+    private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows, List<ExtraShift> extras) {
         int present = 0, half = 0, absent = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
-                workedOff = 0, worked = 0, otApproved = 0, otPending = 0, workedOffPending = 0;
+                workedOff = 0, worked = 0, otApproved = 0, otPending = 0, workedOffPending = 0, overLimit = 0, longDuty = 0, extraOvertime = 0, extraPending = 0;
+        var extraShifts = 0.0;
         for (var d : rows) {
             switch (d.getStatus()) {
                 case PRESENT -> present++;
@@ -395,14 +423,26 @@ public class AttendanceDays {
             workedOff += d.isWorkedOnOffDay() ? 1 : 0;
             workedOffPending += d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING ? 1 : 0;
             worked += d.getWorkedMinutes();
+            overLimit += d.getOverLimitMinutes();
+            longDuty += d.getLongDutyMinutes() > 0 ? 1 : 0;
             if (d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.APPROVED) {
                 otApproved += d.getOvertimeMinutes();
             } else if (d.getOvertimeStatus() == AttendanceDay.OvertimeStatus.PENDING) {
                 otPending += d.getOvertimeMinutes();
             }
         }
+        for (var e : extras) {
+            worked += e.getWorkedMinutes();
+            overLimit += e.getOverLimitMinutes();
+            extraPending += e.getApprovalStatus() == AttendanceDay.OvertimeStatus.PENDING ? 1 : 0;
+            if (e.getApprovalStatus() == AttendanceDay.OvertimeStatus.APPROVED) {
+                extraOvertime += e.getOvertimeMinutes();
+                extraShifts += e.getCountsAs() == ExtraShift.CountsAs.OVERTIME || e.getPart() == ExtraShift.Part.NONE ? 0
+                        : e.getPart() == ExtraShift.Part.FULL ? 1 : 0.5;
+            }
+        }
         return new Totals(id, label == null ? "" : label.number(), label == null ? "" : label.name(), present, half,
                 absent, off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending,
-                workedOffPending);
+                workedOffPending, extraShifts, extraOvertime, extraPending, overLimit, longDuty);
     }
 }

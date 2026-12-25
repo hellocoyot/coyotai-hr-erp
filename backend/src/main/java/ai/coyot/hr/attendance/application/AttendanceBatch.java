@@ -140,7 +140,10 @@ public class AttendanceBatch {
         var from = utc.minusDays(1);
         var to = utc.plusDays(1);
         var employed = people.employedDays(employeeId, from, to);
-        for (var day : calendar.days(employeeId, from, to)) {
+        var all = calendar.days(employeeId, from.minusDays(1), to.plusDays(1));
+        for (var i = 1; i < all.size() - 1; i++) {
+            var day = all.get(i);
+            var extra = Duty.last(Duty.extras(day));
             var shift = day.shift();
             // On a weekly off or holiday only the punch-out reminder applies, and only to someone who punched in.
             var working = day.kind() == WorkCalendar.Kind.WORKING;
@@ -157,8 +160,18 @@ public class AttendanceBatch {
             var end = endDate.atTime(shift.endTime()).atZone(zone).toInstant();
             var mine = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, day.date(), day.date())
                     .stream().filter(p -> !p.isCancelled()).toList();
+            var ownEnd = end;
+            if (extra != null && extra.end().atZone(zone).toInstant().isAfter(end)) {
+                end = extra.end().atZone(zone).toInstant(); // the reminder waits for the end of the extra shift
+            }
+            // Somebody may still be in from the day before, or stay on into the next day's shift: no reminder for that.
+            var stayedIn = Duty.following(all.get(i - 1), day) != null && isIn(employeeId, day.date().minusDays(1));
+            var staysOn = Duty.following(day, all.get(i + 1)) != null;
+            if (staysOn) {
+                end = Duty.last(Duty.expected(all.get(i + 1))).end().atZone(zone).toInstant();
+            }
             var dueIn = start.plus(Duration.ofMinutes(inMinutes));
-            if (working && !now.isBefore(dueIn) && now.isBefore(end) && mine.isEmpty()
+            if (working && !now.isBefore(dueIn) && now.isBefore(ownEnd) && mine.isEmpty() && !stayedIn
                     && !sent.existsByEmployeeIdAndWorkDateAndKind(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_IN)) {
                 remember(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_IN);
                 notifications.send(new Notice(user.get(), "attendance.missing-in",
@@ -170,7 +183,7 @@ public class AttendanceBatch {
             var dueOut = (!working && lastIn != null && lastIn.isAfter(end) ? lastIn : end)
                     .plus(Duration.ofMinutes(outMinutes));
             if (!now.isBefore(dueOut) && now.isBefore(dueOut.plus(OUT_ALERT_WINDOW)) && !mine.isEmpty()
-                    && mine.getLast().getKind() == Punch.Kind.IN
+                    && mine.getLast().getKind() == Punch.Kind.IN && !(staysOn && punchedOutOn(employeeId, day.date().plusDays(1)))
                     && !sent.existsByEmployeeIdAndWorkDateAndKind(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_OUT)) {
                 remember(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_OUT);
                 notifications.send(new Notice(user.get(), "attendance.missing-out",
@@ -179,6 +192,17 @@ public class AttendanceBatch {
             }
         }
         return count;
+    }
+
+    private boolean isIn(UUID employeeId, LocalDate date) {
+        return punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, date, date).stream()
+                .filter(p -> !p.isCancelled()).reduce((a, b) -> b).filter(p -> p.getKind() == Punch.Kind.IN).isPresent();
+    }
+
+    /** The day's first punch is a punch-out: it closed the duty of the day before. */
+    private boolean punchedOutOn(UUID employeeId, LocalDate date) {
+        return punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, date, date).stream()
+                .filter(p -> !p.isCancelled()).findFirst().filter(p -> p.getKind() == Punch.Kind.OUT).isPresent();
     }
 
     private void remember(UUID employeeId, LocalDate date, AttendanceAlertSent.Kind kind) {

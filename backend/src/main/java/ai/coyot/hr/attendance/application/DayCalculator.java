@@ -33,12 +33,13 @@ final class DayCalculator {
     record OvertimeRule(int minMinutes, int dailyLimitMinutes) {
     }
 
+    /** {@code overLimitMinutes}: overtime worked beyond the daily limit, shown but not counted. */
     record Result(Status status, int workedMinutes, int lateMinutes, int earlyMinutes, int overtimeMinutes,
-            boolean workedOnOffDay, LocalDateTime firstIn, LocalDateTime lastOut, int creditMinutes) {
+            boolean workedOnOffDay, LocalDateTime firstIn, LocalDateTime lastOut, int creditMinutes, int overLimitMinutes) {
 
         Result(Status status, int workedMinutes, int lateMinutes, int earlyMinutes, int overtimeMinutes, boolean workedOnOffDay,
                 LocalDateTime firstIn, LocalDateTime lastOut) {
-            this(status, workedMinutes, lateMinutes, earlyMinutes, overtimeMinutes, workedOnOffDay, firstIn, lastOut, 0);
+            this(status, workedMinutes, lateMinutes, earlyMinutes, overtimeMinutes, workedOnOffDay, firstIn, lastOut, 0, 0);
         }
     }
 
@@ -132,8 +133,9 @@ final class DayCalculator {
         if (status == Status.ABSENT && !closed) { // the person may still come back, for example after lunch
             return new Result(Status.IN_PROGRESS, worked, late, 0, 0, false, firstIn, lastOut);
         }
-        return new Result(status, worked, late, early, overtimeMinutes(day, shift, missed.isPositive(), late, firstIn, lastOut, worked, overtime),
-                false, firstIn, lastOut, credited - worked);
+        var beyond = overtimeMinutes(day, shift, missed.isPositive(), late, firstIn, lastOut, worked, overtime);
+        var counted = Math.min(beyond, overtime.dailyLimitMinutes());
+        return new Result(status, worked, late, early, counted, false, firstIn, lastOut, credited - worked, beyond - counted);
     }
 
     /**
@@ -173,7 +175,7 @@ final class DayCalculator {
             }
         }
         return new Result(status, r.workedMinutes(), late, early, r.overtimeMinutes(), r.workedOnOffDay(), r.firstIn(),
-                r.lastOut(), r.creditMinutes());
+                r.lastOut(), r.creditMinutes(), r.overLimitMinutes());
     }
 
     /** Only time beyond a half day is taken as break, so a longer stay never counts for less. */
@@ -233,6 +235,7 @@ final class DayCalculator {
         return 0;
     }
 
+    /** The overtime worked, before the daily limit. */
     private static int overtimeMinutes(WorkDay day, ShiftRules shift, boolean credited, int late, LocalDateTime firstIn,
             LocalDateTime lastOut, int worked, OvertimeRule rule) {
         var afterNormalHours = !day.date().isBefore(OVERTIME_AFTER_NORMAL_HOURS);
@@ -247,10 +250,52 @@ final class DayCalculator {
         } else {
             raw = (int) Duration.between(shiftEnd(day, shift), lastOut).toMinutes() - (afterNormalHours ? late : 0);
         }
-        if (raw <= 0 || raw < rule.minMinutes()) {
-            return 0;
+        return raw <= 0 || raw < rule.minMinutes() ? 0 : raw;
+    }
+
+    // ----- an extra shift -----
+
+    enum ExtraState { PLANNED, IN_PROGRESS, WORKED, NOT_WORKED, MISSING_PUNCH }
+
+    /** {@code full}/{@code half}: how much of the shift was worked. {@code overtime}: its hours from the shift's start, before any limit. */
+    record ExtraResult(ExtraState state, int workedMinutes, int overtimeMinutes, boolean full, boolean half) {
+    }
+
+    /**
+     * What an extra shift comes to. The hours are the real ones, less the shift's break; coming early is no overtime.
+     * Handing over costs nobody the full shift: someone who came straight from another shift ({@code stayedIn}), or went
+     * straight on to one ({@code stayedOn}), is taken as having come and left on time for it.
+     */
+    static ExtraResult extra(LocalDate date, ShiftRules shift, List<Entry> entries, boolean stayedIn, boolean stayedOn,
+            boolean closed, OvertimeRule rule) {
+        if (entries.isEmpty()) {
+            return new ExtraResult(closed ? ExtraState.NOT_WORKED : ExtraState.PLANNED, 0, 0, false, false);
         }
-        return Math.min(raw, rule.dailyLimitMinutes());
+        var in = entries.stream().filter(Entry::in).map(Entry::at).findFirst().orElse(null);
+        if (in == null || entries.getLast().in()) {
+            return new ExtraResult(closed ? ExtraState.MISSING_PUNCH : ExtraState.IN_PROGRESS, 0, 0, false, false);
+        }
+        var out = entries.getLast().at();
+        var slot = Duty.slot(date, null, shift);
+        var from = stayedIn && in.isAfter(slot.start()) ? slot.start() : in;
+        var to = stayedOn && out.isBefore(slot.end()) ? slot.end() : out;
+        var asPlanned = calculate(new WorkDay(date, Kind.WORKING, false, null, null, null, WorkCalendar.ShiftSource.OWN, shift), true,
+                List.of(new Entry(true, from), new Entry(false, to)), true, rule).status();
+        var beyond = net(shift, in.isBefore(slot.start()) ? slot.start() : in, out);
+        return new ExtraResult(ExtraState.WORKED, net(shift, in, out), beyond < rule.minMinutes() ? 0 : beyond,
+                asPlanned == Status.PRESENT, asPlanned == Status.HALF_DAY);
+    }
+
+    /** The extra shift of someone who does not need to punch: once it is over, it was worked as planned. */
+    static ExtraResult extraWithoutPunching(LocalDate date, ShiftRules shift, boolean closed, OvertimeRule rule) {
+        var slot = Duty.slot(date, null, shift);
+        return closed ? extra(date, shift, List.of(new Entry(true, slot.start()), new Entry(false, slot.end())), false, false, true, rule)
+                : new ExtraResult(ExtraState.PLANNED, 0, 0, false, false);
+    }
+
+    private static int net(ShiftRules shift, LocalDateTime from, LocalDateTime to) {
+        var gross = Math.max(0, (int) Duration.between(from, to).toMinutes());
+        return gross - breakMinutes(shift, gross);
     }
 
     /** The hours the shift gives someone who comes and leaves on time; with flexible hours, the full-day hours. */

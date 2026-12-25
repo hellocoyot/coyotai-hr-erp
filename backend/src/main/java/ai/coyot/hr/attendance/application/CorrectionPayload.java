@@ -31,9 +31,11 @@ class CorrectionPayload {
     private final PunchRepository punches;
     private final AttendanceCorrectionLineRepository lines;
     private final OrganizationLookup organization;
+    private final ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository extraShifts;
 
     CorrectionPayload(AttendanceDayRepository days, PunchRepository punches, AttendanceCorrectionLineRepository lines,
-            OrganizationLookup organization) {
+            OrganizationLookup organization, ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository extraShifts) {
+        this.extraShifts = extraShifts;
         this.days = days;
         this.punches = punches;
         this.lines = lines;
@@ -72,7 +74,9 @@ class CorrectionPayload {
         if (row.getEarlyMinutes() > 0) {
             text += ", left early " + row.getEarlyMinutes() + " min";
         }
-        return text;
+        var extra = extraShifts.findByEmployeeIdAndWorkDateBetweenAndRemovedFalse(employeeId, date, date).stream()
+                .mapToInt(ai.coyot.hr.attendance.domain.ExtraShift::getWorkedMinutes).sum();
+        return extra > 0 ? text + ", extra shift " + DailyAttendance.hours(extra) : text;
     }
 
     private String punchesNow(UUID employeeId, LocalDate date) {

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, PencilLine } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Hourglass, PencilLine } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { useCompanySettings } from '../company/useCompanySettings'
 import { calendarWeeks, currentMonth, minutesText, monthRange, moveMonth, statusLook, type Cell, type DayView } from './attendanceValues'
 import { CorrectionForm } from './CorrectionForm'
 import { DayBadges, DayTimes } from './DayLine'
+import { extraName } from './extraShifts'
 import { MyDay } from './MyDay'
 import { clockText, todayText, weekdayText } from './punchValues'
 
@@ -98,6 +99,7 @@ export function MyAttendancePage() {
           )
         }
       />
+      <ComingExtraShifts date={fullDate} timeFormat={timeFormat} />
       <div className={beside && chosen ? 'grid grid-cols-[minmax(0,1fr)_24rem] gap-5' : undefined}>
         <Card className="min-w-0 gap-0 overflow-hidden py-0">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-3 py-3 sm:px-5">
@@ -293,6 +295,35 @@ function DayList({ days, timeFormat, fullDate, open }: { days: DayView[]; timeFo
         ))}
       </ul>
     </>
+  )
+}
+
+/** The extra shifts somebody gave me that are still to come; nothing when there are none. */
+function ComingExtraShifts({ date, timeFormat }: { date: (date: string) => string; timeFormat: TimeFormat }) {
+  const { t } = useTranslation()
+  const extras = useQuery({
+    queryKey: ['me', 'attendance', 'extra-shifts'],
+    queryFn: async () => {
+      const { data, response } = await api.GET('/api/v1/me/attendance/extra-shifts')
+      if (!data) throw new Error(String(response.status))
+      return data
+    },
+  })
+  if (!extras.data?.length) return null
+  return (
+    <Card className="flex-row items-start gap-3 px-4 py-3 text-sm sm:px-5">
+      <CalendarPlus aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div>
+        <h2 className="font-sans font-semibold">{t('time.extra.mine')}</h2>
+        <ul>
+          {extras.data.map((extra) => (
+            <li key={extra.id}>
+              {date(extra.date)} · {extraName(t, extra.shift, timeFormat)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Card>
   )
 }
 
