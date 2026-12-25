@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { api, errorCode } from '../../api/client'
 import { Field, SelectField, TextareaField } from '../../components/Form'
 import { formatDate, formatTime } from '../company/format'
@@ -25,19 +24,16 @@ export function CorrectionForm({ date: start, close }: { date: string; close: ()
     },
   })
   return (
-    <Card className="gap-4 p-5">
-      <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.correction.title')}</h2>
+    <div className="flex flex-1 flex-col gap-5 px-5">
       <Field label={t('time.correction.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       {day.isError && <p role="alert">{t(`error.${day.error.message}`, t('error.unknown'))}</p>}
       {day.data && <DayForm key={`${date}-${day.data.open?.id ?? ''}`} day={day.data} close={close} />}
       {!day.data && (
-        <div>
-          <Button variant="outline" onClick={close}>
-            {t('setup.cancel')}
-          </Button>
-        </div>
+        <Button variant="outline" size="lg" onClick={close}>
+          {t('setup.cancel')}
+        </Button>
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -91,14 +87,18 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
     setProblem(found ? t(found) : '')
     if (!found) send.mutate()
   }
+  const clock = (time: string) => formatTime(new Date(`2000-01-01T${time}`), settings.data?.timeFormat ?? 'H24')
+  const punchText = (p: { kind: string; time: string }) => `${t(`time.punch.kind.${p.kind}`)} ${clock(p.time)}`
+  const newest = [...day.punches].reverse()
   const editable = !day.blocked && (!open || open.status === 'SENT_BACK')
   return (
-    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
-      <p className="text-sm text-muted-foreground">
-        {day.punches.length === 0
-          ? t('time.correction.noPunches')
-          : day.punches.map((p) => `${t(`time.punch.kind.${p.kind}`)} ${p.time}`).join(' · ')}
-      </p>
+    <form noValidate className="flex flex-1 flex-col gap-5" onSubmit={submit}>
+      {/* Where punches can be ticked, that list already shows them. */}
+      {(day.punches.length === 0 || !editable || values.type === 'REGULARIZATION') && (
+        <p className="-mt-2 rounded-lg bg-muted px-4 py-3 text-sm font-medium tabular-nums">
+          {day.punches.length === 0 ? t('time.correction.noPunches') : newest.map(punchText).join(' · ')}
+        </p>
+      )}
       {day.blocked && <p role="alert">{t(`error.${day.blocked}`, t('error.unknown'))}</p>}
       {open && <p className="text-sm">{t(`time.correction.status.${open.status}`)}</p>}
       {editable && (
@@ -106,7 +106,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-medium">{t('time.correction.kind')}</legend>
             {(['CORRECTION', 'REGULARIZATION'] as const).map((type) => (
-              <label key={type} className="flex items-start gap-2 text-sm">
+              <label key={type} className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm font-medium transition-colors has-checked:border-primary has-checked:bg-accent/50 has-disabled:opacity-60">
                 <input
                   type="radio"
                   name="correction-type"
@@ -117,7 +117,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                 />
                 <span>
                   {t(`time.correction.type.${type}`)}
-                  <span className="block text-muted-foreground">{t(`time.correction.typeHint.${type}`)}</span>
+                  <span className="block font-normal text-muted-foreground">{t(`time.correction.typeHint.${type}`)}</span>
                 </span>
               </label>
             ))}
@@ -132,16 +132,20 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
             </SelectField>
           ) : (
             <>
-              {day.punches.map((p) => (
-                <label key={p.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={values.remove.includes(p.id)}
-                    onChange={(e) => set('remove', e.target.checked ? [...values.remove, p.id] : values.remove.filter((id) => id !== p.id))}
-                  />
-                  {t('time.correction.remove', { punch: `${t(`time.punch.kind.${p.kind}`)} ${p.time}` })}
-                </label>
-              ))}
+              {day.punches.length > 0 && (
+                <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+                  {newest.map((p) => (
+                    <label key={p.id} className="flex items-center gap-2 text-sm tabular-nums">
+                      <input
+                        type="checkbox"
+                        checked={values.remove.includes(p.id)}
+                        onChange={(e) => set('remove', e.target.checked ? [...values.remove, p.id] : values.remove.filter((id) => id !== p.id))}
+                      />
+                      {t('time.correction.remove', { punch: punchText(p) })}
+                    </label>
+                  ))}
+                </div>
+              )}
               {values.add.map((row, i) => {
                 const change = (patch: Partial<typeof row>) => set('add', values.add.map((r, j) => (j === i ? { ...r, ...patch } : r)))
                 return (
@@ -156,7 +160,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
                         {row.time && (
                           <p aria-live="polite" className="text-sm text-muted-foreground">
                             {t('time.correction.onDate', {
-                              time: formatTime(new Date(`2000-01-01T${row.time}`), settings.data?.timeFormat ?? 'H24'),
+                              time: clock(row.time),
                               date: formatDate(dateOfTime(day, row.time), settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'),
                             })}
                           </p>
@@ -184,23 +188,24 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
           <TextareaField label={t('time.correction.reason')} maxLength={500} value={values.reason} onChange={(e) => set('reason', e.target.value)} />
         </>
       )}
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
+      {/* Always in sight, however many punches the day has. */}
+      <div className="sticky bottom-0 z-10 -mx-5 mt-auto flex flex-wrap gap-2 border-t bg-background px-5 py-4">
+        {problem && (
+          <p role="alert" className="basis-full text-sm font-medium text-destructive">
+            {problem}
+          </p>
+        )}
         {editable && (
-          <Button type="submit" disabled={send.isPending}>
+          <Button type="submit" size="lg" className="flex-1" disabled={send.isPending}>
             {t(open ? 'time.correction.sendAgain' : 'time.correction.send')}
           </Button>
         )}
         {open && (
-          <Button type="button" variant="outline" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
+          <Button type="button" size="lg" variant="outline" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
             {t('time.correction.withdraw')}
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={close}>
+        <Button type="button" size="lg" variant="outline" onClick={close}>
           {t('setup.cancel')}
         </Button>
       </div>

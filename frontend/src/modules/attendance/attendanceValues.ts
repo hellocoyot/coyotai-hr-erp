@@ -41,6 +41,13 @@ export function calendarCells(month: string, days: DayView[]): Cell[] {
   return cells
 }
 
+/** The same cells as rows of seven, the last row filled up with empty ones. */
+export function calendarWeeks(month: string, days: DayView[]): Cell[][] {
+  const cells = calendarCells(month, days)
+  while (cells.length % 7 !== 0) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
+}
+
 /** How a status looks: one short letter group for the calendar, and a badge style. */
 export const statusLook: Record<DayStatus, { short: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'destructive' | 'outline' }> = {
   PRESENT: { short: 'P', variant: 'success' },

@@ -57,16 +57,62 @@ test('my attendance shows the month summary, the calendar and each day with its 
       day(`${month}-05`, { status: 'NOT_EMPLOYED', workedMinutes: 0, firstIn: null, lastOut: null }),
     ],
   })
-  expect(await screen.findByText('Late 0h 25m')).toBeDefined()
+  // In the calendar the late day carries a mark, read out with its name.
+  expect(await screen.findByRole('button', { name: /, Half day, Late 0h 25m$/ })).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'List' }))
+  expect(screen.getByText('Late 0h 25m')).toBeDefined()
   expect(screen.getByText('Overtime 0h 30m approved')).toBeDefined()
   // Counted in the summary: one present, one half day, one absent, 30 minutes of approved overtime.
-  const summary = screen.getByText('Overtime (approved)').parentElement?.textContent
+  const summary = screen.getByText('Overtime (approved)').closest('div')?.textContent
   expect(summary).toContain('0h 30m')
   expect(screen.getAllByText('Present').length).toBeGreaterThan(1)
   // 03:30 UTC is 09:00 in Kolkata; the person who is not employed that day is not listed.
   expect(screen.getAllByText(/09:00 → 18:30/).length).toBeGreaterThan(0)
   expect(screen.queryByText('Not employed')).toBeNull()
   expect(screen.getByLabelText('Previous month')).toBeDefined()
+})
+
+test('a tap on a day shows its punches, and from there the day can be put right', async () => {
+  const date = `${month}-03`
+  const calls = show(<MyAttendancePage />, {
+    ...settings,
+    '/api/v1/me/attendance': [day(date, { status: 'HALF_DAY', lateMinutes: 25, workedMinutes: 240 })],
+    '/api/v1/me/punches': [
+      { id: 'p2', kind: 'OUT', punchedAt: `${date}T08:00:00Z`, businessDate: date, source: 'PHONE', branchName: 'Kochi', timeZone: 'Asia/Kolkata', cancelled: false },
+      { id: 'p1', kind: 'IN', punchedAt: `${date}T03:55:00Z`, businessDate: date, source: 'PHONE', branchName: 'Kochi', timeZone: 'Asia/Kolkata', cancelled: false },
+    ],
+    '/api/v1/me/corrections/day': { date, punches: [], canRegularize: true, hasMarks: true, status: 'HALF_DAY' },
+  })
+  expect((await screen.findByText('Days late')).closest('div')?.textContent).toContain('1')
+  // The day in the calendar says in words what its colour means; a day without a result cannot be opened.
+  expect(screen.queryByRole('button', { name: /^\w+ 04\// })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^\w+ 03\/.*, Half day, Late 0h 25m$/ }))
+  const panel = within(await screen.findByRole('dialog'))
+  // 03:55 and 08:00 UTC are 09:25 and 13:30 in Kolkata, the latest on top.
+  const punches = (await panel.findAllByRole('listitem')).map((li) => li.textContent)
+  expect(punches).toEqual(['Out13:30Phone', 'In09:25Phone'])
+  fireEvent.click(panel.getByRole('button', { name: 'Ask for a correction' }))
+  expect(((await panel.findByLabelText('Day')) as HTMLInputElement).value).toBe(date)
+  expect(await panel.findByRole('button', { name: 'Send for approval' })).toBeDefined()
+  expect(calls.some((c) => c.method === 'POST')).toBe(false)
+})
+
+test('on a wide screen the latest day stands beside the calendar, and a tap shows another day there', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+  show(<MyAttendancePage />, {
+    ...settings,
+    '/api/v1/me/attendance': [day(`${month}-02`, { workedMinutes: 495 }), day(`${month}-03`, { status: 'HALF_DAY', workedMinutes: 245 })],
+    '/api/v1/me/punches': [],
+    '/api/v1/me/corrections/day': { date: `${month}-02`, punches: [], canRegularize: true, hasMarks: false, status: 'PRESENT' },
+  })
+  expect(await screen.findByText('4h 05m')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: /^\w+ 02\/.*, Present$/ }))
+  expect(await screen.findByText('8h 15m')).toBeDefined()
+  expect(screen.queryByText('4h 05m')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // One button for the day in sight; it opens the form for that day.
+  fireEvent.click(screen.getByRole('button', { name: 'Ask for a correction' }))
+  expect(((await screen.findByLabelText('Day')) as HTMLInputElement).value).toBe(`${month}-02`)
 })
 
 test('my attendance says so when there is nothing yet', async () => {

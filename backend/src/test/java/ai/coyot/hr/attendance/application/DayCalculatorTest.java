@@ -56,6 +56,20 @@ class DayCalculatorTest {
     }
 
     @Test
+    void shortHoursAreAbsentOnlyOnceTheDayIsOver() {
+        var punches = List.of(in(9, 20), out(12, 0));
+        var open = calc(day(Kind.WORKING, false, OFFICE), punches, false);
+        assertThat(open.status()).isEqualTo(Status.IN_PROGRESS);
+        assertThat(open.workedMinutes()).isEqualTo(160);
+        assertThat(open.lateMinutes()).isEqualTo(20);
+        assertThat(open.earlyMinutes()).isZero();
+        assertThat(open.lastOut()).isEqualTo(MONDAY.atTime(12, 0));
+        var over = calc(day(Kind.WORKING, false, OFFICE), punches, true);
+        assertThat(over.status()).isEqualTo(Status.ABSENT);
+        assertThat(over.earlyMinutes()).isEqualTo(360);
+    }
+
+    @Test
     void lateWithinGraceIsNotLateButBeyondGraceCountsFromShiftStart() {
         var within = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 10), out(18, 10)), true);
         assertThat(within.lateMinutes()).isZero();

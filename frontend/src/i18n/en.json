@@ -2032,6 +2032,9 @@
       "todayTitle": "Today's punches",
       "none": "No punches yet.",
       "recentTitle": "Earlier days",
+      "showAll": "Show all {{count}} punches",
+      "count_one": "{{count}} punch",
+      "count_other": "{{count}} punches",
       "warning": {
         "punch": {
           "already-in": "You already punched in at {{time}}. Both punches are kept.",
@@ -2145,13 +2148,20 @@
       },
       "my": {
         "title": "My attendance",
-        "about": "Your days, worked out from your punches, your shift and the calendar. The day you punch on is worked out after it ends.",
-        "none": "No days to show for this month yet."
+        "about": "Worked out from your punches, your shift and the calendar, once each day has ended.",
+        "none": "No days to show for this month yet.",
+        "firstIn": "First in",
+        "lastOut": "Last out",
+        "punches": "Punches",
+        "view": "Show as",
+        "calendar": "Calendar",
+        "list": "List"
       },
       "summary": {
         "present": "Present",
         "half": "Half days",
         "absent": "Absent",
+        "late": "Days late",
         "overtime": "Overtime (approved)"
       },
       "hr": {

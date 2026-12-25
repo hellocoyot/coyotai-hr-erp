@@ -23,14 +23,15 @@ export function DayBadges({ day }: { day: DayView }) {
   )
 }
 
-/** First in and last out on the branch's clock, with the hours worked and the shift. Nothing on a day without punches. */
+/** First in and last out on the branch's clock, with the hours worked. Stacked (for HR) the shift is there too. Nothing on a day without punches. */
 export function DayTimes({ day, timeFormat, stacked }: { day: DayView; timeFormat: TimeFormat; stacked?: boolean }) {
   const { t } = useTranslation()
   const zone = day.timeZone ?? 'UTC'
   if (!day.firstIn && !day.lastOut) return null
   const times = `${day.firstIn ? clockText(day.firstIn, zone, timeFormat) : '–'} → ${day.lastOut ? clockText(day.lastOut, zone, timeFormat) : '–'}`
-  const rest = [day.workedMinutes > 0 && t('time.attendance.worked', { time: minutesText(day.workedMinutes) }), day.shiftName].filter(Boolean)
+  const worked = day.workedMinutes > 0 && t('time.attendance.worked', { time: minutesText(day.workedMinutes) })
   if (stacked) {
+    const rest = [worked, day.shiftName].filter(Boolean)
     return (
       <>
         <p className="font-medium @2xl:whitespace-nowrap">{times}</p>
@@ -38,15 +39,15 @@ export function DayTimes({ day, timeFormat, stacked }: { day: DayView; timeForma
       </>
     )
   }
-  return <p className="text-sm text-muted-foreground tabular-nums">{[times, ...rest].join(' · ')}</p>
-}
-
-/** The facts of one calculated day, as small badges and one line of times. */
-export function DayFacts({ day, timeFormat }: { day: DayView; timeFormat: TimeFormat }) {
   return (
-    <div className="flex flex-col gap-1">
-      <DayBadges day={day} />
-      <DayTimes day={day} timeFormat={timeFormat} />
-    </div>
+    <p className="text-sm text-muted-foreground tabular-nums">
+      {times}
+      {worked && (
+        <>
+          {' · '}
+          <span className="whitespace-nowrap">{worked}</span>
+        </>
+      )}
+    </p>
   )
 }

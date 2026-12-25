@@ -29,6 +29,32 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
+/** The name of a date's weekday, for example "Thu" or "Thursday". */
+export function weekdayText(date: string, weekday: 'short' | 'long' = 'short'): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday })
+}
+
+/** Punches with the latest one on top. Two made in the same second keep the later one on top too. */
+export function newestFirst<T extends Pick<PunchView, 'punchedAt'>>(punches: T[]): T[] {
+  return punches
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => Date.parse(b.p.punchedAt) - Date.parse(a.p.punchedAt) || b.i - a.i)
+    .map(({ p }) => p)
+}
+
+/** Punches by the day they belong to, the newest day first. */
+export function byDay<T extends Pick<PunchView, 'businessDate'>>(punches: T[]): [string, T[]][] {
+  const days = new Map<string, T[]>()
+  for (const p of punches) days.set(p.businessDate, [...(days.get(p.businessDate) ?? []), p])
+  return [...days].sort(([a], [b]) => (a < b ? 1 : -1))
+}
+
+/** The first in and the last out of a day, and how many punches count. As on the server, there is no last out while the last punch is an in. */
+export function punchSpan<T extends Pick<PunchView, 'kind' | 'punchedAt' | 'cancelled'>>(punches: T[]): { firstIn?: T; lastOut?: T; count: number } {
+  const counted = newestFirst(punches.filter((p) => !p.cancelled))
+  return { firstIn: counted.findLast((p) => p.kind === 'IN'), lastOut: counted[0]?.kind === 'OUT' ? counted[0] : undefined, count: counted.length }
+}
+
 /** The translation key for why the phone gave no location (codes of GeolocationPositionError). */
 export function locationProblem(code: number | undefined): string {
   if (code === 1) return 'time.punch.gps.denied'

@@ -119,6 +119,7 @@ test('an employee asks for a correction and it is approved', async ({ page, requ
   await signOut(page)
   await signIn(page, email)
   await openMenu(page, 'My attendance')
+  await page.getByRole('button', { name: 'List', exact: true }).click()
   await expect(page.getByText(/Worked 8h 00m/).first()).toBeVisible()
   await fitsPhone(page)
 })

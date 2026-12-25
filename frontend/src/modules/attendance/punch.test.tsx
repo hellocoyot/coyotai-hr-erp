@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -56,13 +56,46 @@ test('the punch page shows the branch clock, today\'s punches and offers the nex
   })
   expect(await screen.findByText('Kochi', { exact: false })).toBeDefined()
   // 03:35 UTC is 09:05 in Kolkata; the cancelled one is marked and keeps its reason.
-  expect(screen.getByText('09:05')).toBeDefined()
+  expect(within(screen.getByRole('list')).getByText('09:05')).toBeDefined()
   expect(screen.getByText('Cancelled')).toBeDefined()
   expect(screen.getByText('Cancelled because: Wrong person')).toBeDefined()
   expect(screen.getByRole('button', { name: 'Punch in' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Punch out' })).toBeDefined()
   // The big clock is the server's time in the branch's zone, ticking from there (09:10 at the start).
   expect(screen.getByLabelText('Time now').textContent).toMatch(/^09:(09|10|11):\d\d$/)
+})
+
+test('earlier days show first in and last out, and open to each punch with the latest on top', async () => {
+  show(<PunchPage />, {
+    ...settings,
+    '/api/v1/me/punches/today': day({ punches: [punch({})] }),
+    '/api/v1/me/punches': [
+      punch({}),
+      punch({ id: 'b1', businessDate: '2026-12-19', punchedAt: '2026-12-19T03:30:00Z', cancelled: true, cancelReason: 'Wrong person' }),
+      punch({ id: 'a1', businessDate: '2026-12-21', punchedAt: '2026-12-21T03:30:00Z' }),
+      punch({ id: 'a2', kind: 'OUT', businessDate: '2026-12-21', punchedAt: '2026-12-21T12:30:00Z', source: 'HR', reason: 'Phone died' }),
+    ],
+  })
+  expect(await screen.findByText('Punched in at 09:05')).toBeDefined()
+  const [monday, saturday, ...others] = await screen.findAllByRole('group')
+  expect(others).toEqual([])
+  expect(monday.textContent).toContain('21/12/2026')
+  expect(monday.textContent).toContain('09:00 → 18:00 · 2 punches')
+  expect(within(monday).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Out18:00Added by HRReason: Phone died', 'In09:00Phone'])
+  // A cancelled punch is listed with its reason but does not count.
+  expect(saturday.textContent).toContain('– → – · 0 punches')
+  expect(within(saturday).getByText('Cancelled because: Wrong person')).toBeDefined()
+})
+
+test('a long day shows the latest punches first and the rest on request', async () => {
+  const many = Array.from({ length: 9 }, (_, i) => punch({ id: `p${i}`, kind: i % 2 ? 'OUT' : 'IN', punchedAt: `2026-12-22T03:3${i}:00Z` }))
+  show(<PunchPage />, { ...settings, '/api/v1/me/punches/today': day({ punches: many }), '/api/v1/me/punches': many })
+  const times = () => screen.getAllByRole('listitem').map((li) => li.textContent?.match(/\d\d:\d\d/)?.[0])
+  await screen.findByText('Punched in at 09:08')
+  expect(times()).toEqual(['09:08', '09:07', '09:06', '09:05', '09:04', '09:03'])
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 9 punches' }))
+  expect(times()).toHaveLength(9)
+  expect(times().at(-1)).toBe('09:00')
 })
 
 test('punching in sends only the kind when the branch asks for no location, and a repeat is warned about', async () => {
