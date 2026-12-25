@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
@@ -9,6 +9,7 @@ import type { components } from '../../api/schema'
 import { PageHeader } from '../../components/PageHeader'
 import { Pager } from '../../components/Pager'
 import { Field, SelectField } from '../../components/Form'
+import { useSettled } from '../../components/useSettled'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { formatDate, formatTime } from '../company/format'
 
@@ -67,19 +68,21 @@ export function AuditPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(0)
+  const person = useSettled(actor.trim())
 
   const types = useQuery({
     queryKey: ['audit', 'types'],
     queryFn: async () => (await api.GET('/api/v1/audit/entity-types')).data ?? [],
   })
   const log = useQuery({
-    queryKey: ['audit', entityType, actor, from, to, page],
+    queryKey: ['audit', entityType, person, from, to, page],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data } = await api.GET('/api/v1/audit', {
         params: {
           query: {
             entityType: entityType || undefined,
-            actor: actor || undefined,
+            actor: person || undefined,
             from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
             // The chosen last day is included.
             to: to ? new Date(new Date(`${to}T00:00:00`).getTime() + 86_400_000).toISOString() : undefined,

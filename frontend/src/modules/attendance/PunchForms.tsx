@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, errorCode } from '../../api/client'
 import { Button, Field, TextareaField } from '../../components/Form'
-import { PersonSearch } from './PersonSearch'
+import { PersonSearch } from '../employee/PersonSearch'
 import { addProblem, blankAdd, cancelProblem, type AddValues, type PunchView } from './punchValues'
 
 /** HR adds a punch for someone: who, in or out, the day and the time on the branch's clock, and why. */

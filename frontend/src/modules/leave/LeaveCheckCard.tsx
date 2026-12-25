@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { SectionCard } from '../../components/SectionCard'
-import { PersonSearch } from '../attendance/PersonSearch'
+import { PersonSearch } from '../employee/PersonSearch'
 import { type DateFormat, formatDate } from '../company/format'
 import { daysText, isPeriodic, Refused, refusedText } from './leaveValues'
 

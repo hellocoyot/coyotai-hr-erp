@@ -11,7 +11,7 @@ import { CheckField, controlClass } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { SectionCard } from '../../components/SectionCard'
 import type { components } from '../../api/schema'
-import { PersonSearch } from './PersonSearch'
+import { PersonSearch } from '../employee/PersonSearch'
 
 type Rule = components['schemas']['PunchRuleView']
 

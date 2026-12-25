@@ -23,7 +23,7 @@ import { useJobChoices } from '../employee/useJobChoices'
 import { useCan } from '../tenancy/useCompanies'
 import { DayActions } from './DayActions'
 import { DayBadges, DayTimes } from './DayLine'
-import { PersonSearch } from './PersonSearch'
+import { PersonSearch } from '../employee/PersonSearch'
 import { currentMonth, type DayView, minutesText, monthRange, moveMonth } from './attendanceValues'
 
 const PAGE = 25
@@ -94,7 +94,9 @@ export function AttendancePage() {
     setPage(0)
   }
   const current = view === 'totals' ? totals : days
-  const rows = view === 'totals' ? totals.data?.length : days.data?.items.length
+  // The month's totals arrive for everyone at once, so the chosen person is picked out here.
+  const people = totals.data?.filter((p) => !person.id || p.employeeId === person.id) ?? []
+  const rows = view === 'totals' ? people.length : days.data?.items.length
   const col = (key: string) => t(`time.attendance.hr.col.${key}`)
   const totalColumns: Column<Totals>[] = [
     { key: 'person', head: col('person'), main: true, cell: (p) => <PersonCell id={p.employeeId} name={p.employeeName} number={p.employeeNumber} /> },
@@ -173,7 +175,7 @@ export function AttendancePage() {
             ]}
           />
         </div>
-        <div className="grid items-start gap-3 p-4 sm:p-5 xl:grid-cols-2">
+        <div className="grid items-start gap-3 p-4 sm:p-5 xl:grid-cols-[2fr_1fr]">
         {choices.isSuccess && (
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField label={t('time.punch.hr.branch')} value={branch} onChange={(e) => { setBranch(e.target.value); setPage(0) }}>
@@ -194,18 +196,16 @@ export function AttendancePage() {
             </SelectField>
           </div>
         )}
-        {(view === 'days' || canManage) && (
-          <PersonSearch
-            label={t('time.punch.hr.person')}
-            value={person.id}
-            valueLabel={person.label}
-            emptyLabel={t('time.punch.hr.everyone')}
-            onChange={(id, label) => {
-              setPerson({ id, label })
-              setPage(0)
-            }}
-          />
-        )}
+        <PersonSearch
+          label={t('time.punch.hr.person')}
+          value={person.id}
+          valueLabel={person.label}
+          emptyLabel={t('time.punch.hr.everyone')}
+          onChange={(id, label) => {
+            setPerson({ id, label })
+            setPage(0)
+          }}
+        />
         {view === 'days' && (
           <label className="flex w-fit items-center gap-2.5 text-sm font-medium">
             <input type="checkbox" checked={waiting} onChange={(e) => { setWaiting(e.target.checked); setPage(0) }} />
@@ -222,9 +222,9 @@ export function AttendancePage() {
       )}
       {current.isError && <p role="alert">{t('error.unknown')}</p>}
       {current.data && rows === 0 && <EmptyState icon={CalendarCheck}>{t('time.attendance.hr.none')}</EmptyState>}
-      {view === 'totals' && totals.data && totals.data.length > 0 && (
+      {view === 'totals' && totals.data && people.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
-          <DataTable wide label={t('time.attendance.hr.totals')} columns={totals.data.some(hasNote) ? totalColumns : totalColumns.filter((c) => c.key !== 'check')} rows={totals.data} rowKey={(p) => p.employeeId} />
+          <DataTable wide label={t('time.attendance.hr.totals')} columns={totals.data.some(hasNote) ? totalColumns : totalColumns.filter((c) => c.key !== 'check')} rows={people} rowKey={(p) => p.employeeId} />
         </Card>
       )}
       {view === 'days' && days.data && days.data.items.length > 0 && (

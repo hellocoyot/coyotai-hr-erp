@@ -88,8 +88,9 @@ export function People() {
       .map((r) => (r.builtin ? t(`access.builtin.${r.builtin}`) : roles.data?.find((c) => c.id === r.roleId)?.name))
       .filter((name): name is string => !!name)
 
-  const wanted = search.trim().toLowerCase()
-  const shown = people.data?.filter((p) => `${p.fullName} ${p.email}`.toLowerCase().includes(wanted)) ?? []
+  // Every typed word must be found, in any order, as in the employee list.
+  const wanted = search.trim().toLowerCase().split(/\s+/)
+  const shown = people.data?.filter((p) => wanted.every((word) => `${p.fullName} ${p.email}`.toLowerCase().includes(word))) ?? []
 
   return (
     <>

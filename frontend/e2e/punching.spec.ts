@@ -119,7 +119,8 @@ test('a branch asks for GPS, an employee punches in and out, and HR adds and can
   await signIn(page, 'admin@example.test')
   await goTo(page, 'Punches')
   await page.getByLabel('Person', { exact: true }).fill(first)
-  await page.getByLabel('Choose').selectOption({ label: `${first} Tester (${await employeeNumber(page, first)})` })
+  await page.getByRole('option', { name: new RegExp(`${first} Tester`) }).click()
+  await expect(page.getByLabel('Person', { exact: true })).toHaveValue(new RegExp(`^${first} Tester \\(.+\\)$`))
   await expect(page.getByText('3 punches')).toBeVisible()
   await fitsPhone(page)
   await page.getByLabel('From day').fill(yesterday())
@@ -129,7 +130,7 @@ test('a branch asks for GPS, an employee punches in and out, and HR adds and can
   await page.getByRole('button', { name: 'Add a punch' }).last().click()
   await expect(page.getByText('Choose the person.')).toBeVisible()
   await page.getByRole('dialog').getByLabel('Person *').fill(first)
-  await page.getByRole('dialog').getByLabel('Choose').selectOption({ index: 1 })
+  await page.getByRole('dialog').getByRole('option', { name: new RegExp(`${first} Tester`) }).click()
   await page.getByRole('dialog').getByLabel('Time *').fill('09:00')
   await page.getByRole('dialog').getByLabel('Reason *').fill(`E2E punch ${stamp}`)
   await page.getByRole('dialog').getByRole('button', { name: 'Add a punch' }).click()
@@ -149,11 +150,4 @@ test('a branch asks for GPS, an employee punches in and out, and HR adds and can
 function yesterday(): string {
   const d = new Date(Date.now() - 24 * 3600 * 1000)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/** The employee number shown in the person picker once the search has found them. */
-async function employeeNumber(page: Page, first: string): Promise<string> {
-  const option = page.getByLabel('Choose').locator('option', { hasText: `${first} Tester` })
-  await expect(option).toHaveCount(1)
-  return ((await option.textContent()) ?? '').match(/\(([^)]+)\)/)![1]
 }

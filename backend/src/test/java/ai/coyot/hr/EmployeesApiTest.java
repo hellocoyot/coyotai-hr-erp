@@ -122,6 +122,17 @@ class EmployeesApiTest extends IntegrationTest {
     }
 
     @Test
+    void searchNeedsEveryWordInAnyOrderAndTakesSignsAsTheyAre() throws Exception {
+        create(hrA, body("Asha", "K Nair", "asha_nair@example.test")).andExpect(status().isCreated());
+        create(hrA, body("Ravi", "Nair", "ravixnair@example.test")).andExpect(status().isCreated());
+        for (var found : java.util.Map.of("asha nair", 1, " nair   asha ", 1, "nair", 2, "asha emp-0001", 1,
+                "asha_nair@", 1, "i_n", 0, "%", 0, "asha kumar", 0, "\\", 0, "  ", 2).entrySet()) {
+            mvc.perform(get(API).param("q", found.getKey()).cookie(hrA.session())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(found.getValue()));
+        }
+    }
+
+    @Test
     void requiredFieldsAndShapesAreChecked() throws Exception {
         create(hrA, body("", "Nair", null)).andExpect(status().isBadRequest());
         create(hrA, body("Asha", "Nair", null).replace("\"gender\":\"FEMALE\",", "")).andExpect(status().isBadRequest());

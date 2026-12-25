@@ -141,6 +141,7 @@ test('the first policy starts from the ready-made set and the first day that is 
 test('checking a person shows the policy and the days', async () => {
   show(<LeavePolicySetup />, {
     ...base,
+    '/api/v1/companies/mine': { permissions: ['employee.view'], modules: [], companies: [] },
     '/api/v1/employees': { items: [{ id: 'x1', name: 'Asha Nair', employeeNumber: 'E1' }], total: 1 },
     '/api/v1/leave-policies/check/x1': {
       policyName: 'Kochi staff', yearStart: '2026-01-01', yearEnd: '2026-12-31',
@@ -150,9 +151,8 @@ test('checking a person shows the policy and the days', async () => {
       ],
     },
   })
-  fireEvent.change(await screen.findByLabelText('Employee'), { target: { value: 'asha' } })
-  await screen.findByRole('option', { name: 'Asha Nair (E1)' }, { timeout: 2000 })
-  fireEvent.change(screen.getByLabelText('Choose'), { target: { value: 'x1' } })
+  fireEvent.click(await screen.findByLabelText('Employee'))
+  fireEvent.click(await screen.findByRole('option', { name: /Asha Nair/ }))
   expect(await screen.findByText('11.5 days this leave year')).toBeDefined()
   expect(screen.getByText(/1 day given so far · can be used from 10\/03\/2020/)).toBeDefined()
   expect(screen.getByText('182 days for each case')).toBeDefined()

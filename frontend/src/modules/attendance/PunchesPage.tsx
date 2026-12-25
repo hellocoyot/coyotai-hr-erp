@@ -19,7 +19,7 @@ import { ExportButton } from '../dataio/ExportButton'
 import { useCan } from '../tenancy/useCompanies'
 import { PersonCell } from '../employee/PersonCell'
 import { useJobChoices } from '../employee/useJobChoices'
-import { PersonSearch } from './PersonSearch'
+import { PersonSearch } from '../employee/PersonSearch'
 import { AddPunchForm, CancelPunchForm } from './PunchForms'
 import { clockText, rangeOk, todayText, type PunchView } from './punchValues'
 
@@ -131,7 +131,7 @@ export function PunchesPage() {
           </div>
         }
       />
-      <Card className="grid items-start gap-3 p-4 sm:p-5 xl:grid-cols-[21fr_24fr_27fr]">
+      <Card className="grid items-start gap-3 p-4 sm:p-5 xl:grid-cols-[4fr_5fr_4fr]">
         <div className="grid grid-cols-2 gap-3 max-[22rem]:grid-cols-1">
           <Field label={t('time.punch.hr.from')} type="date" value={from} onChange={(e) => { reset(setFrom)(e.target.value) }} />
           <Field label={t('time.punch.hr.to')} type="date" value={to} onChange={(e) => { reset(setTo)(e.target.value) }} />

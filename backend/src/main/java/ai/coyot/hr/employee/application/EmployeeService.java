@@ -153,10 +153,8 @@ public class EmployeeService {
     public Page list(String search, UUID department, UUID branch, EmployeeJob.Status status, SignInState signIn,
             int page, int size) {
         TenantContext.require(Permission.EMPLOYEE_VIEW);
-        var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
-        var like = "%" + text + "%";
         var day = access.today();
-        Specification<Employee> wanted = access.reachable(Permission.EMPLOYEE_VIEW).and(matches(like));
+        Specification<Employee> wanted = access.reachable(Permission.EMPLOYEE_VIEW).and(matches(search));
         if (department != null || branch != null || status != null) {
             wanted = wanted.and(jobMatches(day, department, branch, status));
         }
@@ -194,9 +192,8 @@ public class EmployeeService {
     List<Employee> reachable(Permission permission, String search, UUID department, UUID branch,
             EmployeeJob.Status status, SignInState signIn, int most) {
         TenantContext.require(permission);
-        var text = search == null ? "" : search.strip().toLowerCase().replace("%", "").replace("_", "");
         var day = access.today();
-        Specification<Employee> wanted = access.reachable(permission).and(matches("%" + text + "%"));
+        Specification<Employee> wanted = access.reachable(permission).and(matches(search));
         if (department != null || branch != null || status != null) {
             wanted = wanted.and(jobMatches(day, department, branch, status));
         }
@@ -230,10 +227,18 @@ public class EmployeeService {
         });
     }
 
-    private static Specification<Employee> matches(String like) {
-        return (root, query, cb) -> cb.or(cb.like(cb.lower(root.get("name")), like),
-                cb.like(cb.lower(root.get("employeeNumber")), like),
-                cb.like(cb.lower(cb.coalesce(root.<String>get("workEmail"), "")), like));
+    /**
+     * Every typed word must be in the name, the employee number or the work email, in any order: "menon anjali" finds
+     * "Anjali K Menon". Signs with a meaning in SQL (% and _) are looked for as they are.
+     */
+    private static Specification<Employee> matches(String search) {
+        var words = search == null || search.isBlank() ? new String[0] : search.strip().toLowerCase().split("\\s+");
+        return (root, query, cb) -> cb.and(java.util.Arrays.stream(words).map(word -> {
+            var like = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            return cb.or(cb.like(cb.lower(root.get("name")), like, '\\'),
+                    cb.like(cb.lower(root.get("employeeNumber")), like, '\\'),
+                    cb.like(cb.lower(cb.coalesce(root.<String>get("workEmail"), "")), like, '\\'));
+        }).toArray(jakarta.persistence.criteria.Predicate[]::new));
     }
 
     private static Specification<Employee> jobMatches(java.time.LocalDate day, UUID department, UUID branch,

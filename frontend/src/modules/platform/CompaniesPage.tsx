@@ -17,6 +17,7 @@ import { FormFooter } from '../../components/FormFooter'
 import { IconTile } from '../../components/IconTile'
 import { PageHeader } from '../../components/PageHeader'
 import { Pager } from '../../components/Pager'
+import { useSettled } from '../../components/useSettled'
 import { useMe } from '../identity/useMe'
 import { failure, usePlans } from './usePlatform'
 import { cn } from 'cn'
@@ -116,12 +117,13 @@ export function CompaniesPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
+  const wanted = useSettled(search.trim())
   const [creating, setCreating] = useState(false)
   const plans = usePlans()
   const companies = useQuery({
-    queryKey: ['platform', 'companies', search, status, page],
+    queryKey: ['platform', 'companies', wanted, status, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/platform/v1/companies', { params: { query: { search, status, page, size: SIZE } } })
+      const { data } = await api.GET('/api/platform/v1/companies', { params: { query: { search: wanted, status, page, size: SIZE } } })
       if (!data) throw new Error('unavailable')
       return data
     },

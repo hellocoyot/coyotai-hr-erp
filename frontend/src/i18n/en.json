@@ -1458,8 +1458,6 @@
       "category": "Employee category",
       "grade": "Grade",
       "manager": "Reporting manager",
-      "managerSearch": "Type 2 letters of a name or number",
-      "managerChoose": "Choose from the matches",
       "noManager": "No manager",
       "probationMonths": "Probation (months)",
       "confirmationDate": "Confirmation date",
@@ -1727,6 +1725,12 @@
         "close": "Close",
         "selectOne": "Select {{name}}"
       }
+    },
+    "find": {
+      "type": "Type a name or number",
+      "clear": "Clear {{label}}",
+      "more": "Showing the first {{count}} of {{total}}. Type more letters to find the person.",
+      "noTeam": "Nobody in your team matches."
     }
   },
   "documentTypes": {
@@ -2184,8 +2188,6 @@
       "cancelledBecause": "Cancelled because: {{reason}}",
       "distance": "{{metres}} m from the branch",
       "accuracy": "location accurate to {{metres}} m",
-      "personSearch": "Type a name or number",
-      "personChoose": "Choose",
       "gps": {
         "denied": "Location access is blocked. Allow it for this site in your phone settings, then try again.",
         "unavailable": "Your phone could not find its location. Try again outside or near a window.",

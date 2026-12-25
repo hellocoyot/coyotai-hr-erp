@@ -5,6 +5,7 @@ import { Button as PlainButton } from '@/components/ui/button'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Button, Field, SelectField } from '../../components/Form'
+import { useSettled } from '../../components/useSettled'
 import { ExtraFields } from './ExtraFields'
 import { blankExtras, buildExtrasSchema, cleanExtras, KINDS, type Kind, letterError, MOST_AT_ONCE } from './letterValues'
 import { useLetterTemplates } from './useLetterTemplates'
@@ -21,14 +22,15 @@ export function BulkLetters({ close }: { close: () => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [email, setEmail] = useState(false)
   const [search, setSearch] = useState('')
+  const wanted = useSettled(search.trim())
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState('')
   const [results, setResults] = useState<Result[]>()
   const extras = templates.data?.find((x) => x.kind === kind)?.extras ?? []
   const people = useQuery({
-    queryKey: ['letters', 'people', search],
+    queryKey: ['letters', 'people', wanted],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/employees', { params: { query: { q: search || undefined, size: 100 } } })
+      const { data } = await api.GET('/api/v1/employees', { params: { query: { q: wanted || undefined, size: 100 } } })
       if (!data) throw new Error('unavailable')
       return data
     },
@@ -109,9 +111,11 @@ export function BulkLetters({ close }: { close: () => void }) {
       <ExtraFields extras={extras} values={values} errors={errors} onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t('letters.people', { count: ids.length, most: MOST_AT_ONCE })}</legend>
-        <Field label={t('employees.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <Field label={t('employees.search')} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
         {people.isPending && <p className="text-sm text-muted-foreground">{t('app.loading')}</p>}
-        <ul className="max-h-64 overflow-y-auto rounded-lg border">
+        {people.isError && <p role="alert" className="text-sm text-destructive">{t('error.unknown')}</p>}
+        {people.isSuccess && people.data.items.length === 0 && <p className="text-sm text-muted-foreground">{t('employees.noMatch')}</p>}
+        <ul className="max-h-64 overflow-y-auto rounded-lg border empty:hidden">
           {(people.data?.items ?? []).map((p) => (
             <li key={p.id}>
               <label className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted">
