@@ -17,6 +17,7 @@ import java.util.List;
  * day at the half-day hours, otherwise Absent (before the day is closed: in progress). Weekly offs and holidays keep their status and only note that the
  * person worked. Punches that do
  * not pair up are a missing punch once the day is closed (before that: in progress).
+ * Coming late or leaving early within the grace does not cost the full day; the worked time stays the real one.
  * Late and early marks and overtime exist only for fixed shifts on ordinary working days.
  */
 final class DayCalculator {
@@ -40,6 +41,12 @@ final class DayCalculator {
      * it, from the shift's end (owner's decision, 2026-12-25). Earlier days keep the old rule, also when calculated again.
      */
     static final LocalDate OVERTIME_FROM_PUNCH_IN = LocalDate.of(2026, 12, 25);
+
+    /**
+     * From this day on, minutes late or early within the shift's grace do not cost the full day (owner's decision,
+     * 2026-12-25). Earlier days keep the old rule, also when calculated again.
+     */
+    static final LocalDate GRACE_KEEPS_FULL_DAY = LocalDate.of(2026, 12, 25);
 
     private DayCalculator() {
     }
@@ -84,11 +91,7 @@ final class DayCalculator {
         }
         var lastOut = last.at();
         var gross = (int) Duration.between(firstIn, lastOut).toMinutes();
-        var breakMinutes = shift == null ? 0 : shift.breakMinutes();
-        if (shift != null) {
-            // Only time beyond a half day is taken as break, so a longer stay never counts for less.
-            breakMinutes = Math.min(breakMinutes, Math.max(0, gross - shift.halfDayMinutes()));
-        }
+        var breakMinutes = breakMinutes(shift, gross);
         if (offDay) {
             var off = Math.max(0, gross - breakMinutes);
             return new Result(offStatus, off, 0, 0, 0, off > 0, firstIn, lastOut);
@@ -103,7 +106,8 @@ final class DayCalculator {
             full = full / 2;
             half = half / 2;
         }
-        var status = worked >= full ? Status.PRESENT : worked >= half ? Status.HALF_DAY : Status.ABSENT;
+        var isFull = worked >= full || workedWithGrace(day, shift, firstIn, lastOut) >= full;
+        var status = isFull ? Status.PRESENT : worked >= half ? Status.HALF_DAY : Status.ABSENT;
         if (status == Status.ABSENT && !closed) { // the person may still come back, for example after lunch
             return new Result(Status.IN_PROGRESS, worked, late, 0, 0, false, firstIn, lastOut);
         }
@@ -133,6 +137,24 @@ final class DayCalculator {
         }
         return new Result(status, r.workedMinutes(), late, early, r.overtimeMinutes(), r.workedOnOffDay(), r.firstIn(),
                 r.lastOut());
+    }
+
+    /** Only time beyond a half day is taken as break, so a longer stay never counts for less. */
+    private static int breakMinutes(ShiftRules shift, int gross) {
+        return shift == null ? 0 : Math.min(shift.breakMinutes(), Math.max(0, gross - shift.halfDayMinutes()));
+    }
+
+    /** The worked time as if someone late or early within the grace had come and left exactly on time; 0 when no grace applies. */
+    private static int workedWithGrace(WorkDay day, ShiftRules shift, LocalDateTime firstIn, LocalDateTime lastOut) {
+        if (!fixed(day, shift) || day.date().isBefore(GRACE_KEEPS_FULL_DAY)) {
+            return 0;
+        }
+        var start = day.date().atTime(shift.startTime());
+        var end = shiftEnd(day, shift);
+        var from = firstIn.isAfter(start) && !firstIn.isAfter(start.plusMinutes(shift.lateGraceMinutes())) ? start : firstIn;
+        var to = lastOut.isBefore(end) && !lastOut.isBefore(end.minusMinutes(shift.earlyGraceMinutes())) ? end : lastOut;
+        var gross = (int) Duration.between(from, to).toMinutes();
+        return gross - breakMinutes(shift, gross);
     }
 
     private static boolean fixed(WorkDay day, ShiftRules shift) {

@@ -233,6 +233,55 @@ class DayCalculatorTest {
         assertThat(overtime(before, LocalTime.of(23, 21), LocalTime.of(23, 21))).isEqualTo(240);
     }
 
+    /** The result of a closed day with one punch in and one out; an out before the in is on the next morning. */
+    static DayCalculator.Result worked(LocalDate date, ShiftRules shift, boolean halfOff, LocalTime in, LocalTime out) {
+        var d = new WorkDay(date, Kind.WORKING, halfOff, null, null, UUID.randomUUID(), ShiftSource.OWN, shift);
+        var last = (out.isBefore(in) ? date.plusDays(1) : date).atTime(out);
+        return calc(d, List.of(new Entry(true, date.atTime(in)), new Entry(false, last)), true);
+    }
+
+    static Status office(LocalDate date, String in, String out) {
+        return worked(date, OFFICE, false, LocalTime.parse(in), LocalTime.parse(out)).status();
+    }
+
+    @Test
+    void lateOrEarlyWithinTheGraceStillCountsAsAFullDay() {
+        var first = DayCalculator.GRACE_KEEPS_FULL_DAY;
+        assertThat(office(first, "09:01", "18:00")).isEqualTo(Status.PRESENT);
+        assertThat(office(first, "09:00:30", "18:00")).isEqualTo(Status.PRESENT);
+        assertThat(office(first, "09:10", "18:00")).isEqualTo(Status.PRESENT);
+        assertThat(office(first, "09:00", "17:50")).isEqualTo(Status.PRESENT);
+        assertThat(office(first, "09:10", "17:50")).isEqualTo(Status.PRESENT);
+        // past the grace, at either end, nothing is forgiven there
+        assertThat(office(first, "09:11", "18:00")).isEqualTo(Status.HALF_DAY);
+        assertThat(office(first, "09:00", "17:49")).isEqualTo(Status.HALF_DAY);
+        assertThat(office(first, "09:05", "17:49")).isEqualTo(Status.HALF_DAY);
+        assertThat(office(first, "09:05", "13:04")).isEqualTo(Status.ABSENT); // the half day has no grace
+        // the hours shown stay the real ones, with no marks
+        var r = worked(first, OFFICE, false, LocalTime.of(9, 1), LocalTime.of(18, 0));
+        assertThat(r.workedMinutes()).isEqualTo(479);
+        assertThat(r.lateMinutes()).isZero();
+        assertThat(r.overtimeMinutes()).isZero();
+    }
+
+    @Test
+    void graceKeepsTheFullDayOnANightShiftButNotWithoutGraceOrOnAHalfDayOff() {
+        var first = DayCalculator.GRACE_KEEPS_FULL_DAY;
+        var night = new ShiftRules(UUID.randomUUID(), "Night", false, LocalTime.of(22, 0), LocalTime.of(6, 0), true, 30, 450, 225, 10, 10);
+        assertThat(worked(first, night, false, LocalTime.of(22, 10), LocalTime.of(5, 50)).status()).isEqualTo(Status.PRESENT);
+        assertThat(worked(first, night, false, LocalTime.of(22, 11), LocalTime.of(6, 0)).status()).isEqualTo(Status.HALF_DAY);
+        assertThat(worked(first, NIGHT, false, LocalTime.of(22, 1), LocalTime.of(6, 0)).status()).isEqualTo(Status.HALF_DAY);
+        assertThat(worked(first, OFFICE, true, LocalTime.of(9, 1), LocalTime.of(13, 0)).status()).isEqualTo(Status.HALF_DAY);
+    }
+
+    @Test
+    void daysBeforeTheGraceRuleKeepTheOldOne() {
+        var before = DayCalculator.GRACE_KEEPS_FULL_DAY.minusDays(1);
+        assertThat(office(before, "09:01", "18:00")).isEqualTo(Status.HALF_DAY);
+        assertThat(office(before, "09:00", "17:55")).isEqualTo(Status.HALF_DAY);
+        assertThat(office(before, "09:00", "18:00")).isEqualTo(Status.PRESENT);
+    }
+
     @Test
     void flexibleShiftHasNoLateOrEarlyAndOvertimeIsBeyondFullDay() {
         var r = calc(day(Kind.WORKING, false, FLEX), List.of(in(11, 0), out(19, 45)), true); // 525 min
