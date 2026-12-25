@@ -2032,6 +2032,7 @@
       "fullDay": "Hours for a full day",
       "halfDay": "Hours for a half day",
       "fullDayUnreachable": "This shift gives {{worked}} hours of work after the break, but a full day needs {{full}}. People who come and leave on time will never get a full day. You can still save it.",
+      "latestFullDay": "Someone who comes by {{until}} and leaves on time gets a full day. From {{from}} it becomes a Half day. Lower full-day hours allow more.",
       "lateGrace": "Late grace (minutes)",
       "earlyGrace": "Early-leaving grace (minutes)",
       "windowLine": "anytime {{times}}",
@@ -2360,7 +2361,7 @@
       "rules": {
         "about": "Overtime, missing-punch alerts, correction requests and month locks.",
         "overtimeTitle": "Overtime",
-        "overtimeAbout": "Overtime is the time worked after the shift ends. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
+        "overtimeAbout": "Overtime is the time worked after the shift ends. Someone who came late makes up the late minutes first. On a half day off it starts after half of the shift's normal hours. It counts only when it reaches the shortest overtime, and never more than the daily limit.",
         "min": "Shortest overtime that counts (minutes)",
         "limit": "Most overtime in a day (hours)",
         "rateWorking": "Rate on a working day",

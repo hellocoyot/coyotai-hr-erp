@@ -111,13 +111,38 @@ export function shiftProblem(v: ShiftFormValues): string | null {
  * of the time beyond the half day.
  */
 export function unreachableFullDay(v: ShiftFormValues): { worked: string; full: string } | null {
+  const hours = onTimeHours(v)
+  return hours && hours.worked < hours.full ? { worked: hoursText(hours.worked), full: hoursText(hours.full) } : null
+}
+
+/** The minutes of work a fixed shift gives someone who comes and leaves on time, and those a full day needs. */
+function onTimeHours(v: ShiftFormValues): { worked: number; full: number } | null {
   const full = minutesOfHours(v.fullHours)
   const half = minutesOfHours(v.halfHours)
   const rest = wholeMinutes(v.breakMinutes)
   if (v.flexible || !v.startTime || !v.endTime || v.startTime === v.endTime || full === null || half === null || rest === null) return null
   const span = spanMinutes(v.startTime, v.endTime)
-  const worked = span - Math.min(rest, Math.max(0, span - half))
-  return worked < full ? { worked: hoursText(worked), full: hoursText(full) } : null
+  return { worked: span - Math.min(rest, Math.max(0, span - half)), full }
+}
+
+/**
+ * The latest a person can come to a fixed shift, leave on time and still have a full day, and the minute after it, when
+ * the day becomes a Half day ("HH:mm"): the grace, or the hours the shift gives beyond a full day when that is more.
+ * Null when the form has a problem, nobody can reach the full day, or a grace is so long that the next minute is not even
+ * a Half day.
+ */
+export function latestFullDay(v: ShiftFormValues): { until: string; from: string } | null {
+  const hours = onTimeHours(v)
+  const grace = wholeMinutes(v.lateGrace)
+  const half = minutesOfHours(v.halfHours)
+  if (!hours || grace === null || half === null || half >= hours.full || hours.worked < hours.full) return null
+  const late = Math.max(grace, hours.worked - hours.full)
+  if (spanMinutes(v.startTime, v.endTime) - late - 1 < half) return null
+  const at = (minutes: number) => {
+    const clockMinutes = (Number(v.startTime.slice(0, 2)) * 60 + Number(v.startTime.slice(3, 5)) + minutes) % (24 * 60)
+    return `${String(Math.floor(clockMinutes / 60)).padStart(2, '0')}:${String(clockMinutes % 60).padStart(2, '0')}`
+  }
+  return { until: at(late), from: at(late + 1) }
 }
 
 export function shiftBody(v: ShiftFormValues, version?: number) {

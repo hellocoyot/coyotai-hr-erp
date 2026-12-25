@@ -207,30 +207,86 @@ class DayCalculatorTest {
     }
 
     /** Overtime of a day on the office shift (09:00-18:00) with one punch in and one out. */
-    static int overtime(LocalDate date, LocalTime in, LocalTime out) {
-        var d = new WorkDay(date, Kind.WORKING, false, null, null, UUID.randomUUID(), ShiftSource.OWN, OFFICE);
-        return calc(d, List.of(new Entry(true, date.atTime(in)), new Entry(false, date.atTime(out))), true).overtimeMinutes();
+    static int overtime(LocalDate date, String in, String out) {
+        return worked(date, OFFICE, false, LocalTime.parse(in), LocalTime.parse(out)).overtimeMinutes();
     }
 
     @Test
-    void whoComesAfterTheShiftHasEndedGetsOvertimeFromThePunchIn() {
-        var first = DayCalculator.OVERTIME_FROM_PUNCH_IN;
-        assertThat(overtime(first, LocalTime.of(9, 0), LocalTime.of(20, 0))).isEqualTo(120);
-        assertThat(overtime(first, LocalTime.of(14, 0), LocalTime.of(20, 0))).isEqualTo(120);
-        assertThat(overtime(first, LocalTime.of(18, 0), LocalTime.of(20, 0))).isEqualTo(120);
-        assertThat(overtime(first, LocalTime.of(19, 0), LocalTime.of(21, 0))).isEqualTo(120);
-        assertThat(overtime(first, LocalTime.of(20, 0), LocalTime.of(20, 20))).isZero();
-        assertThat(overtime(first, LocalTime.of(20, 0), LocalTime.of(20, 30))).isEqualTo(30);
-        assertThat(overtime(first, LocalTime.of(23, 21), LocalTime.of(23, 21))).isZero();
-        assertThat(overtime(first, LocalTime.of(18, 30), LocalTime.of(23, 30))).isEqualTo(240);
+    void overtimeStartsOnceTheMinutesMissedByComingLateAreMadeUp() {
+        var first = DayCalculator.OVERTIME_AFTER_NORMAL_HOURS;
+        assertThat(overtime(first, "09:00", "20:00")).isEqualTo(120);
+        assertThat(overtime(first, "10:00", "19:00")).isZero(); // 8 hours of work, no more
+        assertThat(overtime(first, "10:00", "19:29")).isZero(); // 29 minutes are under the minimum
+        assertThat(overtime(first, "10:00", "19:30")).isEqualTo(30);
+        assertThat(overtime(first, "10:00", "20:00")).isEqualTo(60);
+        assertThat(overtime(first, "13:00", "20:00")).isZero();
+        assertThat(overtime(first, "13:00", "23:00")).isEqualTo(60);
+        // coming early never makes overtime by itself
+        assertThat(overtime(first, "07:00", "18:00")).isZero();
+        assertThat(overtime(first, "07:00", "19:00")).isEqualTo(60);
+        // coming only after the shift gives none, until the normal hours have been worked
+        assertThat(overtime(first, "18:00", "20:00")).isZero();
+        assertThat(overtime(first, "19:00", "23:59")).isZero();
+        assertThat(overtime(first, "18:00", "05:00")).isEqualTo(120);
+        // the daily limit still holds
+        assertThat(overtime(first, "09:00", "23:59")).isEqualTo(240);
     }
 
     @Test
-    void daysBeforeTheNewOvertimeRuleKeepTheOldOne() {
-        var before = DayCalculator.OVERTIME_FROM_PUNCH_IN.minusDays(1);
-        assertThat(overtime(before, LocalTime.of(19, 0), LocalTime.of(21, 0))).isEqualTo(180);
-        assertThat(overtime(before, LocalTime.of(20, 0), LocalTime.of(20, 20))).isEqualTo(140);
-        assertThat(overtime(before, LocalTime.of(23, 21), LocalTime.of(23, 21))).isEqualTo(240);
+    void comingLateWithinTheGraceCostsNoOvertime() {
+        var first = DayCalculator.OVERTIME_AFTER_NORMAL_HOURS;
+        assertThat(overtime(first, "09:05", "18:30")).isEqualTo(30);
+        assertThat(overtime(first, "09:10", "18:30")).isEqualTo(30);
+        assertThat(overtime(first, "09:10:59", "18:30")).isZero();
+        assertThat(overtime(first, "09:11", "18:30")).isZero(); // past the grace every late minute counts: 19 are left
+        assertThat(overtime(first, "09:11", "18:41")).isEqualTo(30);
+    }
+
+    @Test
+    void overtimeAfterComingLateOnANightShiftAndOnAPartTimeShift() {
+        var first = DayCalculator.OVERTIME_AFTER_NORMAL_HOURS;
+        assertThat(worked(first, NIGHT, false, LocalTime.of(23, 0), LocalTime.of(7, 0)).overtimeMinutes()).isZero();
+        assertThat(worked(first, NIGHT, false, LocalTime.of(23, 0), LocalTime.of(8, 0)).overtimeMinutes()).isEqualTo(60);
+        var morning = new ShiftRules(UUID.randomUUID(), "Morning", false, LocalTime.of(9, 0), LocalTime.of(13, 0), false, 0, 240, 120, 10, 10);
+        assertThat(worked(first, morning, false, LocalTime.of(9, 0), LocalTime.of(15, 0)).overtimeMinutes()).isEqualTo(120);
+        assertThat(worked(first, morning, false, LocalTime.of(10, 0), LocalTime.of(15, 0)).overtimeMinutes()).isEqualTo(60);
+    }
+
+    @Test
+    void daysBeforeTheNewOvertimeRulesKeepTheOldOne() {
+        var before = DayCalculator.OVERTIME_AFTER_NORMAL_HOURS.minusDays(1);
+        assertThat(overtime(before, "10:00", "19:00")).isEqualTo(60);
+        assertThat(overtime(before, "19:00", "21:00")).isEqualTo(180);
+        assertThat(overtime(before, "20:00", "20:20")).isEqualTo(140);
+        assertThat(overtime(before, "23:21", "23:21")).isEqualTo(240);
+        assertThat(halfSaturday(before, OFFICE, "09:00", "18:00")).isZero();
+    }
+
+    static int halfSaturday(LocalDate date, ShiftRules shift, String in, String out) {
+        return worked(date, shift, true, LocalTime.parse(in), LocalTime.parse(out)).overtimeMinutes();
+    }
+
+    @Test
+    void onAHalfDayOffOvertimeStartsAfterHalfTheNormalHours() {
+        var first = DayCalculator.OVERTIME_AFTER_NORMAL_HOURS;
+        assertThat(halfSaturday(first, OFFICE, "09:00", "13:00")).isZero();
+        assertThat(halfSaturday(first, OFFICE, "09:00", "14:00")).isZero(); // the fifth hour is the break
+        assertThat(halfSaturday(first, OFFICE, "09:00", "14:29")).isZero();
+        assertThat(halfSaturday(first, OFFICE, "09:00", "14:30")).isEqualTo(30);
+        assertThat(halfSaturday(first, OFFICE, "09:00", "18:00")).isEqualTo(240);
+        assertThat(halfSaturday(first, OFFICE, "09:00", "20:00")).isEqualTo(240); // the daily limit
+        // which half is off is not known, so the hours count, not the clock
+        assertThat(halfSaturday(first, OFFICE, "14:00", "18:00")).isZero();
+        assertThat(halfSaturday(first, OFFICE, "12:30", "18:00")).isEqualTo(30);
+        // lower full-day hours do not turn the usual half Saturday into overtime
+        var seven = new ShiftRules(UUID.randomUUID(), "Office 7", false, LocalTime.of(9, 0), LocalTime.of(18, 0), false, 60, 420, 210, 10, 10);
+        assertThat(halfSaturday(first, seven, "09:00", "13:00")).isZero();
+        assertThat(halfSaturday(first, seven, "09:00", "18:00")).isEqualTo(240);
+        // flexible hours: half of the full-day hours; a night shift: half of its own
+        assertThat(halfSaturday(first, FLEX, "10:00", "14:00")).isZero();
+        assertThat(halfSaturday(first, FLEX, "10:00", "15:00")).isEqualTo(60);
+        assertThat(halfSaturday(first, NIGHT, "22:00", "02:00")).isZero(); // 3 h 45 min is half of 7 h 30 min
+        assertThat(halfSaturday(first, NIGHT, "22:00", "05:00")).isEqualTo(165);
     }
 
     /** The result of a closed day with one punch in and one out; an out before the in is on the next morning. */

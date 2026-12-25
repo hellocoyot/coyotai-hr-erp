@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankShift, crossesMidnight, fromShift, hoursText, minutesOfHours, shiftBody, shiftProblem, spanMinutes, unreachableFullDay, type ShiftFormValues } from './shiftValues'
+import { blankShift, crossesMidnight, fromShift, hoursText, latestFullDay, minutesOfHours, shiftBody, shiftProblem, spanMinutes, unreachableFullDay, type ShiftFormValues } from './shiftValues'
 
 const day = (change: Partial<ShiftFormValues> = {}): ShiftFormValues => ({ ...blankShift(), name: 'General', code: 'G', ...change })
 
@@ -60,6 +60,22 @@ describe('shift values', () => {
     expect(unreachableFullDay(day({ endTime: '13:30', fullHours: '5' }))).toEqual({ worked: '4', full: '5' })
     expect(unreachableFullDay(day({ flexible: true }))).toBeNull()
     expect(unreachableFullDay(day({ fullHours: '' }))).toBeNull()
+  })
+
+  it('says how late someone can come and still have a full day', () => {
+    // the grace, when the shift gives exactly the full day
+    expect(latestFullDay(day())).toEqual({ until: '09:10', from: '09:11' })
+    expect(latestFullDay(day({ lateGrace: '0' }))).toEqual({ until: '09:00', from: '09:01' })
+    // the spare hour, when the full day is set lower
+    expect(latestFullDay(day({ fullHours: '7' }))).toEqual({ until: '10:00', from: '10:01' })
+    expect(latestFullDay(day({ fullHours: '7.9' }))).toEqual({ until: '09:10', from: '09:11' })
+    expect(latestFullDay(day({ startTime: '23:30', endTime: '08:30', fullHours: '7' }))).toEqual({ until: '00:30', from: '00:31' })
+    // nothing to say: flexible hours, a full day nobody reaches, an unfinished form, a grace longer than the half day
+    expect(latestFullDay(day({ flexible: true }))).toBeNull()
+    expect(latestFullDay(day({ endTime: '17:00' }))).toBeNull()
+    expect(latestFullDay(day({ lateGrace: '' }))).toBeNull()
+    expect(latestFullDay(day({ halfHours: '8' }))).toBeNull()
+    expect(latestFullDay(day({ halfHours: '6', lateGrace: '200' }))).toBeNull()
   })
 
   it('builds the request, with no grace for a flexible shift', () => {

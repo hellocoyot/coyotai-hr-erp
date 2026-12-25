@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, errorCode } from '../../api/client'
 import { Button, Field } from '../../components/Form'
-import { blankShift, crossesMidnight, fromShift, shiftBody, shiftProblem, unreachableFullDay, type ShiftFormValues, type ShiftView } from './shiftValues'
+import { useCompanySettings } from '../company/useCompanySettings'
+import { blankShift, crossesMidnight, fromShift, latestFullDay, shiftBody, shiftClock, shiftProblem, unreachableFullDay, type ShiftFormValues, type ShiftView } from './shiftValues'
 
 export type ShiftMode = { kind: 'add' } | { kind: 'edit'; shift: ShiftView }
 
@@ -30,7 +31,9 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
       close()
     },
   })
+  const timeFormat = useCompanySettings().data?.timeFormat ?? 'H24'
   const unreachable = unreachableFullDay(values)
+  const latest = latestFullDay(values)
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     const found = shiftProblem(values)
@@ -66,6 +69,11 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
           <Field label={t('time.shifts.lateGrace')} type="number" inputMode="numeric" min={0} max={240} value={values.lateGrace} onChange={(e) => set('lateGrace', e.target.value)} />
           <Field label={t('time.shifts.earlyGrace')} type="number" inputMode="numeric" min={0} max={240} value={values.earlyGrace} onChange={(e) => set('earlyGrace', e.target.value)} />
         </div>
+      )}
+      {latest && (
+        <p role="status" className="-mt-3 text-sm text-pretty text-muted-foreground">
+          {t('time.shifts.latestFullDay', { until: shiftClock(latest.until, timeFormat), from: shiftClock(latest.from, timeFormat) })}
+        </p>
       )}
       {mode.kind === 'edit' && (
         <div className="flex flex-col gap-1">

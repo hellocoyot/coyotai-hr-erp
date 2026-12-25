@@ -70,6 +70,17 @@ test('the shift form warns about a full day nobody can reach, and saving still w
   await waitFor(() => expect(close).toHaveBeenCalled())
 })
 
+test('the shift form says how late someone can come before it becomes a Half day', async () => {
+  show(<ShiftForm mode={{ kind: 'add' }} close={() => {}} />, { '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', timeFormat: 'H12' } })
+  expect(await screen.findByText(/comes by 9:10 AM and leaves on time gets a full day. From 9:11 AM it becomes a Half day/)).toBeDefined()
+  fireEvent.change(screen.getByLabelText('Hours for a full day'), { target: { value: '7' } })
+  expect(screen.getByText(/comes by 10:00 AM .* From 10:01 AM/)).toBeDefined()
+  // Not together with the warning, and not for flexible hours.
+  fireEvent.change(screen.getByLabelText('Hours for a full day'), { target: { value: '9' } })
+  expect(screen.queryByText(/leaves on time gets a full day/)).toBeNull()
+  expect(screen.getByText(/never get a full day/)).toBeDefined()
+})
+
 test('the shift form says that a break of 0 counts as working time', () => {
   show(<ShiftForm mode={{ kind: 'add' }} close={() => {}} />, {})
   const field = screen.getByLabelText('Unpaid break (minutes)')

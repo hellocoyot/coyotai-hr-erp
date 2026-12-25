@@ -152,7 +152,7 @@ The numbers are examples. Each client gives its own.
 
 ## 5. What must be fixed or added
 
-### Faults (all six fixed on 2026-12-25; the tables in section 4 show how it was before)
+### Faults (all six fixed on 2026-12-25; the tables in section 4 show how it was before the plan was built)
 - **F1. Punch-out after midnight or after a night shift.** One rule for all: a punch-out closes the shift the person is still in. After a night shift: up to 4 hours after its end (already your rule), also when another shift follows. After a day, evening or flexible shift: until 05:00 the next morning, or the start of the next shift if that is sooner. Later than that it stays Missing punch and HR checks.
 - **F2. Punch-in just before the next shift.** After someone has finished a shift, a punch-in up to 2 hours before their next shift starts belongs to that next shift, also just before midnight.
 - **F3. Days with "No shift" are hidden.** They are missing from the month totals and the Excel file, and do not stop the month lock. Show them, and do not lock until they are solved.
@@ -183,7 +183,7 @@ Every change counts from the day it is built; earlier days keep their result.
 ## 7. Order of work (agreed 2026-12-25)
 1. ✅ F1, F2 and F6: which day a punch belongs to. Built 2026-12-25.
 2. ✅ F3, F4 and F5: warnings, totals and the lock. Built 2026-12-25.
-3. Q1, Q3 and Q7: overtime, and the line on the shift form.
+3. ✅ Q1, Q3 and Q7: overtime, and the line on the shift form. Built 2026-12-25. Two points settled by the owner while building: within the late grace a person counts as on time for overtime too, and on a half Saturday overtime starts after half of the shift's **normal** hours (Q3 said half of the full-day hours).
 4. Q2: approval of work on days off.
 5. G1 and G2.
 6. Step 2.6, leave in daily use, with the leave table above as its test list.

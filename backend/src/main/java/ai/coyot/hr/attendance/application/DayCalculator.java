@@ -18,7 +18,8 @@ import java.util.List;
  * person worked. Punches that do
  * not pair up are a missing punch once the day is closed (before that: in progress).
  * Coming late or leaving early within the grace does not cost the full day; the worked time stays the real one.
- * Late and early marks and overtime exist only for fixed shifts on ordinary working days.
+ * Late and early marks exist only for fixed shifts on ordinary working days. Overtime starts once the shift's normal
+ * hours have been worked, on a half-day weekly off once half of them have.
  */
 final class DayCalculator {
 
@@ -37,10 +38,11 @@ final class DayCalculator {
     }
 
     /**
-     * From this day on, someone who first punches in after the shift has ended gets overtime from that punch-in; before
-     * it, from the shift's end (owner's decision, 2026-12-25). Earlier days keep the old rule, also when calculated again.
+     * From this day on, overtime counts only after the shift's normal hours: minutes late past the grace are made up
+     * first, and a half-day weekly off can have overtime too (owner's decisions, 2026-12-25). Earlier days keep the old
+     * rule, also when calculated again: every minute after the shift's end, and none on a half-day weekly off.
      */
-    static final LocalDate OVERTIME_FROM_PUNCH_IN = LocalDate.of(2026, 12, 25);
+    static final LocalDate OVERTIME_AFTER_NORMAL_HOURS = LocalDate.of(2026, 12, 25);
 
     /**
      * From this day on, minutes late or early within the shift's grace do not cost the full day (owner's decision,
@@ -112,7 +114,7 @@ final class DayCalculator {
             return new Result(Status.IN_PROGRESS, worked, late, 0, 0, false, firstIn, lastOut);
         }
         return new Result(status, worked, late, earlyMinutes(day, shift, lastOut),
-                overtimeMinutes(day, shift, firstIn, lastOut, worked, overtime), false, firstIn, lastOut);
+                overtimeMinutes(day, shift, late, lastOut, worked, overtime), false, firstIn, lastOut);
     }
 
     /** What may be laid over the plain result: HR's Absent mark, or an approved regularization. */
@@ -183,25 +185,30 @@ final class DayCalculator {
         return 0;
     }
 
-    private static int overtimeMinutes(WorkDay day, ShiftRules shift, LocalDateTime firstIn, LocalDateTime lastOut,
-            int worked, OvertimeRule rule) {
-        if (day.halfDayOff()) {
-            return 0;
-        }
+    private static int overtimeMinutes(WorkDay day, ShiftRules shift, int late, LocalDateTime lastOut, int worked,
+            OvertimeRule rule) {
+        var afterNormalHours = !day.date().isBefore(OVERTIME_AFTER_NORMAL_HOURS);
         int raw;
-        if (shift.flexible()) {
+        if (day.halfDayOff()) { // it is not known which half is off, so only the hours can tell
+            raw = afterNormalHours ? worked - normalMinutes(day, shift) / 2 : 0;
+        } else if (shift.flexible()) {
             raw = worked - shift.fullDayMinutes();
         } else {
-            var from = shiftEnd(day, shift);
-            if (firstIn.isAfter(from) && !day.date().isBefore(OVERTIME_FROM_PUNCH_IN)) {
-                from = firstIn;
-            }
-            raw = (int) Duration.between(from, lastOut).toMinutes();
+            raw = (int) Duration.between(shiftEnd(day, shift), lastOut).toMinutes() - (afterNormalHours ? late : 0);
         }
         if (raw <= 0 || raw < rule.minMinutes()) {
             return 0;
         }
         return Math.min(raw, rule.dailyLimitMinutes());
+    }
+
+    /** The hours the shift gives someone who comes and leaves on time; with flexible hours, the full-day hours. */
+    private static int normalMinutes(WorkDay day, ShiftRules shift) {
+        if (shift.flexible()) {
+            return shift.fullDayMinutes();
+        }
+        var span = (int) Duration.between(day.date().atTime(shift.startTime()), shiftEnd(day, shift)).toMinutes();
+        return span - breakMinutes(shift, span);
     }
 
     private static LocalDateTime shiftEnd(WorkDay day, ShiftRules shift) {

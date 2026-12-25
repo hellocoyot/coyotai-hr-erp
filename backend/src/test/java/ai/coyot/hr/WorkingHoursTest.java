@@ -245,6 +245,49 @@ class WorkingHoursTest extends IntegrationTest {
         assertThat(day(ashaId, MONDAY)).isEqualTo(before);
     }
 
+    // ----- overtime after the normal hours -----
+
+    @Test
+    void lateMinutesAreMadeUpFirstAndAHalfSaturdayHasOvertimeToo() throws Exception {
+        var kochi = branch("Kochi", INDIA, entity);
+        shift(kochi, "09:00", "18:00", 60, 480, 240);
+        var version = JsonPath.<Integer>read(read(admin, ORG + "/branches"), "$.items[0].version");
+        send(admin, put(ORG + "/branches/" + kochi), "{\"name\":\"Kochi\",\"legalEntityId\":\"" + entity + "\",\"timeZone\":\"" + INDIA
+                + "\",\"version\":" + version + ",\"weeklyOffs\":[{\"dayOfWeek\":6,\"weeks\":[1,2,3,4,5],\"halfDay\":true},"
+                + "{\"dayOfWeek\":7,\"weeks\":[1,2,3,4,5],\"halfDay\":false}],\"weeklyOffsFrom\":\"2026-01-01\"}").andExpect(status().is2xxSuccessful());
+        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
+        var saturday = LATER.plusDays(5);
+        var oldLate = LocalDate.of(2026, 12, 24);
+        var oldSaturday = LocalDate.of(2026, 12, 19);
+        clock.now = LATER.plusDays(10).atTime(12, 0).atZone(INDIA).toInstant();
+        for (var date : List.of(LATER, oldLate)) { // an hour late, and two hours after the end
+            hrPunch(ashaId, "IN", date, "10:00");
+            hrPunch(ashaId, "OUT", date, "20:00");
+        }
+        hrPunch(ashaId, "IN", LATER.plusDays(1), "10:00"); // only the hours of a normal day
+        hrPunch(ashaId, "OUT", LATER.plusDays(1), "19:00");
+        for (var date : List.of(saturday, oldSaturday)) {
+            hrPunch(ashaId, "IN", date, "09:00");
+            hrPunch(ashaId, "OUT", date, "18:00");
+        }
+        assertThat(overtimeOf(LATER)).isEqualTo(60);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.lateMinutes")).isEqualTo(60);
+        assertThat(overtimeOf(LATER.plusDays(1))).isZero();
+        assertThat(overtimeOf(saturday)).isEqualTo(240);
+        assertThat(JsonPath.<String>read(day(ashaId, saturday), "$.overtimeStatus")).isEqualTo("PENDING");
+        // Both wait for the manager, the half Saturday like any other day; the earlier days keep their result.
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].title").toString())
+                .contains("Mon 28 Dec 2026: 1h 00m", "Sat 2 Jan 2027: 4h 00m");
+        send(admin, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + oldSaturday
+                + "\",\"to\":\"" + oldLate + "\"}").andExpect(status().is2xxSuccessful());
+        assertThat(overtimeOf(oldLate)).isEqualTo(120);
+        assertThat(overtimeOf(oldSaturday)).isZero();
+    }
+
+    private int overtimeOf(LocalDate date) throws Exception {
+        return JsonPath.<Integer>read(day(ashaId, date), "$.overtimeMinutes");
+    }
+
     // ----- shifts that end or start around midnight -----
 
     @Test
