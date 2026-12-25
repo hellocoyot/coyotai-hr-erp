@@ -3,9 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Button as PlainButton } from '@/components/ui/button'
 import { api, errorCode } from '../../api/client'
-import { Button, Field, SelectField, TextareaField } from '../../components/Form'
+import { Field, SelectField, TextareaField } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { today } from './employeeValues'
 import {
   blankRecord,
@@ -64,17 +64,7 @@ export function RecordForm({ employeeId, kind, entry, close }: Props) {
         </SelectField>
       )}
       <TextareaField label={t(performance ? 'employees.records.comments' : 'employees.records.details')} maxLength={4000} error={err('details')} {...register('details')} />
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${save.error.message}`, t('error.check'))}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
-        <Button busy={save.isPending}>{t('setup.save')}</Button>
-        <PlainButton type="button" variant="outline" size="lg" onClick={close}>
-          {t('setup.cancel')}
-        </PlainButton>
-      </div>
+      <FormFooter busy={save.isPending} close={close} problem={save.isError ? t(`error.${save.error.message}`, t('error.check')) : undefined} />
     </form>
   )
 }

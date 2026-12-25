@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil } from 'lucide-react'
+import { Clock, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
 import { Button, Field, SelectField } from '../../components/Form'
+import { SectionCard } from '../../components/SectionCard'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { clock, describeShift } from './shiftValues'
@@ -108,24 +108,28 @@ export function ShiftCard({ employeeId, name }: { employeeId: string; name: stri
   if (shift.isError) return null
   const { current, source, history, canAssign } = shift.data
   return (
-    <Card className="gap-4 p-5">
-      <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
-        <div>
-          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.card.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t(`time.card.source.${source}`)}</p>
-        </div>
-        {canAssign && (
-          <PlainButton onClick={() => setEditing(true)}>
-            <Pencil />
+    <SectionCard
+      icon={Clock}
+      title={t('time.card.title')}
+      about={t(`time.card.source.${source}`)}
+      action={
+        canAssign && (
+          <PlainButton variant="outline" onClick={() => setEditing(true)}>
+            <Pencil aria-hidden />
             {t('time.card.change')}
           </PlainButton>
-        )}
-      </div>
-      <p>{current ? `${current.name} · ${current.flexible ? t('time.shifts.windowLine', { times: `${clock(current.startTime)}–${clock(current.endTime)}` }) : `${clock(current.startTime)}–${clock(current.endTime)}`}` : <span className="text-muted-foreground">{t('time.card.none')}</span>}</p>
+        )
+      }
+    >
+      {current ? (
+        <p className="text-lg leading-snug font-semibold">{`${current.name} · ${current.flexible ? t('time.shifts.windowLine', { times: `${clock(current.startTime)}–${clock(current.endTime)}` }) : `${clock(current.startTime)}–${clock(current.endTime)}`}`}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t('time.card.none')}</p>
+      )}
       {history.length > 0 && (
-        <div>
-          <h3 className="text-sm text-muted-foreground">{t('time.card.history')}</h3>
-          <ul className="text-sm">
+        <div className="border-t pt-4 text-sm">
+          <h3 className="text-muted-foreground">{t('time.card.history')}</h3>
+          <ul className="mt-1 flex flex-col gap-1">
             {[...history].reverse().map((h) => (
               <li key={h.validFrom}>
                 {t('time.card.line', { date: formatDate(h.validFrom, dateFormat), shift: h.shiftName ?? t('time.assign.branchDefault') })}
@@ -150,7 +154,7 @@ export function ShiftCard({ employeeId, name }: { employeeId: string; name: stri
           )}
         </SheetContent>
       </Sheet>
-    </Card>
+    </SectionCard>
   )
 }
 

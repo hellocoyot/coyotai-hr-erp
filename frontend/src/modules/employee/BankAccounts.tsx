@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Landmark, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Button, Field } from '../../components/Form'
+import { SectionCard } from '../../components/SectionCard'
+import { Field } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 
 type Account = components['schemas']['BankAccountView']
 type Values = { holderName: string; bankName: string; accountNumber: string; ifsc: string }
@@ -49,24 +50,25 @@ export function BankAccounts({ employeeId, canEdit, holderName }: { employeeId: 
   const masked = accounts.data?.some((a) => a.masked)
 
   return (
-    <Card className="gap-4 p-5">
-      <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
-        <div>
-          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.bank.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t(masked ? 'employees.bank.maskedAbout' : 'employees.bank.about')}</p>
-        </div>
-        {canEdit && (
-          <PlainButton variant="outline" size="sm" onClick={() => show(null)}>
-            <Plus />
+    <SectionCard
+      icon={Landmark}
+      title={t('employees.bank.title')}
+      about={t(masked ? 'employees.bank.maskedAbout' : 'employees.bank.about')}
+      padded={false}
+      action={
+        canEdit && (
+          <PlainButton variant="outline" onClick={() => show(null)}>
+            <Plus aria-hidden />
             {t('employees.bank.add')}
           </PlainButton>
-        )}
-      </div>
-      {accounts.isError && <p role="alert">{t('error.unknown')}</p>}
-      {accounts.isSuccess && accounts.data.length === 0 && <p className="text-sm text-muted-foreground">{t('employees.bank.none')}</p>}
-      <ul className="-my-3 divide-y empty:hidden">
+        )
+      }
+    >
+      {accounts.isError && <p role="alert" className="p-4 sm:p-5">{t('error.unknown')}</p>}
+      {accounts.isSuccess && accounts.data.length === 0 && <p className="p-4 text-sm text-muted-foreground sm:p-5">{t('employees.bank.none')}</p>}
+      <ul className="divide-y empty:hidden">
         {accounts.data?.map((a) => (
-          <li key={a.id} className={`flex flex-wrap items-center justify-between gap-2 py-3 ${a.active ? '' : 'text-muted-foreground'}`}>
+          <li key={a.id} className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5 ${a.active ? '' : 'text-muted-foreground'}`}>
             <div className="min-w-0">
               <p className="font-medium">
                 {a.bankName}
@@ -128,7 +130,7 @@ export function BankAccounts({ employeeId, canEdit, holderName }: { employeeId: 
           <BankForm key={editing.opened} employeeId={employeeId} account={editing.account} holderName={holderName} close={() => setOpen(false)} done={refresh} />
         </SheetContent>
       </Sheet>
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -176,17 +178,7 @@ function BankForm({ employeeId, account, holderName, close, done }: { employeeId
         error={required.ifsc ? t('employees.bank.ifscCheck') : undefined}
         {...register('ifsc', { validate: (v) => v.trim() === '' || IFSC.test(v.trim()) })}
       />
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${save.error.message}`, t('error.check'))}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
-        <Button busy={save.isPending}>{t('setup.save')}</Button>
-        <PlainButton type="button" variant="outline" size="lg" onClick={close}>
-          {t('setup.cancel')}
-        </PlainButton>
-      </div>
+      <FormFooter busy={save.isPending} close={close} problem={save.isError ? t(`error.${save.error.message}`, t('error.check')) : undefined} />
     </form>
   )
 }

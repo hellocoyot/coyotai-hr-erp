@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react'
+import { Briefcase, CalendarClock, FileSignature, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -33,21 +33,27 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const date = (value?: string) => (value ? formatDate(value, dateFormat) : undefined)
   const { current, upcoming } = job.data
-  const rows = (j: JobView): [string, string | undefined][] => [
+  type Rows = [string, string | undefined][]
+  /** What the person does and where. */
+  const place = (j: JobView): Rows => [
     [t('employees.job.designation'), j.designation.name],
     [t('employees.job.department'), j.department.name],
     [t('employees.job.branch'), j.branch.name],
     [t('employees.job.legalEntity'), j.legalEntity.name],
-    [t('employees.job.employmentType'), j.employmentType.name],
-    [t('employees.job.status'), t(`employees.job.statuses.${j.employmentStatus}`)],
+    [t('employees.job.manager'), j.reportingManager?.name],
     [t('employees.job.category'), j.category?.name],
     [t('employees.job.grade'), j.grade?.name],
-    [t('employees.job.manager'), j.reportingManager?.name],
+  ]
+  /** How the person is employed. */
+  const terms = (j: JobView): Rows => [
+    [t('employees.job.employmentType'), j.employmentType.name],
+    [t('employees.job.status'), t(`employees.job.statuses.${j.employmentStatus}`)],
     [t('employees.job.probationMonths'), j.probationMonths == null ? undefined : String(j.probationMonths)],
     [t('employees.job.confirmationDate'), date(j.confirmationDate)],
     [t('employees.job.contractEnd'), date(j.contractEndDate)],
     [t('employees.job.noticeDays'), j.noticePeriodDays == null ? undefined : String(j.noticePeriodDays)],
   ]
+  const joining: Rows = [[t('employees.job.dateOfJoining'), date(job.data.dateOfJoining)]]
   const change = job.data.canEdit && (
     <Button onClick={() => setEditing(true)}>
       <Pencil />
@@ -58,26 +64,21 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
   return (
     <div className="flex flex-col gap-5">
       {current ? (
-        <Details
-          title={t('employees.job.title')}
-          intro={t('employees.job.since', { date: date(current.validFrom) })}
-          action={change}
-          rows={[[t('employees.job.dateOfJoining'), date(job.data.dateOfJoining)], ...rows(current)]}
-        />
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <Details list icon={Briefcase} title={t('employees.job.title')} intro={t('employees.job.since', { date: date(current.validFrom) })} action={change} rows={place(current)} />
+          <Details list icon={FileSignature} title={t('employees.job.terms')} intro={t('employees.job.termsAbout')} rows={[...joining, ...terms(current)]} />
+        </div>
       ) : (
         <Details
+          icon={Briefcase}
           title={t('employees.job.title')}
           intro={upcoming ? t('employees.job.notStarted', { date: date(upcoming.validFrom) }) : t('employees.job.noneHint')}
           action={change}
-          rows={[[t('employees.job.dateOfJoining'), date(job.data.dateOfJoining)]]}
+          rows={joining}
         />
       )}
       {upcoming && (
-        <Details
-          title={t('employees.job.upcoming')}
-          intro={t('employees.job.upcomingFrom', { date: date(upcoming.validFrom) })}
-          rows={rows(upcoming)}
-        />
+        <Details icon={CalendarClock} title={t('employees.job.upcoming')} intro={t('employees.job.upcomingFrom', { date: date(upcoming.validFrom) })} rows={[...place(upcoming), ...terms(upcoming)]} />
       )}
       {/* Side by side where there is room; one alone takes the whole width. */}
       <div className="flex flex-wrap gap-5 *:min-w-0 *:flex-[1_1_20rem] empty:hidden">

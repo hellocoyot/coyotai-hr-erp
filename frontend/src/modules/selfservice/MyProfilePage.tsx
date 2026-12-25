@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, Pencil } from 'lucide-react'
+import { Camera, HeartPulse, MapPin, Pencil, Phone, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -141,6 +141,7 @@ export function MyProfilePage() {
           <div className="flex min-w-0 flex-col gap-5">
             <Details
               list
+              icon={UserRound}
               title={t('employees.sections.basic')}
               rows={[
                 [t('employees.dateOfBirth'), date(e.dateOfBirth)],
@@ -152,6 +153,7 @@ export function MyProfilePage() {
             />
             <Details
               list
+              icon={MapPin}
               title={t('employees.sections.addresses')}
               rows={[
                 [t('employees.residentialAddress'), e.residentialAddress],
@@ -162,6 +164,7 @@ export function MyProfilePage() {
           <div className="flex min-w-0 flex-col gap-5">
             <Details
               list
+              icon={Phone}
               title={t('employees.sections.contact')}
               rows={[
                 [t('employees.contactNumber'), e.contactNumber],
@@ -171,6 +174,7 @@ export function MyProfilePage() {
             />
             <Details
               list
+              icon={HeartPulse}
               title={t('employees.sections.emergency')}
               rows={[
                 [t('employees.emergencyName'), e.emergencyContactName],

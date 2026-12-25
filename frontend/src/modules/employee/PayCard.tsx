@@ -1,24 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
+import { Banknote, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { api } from '../../api/client'
+import { SectionCard } from '../../components/SectionCard'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { PayForm } from './PayForm'
-import type { PayView } from './jobValues'
+import { money, type PayView } from './jobValues'
 
 type Entry = NonNullable<PayView['current']>
-
-function money(amount: string, currency: string, language: string): string {
-  try {
-    return new Intl.NumberFormat(language, { style: 'currency', currency }).format(Number(amount))
-  } catch {
-    return `${currency} ${amount}`
-  }
-}
 
 /** The agreed pay. HR may set it without being able to read it back; only those allowed to see salaries read it. */
 export function PayCard({ employeeId, hasJob }: { employeeId: string; hasJob: boolean }) {
@@ -40,37 +33,43 @@ export function PayCard({ employeeId, hasJob }: { employeeId: string; hasJob: bo
   const current = pay.data?.current
   const upcoming = pay.data?.upcoming
   return (
-    <Card className="gap-4 p-5">
-      <div className="-mx-5 -mt-5 flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
-        <div>
-          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('employees.pay.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t(pay.data?.masked ? 'employees.pay.hidden' : 'employees.pay.about')}</p>
-        </div>
-        {pay.data?.canSet && hasJob && (
-          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+    <SectionCard
+      icon={Banknote}
+      title={t('employees.pay.title')}
+      about={t(pay.data?.masked ? 'employees.pay.hidden' : 'employees.pay.about')}
+      action={
+        pay.data?.canSet &&
+        hasJob && (
+          <Button variant="outline" onClick={() => setOpen(true)}>
+            <Pencil aria-hidden />
             {t(current || upcoming ? 'employees.pay.change' : 'employees.pay.set')}
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {pay.isSuccess && !current && !upcoming && <p className="text-sm text-muted-foreground">{t('employees.pay.none')}</p>}
       {current && (
         <div>
           <p className="text-sm text-muted-foreground">{t('employees.pay.annual')}</p>
-          <p className="text-lg font-semibold" aria-label={pay.data?.masked ? t('employees.pay.masked') : undefined}>
+          <p className="text-2xl leading-tight font-bold tracking-tight" aria-label={pay.data?.masked ? t('employees.pay.masked') : undefined}>
             {show(current)}
           </p>
-          {current.monthly != null && !pay.data?.masked && (
-            <p className="text-sm text-muted-foreground">{t('employees.pay.monthly', { amount: money(current.monthly, current.currency, i18n.language) })}</p>
-          )}
-          <p className="text-sm text-muted-foreground">{t('employees.pay.since', { date: formatDate(current.validFrom, dateFormat) })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[
+              current.monthly != null && !pay.data?.masked && t('employees.pay.monthly', { amount: money(current.monthly, current.currency, i18n.language) }),
+              t('employees.pay.since', { date: formatDate(current.validFrom, dateFormat) }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
         </div>
       )}
       {upcoming && (
-        <div>
+        <div className={current ? 'border-t pt-4' : ''}>
           <p className="text-sm text-muted-foreground">
             {t('employees.pay.upcoming')} · {t('employees.pay.since', { date: formatDate(upcoming.validFrom, dateFormat) })}
           </p>
-          <p className="font-medium">{show(upcoming)}</p>
+          <p className="text-lg font-semibold">{show(upcoming)}</p>
         </div>
       )}
       <Sheet open={open} onOpenChange={setOpen}>
@@ -81,6 +80,6 @@ export function PayCard({ employeeId, hasJob }: { employeeId: string; hasJob: bo
           {open && <PayForm employeeId={employeeId} close={() => setOpen(false)} />}
         </SheetContent>
       </Sheet>
-    </Card>
+    </SectionCard>
   )
 }

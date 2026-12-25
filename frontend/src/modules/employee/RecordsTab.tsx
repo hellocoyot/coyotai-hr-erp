@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Lock, type LucideIcon, Plus, ShieldAlert, Star } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api } from '../../api/client'
+import { api, errorCode } from '../../api/client'
+import { EmptyState } from '../../components/EmptyState'
+import { SectionCard } from '../../components/SectionCard'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { RecordForm } from './RecordForm'
@@ -15,18 +17,25 @@ import type { Kind, PersonRecordView } from './recordValues'
 
 type Editing = { kind: Kind; entry?: PersonRecordView }
 
-/** Disciplinary and performance entries: two lists, each with an Add entry button. Entries are withdrawn, never deleted. */
-export function RecordsTab({ employeeId, name }: { employeeId: string; name: string }) {
+const ICONS: Record<Kind, LucideIcon> = { DISCIPLINARY: ShieldAlert, PERFORMANCE: Star }
+
+/**
+ * Disciplinary and performance entries: two lists, each with an Add entry button. Entries are withdrawn, never
+ * deleted. `hidden`: these are records about the signed-in person themself, which someone else must look after.
+ */
+export function RecordsTab({ employeeId, name, hidden }: { employeeId: string; name: string; hidden: boolean }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<Editing>()
   const records = useQuery({
     queryKey: ['employees', employeeId, 'records'],
+    enabled: !hidden,
     queryFn: async () => {
       const { data, response } = await api.GET('/api/v1/employees/{id}/records', { params: { path: { id: employeeId } } })
       if (!data) throw new Error(String(response.status))
       return data
     },
   })
+  if (hidden) return <EmptyState icon={Lock}>{t('employees.records.own')}</EmptyState>
   if (records.isPending) {
     return (
       <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-3">
@@ -35,15 +44,26 @@ export function RecordsTab({ employeeId, name }: { employeeId: string; name: str
       </div>
     )
   }
-  if (records.isError) return <p role="alert">{t('error.unknown')}</p>
+  if (records.isError) {
+    if (records.error.message === '403') return <EmptyState icon={Lock}>{t('employees.records.noAccess')}</EmptyState>
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <p>{t('employees.records.failed')}</p>
+        <Button variant="outline" onClick={() => void records.refetch()}>
+          {t('employees.records.tryAgain')}
+        </Button>
+      </div>
+    )
+  }
+  // The server sends the latest first; withdrawn entries go to the end.
   return (
-    <div className="flex flex-col gap-5">
+    <div className="grid items-start gap-5 xl:grid-cols-2">
       {(['DISCIPLINARY', 'PERFORMANCE'] as const).map((kind) => (
         <RecordList
           key={kind}
           employeeId={employeeId}
           kind={kind}
-          entries={records.data.filter((r) => r.kind === kind)}
+          entries={records.data.filter((r) => r.kind === kind).sort((a, b) => Number(b.active) - Number(a.active))}
           onAdd={() => setEditing({ kind })}
           onChange={(entry) => setEditing({ kind, entry })}
         />
@@ -73,55 +93,58 @@ function RecordList(props: {
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const withdraw = useMutation({
     mutationFn: async (recordId: string) => {
-      const { response } = await api.POST('/api/v1/employees/{id}/records/{recordId}/withdraw', {
+      const { error, response } = await api.POST('/api/v1/employees/{id}/records/{recordId}/withdraw', {
         params: { path: { id: props.employeeId, recordId } },
       })
-      if (!response.ok) throw new Error('unknown')
+      if (!response.ok) throw new Error(errorCode(error))
     },
     onSuccess: () => toast.success(t('employees.records.withdrawn')),
-    onError: () => toast.error(t('error.unknown')),
+    onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['employees', props.employeeId, 'records'] }),
   })
   return (
-    <Card className="gap-3 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-[1.0625rem] leading-snug font-semibold">{t(`employees.records.sections.${props.kind}`)}</h2>
-          <p className="text-sm text-muted-foreground">{t(`employees.records.about.${props.kind}`)}</p>
-        </div>
-        <Button onClick={props.onAdd}>
-          <Plus />
+    <SectionCard
+      icon={ICONS[props.kind]}
+      title={t(`employees.records.sections.${props.kind}`)}
+      about={t(`employees.records.about.${props.kind}`)}
+      padded={false}
+      action={
+        <Button aria-label={t(`employees.records.addNamed.${props.kind}`)} onClick={props.onAdd}>
+          <Plus aria-hidden />
           {t('employees.records.add')}
         </Button>
-      </div>
+      }
+    >
       {props.entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('employees.records.empty')}</p>
+        <p className="px-5 py-8 text-center text-sm text-pretty text-muted-foreground">{t(`employees.records.empty.${props.kind}`)}</p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="divide-y">
           {props.entries.map((r) => (
-            <li key={r.id} className={`flex flex-col gap-1 border-s-2 ps-4 ${r.active ? 'border-primary/30' : 'border-muted opacity-60'}`}>
-              <p className="text-sm text-muted-foreground">
-                {formatDate(r.date, dateFormat)}
-                {r.reviewPeriod && ` · ${r.reviewPeriod}`}
-                {r.rating && ` · ${t(`employees.records.ratings.${r.rating}`)}`}
-              </p>
-              <p className="font-medium break-words">
-                {r.title}
-                {!r.active && <span className="ms-2 text-sm font-normal text-muted-foreground">{t('employees.records.withdrawnTag')}</span>}
-              </p>
-              {r.details && <p className="text-sm break-words whitespace-pre-line">{r.details}</p>}
-              {r.enteredBy && <p className="text-sm text-muted-foreground">{t('employees.records.enteredBy', { who: r.enteredBy })}</p>}
-              {!r.active && r.withdrawnBy && (
-                <p className="text-sm text-muted-foreground">
-                  {t('employees.records.withdrawnBy', { who: r.withdrawnBy, date: r.withdrawnAt ? formatDate(new Date(r.withdrawnAt), dateFormat) : '' })}
+            <li key={r.id} className="flex flex-col gap-1 px-4 py-4 text-sm sm:px-5">
+              <div className={r.active ? '' : 'opacity-65'}>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                  <span className="font-medium">{formatDate(r.date, dateFormat)}</span>
+                  {r.reviewPeriod && <span className="break-words">· {r.reviewPeriod}</span>}
                 </p>
-              )}
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h3 className="min-w-0 text-base leading-snug font-semibold break-words">{r.title}</h3>
+                  {r.rating && <Badge variant={r.rating === 'NEEDS_IMPROVEMENT' ? 'warning' : 'success'}>{t(`employees.records.ratings.${r.rating}`)}</Badge>}
+                  {!r.active && <Badge variant="outline">{t('employees.records.withdrawnTag')}</Badge>}
+                </div>
+                {r.details && <p className="mt-1 break-words whitespace-pre-line">{r.details}</p>}
+                {r.enteredBy && <p className="mt-1 text-muted-foreground">{t('employees.records.enteredBy', { who: r.enteredBy })}</p>}
+                {!r.active && r.withdrawnBy && (
+                  <p className="text-muted-foreground">
+                    {t('employees.records.withdrawnBy', { who: r.withdrawnBy, date: r.withdrawnAt ? formatDate(new Date(r.withdrawnAt), dateFormat) : '' })}
+                  </p>
+                )}
+              </div>
               {r.active && (
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1.5">
                   <Button variant="outline" size="sm" onClick={() => props.onChange(r)}>
                     {t('employees.records.change')}
                   </Button>
-                  <Button variant="ghost" size="sm" disabled={withdraw.isPending} onClick={() => withdraw.mutate(r.id)}>
+                  <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={withdraw.isPending} onClick={() => withdraw.mutate(r.id)}>
                     {t('employees.records.withdraw')}
                   </Button>
                 </div>
@@ -130,6 +153,6 @@ function RecordList(props: {
           ))}
         </ul>
       )}
-    </Card>
+    </SectionCard>
   )
 }

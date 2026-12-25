@@ -150,3 +150,12 @@ export function parseAmount(text: string): number | undefined {
   const value = Number(clean)
   return value > 0 ? value : undefined
 }
+
+/** An amount as people write it in the chosen language, such as ₹960,000.00. */
+export function money(amount: string, currency: string, language: string): string {
+  try {
+    return new Intl.NumberFormat(language, { style: 'currency', currency }).format(Number(amount))
+  } catch {
+    return `${currency} ${amount}`
+  }
+}

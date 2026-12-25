@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
 import { api, errorCode } from '../../api/client'
-import { Button, Field, SelectField } from '../../components/Form'
+import { Field, SelectField } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { ManagerPicker } from './ManagerPicker'
 import {
   blankJob,
@@ -138,17 +139,7 @@ export function JobForm({ employeeId, details, close }: Props) {
       <Field label={t('employees.history.reason')} error={err('reason')} {...register('reason')} />
       <p className="-mt-3 text-sm text-muted-foreground">{t('employees.history.reasonHint')}</p>
 
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${save.error.message}`, t('error.check'))}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
-        <Button busy={save.isPending}>{t('setup.save')}</Button>
-        <PlainButton type="button" variant="outline" size="lg" onClick={close}>
-          {t('setup.cancel')}
-        </PlainButton>
-      </div>
+      <FormFooter busy={save.isPending} close={close} problem={save.isError ? t(`error.${save.error.message}`, t('error.check')) : undefined} />
     </form>
   )
 }

@@ -1,15 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Plus } from 'lucide-react'
+import { Mail, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { LetterList } from './LetterList'
 import { MakeLetterForm } from './MakeLetterForm'
-import { EmptyState } from '../../components/EmptyState'
+import { SectionCard } from '../../components/SectionCard'
 
 /** The letters made for one person, and the button to make another. */
 export function EmployeeLettersTab({ employeeId, name }: { employeeId: string; name: string }) {
@@ -25,25 +24,27 @@ export function EmployeeLettersTab({ employeeId, name }: { employeeId: string; n
   })
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{t('letters.tabAbout')}</p>
-        <Button onClick={() => setOpen(true)}>
-          <Plus />
-          {t('letters.makeOne')}
-        </Button>
-      </div>
-      {letters.isPending && (
-        <div role="status" aria-label={t('app.loading')}>
-          <Skeleton className="h-24 w-full" />
-        </div>
-      )}
-      {letters.isError && <p role="alert">{t('error.unknown')}</p>}
-      {letters.isSuccess && letters.data.items.length === 0 && <EmptyState icon={FileText}>{t('letters.none')}</EmptyState>}
-      {letters.isSuccess && letters.data.items.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
-          <LetterList items={letters.data.items} showPerson={false} />
-        </Card>
-      )}
+      <SectionCard
+        icon={Mail}
+        title={t('letters.title')}
+        about={t('letters.tabAbout')}
+        padded={false}
+        action={
+          <Button onClick={() => setOpen(true)}>
+            <Plus aria-hidden />
+            {t('letters.makeOne')}
+          </Button>
+        }
+      >
+        {letters.isPending && (
+          <div role="status" aria-label={t('app.loading')} className="p-4 sm:p-5">
+            <Skeleton className="h-16 w-full" />
+          </div>
+        )}
+        {letters.isError && <p role="alert" className="p-4 sm:p-5">{t('error.unknown')}</p>}
+        {letters.isSuccess && letters.data.items.length === 0 && <p className="px-5 py-8 text-center text-sm text-muted-foreground">{t('letters.none')}</p>}
+        {letters.isSuccess && letters.data.items.length > 0 && <LetterList items={letters.data.items} showPerson={false} />}
+      </SectionCard>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>

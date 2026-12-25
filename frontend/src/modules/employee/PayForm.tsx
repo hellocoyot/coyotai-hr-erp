@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Button as PlainButton } from '@/components/ui/button'
 import { api, errorCode } from '../../api/client'
-import { Button, Field } from '../../components/Form'
+import { Field } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { today } from './employeeValues'
 import { parseAmount } from './jobValues'
 
@@ -49,17 +49,7 @@ export function PayForm({ employeeId, close }: { employeeId: string; close: () =
       <p className="-mt-3 text-sm text-muted-foreground">{t('employees.pay.hint')}</p>
       <Field label={t('employees.history.reason')} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
       <p className="-mt-3 text-sm text-muted-foreground">{t('employees.history.reasonHint')}</p>
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${problem}`, t('error.check'))}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
-        <Button busy={save.isPending}>{t('setup.save')}</Button>
-        <PlainButton type="button" variant="outline" size="lg" onClick={close}>
-          {t('setup.cancel')}
-        </PlainButton>
-      </div>
+      <FormFooter busy={save.isPending} close={close} problem={problem && t(`error.${problem}`, t('error.check'))} />
     </form>
   )
 }

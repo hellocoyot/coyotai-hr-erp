@@ -1355,7 +1355,7 @@
     },
     "bank": {
       "title": "Bank accounts",
-      "about": "Salary is paid into the account marked \"Salary account\". Numbers are stored locked, and every time someone else looks at them it is logged.",
+      "about": "Salary goes to the one marked \"Salary account\". Every time someone else looks at the numbers it is logged.",
       "maskedAbout": "Only the last four characters of each account number are shown.",
       "add": "Add bank account",
       "change": "Change bank account",
@@ -1413,6 +1413,8 @@
       "addFirst": "Add job details",
       "changeTitle": "Job details of {{name}}",
       "none": "No job details yet.",
+      "terms": "Employment",
+      "termsAbout": "How this person is employed.",
       "noneHint": "Add them so the person shows up under a department and branch.",
       "notStarted": "The first job starts on {{date}}.",
       "saved": "Job details saved.",
@@ -1533,7 +1535,18 @@
       "add": "Add entry",
       "change": "Change",
       "withdraw": "Withdraw",
-      "empty": "No entries yet.",
+      "addNamed": {
+        "DISCIPLINARY": "Add entry: disciplinary",
+        "PERFORMANCE": "Add entry: performance"
+      },
+      "empty": {
+        "DISCIPLINARY": "No disciplinary entries. Use Add entry to write down a warning or a similar matter.",
+        "PERFORMANCE": "No performance entries. Use Add entry to write down a review result or a comment."
+      },
+      "own": "These are records about you, so you cannot open them yourself. Another HR person or your Company admin looks after them.",
+      "noAccess": "You are not allowed to see the records of this person.",
+      "failed": "The records could not be loaded.",
+      "tryAgain": "Try again",
       "addTitle": {
         "DISCIPLINARY": "Add disciplinary entry for {{name}}",
         "PERFORMANCE": "Add performance entry for {{name}}"
@@ -1556,7 +1569,7 @@
       },
       "saved": "Entry saved.",
       "withdrawn": "Entry withdrawn.",
-      "withdrawnTag": "(withdrawn)",
+      "withdrawnTag": "Withdrawn",
       "enteredBy": "Entered by {{who}}",
       "withdrawnBy": "Withdrawn by {{who}} on {{date}}",
       "errors": {
@@ -1565,6 +1578,10 @@
       }
     },
     "docs": {
+      "listTitle": "Documents",
+      "more": "More",
+      "moreFor": "More for {{name}}",
+      "olderTitle": "Older files",
       "about": "Files kept on this employee's record. Older files stay available when a document is replaced.",
       "add": "Add document",
       "empty": "No documents yet.",

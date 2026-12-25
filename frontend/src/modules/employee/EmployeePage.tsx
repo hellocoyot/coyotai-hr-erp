@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, Camera, HeartPulse, ListPlus, MapPin, Pencil, Phone, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, errorCode } from '../../api/client'
+import { Banner } from '../../components/Banner'
+import { bannerTitle, onBanner } from '../../components/bannerStyles'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { Avatar } from './Avatar'
@@ -22,6 +25,7 @@ import { DocumentsTab } from './DocumentsTab'
 import { EmployeeLettersTab } from '../letters/EmployeeLettersTab'
 import { RecordsTab } from './RecordsTab'
 import { SignInTab } from './SignInTab'
+import { useJob } from './useJob'
 import { useCustomFields } from './useCustomFields'
 import { useCompanies, useModulesOn } from '../tenancy/useCompanies'
 import { OwnRecordNote } from './OwnRecordNote'
@@ -29,13 +33,14 @@ import { Tabs } from '../../components/Tabs'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
 
-/** One employee: a Personal tab and a Job tab. */
+/** One employee: who they are on the dark band, then everything kept about them behind tabs. */
 export function EmployeePage() {
   const { t } = useTranslation()
   const { id = '' } = useParams()
   const queryClient = useQueryClient()
   const settings = useCompanySettings()
   const customFields = useCustomFields()
+  const job = useJob(id || undefined).data?.current
   const [editing, setEditing] = useState(false)
   const [params, setParams] = useSearchParams()
   const permissions = useCompanies().data?.permissions ?? []
@@ -114,44 +119,48 @@ export function EmployeePage() {
   return (
     <div className="flex flex-col gap-5">
       <BackLink />
-      <header className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words">{e.name}</h1>
-            <p className="text-sm text-muted-foreground">{e.employeeNumber}</p>
-            {e.hasLogin && <p className="text-sm text-muted-foreground">{t('employees.hasLogin')}</p>}
-          </div>
-        </div>
-        {e.canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setEditing(true)}>
-              <Pencil />
-              {t('employees.edit')}
-            </Button>
-            <input
-              ref={photoInput}
-              type="file"
-              accept={PHOTO_TYPES}
-              className="sr-only"
-              aria-label={t('employees.photo.file')}
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) upload.mutate(file)
-              }}
-            />
-            <Button variant="outline" disabled={upload.isPending} onClick={() => photoInput.current?.click()}>
-              {t(e.photoFileId ? 'employees.photo.change' : 'employees.photo.upload')}
-            </Button>
-            {e.photoFileId && (
-              <Button variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate()}>
-                {t('employees.photo.remove')}
+      <Banner
+        picture={<Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />}
+        title={<h1 className={bannerTitle}>{e.name}</h1>}
+        action={
+          e.canEdit && (
+            <div className="flex flex-wrap gap-2 max-sm:w-full">
+              <Button variant="outline" className={`${onBanner.button} max-sm:w-full`} onClick={() => setEditing(true)}>
+                <Pencil aria-hidden />
+                {t('employees.edit')}
               </Button>
-            )}
-          </div>
-        )}
-      </header>
+              <input
+                ref={photoInput}
+                type="file"
+                accept={PHOTO_TYPES}
+                className="sr-only"
+                aria-label={t('employees.photo.file')}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) upload.mutate(file)
+                }}
+              />
+              <Button variant="ghost" className={`${onBanner.quiet} max-sm:flex-1`} disabled={upload.isPending} onClick={() => photoInput.current?.click()}>
+                <Camera aria-hidden />
+                {t(e.photoFileId ? 'employees.photo.change' : 'employees.photo.upload')}
+              </Button>
+              {e.photoFileId && (
+                <Button variant="ghost" className={`${onBanner.quiet} max-sm:flex-1`} disabled={remove.isPending} onClick={() => remove.mutate()}>
+                  {t('employees.photo.remove')}
+                </Button>
+              )}
+            </div>
+          )
+        }
+      >
+        {job && <p className="text-base font-medium text-white">{[job.designation.name, job.department.name].join(' · ')}</p>}
+        <p>
+          <span>{e.employeeNumber}</span>
+          {[job?.branch.name, e.hasLogin && t('employees.hasLogin')].filter(Boolean).map((text) => ` · ${text}`)}
+          {job && job.employmentStatus !== 'ACTIVE' && <Badge variant="warning" className="ms-2">{t(`employees.job.statuses.${job.employmentStatus}`)}</Badge>}
+        </p>
+      </Banner>
       <OwnRecordNote own={e.own} canEdit={e.canEdit} holdsEdit={permissions.includes('employee.edit')} />
 
       <Tabs
@@ -165,47 +174,59 @@ export function EmployeePage() {
       {tab === 'history' && <HistoryTab employeeId={e.id} />}
       {tab === 'documents' && <DocumentsTab employeeId={e.id} name={e.name} />}
       {tab === 'letters' && <EmployeeLettersTab employeeId={e.id} name={e.name} />}
-      {tab === 'records' && <RecordsTab employeeId={e.id} name={e.name} />}
+      {tab === 'records' && <RecordsTab employeeId={e.id} name={e.name} hidden={e.own && !e.canEdit} />}
       {tab === 'access' && <SignInTab employeeId={e.id} name={e.name} />}
       {tab === 'personal' && (
-        <>
-      <Details
-        title={t('employees.sections.basic')}
-        rows={[
-          [t('employees.dateOfBirth'), date(e.dateOfBirth)],
-          [t('employees.gender.label'), t(`employees.gender.${e.gender}`)],
-          [t('employees.marital.label'), e.maritalStatus ? t(`employees.marital.${e.maritalStatus}`) : undefined],
-          [t('employees.bloodGroup'), e.bloodGroup],
-          [t('employees.nationality'), e.nationality],
-        ]}
-      />
-      <Details
-        title={t('employees.sections.contact')}
-        rows={[
-          [t('employees.contactNumber'), e.contactNumber],
-          [t('employees.workEmail'), e.workEmail],
-          [t('employees.personalEmail'), e.personalEmail],
-        ]}
-      />
-      <Details
-        title={t('employees.sections.addresses')}
-        rows={[
-          [t('employees.residentialAddress'), e.residentialAddress],
-          [t('employees.permanentAddress'), e.permanentAddress],
-        ]}
-      />
-      <Details
-        title={t('employees.sections.emergency')}
-        rows={[
-          [t('employees.emergencyName'), e.emergencyContactName],
-          [t('employees.emergencyRelationship'), e.emergencyContactRelationship],
-          [t('employees.emergencyPhone'), e.emergencyContactPhone],
-        ]}
-      />
-      {custom.length > 0 && <Details title={t('employees.sections.custom')} rows={custom} />}
-      <IdNumbers employeeId={e.id} canEdit={e.canEdit} />
-      <BankAccounts employeeId={e.id} canEdit={e.canEdit} holderName={e.name} />
-        </>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-5">
+            <Details
+              list
+              icon={UserRound}
+              title={t('employees.sections.basic')}
+              rows={[
+                [t('employees.dateOfBirth'), date(e.dateOfBirth)],
+                [t('employees.gender.label'), t(`employees.gender.${e.gender}`)],
+                [t('employees.marital.label'), e.maritalStatus ? t(`employees.marital.${e.maritalStatus}`) : undefined],
+                [t('employees.bloodGroup'), e.bloodGroup],
+                [t('employees.nationality'), e.nationality],
+              ]}
+            />
+            <Details
+              list
+              icon={Phone}
+              title={t('employees.sections.contact')}
+              rows={[
+                [t('employees.contactNumber'), e.contactNumber],
+                [t('employees.workEmail'), e.workEmail],
+                [t('employees.personalEmail'), e.personalEmail],
+              ]}
+            />
+            <Details
+              list
+              icon={MapPin}
+              title={t('employees.sections.addresses')}
+              rows={[
+                [t('employees.residentialAddress'), e.residentialAddress],
+                [t('employees.permanentAddress'), e.permanentAddress],
+              ]}
+            />
+            <Details
+              list
+              icon={HeartPulse}
+              title={t('employees.sections.emergency')}
+              rows={[
+                [t('employees.emergencyName'), e.emergencyContactName],
+                [t('employees.emergencyRelationship'), e.emergencyContactRelationship],
+                [t('employees.emergencyPhone'), e.emergencyContactPhone],
+              ]}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <IdNumbers employeeId={e.id} canEdit={e.canEdit} />
+            <BankAccounts employeeId={e.id} canEdit={e.canEdit} holderName={e.name} />
+            {custom.length > 0 && <Details list icon={ListPlus} title={t('employees.sections.custom')} rows={custom} />}
+          </div>
+        </div>
       )}
 
       <Sheet open={editing} onOpenChange={setEditing}>

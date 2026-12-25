@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button as PlainButton } from '@/components/ui/button'
 import { api } from '../../api/client'
-import { Button, SelectField } from '../../components/Form'
+import { SelectField } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { ExtraFields } from './ExtraFields'
 import { blankExtras, buildExtrasSchema, cleanExtras, KINDS, type Kind, letterError } from './letterValues'
 import { openPdf, useLetterTemplates } from './useLetterTemplates'
@@ -100,20 +101,11 @@ export function MakeLetterForm({ employeeId, close }: { employeeId: string; clos
         <input type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} />
         {t('letters.emailIt')}
       </label>
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
+      <FormFooter busy={make.isPending} close={close} problem={problem} submit={t('letters.make')}>
         <PlainButton type="button" variant="outline" size="lg" disabled={preview.isPending || templates.isPending} onClick={() => check() && preview.mutate()}>
           {t('letters.preview')}
         </PlainButton>
-        <Button busy={make.isPending}>{t('letters.make')}</Button>
-        <PlainButton type="button" variant="ghost" onClick={close}>
-          {t('setup.cancel')}
-        </PlainButton>
-      </div>
+      </FormFooter>
     </form>
   )
 }

@@ -10,7 +10,8 @@ import { Button as PlainButton } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { errorCode } from '../../api/client'
-import { Button, Field, SelectField, TextareaField } from '../../components/Form'
+import { Field, SelectField, TextareaField } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { PageIcon } from '../../components/pageIcon'
@@ -218,20 +219,7 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
         )
       })}
       {props.extra?.(form, props.item)}
-      {/* Stays in sight, however long the form is. */}
-      <div className="sticky bottom-0 z-10 -mx-5 -mb-6 flex flex-col gap-2 border-t bg-background px-5 py-4">
-        {save.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(`error.${save.error.message}`, t('error.check'))}
-          </p>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <PlainButton type="button" variant="outline" size="lg" onClick={props.close}>
-            {t('setup.cancel')}
-          </PlainButton>
-          <Button busy={save.isPending}>{t('setup.save')}</Button>
-        </div>
-      </div>
+      <FormFooter busy={save.isPending} close={props.close} problem={save.isError ? t(`error.${save.error.message}`, t('error.check')) : undefined} />
     </form>
   )
 }
