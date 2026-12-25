@@ -1084,6 +1084,14 @@
       "saved": "Chain saved",
       "reset": "Back to the standard chain",
       "note": "Requests already under way keep the steps they started with."
+    },
+    "mine": {
+      "about": "The requests you sent and how each one stands. The latest is on top.",
+      "changeAttendance": "To change it, choose this day on My attendance and send it again.",
+      "openAttendance": "Open My attendance",
+      "list": "Requests you sent",
+      "youSent": "You sent it",
+      "sentOn": "Sent {{date}}"
     }
   },
   "import": {
@@ -1697,6 +1705,7 @@
     "emailedTag": "Emailed",
     "col": {
       "letter": "Letter",
+      "reference": "Reference",
       "person": "Person",
       "date": "Date",
       "madeBy": "Made by",
@@ -1792,16 +1801,27 @@
         "PENDING": "Waiting for HR",
         "VERIFIED": "Accepted",
         "REJECTED": "Not accepted"
+      },
+      "missingAbout": "Add each one here. HR will check it.",
+      "addOne": "Add",
+      "addNamed": "Add {{name}}",
+      "col": {
+        "document": "Document",
+        "kind": "Kind",
+        "issued": "Issued",
+        "expires": "Expires",
+        "status": "Status",
+        "actions": "Actions"
       }
     },
     "letters": {
       "title": "My letters",
-      "about": "Letters HR has made for you.",
+      "about": "Letters HR has made for you. The latest is on top.",
       "none": "No letters have been made for you yet."
     },
     "policies": {
       "title": "Policies",
-      "about": "Company policies meant for you.",
+      "about": "Company policies meant for you. Download one to read it.",
       "none": "There are no policies for you yet.",
       "updated": "Updated {{date}}",
       "download": "Download {{title}}",
@@ -1839,7 +1859,7 @@
     },
     "announcements": {
       "title": "Announcements",
-      "about": "News from the company.",
+      "about": "News from the company. The latest is on top.",
       "none": "No announcements yet.",
       "new": "New",
       "posted": "Posted {{date}}",
@@ -1870,7 +1890,11 @@
         "body": "Enter the message (up to 4000 characters).",
         "scope": "Choose who should see this announcement.",
         "expires": "The end date cannot be in the past."
-      }
+      },
+      "latest": "Latest · {{date}}",
+      "earlier": "Earlier",
+      "read": "Read",
+      "readNamed": "Read: {{title}}"
     },
     "summary": {
       "title": "For you",
@@ -2001,12 +2025,10 @@
     },
     "my": {
       "title": "Holidays and time",
-      "about": "Your shift, weekly offs and the holidays of your branch.",
+      "about": "The next holiday, your shift, and which days of the week you work.",
       "shift": "My shift",
       "noShift": "No shift is set for you yet.",
-      "nextDay": "(ends next day)",
-      "weeklyOffs": "Weekly offs",
-      "noWeeklyOffs": "No weekly offs.",
+      "nextDay": "Ends the next day",
       "everyWeek": "every week",
       "weeks": "weeks {{weeks}}",
       "holidays": "Holidays {{year}}",
@@ -2014,7 +2036,23 @@
       "optionalLimit": "You may pick up to {{count}} optional holidays a year.",
       "onWeeklyOff": "Weekly off anyway",
       "previousYear": "Previous year",
-      "nextYear": "Next year"
+      "nextYear": "Next year",
+      "next": "Next holiday",
+      "isToday": "Today",
+      "isTomorrow": "Tomorrow",
+      "inDays_one": "In {{count}} day",
+      "inDays_other": "In {{count}} days",
+      "coming": "Still to come",
+      "past": "Already past",
+      "flexible": "Flexible: you may come and go between these times.",
+      "fullDay": "Full day",
+      "halfDay": "Half day",
+      "break": "Break",
+      "hours": "{{hours}} h",
+      "minutes": "{{minutes}} min",
+      "week": "My week",
+      "working": "Working day",
+      "off": "Day off"
     },
     "punch": {
       "title": "Punch in and out",

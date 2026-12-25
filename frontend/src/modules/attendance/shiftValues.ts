@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { components } from '../../api/schema'
+import { formatTime, type TimeFormat } from '../company/format'
 
 export type ShiftView = components['schemas']['ShiftView']
 
@@ -34,6 +35,12 @@ export const blankShift = (): ShiftFormValues => ({
 
 /** A time from the server ("09:00:00" or "09:00") as the "HH:mm" a time box needs. */
 export const clock = (time: string) => time.slice(0, 5)
+
+/** A shift's time the way the company writes times: "09:00" or "9:00 AM". */
+export function shiftClock(time: string, format: TimeFormat): string {
+  const [hours, minutes] = time.split(':').map(Number)
+  return formatTime(new Date(2000, 0, 1, hours, minutes), format)
+}
 
 /** 450 minutes as "7.5" hours, 480 as "8". */
 export const hoursText = (minutes: number) => String(Math.round((minutes / 60) * 100) / 100)

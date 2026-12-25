@@ -1,15 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download, FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import type { components } from '../../api/schema'
+import { type Column, DataTable } from '../../components/DataTable'
+import { EmptyState } from '../../components/EmptyState'
+import { IconTile } from '../../components/IconTile'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
-import { EmptyState } from '../../components/EmptyState'
 
-/** Me → My letters: every letter HR made for me, with a download. */
+type Letter = components['schemas']['LetterView']
+
+/** Me → My letters: every letter HR made for me, the latest on top, with a download. */
 export function MyLettersPage() {
   const { t } = useTranslation()
   const settings = useCompanySettings()
@@ -22,6 +28,34 @@ export function MyLettersPage() {
       return data
     },
   })
+  const columns: Column<Letter>[] = [
+    {
+      key: 'letter',
+      head: t('letters.col.letter'),
+      main: true,
+      cell: (l) => (
+        <span className="flex items-center gap-3.5">
+          <IconTile icon={FileText} />
+          <span className="min-w-0 font-semibold break-words">{t(`letters.kind.${l.kind}`)}</span>
+        </span>
+      ),
+    },
+    { key: 'reference', head: t('letters.col.reference'), cell: (l) => <span className="break-words">{l.reference}</span> },
+    { key: 'date', head: t('letters.col.date'), cell: (l) => <span className="whitespace-nowrap">{formatDate(l.issuedOn, dateFormat)}</span> },
+    {
+      key: 'download',
+      head: t('letters.col.download'),
+      full: true,
+      cell: (l) => (
+        <Button asChild variant="outline" size="sm">
+          <a href={`/api/v1/me/letters/${l.id}/file`} download aria-label={t('letters.download', { reference: l.reference })}>
+            <Download aria-hidden />
+            {t('letters.col.download')}
+          </a>
+        </Button>
+      ),
+    },
+  ]
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('me.letters.title')} description={t('me.letters.about')} />
@@ -34,21 +68,7 @@ export function MyLettersPage() {
       {letters.isSuccess && letters.data.items.length === 0 && <EmptyState icon={FileText}>{t('me.letters.none')}</EmptyState>}
       {letters.isSuccess && letters.data.items.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
-          <ul className="divide-y">
-            {letters.data.items.map((l) => (
-              <li key={l.id} className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <div className="min-w-0">
-                  <p className="font-medium break-words">{t(`letters.kind.${l.kind}`)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {l.reference} · {formatDate(l.issuedOn, dateFormat)}
-                  </p>
-                </div>
-                <a className="shrink-0 rounded-md p-2 hover:bg-muted" href={`/api/v1/me/letters/${l.id}/file`} download aria-label={t('letters.download', { reference: l.reference })}>
-                  <Download aria-hidden className="size-5" />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <DataTable label={t('me.letters.title')} columns={columns} rows={letters.data.items} rowKey={(l) => l.id} />
         </Card>
       )}
     </div>

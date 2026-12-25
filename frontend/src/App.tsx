@@ -16,6 +16,7 @@ import { TeamPage } from './modules/platform/TeamPage'
 import { UsagePage } from './modules/platform/UsagePage'
 import { ReportsPage } from './modules/reports/ReportsPage'
 import { ApprovalsPage } from './modules/workflow/ApprovalsPage'
+import { MyRequestsPage } from './modules/workflow/MyRequestsPage'
 import { PreferencesPage } from './modules/notification/PreferencesPage'
 import { SetupPage } from './modules/organization/SetupPage'
 import { EmployeePage } from './modules/employee/EmployeePage'
@@ -79,7 +80,7 @@ export default function App() {
       {signedIn && <Route path="/me/attendance" element={moduleScreen('/me/attendance', <MyAttendancePage />)} />}
       {signedIn && <Route path="/people/punches" element={moduleScreen('/people/punches', <PunchesPage />)} />}
       {signedIn && <Route path="/people/attendance" element={moduleScreen('/people/attendance', <AttendancePage />)} />}
-      {signedIn && <Route path="/me/requests/:id?" element={inShell(<ApprovalsPage base="/me/requests" firstTab="mine" />)} />}
+      {signedIn && <Route path="/me/requests/:id?" element={inShell(<MyRequestsPage />)} />}
       {signedIn && <Route path="/notifications/settings" element={inShell(<PreferencesPage />)} />}
       {signedIn && <Route path="/setup/:section?" element={inShell(<SetupPage />)} />}
       {(signedIn?.platformAdmin || signedIn?.platformSupport) && (

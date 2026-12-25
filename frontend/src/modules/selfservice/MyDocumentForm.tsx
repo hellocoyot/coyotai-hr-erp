@@ -7,14 +7,14 @@ import { api, errorCode } from '../../api/client'
 import { Button, Field, SelectField, TextareaField } from '../../components/Form'
 import { ACCEPT, fileProblem } from '../employee/documentValues'
 
-/** Add a document to my own file. HR checks it before it counts. */
-export function MyDocumentForm({ close }: { close: () => void }) {
+/** Add a document to my own file. HR checks it before it counts. `startType` is the kind to begin with. */
+export function MyDocumentForm({ startType = '', close }: { startType?: string; close: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState('')
-  const [typeId, setTypeId] = useState('')
+  const [typeId, setTypeId] = useState(startType)
   const [title, setTitle] = useState('')
   const [issueDate, setIssueDate] = useState('')
   const [expiryDate, setExpiryDate] = useState('')
@@ -53,9 +53,9 @@ export function MyDocumentForm({ close }: { close: () => void }) {
   })
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    setTypeError(typeId ? '' : t('employees.docs.errors.type'))
+    setTypeError(chosen ? '' : t('employees.docs.errors.type'))
     setFileError(file ? '' : t('employees.docs.errors.fileMissing'))
-    if (typeId && file) save.mutate()
+    if (chosen && file) save.mutate()
   }
   return (
     <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>

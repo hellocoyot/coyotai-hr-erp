@@ -1,22 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleCheckBig, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
-import { Button as PlainButton } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Button, Field, SelectField, TextareaField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { Pager } from '../../components/Pager'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { Avatar } from '../employee/Avatar'
+import { NewRequestSheet } from './NewRequest'
 import { RequestDetail } from './RequestDetail'
 import { RequestIcon } from './RequestIcon'
 import { useInboxCount } from './useInboxCount'
@@ -27,66 +26,6 @@ import { EmptyState } from '../../components/EmptyState'
 type Request = components['schemas']['ApprovalRequest']
 type Tab = 'inbox' | 'mine' | 'decided'
 const SIZE = 20
-
-function NewRequest({ onDone }: { onDone: (id: string) => void }) {
-  const { t } = useTranslation()
-  const types = useQuery({
-    queryKey: ['approvals', 'types'],
-    queryFn: async () => (await api.GET('/api/v1/approvals/types')).data ?? [],
-  })
-  const [type, setType] = useState('')
-  const [title, setTitle] = useState('')
-  const [summary, setSummary] = useState('')
-  const [problem, setProblem] = useState('')
-  const queryClient = useQueryClient()
-  const send = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST('/api/v1/approvals/requests', {
-        body: { type: type || types.data?.[0]?.code || '', title, summary },
-      })
-      if (!response.ok || !data) throw new Error((error as { code?: string } | undefined)?.code ?? 'unknown')
-      return data.id
-    },
-    onSuccess: async (id) => {
-      toast.success(t('approvals.sent'))
-      await queryClient.invalidateQueries({ queryKey: ['approvals'] })
-      onDone(id)
-    },
-    onError: (error) => setProblem(t(`error.${error.message}`, t('error.unknown'))),
-  })
-  return (
-    <form
-      noValidate
-      className="flex flex-col gap-5 px-5 pb-6"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!title.trim()) {
-          setProblem(t('error.check'))
-          return
-        }
-        send.mutate()
-      }}
-    >
-      {(types.data?.length ?? 0) > 1 && (
-        <SelectField label={t('approvals.kind')} value={type} onChange={(e) => setType(e.target.value)}>
-          {types.data?.map((entry) => (
-            <option key={entry.code} value={entry.code}>
-              {entry.label}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      <Field label={t('approvals.titleField')} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-      <TextareaField label={t('approvals.details')} value={summary} maxLength={2000} onChange={(e) => setSummary(e.target.value)} />
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      <Button busy={send.isPending}>{t('approvals.send')}</Button>
-    </form>
-  )
-}
 
 /** One request in the list. Others' requests show who asked; one's own show what kind it is. */
 function Row({ request, tab, onOpen }: { request: Request; tab: Tab; onOpen: () => void }) {
@@ -133,12 +72,12 @@ function Row({ request, tab, onOpen }: { request: Request; tab: Tab; onOpen: () 
   )
 }
 
-/** The approvals screen. Under Me → My requests it opens on the "mine" tab and keeps that address. */
-export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { base?: string; firstTab?: Tab }) {
+/** The approvals screen: what waits for me, what I sent and what I decided. */
+export function ApprovalsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { id } = useParams()
-  const [tab, setTab] = useState<Tab>(firstTab)
+  const [tab, setTab] = useState<Tab>('inbox')
   const [page, setPage] = useState(0)
   const [creating, setCreating] = useState(false)
   const count = useInboxCount().data ?? 0
@@ -162,13 +101,13 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
   return (
     <>
       <PageHeader
-        title={t(firstTab === 'mine' ? 'nav.myRequests' : 'approvals.title')}
+        title={t('approvals.title')}
         description={t('approvals.about')}
         action={
-          <PlainButton onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden />
             {t('approvals.new')}
-          </PlainButton>
+          </Button>
         }
       />
       <Card className="gap-0 overflow-hidden py-0">
@@ -209,14 +148,14 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
         {list.data && list.data.items.length > 0 && (
           <ul className="divide-y">
             {list.data.items.map((request) => (
-              <Row key={request.id} request={request} tab={tab} onOpen={() => navigate(`${base}/${request.id}`)} />
+              <Row key={request.id} request={request} tab={tab} onOpen={() => navigate(`/approvals/${request.id}`)} />
             ))}
           </ul>
         )}
         <Pager page={page} pages={pages} onPage={setPage} />
       </Card>
 
-      <Sheet open={!!id} onOpenChange={(open) => !open && navigate(base)}>
+      <Sheet open={!!id} onOpenChange={(open) => !open && navigate('/approvals')}>
         <SheetContent side="right" className="w-full sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>{t('approvals.request')}</SheetTitle>
@@ -225,22 +164,16 @@ export function ApprovalsPage({ base = '/approvals', firstTab = 'inbox' }: { bas
           {id && <RequestDetail key={id} id={id} />}
         </SheetContent>
       </Sheet>
-      <Sheet open={creating} onOpenChange={setCreating}>
-        <SheetContent side="right" className="w-full sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle>{t('approvals.new')}</SheetTitle>
-            <SheetDescription>{t('approvals.newAbout')}</SheetDescription>
-          </SheetHeader>
-          <NewRequest
-            onDone={(newId) => {
-              setCreating(false)
-              setTab('mine')
-              setPage(0)
-              navigate(`${base}/${newId}`)
-            }}
-          />
-        </SheetContent>
-      </Sheet>
+      <NewRequestSheet
+        open={creating}
+        onOpenChange={setCreating}
+        onDone={(newId) => {
+          setCreating(false)
+          setTab('mine')
+          setPage(0)
+          navigate(`/approvals/${newId}`)
+        }}
+      />
     </>
   )
 }

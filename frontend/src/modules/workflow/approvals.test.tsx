@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
 import { ApprovalsPage } from './ApprovalsPage'
+import { MyRequestsPage } from './MyRequestsPage'
 
 afterEach(() => {
   cleanup()
@@ -31,6 +32,7 @@ function show(address: string, replies: Record<string, unknown>) {
       <MemoryRouter initialEntries={[address]}>
         <Routes>
           <Route path="/approvals/:id?" element={<ApprovalsPage />} />
+          <Route path="/me/requests/:id?" element={<MyRequestsPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -60,12 +62,37 @@ test('when a decision is refused, the reason stands beside the buttons', async (
   expect(await within(decision).findByRole('alert')).toBeDefined()
 })
 
-test('a step that sent the request back does not read as rejected', async () => {
+test.each(['SENT_BACK', 'CANCELLED'])('a step that sent the request back does not read as rejected (%s)', async (status) => {
   show('/approvals/r1', {
     'GET /api/v1/approvals/inbox': { total: 0, items: [] },
-    'GET /api/v1/approvals/r1': detail({ status: 'SENT_BACK', canDecide: false }, [step({ status: 'REJECTED' })]),
+    'GET /api/v1/approvals/r1': detail({ status, canDecide: false }, [step({ status: 'REJECTED' })]),
   })
   const steps = within(await screen.findByRole('region', { name: 'Steps' }))
   expect(steps.getByText('Sent back')).toBeDefined()
   expect(steps.queryByText('Rejected')).toBeNull()
+})
+
+test('my requests are one list that says how each one stands, and a tap opens one', async () => {
+  show('/me/requests', {
+    'GET /api/v1/approvals/mine': {
+      total: 2,
+      items: [request({ status: 'SENT_BACK', canDecide: false }), request({ id: 'r2', title: 'Second request', waitingOn: step(), canDecide: false })],
+    },
+    'GET /api/v1/approvals/r1': detail({ status: 'SENT_BACK', canDecide: false }),
+  })
+  const list = await screen.findByRole('list', { name: 'Requests you sent' })
+  const [first, second] = within(list).getAllByRole('button')
+  expect(first.textContent).toContain('Sent back')
+  expect(second.textContent).toContain('Waiting for Any Company admin')
+  fireEvent.click(first)
+  const panel = within(await screen.findByRole('dialog', { name: 'Request' }))
+  expect((await panel.findByRole('region', { name: 'Steps' })).textContent).toContain('You sent it')
+})
+
+test('an attendance request that was sent back says where to change it', async () => {
+  show('/me/requests/r1', {
+    'GET /api/v1/approvals/mine': { total: 1, items: [request({ type: 'attendance.correction', status: 'SENT_BACK', canDecide: false })] },
+    'GET /api/v1/approvals/r1': detail({ type: 'attendance.correction', status: 'SENT_BACK', canDecide: false }),
+  })
+  expect((await screen.findByRole('link', { name: 'Open My attendance' })).getAttribute('href')).toBe('/me/attendance')
 })

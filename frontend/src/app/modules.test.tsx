@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../App'
@@ -90,6 +90,13 @@ test.each(SCREENS)('with %s off, only its screens leave the menu', async (module
   cleanup()
   open('/', without(module))
   expect(await menu()).toEqual(before.filter((href) => !screens.includes(href!)))
+})
+
+test.each([['/approvals/r1', 'Approvals'], ['/me/requests/r1', 'My requests'], ['/people/employees/e1', 'Employees']])('the menu keeps its mark while one thing is open (%s)', async (path, name) => {
+  open(path, ALL)
+  // An open request lies over the page and hides the menu from screen readers, so the search includes hidden parts.
+  const nav = await screen.findByRole('navigation', { hidden: true })
+  await waitFor(() => expect(within(nav).getByRole('link', { current: 'page', hidden: true }).textContent).toBe(name))
 })
 
 test('holidays stay while attendance or leave is on', async () => {

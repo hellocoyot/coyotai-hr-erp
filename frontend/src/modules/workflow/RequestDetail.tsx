@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Clock, Ellipsis, type LucideIcon, Minus, Undo2, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Clock, Ellipsis, type LucideIcon, Minus, Send, Undo2, X } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,40 +29,52 @@ const STEP_LOOK: Record<string, { icon: LucideIcon; look: string }> = {
   SKIPPED: { icon: Minus, look: 'bg-secondary text-muted-foreground' },
 }
 
-/** One step on the way to a decision: who decides, how it stands, and what they wrote. A line leads to the next step. */
-function StepLine({ step, sentBack, when }: { step: Step; sentBack: boolean; when: (iso: string) => string }) {
-  const { t } = useTranslation()
-  // The server ends the step in the same way for both, so the request itself tells a rejection from a sending back.
-  const status = sentBack && step.status === 'REJECTED' ? 'SENT_BACK' : step.status
-  const { icon: Icon, look } = STEP_LOOK[status] ?? STEP_LOOK.WAITING
+/** One stop on the way to a decision, with a line to the next. */
+function Stop({ icon: Icon, look, title, children }: { icon: LucideIcon; look: string; title: string; children: ReactNode }) {
   return (
-    <li className="group flex gap-3 text-sm">
+    <li className="group flex min-w-0 gap-3 text-sm">
       <div aria-hidden className="flex shrink-0 flex-col items-center">
-        <span className={`grid size-8 place-items-center rounded-full ${look}`}>
+        <span className={`grid size-8 shrink-0 place-items-center rounded-full ${look}`}>
           <Icon className="size-4" />
         </span>
-        <span className="my-1 w-px flex-1 bg-border group-last:hidden" />
+        <span className="my-1 w-px flex-1 bg-input group-last:hidden" />
       </div>
       <div className="min-w-0 pt-1 pb-4 group-last:pb-0">
-        <p className="font-medium break-words">{approverText(t, step)}</p>
-        <p className="text-muted-foreground">
-          {t(status === 'SENT_BACK' ? 'approvals.status.SENT_BACK' : `approvals.stepStatus.${status}`)}
-          {step.actedByName && step.actedAt && ` · ${step.actedByName}, ${when(step.actedAt)}`}
-        </p>
-        {step.resolveNote && <p className="text-muted-foreground">({resolveText(t, step.resolveNote)})</p>}
-        {step.escalated && (
-          <Badge variant="warning" className="mt-1">
-            {t('approvals.escalated')}
-          </Badge>
-        )}
-        {step.note && <p className="mt-1 break-words">“{step.note}”</p>}
+        <p className="font-medium break-words">{title}</p>
+        {children}
       </div>
     </li>
   )
 }
 
-/** One request: what it is, the steps, the history, and what the signed-in person may do with it. */
-export function RequestDetail({ id }: { id: string }) {
+/** One step: who decides, how it stands, and what they wrote. */
+function StepLine({ step, sentBack, when }: { step: Step; sentBack: boolean; when: (iso: string) => string }) {
+  const { t } = useTranslation()
+  // The server ends the step in the same way for both, so the request itself tells a rejection from a sending back.
+  const status = sentBack && step.status === 'REJECTED' ? 'SENT_BACK' : step.status
+  const { icon, look } = STEP_LOOK[status] ?? STEP_LOOK.WAITING
+  return (
+    <Stop icon={icon} look={look} title={approverText(t, step)}>
+      <p className="text-muted-foreground">
+        {t(status === 'SENT_BACK' ? 'approvals.status.SENT_BACK' : `approvals.stepStatus.${status}`)}
+        {step.actedByName && step.actedAt && ` · ${step.actedByName}, ${when(step.actedAt)}`}
+      </p>
+      {step.resolveNote && <p className="text-muted-foreground">({resolveText(t, step.resolveNote)})</p>}
+      {step.escalated && (
+        <Badge variant="warning" className="mt-1">
+          {t('approvals.escalated')}
+        </Badge>
+      )}
+      {step.note && <p className="mt-1 break-words">“{step.note}”</p>}
+    </Stop>
+  )
+}
+
+/**
+ * One request: what it is, the steps, the history, and what the signed-in person may do with it. With `own` it is
+ * about the reader's own request: how it stands comes first, and the reader's name is left out.
+ */
+export function RequestDetail({ id, own = false }: { id: string; own?: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const settings = useCompanySettings().data
@@ -118,11 +131,58 @@ export function RequestDetail({ id }: { id: string }) {
     return `${formatDate(date, settings?.dateFormat ?? 'DAY_MONTH_YEAR')}, ${formatTime(date, settings?.timeFormat ?? 'H12')}`
   }
   const open = request.status === 'PENDING'
+  // A rejected request is finished and cannot be cancelled, so a cancelled one with an ended step had been sent back.
+  const sentBack = request.status === 'SENT_BACK' || request.status === 'CANCELLED'
   const busy = act.isPending
   const failure = problem && (
     <p role="alert" className="text-sm text-destructive">
       {problem}
     </p>
+  )
+
+  const stepsSection = (
+    <section aria-label={t('approvals.steps')}>
+      <h3 className={own ? 'sr-only' : heading}>{t('approvals.steps')}</h3>
+      <ol>
+        {own && (
+          <Stop icon={Send} look="bg-accent text-accent-foreground" title={t('approvals.mine.youSent')}>
+            <p className="text-muted-foreground">{when(request.createdAt)}</p>
+          </Stop>
+        )}
+        {steps.map((step) => (
+          <StepLine key={step.position} step={step} sentBack={sentBack} when={when} />
+        ))}
+      </ol>
+    </section>
+  )
+  const historySection = (
+    <section aria-label={t('approvals.history')}>
+      <h3 className={heading}>{t('approvals.history')}</h3>
+      <ul className="flex flex-col gap-3 text-sm">
+        {events.map((event, index) => (
+          <li key={index} className="flex gap-3">
+            <span className="grid w-8 shrink-0 justify-items-center pt-1.5">
+              <span aria-hidden className="size-2 rounded-full bg-input" />
+            </span>
+            <div className="min-w-0">
+              <p className="break-words">
+                {t(`approvals.event.${event.action}`, { name: event.actorName ?? '', note: event.note ?? '' })}
+                {event.action === 'TO_ADMINS' && event.note && <span className="text-muted-foreground"> ({resolveText(t, event.note)})</span>}
+              </p>
+              {event.note && event.action !== 'STAND_IN' && event.action !== 'TO_ADMINS' && <p className="break-words text-muted-foreground">“{event.note}”</p>}
+              <time dateTime={event.at} className="block text-xs text-muted-foreground tabular-nums">
+                {when(event.at)}
+              </time>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+  const cancel = detail.data.canCancel && (
+    <Button variant={own ? 'outline' : 'ghost'} size={own ? 'sm' : 'default'} disabled={busy} className="self-start" onClick={() => act.mutate('cancel')}>
+      {t('approvals.cancel')}
+    </Button>
   )
 
   return (
@@ -134,16 +194,35 @@ export function RequestDetail({ id }: { id: string }) {
             {t(`approvals.status.${request.status}`)}
           </Badge>
         </div>
-        <div className="flex items-center gap-3 text-sm">
-          <Avatar id={request.requesterId} name={request.requesterName} />
-          <p className="min-w-0">
-            <span className="block font-semibold break-words">{request.requesterName}</span>
-            <span className="block text-muted-foreground">
-              {request.typeLabel} · {when(request.createdAt)}
-            </span>
-          </p>
-        </div>
+        {own ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p className="text-muted-foreground">{request.typeLabel}</p>
+            {cancel}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 text-sm">
+            <Avatar id={request.requesterId} name={request.requesterName} />
+            <p className="min-w-0">
+              <span className="block font-semibold break-words">{request.requesterName}</span>
+              <span className="block text-muted-foreground">
+                {request.typeLabel} · {when(request.createdAt)}
+              </span>
+            </p>
+          </div>
+        )}
       </header>
+
+      {own && <div className="rounded-xl border bg-muted/60 p-4">{stepsSection}</div>}
+
+      {/* An attendance request is changed on the day it is about, not here. */}
+      {own && request.status === 'SENT_BACK' && request.type === 'attendance.correction' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-info-soft px-4 py-3 text-sm text-info">
+          <p className="min-w-0">{t('approvals.mine.changeAttendance')}</p>
+          <Button asChild size="sm" variant="outline" className="text-foreground">
+            <Link to="/me/attendance">{t('approvals.mine.openAttendance')}</Link>
+          </Button>
+        </div>
+      )}
 
       {(request.summary || Object.keys(payload).length > 0) && (
         <div className="divide-y rounded-xl border bg-muted/60 text-sm">
@@ -161,37 +240,9 @@ export function RequestDetail({ id }: { id: string }) {
         </div>
       )}
 
-      <section aria-label={t('approvals.steps')}>
-        <h3 className={heading}>{t('approvals.steps')}</h3>
-        <ol>
-          {steps.map((step) => (
-            <StepLine key={step.position} step={step} sentBack={request.status === 'SENT_BACK'} when={when} />
-          ))}
-        </ol>
-      </section>
+      {!own && stepsSection}
 
-      <section aria-label={t('approvals.history')}>
-        <h3 className={heading}>{t('approvals.history')}</h3>
-        <ul className="flex flex-col gap-3 text-sm">
-          {events.map((event, index) => (
-            <li key={index} className="flex gap-3">
-              <span className="grid w-8 shrink-0 justify-items-center pt-1.5">
-                <span aria-hidden className="size-2 rounded-full bg-input" />
-              </span>
-              <div className="min-w-0">
-                <p className="break-words">
-                  {t(`approvals.event.${event.action}`, { name: event.actorName ?? '', note: event.note ?? '' })}
-                  {event.action === 'TO_ADMINS' && event.note && <span className="text-muted-foreground"> ({resolveText(t, event.note)})</span>}
-                </p>
-                {event.note && event.action !== 'STAND_IN' && event.action !== 'TO_ADMINS' && <p className="break-words text-muted-foreground">“{event.note}”</p>}
-                <time dateTime={event.at} className="block text-xs text-muted-foreground tabular-nums">
-                  {when(event.at)}
-                </time>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {!own && historySection}
 
       {!request.canDecide && failure}
 
@@ -242,11 +293,7 @@ export function RequestDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {detail.data.canCancel && (
-        <Button variant="ghost" disabled={busy} className="self-start" onClick={() => act.mutate('cancel')}>
-          {t('approvals.cancel')}
-        </Button>
-      )}
+      {own ? historySection : cancel}
     </div>
   )
 }

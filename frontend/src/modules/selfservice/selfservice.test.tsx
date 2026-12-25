@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -71,6 +71,23 @@ test('only a file still waiting for HR can be taken back, and missing documents 
   expect(screen.getByTestId('missing-documents').textContent).toContain('Identity documents')
 })
 
+test('my documents show the latest first, and a missing one opens the form on its own kind', async () => {
+  show(<MyDocumentsPage />, {
+    '/api/v1/me/documents': {
+      documents: [document({ id: 'd1', title: 'Older', uploadedAt: '2026-12-01T10:00:00Z' }), document({ id: 'd2', title: 'Newer', uploadedAt: '2026-12-20T10:00:00Z' })],
+      missing: [{ typeId: 't2', typeName: 'Identity documents' }],
+      canManage: false,
+      canVerify: false,
+    },
+    '/api/v1/me/document-types': [{ id: 't1', name: 'Address proof', hasExpiry: false }, { id: 't2', name: 'Identity documents', hasExpiry: true }],
+  })
+  await screen.findByText('Newer')
+  expect(screen.getAllByRole('row').slice(1).map((row) => row.textContent?.includes('Newer'))).toEqual([true, false])
+  fireEvent.click(screen.getByRole('button', { name: 'Add Identity documents' }))
+  await screen.findByRole('option', { name: 'Identity documents' })
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('t2')
+})
+
 test('the home summary shows nothing to someone with no employee record', async () => {
   show(<MySummary />, {})
   await new Promise((resolve) => setTimeout(resolve, 20))
@@ -96,7 +113,7 @@ test('a person with no announcements is told so', async () => {
   expect(await screen.findByText('No announcements yet.')).toBeDefined()
 })
 
-test('announcements are listed with unread ones marked new, and a file can be downloaded', async () => {
+test('announcements are listed with unread ones marked new, and one opens with its message and its file', async () => {
   show(<AnnouncementsPage />, {
     '/api/v1/announcements/mine': [
       { id: 'a1', title: 'Fire drill', body: 'Friday at 10.', postedAt: '2026-12-18T10:00:00Z', fileName: 'plan.pdf', read: false },
@@ -105,7 +122,17 @@ test('announcements are listed with unread ones marked new, and a file can be do
   })
   expect(await screen.findByText('Fire drill')).toBeDefined()
   expect(screen.getAllByText('New')).toHaveLength(1)
-  expect(screen.getByRole('link', { name: 'plan.pdf' }).getAttribute('href')).toBe('/api/v1/announcements/a1/file')
+  // The latest stands on top, the others under it.
+  expect(within(screen.getByTestId('latest-announcement')).getByText('Fire drill')).toBeDefined()
+  expect(within(screen.getByRole('list')).getByRole('button', { name: 'Holiday' })).toBeDefined()
+  // Nothing is opened, and so marked read, without a tap.
+  const asked = () => vi.mocked(fetch).mock.calls.map(([request]) => new URL((request as Request).url).pathname)
+  expect(asked()).not.toContain('/api/v1/announcements/a1/read')
+  fireEvent.click(screen.getByRole('button', { name: /Fire drill/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Fire drill' }))
+  expect(sheet.getByText('Friday at 10.')).toBeDefined()
+  expect(sheet.getByRole('link', { name: 'plan.pdf' }).getAttribute('href')).toBe('/api/v1/announcements/a1/file')
+  await waitFor(() => expect(asked()).toContain('/api/v1/announcements/a1/read'))
 })
 
 test('the home summary points to unread announcements', async () => {

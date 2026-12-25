@@ -7,14 +7,14 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
   {
     items: [
       { to: '/', label: 'nav.home', icon: House },
-      { to: '/approvals', label: 'nav.approvals', icon: CircleCheckBig, needsCompany: true, badge: 'approvals' },
+      { to: '/approvals', prefix: true, label: 'nav.approvals', icon: CircleCheckBig, needsCompany: true, badge: 'approvals' },
     ],
   },
   {
     label: 'nav.people',
     items: [
       { to: '/people/dashboard', label: 'nav.hrDashboard', icon: LayoutDashboard, permission: 'employee.view' },
-      { to: '/people/employees', label: 'nav.employees', icon: Contact, permission: 'employee.view' },
+      { to: '/people/employees', prefix: true, label: 'nav.employees', icon: Contact, permission: 'employee.view' },
       { to: '/people/team', label: 'nav.myTeam', icon: UsersRound, needsCompany: true, needsTeam: true },
       { to: '/people/letters', label: 'nav.letters', icon: Files, permission: 'letters.generate' },
     ],
@@ -40,7 +40,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/me/punch', label: 'nav.myPunch', icon: LogIn, needsCompany: true, needsEmployee: true },
       { to: '/me/attendance', label: 'nav.myAttendance', icon: CalendarCheck, needsCompany: true, needsEmployee: true },
       { to: '/me/time', label: 'nav.myTime', icon: CalendarDays, needsCompany: true, needsEmployee: true },
-      { to: '/me/requests', label: 'nav.myRequests', icon: ClipboardList, needsCompany: true, needsEmployee: true },
+      { to: '/me/requests', prefix: true, label: 'nav.myRequests', icon: ClipboardList, needsCompany: true, needsEmployee: true },
       { to: '/me/documents', label: 'nav.myDocuments', icon: FolderOpen, needsCompany: true, needsEmployee: true },
       { to: '/me/letters', label: 'nav.myLetters', icon: FileCheck, needsCompany: true, needsEmployee: true },
       { to: '/me/policies', label: 'nav.policies', icon: BookOpen, needsCompany: true, needsEmployee: true },

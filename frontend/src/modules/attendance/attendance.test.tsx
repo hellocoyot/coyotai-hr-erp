@@ -12,6 +12,7 @@ import { ShiftSetup } from './ShiftSetup'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 /** Renders a page with the server's answers replaced; anything not listed is "not found". */
@@ -111,28 +112,53 @@ test('the shift card is left out for a person who may not see shifts', async () 
   expect(screen.queryByText('Shift')).toBeNull()
 })
 
-test('my time shows the shift, the weekly offs and the holidays with the optional ones marked', async () => {
+/** Me → Holidays and time on 10 December 2026, for a night shift with some Saturdays and all Sundays off. */
+const showTime = (holidays: { date: string; name: string; optional: boolean; onWeeklyOff: boolean }[]) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T12:00:00') })
   show(<MyTimePage />, {
     '/api/v1/me/time': {
-      year: new Date().getFullYear(),
+      year: 2026,
       branchName: 'Kochi',
       shift: { id: 's1', name: 'Night', flexible: false, startTime: '22:00:00', endTime: '06:00:00', crossesMidnight: true, breakMinutes: 30, fullDayMinutes: 450, halfDayMinutes: 225, lateGraceMinutes: 10, earlyGraceMinutes: 5 },
       shiftSource: 'OWN',
-      weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }, { dayOfWeek: 6, weeks: [2, 4], halfDay: false }],
+      weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }, { dayOfWeek: 6, weeks: [2, 4], halfDay: true }],
       calendarName: 'Kochi calendar',
       optionalLimit: 2,
-      holidays: [
-        { date: `${new Date().getFullYear()}-12-24`, name: 'Christmas Eve', optional: true, onWeeklyOff: false },
-        { date: `${new Date().getFullYear()}-12-27`, name: 'Sunday festival', optional: false, onWeeklyOff: true },
-      ],
+      holidays,
     },
-    '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR' },
+    '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', timeFormat: 'H12' },
   })
-  expect(await screen.findByText(/Night · 22:00–06:00 \(ends next day\)/)).toBeDefined()
-  expect(screen.getByText('Sunday · every week')).toBeDefined()
-  expect(screen.getByText('Saturday · weeks 2, 4')).toBeDefined()
+}
+
+test('my time shows the shift, every day of the week and the holidays with the optional ones marked', async () => {
+  showTime([
+    { date: '2026-12-24', name: 'Christmas Eve', optional: true, onWeeklyOff: false },
+    { date: '2026-12-27', name: 'Sunday festival', optional: false, onWeeklyOff: true },
+  ])
+  expect(await screen.findByText('Night')).toBeDefined()
+  expect(await screen.findByText('10:00 PM')).toBeDefined()
+  expect(screen.getByText('6:00 AM')).toBeDefined()
+  expect(screen.getByText('Ends the next day')).toBeDefined()
+  expect(screen.getAllByText('Working day')).toHaveLength(5)
+  expect(screen.getByText('Sunday').closest('li')?.textContent).toBe('SundayDay off · every week')
+  expect(screen.getByText('Saturday').closest('li')?.textContent).toBe('SaturdayHalf day off · weeks 2, 4')
   expect(screen.getByText('Christmas Eve')).toBeDefined()
   expect(screen.getByText('Optional')).toBeDefined()
   expect(screen.getByText('Weekly off anyway')).toBeDefined()
   expect(screen.getByText('You may pick up to 2 optional holidays a year.')).toBeDefined()
+})
+
+test('the next holiday skips past and optional ones, and the holidays still to come stand above the past ones', async () => {
+  showTime([
+    { date: '2026-08-15', name: 'Independence Day', optional: false, onWeeklyOff: false },
+    { date: '2026-12-11', name: 'Optional feast', optional: true, onWeeklyOff: false },
+    { date: '2026-12-25', name: 'Christmas', optional: false, onWeeklyOff: false },
+  ])
+  const next = await screen.findByTestId('next-holiday')
+  expect(within(next).getByText('Christmas')).toBeDefined()
+  expect(within(next).getByText('In 15 days')).toBeDefined()
+  const [coming, past] = ['Still to come', 'Already past'].map((name) => screen.getByRole('region', { name }))
+  expect(within(coming).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(past).getByText('Independence Day')).toBeDefined()
+  expect(coming.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
