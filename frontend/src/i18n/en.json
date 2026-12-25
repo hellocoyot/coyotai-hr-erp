@@ -831,11 +831,8 @@
       "signedIn": "Signed in during the last 30 days"
     },
     "log": "Support log",
-    "logAbout": "Everything done from this area: companies, plans and every time someone looked inside a company.",
+    "logAbout": "Everything done in this area: companies, plans, platform users and jobs run by hand. Latest on top.",
     "reasonIs": "Reason: {{reason}}",
-    "previous": "Previous",
-    "next": "Next",
-    "pageOf": "Page {{page}} of {{pages}}",
     "action": {
       "company.created": "Company created",
       "company.updated": "Company changed",
@@ -862,7 +859,7 @@
     "plan": "Plan",
     "limitLabel": "Employee limit (leave empty for no limit)",
     "employeeLimit": "Employee limit",
-    "firstAdmin": "First administrator's name",
+    "firstAdmin": "First administrator",
     "firstAdminHint": "They receive an email to set a password.",
     "createCompany": "Create company",
     "created": "Company created",
@@ -880,7 +877,7 @@
     "alwaysOn": "{{name}} (always on)",
     "search": "Search companies",
     "statusFilter": "Status",
-    "allStatuses": "All",
+    "allStatuses": "All statuses",
     "noCompanies": "No companies found.",
     "status": {
       "ACTIVE": "Active",
@@ -923,7 +920,7 @@
       "about": {
         "page": "People who work above the client companies. Only platform admins see this page.",
         "ADMIN": "Can do everything: companies, plans, and this list of people.",
-        "SUPPORT": "Can look at companies and use \"View as company\" with a reason. Cannot change anything."
+        "SUPPORT": "Can see companies, plans, usage, scheduled jobs and the support log. Cannot change anything."
       },
       "added": "Person added",
       "changed": "Role changed",
@@ -950,8 +947,21 @@
         "FAILED": "The job failed",
         "SKIPPED": "Skipped: it is already running",
         "RUNNING": "Running"
+      },
+      "lastRun": "Last run {{time}}",
+      "names": {
+        "attendance_alerts": "Missed punch alerts",
+        "attendance_calculate": "Daily attendance",
+        "documents_expiry": "Document expiry reminders",
+        "identity_token-cleanup": "Old link clean-up",
+        "notification_cleanup": "Old notification clean-up",
+        "workflow_reminders": "Approval reminders"
       }
-    }
+    },
+    "company": "Company",
+    "planAndModules": "Plan and modules",
+    "planAndModulesAbout": "What this company can use.",
+    "peopleAbout": "Everyone with access to this company."
   },
   "audit": {
     "title": "Audit log",

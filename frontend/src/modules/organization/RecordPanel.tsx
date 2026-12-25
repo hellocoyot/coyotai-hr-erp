@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Layers, Plus } from 'lucide-react'
+import { Layers, type LucideIcon, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useContext, useState } from 'react'
 import { type UseFormReturn, useForm, useWatch } from 'react-hook-form'
@@ -43,6 +43,8 @@ type Props<T extends Item> = {
   blank: FormValues
   toForm: (item: T) => FormValues
   describe?: (item: T) => ReactNode
+  /** The picture of each line, for a page that is not opened from Setup. */
+  icon?: LucideIcon
   /** The lines under a name are long: on a phone the buttons go below them. */
   roomy?: boolean
   /** Who may add and change; others only see the list. */
@@ -71,7 +73,8 @@ async function ensureOk(result: Promise<Result>) {
 export function RecordPanel<T extends Item>(props: Props<T>) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const icon = useContext(PageIcon) ?? Layers
+  const pageIcon = useContext(PageIcon)
+  const icon = props.icon ?? pageIcon ?? Layers
   // The form stays mounted while the panel slides away, so it never flashes empty.
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<{ item: T | null; opened: number }>({ item: null, opened: 0 })
@@ -188,7 +191,7 @@ function RecordForm<T extends Item>(props: Props<T> & { item: T | null; close: (
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-5 pb-6"
+      className="flex flex-1 flex-col gap-4 px-5 pb-6"
       onSubmit={form.handleSubmit((values) => save.mutate(values))}
     >
       {fields.map((field) => {

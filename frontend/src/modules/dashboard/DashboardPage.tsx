@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Building2, ChevronRight, CircleCheck, FileClock, type LucideIcon, Network, UserCheck, UsersRound } from 'lucide-react'
+import { Building2, CircleCheck, FileClock, type LucideIcon, Network, UserCheck, UsersRound } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { SelectField } from '../../components/Form'
+import { NumberCard } from '../../components/NumberCard'
 import { PageHeader } from '../../components/PageHeader'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { useModulesOn } from '../tenancy/useCompanies'
@@ -50,31 +50,6 @@ function Section({ title, className, children }: { title: string; className: str
       </h2>
       <div className={`grid gap-3 sm:gap-4 ${className}`}>{children}</div>
     </section>
-  )
-}
-
-/** One headline number; with an address the whole box opens that page, and it stands out while something waits. */
-function NumberCard({ label, value, icon: Icon, testId, to }: { label: string; value: number; icon: LucideIcon; testId: string; to?: string }) {
-  const title = <h2 className="font-sans text-sm leading-snug font-medium text-muted-foreground">{label}</h2>
-  return (
-    <Card className={`relative justify-between gap-4 p-4 sm:p-5 ${to ? 'transition-colors hover:border-primary/40 hover:bg-accent/40' : ''}`} data-testid={testId}>
-      <div className="flex items-start justify-between gap-3">
-        {to ? (
-          <Link className="after:absolute after:inset-0 after:rounded-xl" to={to}>
-            {title}
-          </Link>
-        ) : (
-          title
-        )}
-        <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-lg max-sm:hidden ${to && value > 0 ? 'bg-warning-soft text-warning' : 'bg-accent text-accent-foreground'}`}>
-          <Icon className="size-[1.125rem]" />
-        </span>
-      </div>
-      <p className="flex items-end justify-between font-display text-4xl leading-none font-bold tracking-tight">
-        {value}
-        {to && <ChevronRight aria-hidden className="size-5 text-muted-foreground rtl:rotate-180" />}
-      </p>
-    </Card>
   )
 }
 

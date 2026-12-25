@@ -15,13 +15,14 @@ export function ModuleChecklist({
 }) {
   const { t } = useTranslation()
   return (
-    <fieldset className="flex flex-col gap-2 rounded-lg border p-3">
+    <fieldset className="rounded-lg border px-2 pt-1 pb-2">
       <legend className="px-1 text-sm font-semibold">{t('platform.modules')}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid sm:grid-cols-2">
         {codes.map((code) => (
-          <label key={code} className="flex items-center gap-2 text-sm">
+          <label key={code} className={`flex min-h-10 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors ${code === ALWAYS_ON ? 'text-muted-foreground' : 'cursor-pointer hover:bg-accent/60'}`}>
             <input
               type="checkbox"
+              className="size-4 shrink-0"
               checked={code === ALWAYS_ON || selected.has(code)}
               disabled={code === ALWAYS_ON}
               onChange={(e) => onChange(code, e.target.checked)}

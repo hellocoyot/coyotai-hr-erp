@@ -1,10 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
+import { Building2, CircleOff, CirclePause, LogIn, UsersRound } from 'lucide-react'
+import { type ReactNode, useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { NumberCard } from '../../components/NumberCard'
 import { PageHeader } from '../../components/PageHeader'
 
+function Part({ title, className, children }: { title: string; className: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
+      </h2>
+      <div className={`grid gap-3 sm:gap-4 ${className}`}>{children}</div>
+    </section>
+  )
+}
+
+/** Platform → Usage: how many companies there are, and how many people use the product. */
 export function UsagePage() {
   const { t } = useTranslation()
   const usage = useQuery({
@@ -15,27 +30,30 @@ export function UsagePage() {
       return data
     },
   })
-  const figures = usage.data && [
-    ['active', usage.data.active],
-    ['suspended', usage.data.suspended],
-    ['closed', usage.data.closed],
-    ['people', usage.data.people],
-    ['signedIn', usage.data.signedInLast30Days],
-  ] as const
+  const u = usage.data
 
   return (
-    <>
+    <div className="flex flex-col gap-7">
       <PageHeader title={t('platform.usage')} description={t('platform.usageAbout')} />
-      {usage.isPending && <Skeleton className="h-24 w-full" />}
+      {usage.isPending && (
+        <div role="status" aria-label={t('app.loading')}>
+          <Skeleton className="h-32 w-full" />
+        </div>
+      )}
       {usage.isError && <p role="alert">{t('error.unknown')}</p>}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {figures?.map(([key, value]) => (
-          <Card key={key} className="gap-1 p-5">
-            <p className="text-sm text-muted-foreground">{t(`platform.usageLabel.${key}`)}</p>
-            <p className="mt-1 font-display text-4xl font-bold tracking-tight tabular-nums">{value}</p>
-          </Card>
-        ))}
-      </div>
-    </>
+      {u && (
+        <>
+          <Part title={t('platform.companies')} className="grid-cols-2 sm:grid-cols-3 max-sm:*:first:col-span-2">
+            <NumberCard label={t('platform.usageLabel.active')} value={u.active} icon={Building2} />
+            <NumberCard label={t('platform.usageLabel.suspended')} value={u.suspended} icon={CirclePause} />
+            <NumberCard label={t('platform.usageLabel.closed')} value={u.closed} icon={CircleOff} />
+          </Part>
+          <Part title={t('platform.peopleLabel')} className="grid-cols-2">
+            <NumberCard label={t('platform.usageLabel.people')} value={u.people} icon={UsersRound} />
+            <NumberCard label={t('platform.usageLabel.signedIn')} value={u.signedInLast30Days} icon={LogIn} />
+          </Part>
+        </>
+      )}
+    </div>
   )
 }

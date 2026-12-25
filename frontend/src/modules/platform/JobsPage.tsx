@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play } from 'lucide-react'
+import { Clock, LoaderCircle, Play, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
+import { EmptyState } from '../../components/EmptyState'
+import { ListCard, ListRow } from '../../components/ListCard'
 import { PageHeader } from '../../components/PageHeader'
 import { useMe } from '../identity/useMe'
 
@@ -23,6 +24,9 @@ function schedule(cron: string, daily: (time: string) => string, hourly: (minute
   return every ? often(every[1]) : cron
 }
 
+const LOOKS: Record<string, 'success' | 'destructive' | 'outline'> = { OK: 'success', FAILED: 'destructive' }
+
+/** Platform → Scheduled jobs: what the system does by itself, when, and how the last run went. */
 export function JobsPage() {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -52,46 +56,52 @@ export function JobsPage() {
   return (
     <>
       <PageHeader title={t('platform.jobs.title')} description={t('platform.jobs.about')} />
-      {jobs.isPending && <Skeleton className="h-32 w-full" />}
+      {jobs.isPending && (
+        <div role="status" aria-label={t('app.loading')}>
+          <Skeleton className="h-32 w-full" />
+        </div>
+      )}
       {jobs.isError && <p role="alert">{t('error.unknown')}</p>}
-      {jobs.isSuccess && jobs.data.length === 0 && <p className="text-muted-foreground">{t('setup.empty')}</p>}
-      <div className="flex flex-col gap-3">
-        {jobs.data?.map((job) => (
-          <Card key={job.name} className="gap-2 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[1.0625rem] leading-snug font-semibold">{job.name}</h2>
-                <p className="text-sm text-muted-foreground">{job.description}</p>
-                <p className="text-xs text-muted-foreground">
+      {jobs.isSuccess && jobs.data.length === 0 && <EmptyState icon={Timer}>{t('setup.empty')}</EmptyState>}
+      {jobs.isSuccess && jobs.data.length > 0 && (
+        <ListCard label={t('platform.jobs.title')}>
+          {jobs.data.map((job) => (
+            <ListRow
+              key={job.name}
+              icon={Timer}
+              // A job without a plain name yet is shown by its code name.
+              title={t(`platform.jobs.names.${job.name.replace('.', '_')}`, job.name)}
+              badges={job.lastRun && <Badge variant={LOOKS[job.lastRun.status] ?? 'outline'}>{t(`platform.jobs.status.${job.lastRun.status}`)}</Badge>}
+              actions={
+                admin && (
+                  <Button variant="outline" size="sm" disabled={run.isPending} onClick={() => run.mutate(job.name)}>
+                    {run.isPending && run.variables === job.name ? <LoaderCircle aria-hidden className="animate-spin" /> : <Play aria-hidden />}
+                    {t('platform.jobs.runNow')}
+                  </Button>
+                )
+              }
+            >
+              <p className="mt-0.5 text-pretty text-muted-foreground">{job.description}</p>
+              <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+                <span className="flex items-center gap-1.5">
+                  <Clock aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   {schedule(
                     job.cron,
                     (time) => t('platform.jobs.daily', { time }),
                     (minute) => t('platform.jobs.hourly', { minute }),
                     (minutes) => t('platform.jobs.often', { minutes }),
                   )}
-                </p>
-              </div>
-              {admin && (
-                <Button variant="outline" size="sm" disabled={run.isPending} onClick={() => run.mutate(job.name)}>
-                  <Play />
-                  {t('platform.jobs.runNow')}
-                </Button>
-              )}
-            </div>
-            {job.lastRun ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Badge variant={job.lastRun.status === 'FAILED' ? 'destructive' : 'success'}>
-                  {t(`platform.jobs.status.${job.lastRun.status}`)}
-                </Badge>
-                <span className="text-muted-foreground">{when.format(new Date(job.lastRun.startedAt))}</span>
-                {job.lastRun.message && <span>{job.lastRun.message}</span>}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('platform.jobs.never')}</p>
-            )}
-          </Card>
-        ))}
-      </div>
+                </span>
+                <span className="text-muted-foreground">
+                  {job.lastRun
+                    ? [t('platform.jobs.lastRun', { time: when.format(new Date(job.lastRun.startedAt)) }), job.lastRun.message].filter(Boolean).join(' · ')
+                    : t('platform.jobs.never')}
+                </span>
+              </p>
+            </ListRow>
+          ))}
+        </ListCard>
+      )}
     </>
   )
 }

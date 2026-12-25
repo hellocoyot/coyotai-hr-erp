@@ -1,6 +1,8 @@
+import { Package } from 'lucide-react'
 import { useWatch } from 'react-hook-form'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { type FormValues, RecordPanel } from '../organization/RecordPanel'
@@ -40,12 +42,23 @@ export function PlansPage() {
         const result = await api.GET('/api/platform/v1/plans')
         return { data: result.data && { items: result.data } }
       }}
-      describe={(plan) =>
-        [
-          t('platform.moduleCount', { count: plan.modules.length }),
-          plan.employeeLimit ? t('platform.upTo', { count: plan.employeeLimit }) : t('platform.noLimit'),
-        ].join(' · ')
-      }
+      icon={Package}
+      roomy
+      describe={(plan) => (
+        <>
+          {[
+            t('platform.moduleCount', { count: plan.modules.length }),
+            plan.employeeLimit ? t('platform.upTo', { count: plan.employeeLimit }) : t('platform.noLimit'),
+          ].join(' · ')}
+          <span className="mt-2.5 flex flex-wrap gap-1.5">
+            {codes.filter((code) => plan.modules.includes(code)).map((code) => (
+              <Badge key={code} variant="secondary">
+                {t(`modules.${code}`)}
+              </Badge>
+            ))}
+          </span>
+        </>
+      )}
       blank={{ name: '', employeeLimit: '', ...Object.fromEntries(codes.map((c) => [`mod_${c}`, ''])) }}
       toForm={(plan) => ({
         name: plan.name,

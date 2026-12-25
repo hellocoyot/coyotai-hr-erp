@@ -20,9 +20,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Button, controlClass, Field, SelectField } from '../../components/Form'
+import { controlClass, Field, SelectField } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { PageHeader } from '../../components/PageHeader'
 import { useMe } from '../identity/useMe'
+import { PersonName } from './PersonName'
 import { failure } from './usePlatform'
 import { cn } from 'cn'
 
@@ -51,7 +53,7 @@ function AddPerson({ done }: { done: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-5 pb-6"
+      className="flex flex-1 flex-col gap-4 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         add.mutate()
@@ -66,13 +68,13 @@ function AddPerson({ done }: { done: () => void }) {
           </option>
         ))}
       </SelectField>
-      <p className="text-sm text-muted-foreground">{t(`platform.team.about.${role}`)}</p>
-      {add.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${add.error.message}`, t('error.check'))}
-        </p>
-      )}
-      <Button busy={add.isPending}>{t('platform.team.add')}</Button>
+      <p className="rounded-lg bg-secondary px-3.5 py-3 text-sm">{t(`platform.team.about.${role}`)}</p>
+      <FormFooter
+        busy={add.isPending}
+        close={done}
+        submit={t('platform.team.add')}
+        problem={add.isError ? t(`error.${add.error.message}`, t('error.check')) : undefined}
+      />
     </form>
   )
 }
@@ -127,37 +129,39 @@ export function TeamPage() {
         title={t('platform.team.title')}
         description={t('platform.team.about.page')}
         action={
-          <PlainButton onClick={() => setAdding(true)}>
-            <Plus />
+          <PlainButton className="max-sm:w-full" onClick={() => setAdding(true)}>
+            <Plus aria-hidden />
             {t('platform.team.add')}
           </PlainButton>
         }
       />
-      {team.isPending && <Skeleton className="h-24 w-full" />}
+      {team.isPending && (
+        <div role="status" aria-label={t('app.loading')}>
+          <Skeleton className="h-32 w-full" />
+        </div>
+      )}
       {team.isError && <p role="alert">{t('error.unknown')}</p>}
       {team.isSuccess && (
         <Card className="gap-0 overflow-hidden py-0">
+          <div aria-hidden className="flex justify-between border-b bg-muted/70 px-5 py-2.5 text-xs font-semibold text-muted-foreground max-sm:hidden">
+            <span>{t('access.name')}</span>
+            <span className="w-[17.5rem]">{t('platform.team.role')}</span>
+          </div>
           <ul className="divide-y">
             {team.data.map((person) => {
               const mine = person.email === me?.email
               return (
-                <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      {person.fullName}
-                      {mine && <span className="font-normal text-muted-foreground"> {t('platform.team.you')}</span>}
-                    </p>
-                    <p className="truncate text-sm text-muted-foreground">{person.email}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {person.status === 'INVITED' && <Badge variant="outline">{t('platform.team.invited')}</Badge>}
+                <li key={person.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors hover:bg-muted/50 sm:flex-nowrap sm:px-5">
+                  <PersonName name={person.fullName} email={person.email} note={mine && t('platform.team.you')} />
+                  {person.status === 'INVITED' && <Badge variant="warning">{t('platform.team.invited')}</Badge>}
+                  <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:ps-[3.25rem] sm:w-[17.5rem]">
                     {mine ? (
                       <Badge variant="secondary">{t(`platform.team.roles.${person.role}`)}</Badge>
                     ) : (
                       <>
                         <select
                           aria-label={t('platform.team.roleOf', { name: person.fullName })}
-                          className={cn(controlClass, 'w-auto')}
+                          className={cn(controlClass, 'w-auto min-w-0 flex-1')}
                           value={person.role}
                           disabled={change.isPending}
                           onChange={(e) => change.mutate({ id: person.id, role: e.target.value as Role })}
@@ -168,7 +172,7 @@ export function TeamPage() {
                             </option>
                           ))}
                         </select>
-                        <PlainButton variant="outline" size="sm" onClick={() => setRemoving(person)}>
+                        <PlainButton variant="ghost" size="sm" className="text-destructive" onClick={() => setRemoving(person)}>
                           {t('access.remove')}
                         </PlainButton>
                       </>

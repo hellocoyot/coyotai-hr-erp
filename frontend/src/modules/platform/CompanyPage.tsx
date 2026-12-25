@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Eye } from 'lucide-react'
+import { ArrowLeft, Ban, CircleAlert, Eye, Package, Pause, Pencil, Play, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -16,17 +16,19 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button as PlainButton } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import type { components } from '../../api/schema'
 import { Button, Field, SelectField, TextareaField } from '../../components/Form'
+import { FormFooter } from '../../components/FormFooter'
 import { PageHeader } from '../../components/PageHeader'
+import { SectionCard } from '../../components/SectionCard'
 import { useMe } from '../identity/useMe'
 import { StatusBadge } from './CompaniesPage'
 import { ModuleChecklist } from './ModuleChecklist'
+import { PersonName } from './PersonName'
 import { failure, useModuleCodes, usePlans } from './usePlatform'
 
 /** "View as" is switched off (owner's decision, 2026-12-18); the server refuses it too. */
@@ -83,7 +85,7 @@ function EditForm({ detail, done }: { detail: Detail; done: () => void }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4 px-5 pb-6"
+      className="flex flex-1 flex-col gap-4 px-5 pb-6"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate()
@@ -108,12 +110,7 @@ function EditForm({ detail, done }: { detail: Detail; done: () => void }) {
           setModules(next)
         }}
       />
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`error.${save.error.message}`, t('error.check'))}
-        </p>
-      )}
-      <Button busy={save.isPending}>{t('setup.save')}</Button>
+      <FormFooter busy={save.isPending} close={done} problem={save.isError ? t(`error.${save.error.message}`, t('error.check')) : undefined} />
     </form>
   )
 }
@@ -168,61 +165,71 @@ export function CompanyPage() {
       <PageHeader
         title={company.name}
         description={t('platform.createdOn', { date: created })}
-        action={<StatusBadge status={company.status} />}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {VIEW_AS_AVAILABLE && (
+              <PlainButton variant="outline" onClick={() => setViewing(true)}>
+                <Eye aria-hidden />
+                {t('platform.viewAs')}
+              </PlainButton>
+            )}
+            {canChange && (
+              <PlainButton variant="outline" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden />
+                {t('platform.edit')}
+              </PlainButton>
+            )}
+            {admin && company.status === 'ACTIVE' && (
+              <PlainButton variant="outline" disabled={suspend.isPending} onClick={() => suspend.mutate()}>
+                <Pause aria-hidden />
+                {t('platform.suspend')}
+              </PlainButton>
+            )}
+            {admin && company.status === 'SUSPENDED' && (
+              <PlainButton disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
+                <Play aria-hidden />
+                {t('platform.reactivate')}
+              </PlainButton>
+            )}
+            {canChange && (
+              <PlainButton variant="ghost" className="text-destructive" onClick={() => setClosing(true)}>
+                <Ban aria-hidden />
+                {t('platform.close')}
+              </PlainButton>
+            )}
+          </div>
+        }
       />
       <Link to="/platform/companies" className="-order-1 -mb-2 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
         {t('platform.backToCompanies')}
       </Link>
 
-      <div className="flex flex-wrap gap-2">
-        {VIEW_AS_AVAILABLE && (
-          <PlainButton variant="outline" onClick={() => setViewing(true)}>
-            <Eye />
-            {t('platform.viewAs')}
-          </PlainButton>
-        )}
-        {canChange && (
-          <PlainButton variant="outline" onClick={() => setEditing(true)}>
-            {t('platform.edit')}
-          </PlainButton>
-        )}
-        {admin && company.status === 'ACTIVE' && (
-          <PlainButton variant="outline" disabled={suspend.isPending} onClick={() => suspend.mutate()}>
-            {t('platform.suspend')}
-          </PlainButton>
-        )}
-        {admin && company.status === 'SUSPENDED' && (
-          <PlainButton variant="outline" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
-            {t('platform.reactivate')}
-          </PlainButton>
-        )}
-        {canChange && (
-          <PlainButton variant="outline" className="text-destructive" onClick={() => setClosing(true)}>
-            {t('platform.close')}
-          </PlainButton>
-        )}
-      </div>
-      {company.status === 'SUSPENDED' && <p className="text-sm text-warning">{t('platform.suspendedNote')}</p>}
-      {closed && <p className="text-sm text-muted-foreground">{t('platform.closedNote')}</p>}
+      {company.status !== 'ACTIVE' && (
+        <p className={`flex items-start gap-3 rounded-xl px-4 py-3.5 text-sm font-medium sm:px-5 ${closed ? 'bg-secondary text-foreground' : 'bg-warning-soft text-warning'}`}>
+          <CircleAlert aria-hidden className="size-5 shrink-0" />
+          {t(closed ? 'platform.closedNote' : 'platform.suspendedNote')}
+        </p>
+      )}
 
-      <Card className="gap-3 p-5">
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">{t('platform.plan')}</dt>
-            <dd className="font-medium">{detail.data.planName}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('platform.employeeLimit')}</dt>
-            <dd className="font-medium">{company.employeeLimit ?? t('platform.noLimit')}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('platform.peopleLabel')}</dt>
-            <dd className="font-medium">{company.people}</dd>
-          </div>
+      <SectionCard icon={Package} title={t('platform.planAndModules')} about={t('platform.planAndModulesAbout')}>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 text-sm sm:grid-cols-4">
+          {(
+            [
+              ['statusFilter', <StatusBadge key="status" status={company.status} />],
+              ['plan', detail.data.planName],
+              ['employeeLimit', company.employeeLimit ?? t('platform.noLimit')],
+              ['peopleLabel', company.people],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-muted-foreground">{t(`platform.${label}`)}</dt>
+              <dd className="mt-1 text-base font-semibold break-words">{value}</dd>
+            </div>
+          ))}
         </dl>
-        <div>
-          <h2 className="mb-2 text-sm font-semibold">{t('platform.modules')}</h2>
+        <div className="border-t pt-4">
+          <h3 className="mb-2.5 text-sm font-semibold">{t('platform.modules')}</h3>
           <div className="flex flex-wrap gap-1.5">
             {detail.data.modules.length === 0 && <span className="text-sm text-muted-foreground">{t('platform.noModules')}</span>}
             {detail.data.modules.map((code) => (
@@ -232,26 +239,21 @@ export function CompanyPage() {
             ))}
           </div>
         </div>
-      </Card>
+      </SectionCard>
 
-      <Card className="gap-0 overflow-hidden py-0">
-        <h2 className="border-b bg-muted px-4 py-2.5 font-sans text-xs font-semibold text-muted-foreground sm:px-5">
-          {t('platform.peopleLabel')}
-        </h2>
+      <SectionCard icon={UsersRound} title={t('platform.peopleLabel')} about={t('platform.peopleAbout')} padded={false}>
+        {detail.data.people.length === 0 && <p className="p-5 text-sm text-muted-foreground">{t('setup.empty')}</p>}
         <ul className="divide-y">
           {detail.data.people.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-              <div className="min-w-0">
-                <p className="font-medium">{person.fullName}</p>
-                <p className="truncate text-sm text-muted-foreground">{person.email}</p>
-              </div>
+            <li key={person.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 sm:px-5">
+              <PersonName name={person.fullName} email={person.email} off={person.status !== 'ACTIVE'} />
               <Badge variant={person.status === 'ACTIVE' ? 'success' : 'outline'}>
                 {t(person.status === 'ACTIVE' ? 'access.active' : 'access.removed')}
               </Badge>
             </li>
           ))}
         </ul>
-      </Card>
+      </SectionCard>
 
       <Sheet open={editing} onOpenChange={setEditing}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
