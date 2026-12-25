@@ -245,6 +245,7 @@ test('add an employee with a custom field, ID number, bank account, job and pay,
   await expect(found).toContainText(`Nursing ${stamp}`)
   // The department filter narrows the list to people in it.
   await page.getByLabel('Search by name, number or email').fill('')
+  await page.getByRole('button', { name: 'Filters' }).click() // on a phone the filters wait behind this
   await page.getByLabel('Department', { exact: true }).selectOption({ label: `Nursing ${stamp}` })
   await expect(page.getByRole('link', { name: new RegExp(`E2E${stamp} Tester`) })).toBeVisible()
   await expect(page.getByRole('listitem')).toHaveCount(1)

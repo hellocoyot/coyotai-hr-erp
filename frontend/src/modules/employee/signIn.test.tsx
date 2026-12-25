@@ -128,7 +128,7 @@ test('the bulk invitation asks first, then lists what happened to each person', 
     },
   })
   const cleared = vi.fn()
-  wrap(<BulkInvite selected={['a', 'b', 'c']} filters={{ signIn: 'NONE' }} total={3} clearSelection={cleared} />)
+  wrap(<BulkInvite people={['a', 'b', 'c']} done={cleared} />)
   fireEvent.click(screen.getByRole('button', { name: 'Invite selected (3)' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(calls.length).toBe(0)
@@ -140,10 +140,9 @@ test('the bulk invitation asks first, then lists what happened to each person', 
   expect(cleared).toHaveBeenCalled()
 })
 
-test('inviting everyone shown sends the list filters, and nothing is chosen when nobody is ticked', async () => {
+test('inviting everyone shown sends the list filters', async () => {
   const calls = serve({ 'POST /api/v1/employees/sign-in/bulk-invite': { sent: 0, skipped: 0, failed: 0, moreMatched: true, rows: [] } })
-  wrap(<BulkInvite selected={[]} filters={{ signIn: 'NONE', branch: 'b1' }} total={450} clearSelection={() => {}} />)
-  expect((screen.getByRole('button', { name: 'Invite selected (0)' }) as HTMLButtonElement).disabled).toBe(true)
+  wrap(<BulkInvite people={{ filters: { signIn: 'NONE', branch: 'b1' }, total: 450 }} done={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: 'Invite everyone shown (450)' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(within(dialog).getByText(/at most 200 at a time/)).toBeTruthy()

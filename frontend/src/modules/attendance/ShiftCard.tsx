@@ -165,6 +165,7 @@ export function BulkShift({ selected, clearSelection }: { selected: string[]; cl
   return (
     <>
       <PlainButton variant="outline" disabled={selected.length === 0} onClick={() => setOpen(true)}>
+        <Clock aria-hidden />
         {t('time.assign.bulk', { count: selected.length })}
       </PlainButton>
       <Sheet open={open} onOpenChange={setOpen}>

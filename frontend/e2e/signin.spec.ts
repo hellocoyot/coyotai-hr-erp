@@ -53,6 +53,7 @@ test('invite an employee from the Access tab, give a role, filter by sign-in, an
 
   // The list shows the state and can be filtered by it.
   await goTo(page, 'Employees')
+  await page.getByRole('button', { name: 'Filters' }).click() // on a phone the filters wait behind this
   await page.getByLabel('Sign-in', { exact: true }).selectOption('INVITED')
   await page.getByRole('searchbox').fill(first)
   const row = page.getByRole('listitem').filter({ hasText: `${first} Tester` })

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Send } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -23,55 +24,50 @@ type Result = components['schemas']['BulkInviteResult']
 type Filters = { q?: string; department?: string; branch?: string; status?: components['schemas']['EmployeeSummary']['status']; signIn?: components['schemas']['EmployeeSummary']['signIn'] }
 
 /**
- * Invite many people to sign in: the ticked ones, or everyone the list filters show (up to 200). Asks first, then
- * shows what happened to each person.
+ * Invite many people to sign in: the ticked ones (their ids), or everyone the list filters show (up to 200). Asks
+ * first, then shows what happened to each person.
  */
-export function BulkInvite({ selected, filters, total, clearSelection }: { selected: string[]; filters: Filters; total: number; clearSelection: () => void }) {
+export function BulkInvite({ people, done }: { people: string[] | { filters: Filters; total: number }; done: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [asking, setAsking] = useState<'selected' | 'matching' | null>(null)
+  const ticked = !('filters' in people)
+  const count = 'filters' in people ? people.total : people.length
+  const [asking, setAsking] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const send = useMutation({
-    mutationFn: async (mode: 'selected' | 'matching') => {
+    mutationFn: async () => {
       const { data, error, response } = await api.POST('/api/v1/employees/sign-in/bulk-invite', {
-        body: mode === 'selected' ? { ids: selected } : { ...filters, q: filters.q || undefined },
+        body: 'filters' in people ? { ...people.filters, q: people.filters.q || undefined } : { ids: people },
       })
       if (!data) throw new Error(errorCode(error) || String(response.status))
       return data
     },
     onSuccess: (data) => {
       setResult(data)
-      clearSelection()
+      done()
     },
     onError: (error) => toast.error(t(`error.${error.message}`, t('error.unknown'))),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['employees'] }),
   })
-  const mode = asking ?? 'selected'
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={selected.length === 0 || send.isPending} onClick={() => setAsking('selected')}>
-          {t('employees.signIn.bulk.selected', { count: selected.length })}
-        </Button>
-        <Button variant="outline" disabled={total === 0 || send.isPending} onClick={() => setAsking('matching')}>
-          {t('employees.signIn.bulk.matching', { count: total })}
-        </Button>
-      </div>
+      <Button variant={ticked ? 'default' : 'outline'} disabled={count === 0 || send.isPending} onClick={() => setAsking(true)}>
+        <Send aria-hidden />
+        {t(`employees.signIn.bulk.${ticked ? 'selected' : 'matching'}`, { count })}
+      </Button>
 
-      <AlertDialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('employees.signIn.bulk.confirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {mode === 'selected'
-                ? t('employees.signIn.bulk.confirmSelected', { count: selected.length })
-                : t('employees.signIn.bulk.confirmMatching', { count: total, limit: BULK_LIMIT })}
+              {t(`employees.signIn.bulk.${ticked ? 'confirmSelected' : 'confirmMatching'}`, { count, limit: BULK_LIMIT })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('setup.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => send.mutate(mode)}>{t('employees.signIn.bulk.send')}</AlertDialogAction>
+            <AlertDialogAction onClick={() => send.mutate()}>{t('employees.signIn.bulk.send')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

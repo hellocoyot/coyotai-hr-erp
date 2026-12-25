@@ -1269,6 +1269,12 @@
     "add": "Add employee",
     "search": "Search by name, number or email",
     "noMatch": "No employee matches your search.",
+    "chosen_one": "{{count}} person chosen",
+    "chosen_other": "{{count}} people chosen",
+    "columns": {
+      "name": "Name",
+      "job": "Job"
+    },
     "empty": "No employees yet. Add the first one.",
     "pages": "Pages",
     "previous": "Previous",
@@ -1402,6 +1408,8 @@
       "branch": "Branch",
       "status": "Status",
       "all": "All",
+      "show": "Filters",
+      "showCount": "Filters ({{count}})",
       "clear": "Clear filters",
       "signIn": "Sign-in"
     },
