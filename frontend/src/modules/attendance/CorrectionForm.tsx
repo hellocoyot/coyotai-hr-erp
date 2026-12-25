@@ -123,13 +123,16 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
             ))}
           </fieldset>
           {values.type === 'REGULARIZATION' ? (
-            <SelectField label={t('time.correction.effect')} value={values.effect} onChange={(e) => set('effect', e.target.value as Effect)}>
-              {(['REMOVE_MARKS', 'PRESENT', 'HALF_DAY'] as const).map((effect) => (
-                <option key={effect} value={effect}>
-                  {t(`time.correction.effects.${effect}`)}
-                </option>
-              ))}
-            </SelectField>
+            <>
+              <SelectField label={t('time.correction.effect')} value={values.effect} onChange={(e) => set('effect', e.target.value as Effect)}>
+                {(['REMOVE_MARKS', 'PRESENT', 'HALF_DAY'] as const).map((effect) => (
+                  <option key={effect} value={effect}>
+                    {t(`time.correction.effects.${effect}`)}
+                  </option>
+                ))}
+              </SelectField>
+              {values.effect === 'REMOVE_MARKS' && <p className="-mt-3 text-sm text-muted-foreground">{t('time.correction.approverPicks')}</p>}
+            </>
           ) : (
             <>
               {day.punches.length > 0 && (

@@ -37,6 +37,8 @@ public class AttendanceCorrection extends TimeRecord {
     private UUID approvalRequestId;
     private UUID decidedBy;
     private Instant decidedAt;
+    /** Chosen by the approver of {@link Effect#REMOVE_MARKS}: the missed time counts as well. */
+    private boolean creditMissedTime;
 
     protected AttendanceCorrection() {
     }
@@ -64,6 +66,8 @@ public class AttendanceCorrection extends TimeRecord {
     public Effect getEffect() { return effect; }
     public String getReason() { return reason; }
     public Status getStatus() { return status; }
+    public boolean isCreditMissedTime() { return creditMissedTime; }
+    public void setCreditMissedTime(boolean v) { creditMissedTime = v; }
     public UUID getApprovalRequestId() { return approvalRequestId; }
     public void setApprovalRequestId(UUID v) { approvalRequestId = v; }
 }

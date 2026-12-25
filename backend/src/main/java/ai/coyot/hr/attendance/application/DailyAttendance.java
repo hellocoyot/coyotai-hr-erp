@@ -113,6 +113,8 @@ public class DailyAttendance {
         var regularized = new HashMap<LocalDate, DayCalculator.Override>();
         requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.APPROVED && c.getEffect() != null)
                 .forEach(c -> regularized.put(c.getWorkDate(), DayCalculator.Override.valueOf(c.getEffect().name())));
+        var credited = requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.APPROVED && c.isCreditMissedTime())
+                .map(AttendanceCorrection::getWorkDate).collect(java.util.stream.Collectors.toSet());
         var breaks = modules.breaksOf(TenantContext.current().tenantId(), "attendance");
         for (var day : worked) {
             var dayRules = rulesByDay.apply(day.date());
@@ -142,7 +144,7 @@ public class DailyAttendance {
                 entries.add(new Entry(p.getKind() == Punch.Kind.IN, p.getPunchedAt().atZone(zone).toLocalDateTime()));
             }
             var closed = closed(day, zone, now) && !stillIn(employeeId, day, punched, now.atZone(zone).toLocalDateTime());
-            var result = DayCalculator.calculate(day, isEmployed, entries, closed, rule);
+            var result = DayCalculator.calculate(day, isEmployed, entries, closed, rule, credited.contains(day.date()));
             if (!day.punchNeeded()) {
                 result = DayCalculator.withoutPunching(result, day.kind(), closed);
             }
@@ -164,7 +166,7 @@ public class DailyAttendance {
             }
             if (!closed) { // overtime is decided once the day is over
                 result = new DayCalculator.Result(result.status(), result.workedMinutes(), result.lateMinutes(),
-                        result.earlyMinutes(), 0, result.workedOnOffDay(), result.firstIn(), result.lastOut());
+                        result.earlyMinutes(), 0, result.workedOnOffDay(), result.firstIn(), result.lastOut(), result.creditMinutes());
             }
             var row = existing != null ? existing : new AttendanceDay(employeeId, day.date());
             if (result.status() != DayCalculator.Status.MISSING_PUNCH && result.status() != DayCalculator.Status.IN_PROGRESS) {
@@ -296,6 +298,7 @@ public class DailyAttendance {
         var sameDayOff = sameDayOff(row, r, status, dayOffAsks);
         var unchanged = row.getId() != null && row.getStatus() == status && row.getWorkedMinutes() == r.workedMinutes()
                 && row.getLateMinutes() == r.lateMinutes() && row.getEarlyMinutes() == r.earlyMinutes()
+                && row.getCreditMinutes() == r.creditMinutes()
                 && row.isWorkedOnOffDay() == r.workedOnOffDay() && sameOvertime && sameDayOff
                 && java.util.Objects.equals(row.getLocationId(), day.locationId())
                 && java.util.Objects.equals(row.getShiftId(), shiftId)
@@ -321,6 +324,7 @@ public class DailyAttendance {
         row.setWorkedMinutes(r.workedMinutes());
         row.setLateMinutes(r.lateMinutes());
         row.setEarlyMinutes(r.earlyMinutes());
+        row.setCreditMinutes(r.creditMinutes());
         row.setWorkedOnOffDay(r.workedOnOffDay());
         row.setFirstIn(firstIn);
         row.setLastOut(lastOut);

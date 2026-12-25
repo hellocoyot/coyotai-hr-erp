@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
+import { DayBadges } from './DayLine'
 import { AttendancePage } from './AttendancePage'
 import { AttendanceRulesSetup } from './AttendanceRulesSetup'
 import { MyAttendancePage } from './MyAttendancePage'
@@ -45,6 +46,14 @@ const day = (date: string, over: Record<string, unknown> = {}) => ({
   employeeId: 'e1', employeeNumber: 'TST-00001', employeeName: 'Asha Nair', date, status: 'PRESENT', branchName: 'Kochi', shiftName: 'Day shift',
   workedMinutes: 510, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, overtimeStatus: 'NONE', workedOnOffDay: false, overtimeForHr: false, dayOffStatus: 'NONE', dayOffForHr: false,
   firstIn: `${date}T03:30:00Z`, lastOut: `${date}T13:00:00Z`, timeZone: 'Asia/Kolkata', ...over,
+})
+
+test('missed time that was credited stands beside the real hours', () => {
+  render(<DayBadges day={day(`${month}-02`, { workedMinutes: 540, creditMinutes: 60, regularized: 'REMOVE_MARKS' }) as never} />)
+  expect(screen.getByText(/^Credit 1h/)).toBeDefined()
+  cleanup()
+  render(<DayBadges day={day(`${month}-02`, { creditMinutes: 0 }) as never} />)
+  expect(screen.queryByText(/^Credit/)).toBeNull()
 })
 
 test('my attendance shows the month summary, the calendar and each day with its marks', async () => {

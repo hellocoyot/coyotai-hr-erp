@@ -12,6 +12,7 @@ import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
 import ai.coyot.hr.attendance.infrastructure.PunchRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
+import ai.coyot.hr.workflow.ApprovalChoices;
 import ai.coyot.hr.workflow.ApprovalFinished;
 import ai.coyot.hr.workflow.ApprovalType;
 import ai.coyot.hr.workflow.Approvals;
@@ -46,6 +47,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class AttendanceCorrections {
 
     static final String TYPE = "attendance.correction";
+    /** What the approver of an excuse picks from (owner's decision, 2026-12-25). */
+    static final String MARK_ONLY = "MARK_ONLY";
+    static final String WITH_CREDIT = "WITH_CREDIT";
     static final int REASON_MIN = 10;
     static final int REASON_MAX = 500;
     private static final int MOST_LINES = 10;
@@ -245,6 +249,7 @@ public class AttendanceCorrections {
             case REJECTED -> AttendanceCorrection.Status.REJECTED;
             case CANCELLED -> AttendanceCorrection.Status.WITHDRAWN;
         }, event.decidedBy(), now);
+        request.setCreditMissedTime(event.outcome() == ApprovalFinished.Outcome.APPROVED && WITH_CREDIT.equals(event.choice()));
         request.touch(event.decidedBy(), now);
         requests.saveAndFlush(request);
         if (event.outcome() != ApprovalFinished.Outcome.APPROVED) {
@@ -456,6 +461,23 @@ public class AttendanceCorrections {
     /** The kind of request, so the company can set who approves it (default: the reporting manager). */
     @Configuration
     static class Types {
+
+        /** Excusing a late or left-early mark: only the mark, or the missed time as well. */
+        @Bean
+        ApprovalChoices attendanceExcuse(AttendanceCorrectionRepository requests) {
+            return new ApprovalChoices() {
+                @Override
+                public String type() {
+                    return TYPE;
+                }
+
+                @Override
+                public List<String> choices(String subjectRef) {
+                    return requests.findById(UUID.fromString(subjectRef)).filter(c -> c.getEffect() == Effect.REMOVE_MARKS)
+                            .map(c -> List.of(MARK_ONLY, WITH_CREDIT)).orElse(List.of());
+                }
+            };
+        }
 
         @Bean
         ApprovalType attendanceCorrection() {

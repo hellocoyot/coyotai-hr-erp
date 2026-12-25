@@ -34,7 +34,12 @@ final class DayCalculator {
     }
 
     record Result(Status status, int workedMinutes, int lateMinutes, int earlyMinutes, int overtimeMinutes,
-            boolean workedOnOffDay, LocalDateTime firstIn, LocalDateTime lastOut) {
+            boolean workedOnOffDay, LocalDateTime firstIn, LocalDateTime lastOut, int creditMinutes) {
+
+        Result(Status status, int workedMinutes, int lateMinutes, int earlyMinutes, int overtimeMinutes, boolean workedOnOffDay,
+                LocalDateTime firstIn, LocalDateTime lastOut) {
+            this(status, workedMinutes, lateMinutes, earlyMinutes, overtimeMinutes, workedOnOffDay, firstIn, lastOut, 0);
+        }
     }
 
     /**
@@ -59,6 +64,16 @@ final class DayCalculator {
      * @param closed whether the day is over (the person can no longer punch for it)
      */
     static Result calculate(WorkDay day, boolean employed, List<Entry> entries, boolean closed, OvertimeRule overtime) {
+        return calculate(day, employed, entries, closed, overtime, false);
+    }
+
+    /**
+     * @param credit an approver excused the late arrival or the early leaving with credit for the missed time: the part of
+     *     the shift that was missed counts towards the full day, and is not taken off the overtime. The worked time stays
+     *     the real one; the credit is a number of its own.
+     */
+    static Result calculate(WorkDay day, boolean employed, List<Entry> entries, boolean closed, OvertimeRule overtime,
+            boolean credit) {
         if (!employed) {
             return new Result(Status.NOT_EMPLOYED, 0, 0, 0, 0, false, null, null);
         }
@@ -108,13 +123,17 @@ final class DayCalculator {
             full = full / 2;
             half = half / 2;
         }
-        var isFull = worked >= full || workedWithGrace(day, shift, firstIn, lastOut) >= full;
-        var status = isFull ? Status.PRESENT : worked >= half ? Status.HALF_DAY : Status.ABSENT;
+        var early = earlyMinutes(day, shift, lastOut);
+        var missed = credit ? missed(day, shift, late, early, firstIn, lastOut) : Duration.ZERO;
+        var whole = (int) Duration.between(firstIn, lastOut).plus(missed).toMinutes(); // rounded once: punches have seconds
+        var credited = whole - breakMinutes(shift, whole);
+        var isFull = credited >= full || workedWithGrace(day, shift, firstIn, lastOut, missed) >= full;
+        var status = isFull ? Status.PRESENT : credited >= half ? Status.HALF_DAY : Status.ABSENT;
         if (status == Status.ABSENT && !closed) { // the person may still come back, for example after lunch
             return new Result(Status.IN_PROGRESS, worked, late, 0, 0, false, firstIn, lastOut);
         }
-        return new Result(status, worked, late, earlyMinutes(day, shift, lastOut),
-                overtimeMinutes(day, shift, late, lastOut, worked, overtime), false, firstIn, lastOut);
+        return new Result(status, worked, late, early, overtimeMinutes(day, shift, missed.isPositive(), late, firstIn, lastOut, worked, overtime),
+                false, firstIn, lastOut, credited - worked);
     }
 
     /**
@@ -154,7 +173,7 @@ final class DayCalculator {
             }
         }
         return new Result(status, r.workedMinutes(), late, early, r.overtimeMinutes(), r.workedOnOffDay(), r.firstIn(),
-                r.lastOut());
+                r.lastOut(), r.creditMinutes());
     }
 
     /** Only time beyond a half day is taken as break, so a longer stay never counts for less. */
@@ -163,7 +182,7 @@ final class DayCalculator {
     }
 
     /** The worked time as if someone late or early within the grace had come and left exactly on time; 0 when no grace applies. */
-    private static int workedWithGrace(WorkDay day, ShiftRules shift, LocalDateTime firstIn, LocalDateTime lastOut) {
+    private static int workedWithGrace(WorkDay day, ShiftRules shift, LocalDateTime firstIn, LocalDateTime lastOut, Duration missed) {
         if (!fixed(day, shift) || day.date().isBefore(GRACE_KEEPS_FULL_DAY)) {
             return 0;
         }
@@ -171,8 +190,21 @@ final class DayCalculator {
         var end = shiftEnd(day, shift);
         var from = firstIn.isAfter(start) && !firstIn.isAfter(start.plusMinutes(shift.lateGraceMinutes())) ? start : firstIn;
         var to = lastOut.isBefore(end) && !lastOut.isBefore(end.minusMinutes(shift.earlyGraceMinutes())) ? end : lastOut;
-        var gross = (int) Duration.between(from, to).toMinutes();
+        var gross = (int) Duration.between(from, to).plus(missed).toMinutes();
         return gross - breakMinutes(shift, gross);
+    }
+
+    /** The part of the shift, on the clock, missed by a late arrival or early leaving that has a mark. */
+    private static Duration missed(WorkDay day, ShiftRules shift, int late, int early, LocalDateTime firstIn, LocalDateTime lastOut) {
+        if (late == 0 && early == 0) {
+            return Duration.ZERO;
+        }
+        var start = day.date().atTime(shift.startTime());
+        var end = shiftEnd(day, shift);
+        var cameAt = firstIn.isBefore(end) ? firstIn : end;
+        var leftAt = lastOut.isAfter(start) ? lastOut : start;
+        return (late == 0 ? Duration.ZERO : Duration.between(start, cameAt))
+                .plus(early == 0 ? Duration.ZERO : Duration.between(leftAt, end));
     }
 
     private static boolean fixed(WorkDay day, ShiftRules shift) {
@@ -201,14 +233,17 @@ final class DayCalculator {
         return 0;
     }
 
-    private static int overtimeMinutes(WorkDay day, ShiftRules shift, int late, LocalDateTime lastOut, int worked,
-            OvertimeRule rule) {
+    private static int overtimeMinutes(WorkDay day, ShiftRules shift, boolean credited, int late, LocalDateTime firstIn,
+            LocalDateTime lastOut, int worked, OvertimeRule rule) {
         var afterNormalHours = !day.date().isBefore(OVERTIME_AFTER_NORMAL_HOURS);
         int raw;
         if (day.halfDayOff()) { // it is not known which half is off, so only the hours can tell
             raw = afterNormalHours ? worked - normalMinutes(day, shift) / 2 : 0;
         } else if (shift.flexible()) {
             raw = worked - shift.fullDayMinutes();
+        } else if (credited) { // the missed time is not made up first, but only real work after the shift counts
+            var end = shiftEnd(day, shift);
+            raw = (int) Duration.between(firstIn.isAfter(end) ? firstIn : end, lastOut).toMinutes();
         } else {
             raw = (int) Duration.between(shiftEnd(day, shift), lastOut).toMinutes() - (afterNormalHours ? late : 0);
         }

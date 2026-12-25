@@ -48,6 +48,10 @@ class ApprovalController {
     record Note(@Size(max = 2000) String note) {
     }
 
+    /** @param choice what is chosen, for a request that offers a choice */
+    record Approve(@Size(max = 2000) String note, @Size(max = 30) String choice) {
+    }
+
     record Created(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id) {
     }
 
@@ -137,8 +141,8 @@ class ApprovalController {
 
     @PostMapping("/{id}/approve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void approve(@PathVariable UUID id, @Valid @RequestBody(required = false) Note body) {
-        approvals.approve(id, body == null ? null : body.note());
+    void approve(@PathVariable UUID id, @Valid @RequestBody(required = false) Approve body) {
+        approvals.approve(id, body == null ? null : body.note(), body == null ? null : body.choice());
     }
 
     @PostMapping("/{id}/reject")

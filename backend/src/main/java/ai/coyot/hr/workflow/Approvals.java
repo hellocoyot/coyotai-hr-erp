@@ -114,12 +114,16 @@ public class Approvals {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canCancel,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canResubmit,
             /** True if the module that owns this kind of request lets the requester change and resend it here. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canEditHere) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canEditHere,
+            /** What the approver has to choose from to approve; empty for most requests. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> choices,
+            /** What was chosen, by the last person who approved. */
+            String choice) {
     }
 
     private record Req(UUID id, String type, String title, String summary, UUID requesterId, String subjectRef,
             Map<String, String> payload, String status, int round, Instant createdAt, Instant finishedAt,
-            UUID decidedBy) {
+            UUID decidedBy, String choice) {
     }
 
     private record Step(UUID id, UUID requestId, int round, int position, StepKind kind, String builtin, UUID roleId,
@@ -132,7 +136,7 @@ public class Approvals {
 
     private static final String REQ_COLUMNS = """
             id, type, title, summary, requester_id, subject_ref, payload::text as payload, status, round,
-            created_at, finished_at, decided_by\s""";
+            created_at, finished_at, decided_by, choice\s""";
     private static final String STEP_COLUMNS = """
             id, request_id, round, position, kind, builtin, role_id, assignee_user_id, any_admin, resolve_note,
             status, activated_at, acted_by, acted_at, note, reminded_at, escalated_at\s""";
@@ -148,12 +152,13 @@ public class Approvals {
     private final AuditLog audit;
     private final ApplicationEventPublisher events;
     private final ObjectProvider<OrgChart> orgChart;
+    private final ObjectProvider<ApprovalChoices> choices;
     private final Clock clock;
 
     Approvals(JdbcTemplate jdbc, TransactionTemplate transaction, ApprovalChains chains,
             ApprovalDelegations delegations, RoleLookup roles, CompanyService company, UserDirectory users,
             Notifications notifications, AuditLog audit, ApplicationEventPublisher events,
-            ObjectProvider<OrgChart> orgChart, Clock clock) {
+            ObjectProvider<OrgChart> orgChart, ObjectProvider<ApprovalChoices> choices, Clock clock) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.chains = chains;
@@ -165,6 +170,7 @@ public class Approvals {
         this.audit = audit;
         this.events = events;
         this.orgChart = orgChart;
+        this.choices = choices;
         this.clock = clock;
     }
 
@@ -221,7 +227,7 @@ public class Approvals {
             var next = payload == null ? current.payload() : payload;
             jdbc.update("""
                     update approval_requests set title = ?, summary = ?, payload = ?::jsonb, status = 'PENDING',
-                        round = round + 1, updated_at = ? where id = ?
+                        choice = null, round = round + 1, updated_at = ? where id = ?
                     """, title.strip(), blankToNull(summary), JSON.writeValueAsString(next),
                     Timestamp.from(clock.instant()), id);
             event(id, null, scope.userId(), "RESUBMITTED", null);
@@ -232,19 +238,20 @@ public class Approvals {
 
     // ===== deciding =====
 
-    public void approve(UUID id, String note) {
-        decide(id, note, "APPROVED");
+    /** @param choice one of the request's {@link ApprovalChoices}; {@code null} when it has none */
+    public void approve(UUID id, String note, String choice) {
+        decide(id, note, "APPROVED", blankToNull(choice));
     }
 
     public void reject(UUID id, String note) {
-        decide(id, requireNote(note), "REJECTED");
+        decide(id, requireNote(note), "REJECTED", null);
     }
 
     public void sendBack(UUID id, String note) {
-        decide(id, requireNote(note), "SENT_BACK");
+        decide(id, requireNote(note), "SENT_BACK", null);
     }
 
-    private void decide(UUID id, String note, String action) {
+    private void decide(UUID id, String note, String action, String choice) {
         var me = signedIn().userId();
         checkNote(note);
         transaction.executeWithoutResult(tx -> {
@@ -257,6 +264,13 @@ public class Approvals {
             if (!canAct(step, req, acting)) {
                 throw new WorkflowException("approval.not-allowed");
             }
+            if (action.equals("APPROVED")) {
+                var offered = choices(req);
+                if (offered.isEmpty() ? choice != null : choice == null || !offered.contains(choice)) {
+                    throw new WorkflowException("approval.choice");
+                }
+                jdbc.update("update approval_requests set choice = ? where id = ?", choice, id);
+            }
             var now = clock.instant();
             var stepStatus = action.equals("APPROVED") ? "APPROVED" : "REJECTED";
             jdbc.update("update approval_steps set status = ?, acted_by = ?, acted_at = ?, note = ? where id = ?",
@@ -268,7 +282,7 @@ public class Approvals {
                 standIn.ifPresent(u -> event(id, step.id(), me, "STAND_IN", name(u)));
             }
             audit.record("UPDATE", "Approval request", id, switch (action) {
-                case "APPROVED" -> "Approved “" + req.title() + "”";
+                case "APPROVED" -> "Approved “" + req.title() + "”" + (choice == null ? "" : ", choice " + choice);
                 case "REJECTED" -> "Rejected “" + req.title() + "”";
                 default -> "Sent back “" + req.title() + "”";
             });
@@ -290,6 +304,11 @@ public class Approvals {
                 }
             }
         });
+    }
+
+    private List<String> choices(Req req) {
+        return choices.stream().filter(c -> c.type().equals(req.type())).findFirst()
+                .map(c -> c.choices(req.subjectRef())).orElse(List.of());
     }
 
     /** Only the requester, and only before it is finished (or while it is sent back). */
@@ -447,7 +466,8 @@ public class Approvals {
                     eventRows.stream().map(e -> new EventView((Instant) e[0], e[1] == null ? null : names.get(e[1]),
                             (String) e[2], (String) e[3])).toList(),
                     req.requesterId().equals(me) && (req.status().equals("PENDING") || req.status().equals("SENT_BACK")),
-                    req.requesterId().equals(me) && req.status().equals("SENT_BACK") && editable, editable);
+                    req.requesterId().equals(me) && req.status().equals("SENT_BACK") && editable, editable,
+                    choices(req), req.choice());
         });
     }
 
@@ -630,7 +650,8 @@ public class Approvals {
                     status.equals("APPROVED") ? "approved" : status.equals("REJECTED") ? "rejected" : "cancelled", note);
         }
         events.publishEvent(new ApprovalFinished(TenantContext.current().tenantId(), req.id(), req.type(),
-                req.subjectRef(), ApprovalFinished.Outcome.valueOf(status), req.requesterId(), by, req.payload()));
+                req.subjectRef(), ApprovalFinished.Outcome.valueOf(status), req.requesterId(), by, req.payload(),
+                request(req.id()).choice()));
     }
 
     private void skipOpenSteps(Req req) {
@@ -739,7 +760,7 @@ public class Approvals {
                 JSON.readValue(rs.getString("payload"), PAYLOAD), rs.getString("status"), rs.getInt("round"),
                 rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("finished_at") == null ? null : rs.getTimestamp("finished_at").toInstant(),
-                rs.getObject("decided_by", UUID.class));
+                rs.getObject("decided_by", UUID.class), rs.getString("choice"));
     }
 
     private static Step step(ResultSet rs) throws SQLException {

@@ -147,6 +147,7 @@
     },
     "approval": {
       "missing": "That request was not found.",
+      "choice": "Choose one of the two before you approve.",
       "not-allowed": "You cannot do that with this request.",
       "closed": "This request is already finished or no longer waiting for a decision.",
       "no-approver": "No one else can approve this. Ask your Company admin to set up who approves it.",
@@ -1070,6 +1071,18 @@
       "roleEmpty": "no one else holds the {{role}} role"
     },
     "yourDecision": "Your decision",
+    "chosen": "Decision",
+    "choice": {
+      "attendance": {
+        "correction": {
+          "title": "How do you want to excuse this?",
+          "MARK_ONLY": "Remove the mark only",
+          "MARK_ONLY_HINT": "The hours, the day and the overtime stay as they are.",
+          "WITH_CREDIT": "Remove the mark and give credit for the missed time",
+          "WITH_CREDIT_HINT": "The missed time counts towards a full day and is not taken off the overtime. The real hours stay as they are."
+        }
+      }
+    },
     "note": "Note (needed to reject or send back)",
     "approve": "Approve",
     "reject": "Reject",
@@ -2435,6 +2448,7 @@
       "markedAbsent": "Marked absent by HR",
       "punchNotNeeded": "No punch needed",
       "regularized": "Regularized",
+      "credit": "Credit {{time}}",
       "requestWaiting": "Request waiting"
     },
     "correction": {
@@ -2452,6 +2466,7 @@
         "REGULARIZATION": "The punches are right, for example you were on duty outside. Only after a working day has ended."
       },
       "effect": "Ask to",
+      "approverPicks": "The person who approves also decides whether the missed time counts.",
       "effects": {
         "REMOVE_MARKS": "Remove the late and left-early marks",
         "PRESENT": "Count the day as present",

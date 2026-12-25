@@ -67,6 +67,7 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Column("worked", "Worked (hours)", Type.NUMBER, true),
                 new Column("late", "Late (minutes)", Type.NUMBER, true),
                 new Column("early", "Left early (minutes)", Type.NUMBER, false),
+                new Column("credit", "Credit for missed time (minutes)", Type.NUMBER, false),
                 new Column("overtime", "Overtime (minutes)", Type.NUMBER, true),
                 new Column("overtimeStatus", "Overtime approval", Type.TEXT, false),
                 new Column("workedOff", "Worked on a day off", Type.TEXT, false),
@@ -116,6 +117,7 @@ class AttendanceDaysReport implements ReportDefinition {
             row.put("worked", Math.round(d.workedMinutes() / 6.0) / 10.0);
             row.put("late", d.lateMinutes());
             row.put("early", d.earlyMinutes());
+            row.put("credit", d.creditMinutes());
             row.put("overtime", d.overtimeMinutes());
             row.put("overtimeStatus", d.overtimeMinutes() == 0 ? "" : label(d.overtimeStatus()));
             row.put("workedOff", d.workedOnOffDay() ? "Yes" : "");

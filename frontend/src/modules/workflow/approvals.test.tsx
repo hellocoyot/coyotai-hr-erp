@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -16,7 +16,7 @@ const request = (over: Record<string, unknown> = {}) => ({
   requesterId: 'u1', requesterName: 'Asha Nair', status: 'PENDING', createdAt: '2026-12-24T09:00:00Z', canDecide: true, ...over,
 })
 const step = (over: Record<string, unknown> = {}) => ({ position: 1, kind: 'COMPANY_ADMINS', status: 'PENDING', anyAdmin: true, escalated: false, ...over })
-const detail = (over: Record<string, unknown> = {}, steps = [step()]) => ({ request: request(over), payload: {}, steps, events: [], canCancel: false, canResubmit: false, canEditHere: false })
+const detail = (over: Record<string, unknown> = {}, steps = [step()]) => ({ request: request(over), payload: {}, steps, events: [], canCancel: false, canResubmit: false, canEditHere: false, choices: [] as string[] })
 
 function show(address: string, replies: Record<string, unknown>) {
   vi.stubGlobal(
@@ -60,6 +60,30 @@ test('when a decision is refused, the reason stands beside the buttons', async (
   const decision = await screen.findByRole('region', { name: 'Your decision' })
   fireEvent.click(within(decision).getByRole('button', { name: 'Reject' }))
   expect(await within(decision).findByRole('alert')).toBeDefined()
+})
+
+test('an excuse is approved only after picking one of the two choices, and the decision is shown afterwards', async () => {
+  const sent: unknown[] = []
+  const excuse = { type: 'attendance.correction', typeLabel: 'Attendance correction', title: 'Attendance request' }
+  const asked = { ...detail(excuse), choices: ['MARK_ONLY', 'WITH_CREDIT'] }
+  show('/approvals/r1', { 'GET /api/v1/approvals/inbox': { total: 0, items: [] }, 'GET /api/v1/approvals/r1': asked, 'POST /api/v1/approvals/r1/approve': new Response(null, { status: 204 }) })
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (request: Request) => {
+    if (request.method === 'POST') sent.push(await request.clone().json())
+    return answer(request)
+  })
+  const decision = within(await screen.findByRole('region', { name: 'Your decision' }))
+  fireEvent.click(decision.getByRole('button', { name: 'Approve' }))
+  expect((await decision.findByRole('alert')).textContent).toBe('Choose one of the two before you approve.')
+  expect(sent).toEqual([])
+  fireEvent.click(decision.getByRole('radio', { name: /give credit for the missed time/ }))
+  expect(decision.queryByRole('alert')).toBeNull()
+  fireEvent.click(decision.getByRole('button', { name: 'Approve' }))
+  await waitFor(() => expect(sent).toEqual([{ note: '', choice: 'WITH_CREDIT' }]))
+  cleanup()
+  show('/approvals/r1', { 'GET /api/v1/approvals/inbox': { total: 0, items: [] }, 'GET /api/v1/approvals/r1': { ...detail({ ...excuse, status: 'APPROVED', canDecide: false }), choice: 'MARK_ONLY' } })
+  expect(await screen.findByText('Remove the mark only')).toBeDefined()
+  expect(screen.queryByRole('radio')).toBeNull()
 })
 
 test.each(['SENT_BACK', 'CANCELLED'])('a step that sent the request back does not read as rejected (%s)', async (status) => {

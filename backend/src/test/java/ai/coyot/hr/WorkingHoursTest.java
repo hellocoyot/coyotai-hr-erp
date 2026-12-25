@@ -861,6 +861,89 @@ class WorkingHoursTest extends IntegrationTest {
         lock().andExpect(status().isNoContent());
     }
 
+    // ----- an excused late arrival or early leaving: the approver picks (rule R3) -----
+
+    /** Asks to remove the marks of the day and returns the approval request. */
+    private String excuse(LocalDate date) throws Exception {
+        send(asha, post("/api/v1/me/corrections"), "{\"date\":\"" + date + "\",\"type\":\"REGULARIZATION\","
+                + "\"effect\":\"REMOVE_MARKS\",\"reason\":\"The buses were on strike\"}").andExpect(status().isCreated());
+        var inbox = read(mgr, "/api/v1/approvals/inbox?size=50");
+        return JsonPath.<List<String>>read(inbox, "$.items[?(@.type=='attendance.correction')].id").getFirst();
+    }
+
+    private ResultActions approve(Person who, String request, String body) throws Exception {
+        return send(who, post("/api/v1/approvals/" + request + "/approve"), body);
+    }
+
+    private void isDay(LocalDate date, String status, int worked, int credit, int overtime) throws Exception {
+        var row = day(ashaId, date);
+        assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo(status);
+        assertThat(JsonPath.<Integer>read(row, "$.workedMinutes")).isEqualTo(worked);
+        assertThat(JsonPath.<Integer>read(row, "$.creditMinutes")).isEqualTo(credit);
+        assertThat(JsonPath.<Integer>read(row, "$.overtimeMinutes")).isEqualTo(overtime);
+    }
+
+    @Test
+    void theApproverPicksWhetherAnExcuseGivesCredit() throws Exception {
+        sundayWork();
+        clock.now = LATER.plusDays(3).atTime(12, 0).atZone(INDIA).toInstant();
+        for (var i = 0; i < 2; i++) { // Monday and Tuesday: an hour late, two hours longer
+            hrPunch(ashaId, "IN", LATER.plusDays(i), "10:00");
+            hrPunch(ashaId, "OUT", LATER.plusDays(i), "20:00");
+        }
+        worked(ashaId, LATER.plusDays(2), "16:00"); // Wednesday: leaves two hours early
+        isDay(LATER, "PRESENT", 540, 0, 60);
+        var request = excuse(LATER);
+        var detail = read(mgr, "/api/v1/approvals/" + request);
+        assertThat(JsonPath.<List<String>>read(detail, "$.choices")).containsExactly("MARK_ONLY", "WITH_CREDIT");
+        // It must be picked, and only from the two.
+        for (var body : List.of("", "{\"note\":\"Fine\"}", "{\"choice\":\"DOUBLE\"}")) {
+            approve(mgr, request, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("approval.choice"));
+        }
+        // Not by the person who asked.
+        approve(asha, request, "{\"choice\":\"WITH_CREDIT\"}").andExpect(status().is4xxClientError());
+        isDay(LATER, "PRESENT", 540, 0, 60);
+        approve(mgr, request, "{\"choice\":\"MARK_ONLY\"}").andExpect(status().isNoContent());
+        isDay(LATER, "PRESENT", 540, 0, 60);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.lateMinutes")).isZero();
+        assertThat(JsonPath.<String>read(read(asha, "/api/v1/approvals/" + request), "$.choice")).isEqualTo("MARK_ONLY");
+
+        var tuesday = LATER.plusDays(1);
+        approve(mgr, excuse(tuesday), "{\"choice\":\"WITH_CREDIT\"}").andExpect(status().isNoContent());
+        isDay(tuesday, "PRESENT", 540, 60, 120);
+        assertThat(JsonPath.<Integer>read(day(ashaId, tuesday), "$.lateMinutes")).isZero();
+        // The manager is asked for the two hours now, not for the one before.
+        var titles = JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox?size=50"), "$.items[?(@.type=='attendance.overtime')].title");
+        assertThat(titles).filteredOn(t -> t.contains("29 Dec")).singleElement().asString().endsWith("2h 00m");
+
+        var wednesday = LATER.plusDays(2);
+        isDay(wednesday, "HALF_DAY", 360, 0, 0);
+        approve(mgr, excuse(wednesday), "{\"choice\":\"WITH_CREDIT\"}").andExpect(status().isNoContent());
+        isDay(wednesday, "PRESENT", 360, 120, 0);
+        // It stays after calculating again, and goes when a corrected punch shows there was nothing to excuse.
+        calculate(LATER, wednesday);
+        isDay(tuesday, "PRESENT", 540, 60, 120);
+        isDay(wednesday, "PRESENT", 360, 120, 0);
+        hrPunch(ashaId, "OUT", wednesday, "18:00");
+        isDay(wednesday, "PRESENT", 480, 0, 0);
+    }
+
+    @Test
+    void otherRequestsHaveNoChoiceAndARejectedExcuseGivesNothing() throws Exception {
+        sundayWork();
+        clock.now = LATER.plusDays(1).atTime(12, 0).atZone(INDIA).toInstant();
+        hrPunch(ashaId, "IN", LATER, "10:00");
+        hrPunch(ashaId, "OUT", LATER, "20:00");
+        var overtime = JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox?size=50"),
+                "$.items[?(@.type=='attendance.overtime')].id").getFirst();
+        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/" + overtime), "$.choices")).isEmpty();
+        approve(mgr, overtime, "{\"choice\":\"WITH_CREDIT\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("approval.choice"));
+        send(mgr, post("/api/v1/approvals/" + excuse(LATER) + "/reject"), "{\"note\":\"No strike that day\"}").andExpect(status().isNoContent());
+        isDay(LATER, "PRESENT", 540, 0, 60);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.lateMinutes")).isEqualTo(60);
+    }
+
     // ----- two punches at the same moment -----
 
     @Test

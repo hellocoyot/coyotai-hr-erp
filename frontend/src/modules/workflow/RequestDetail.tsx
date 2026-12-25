@@ -81,6 +81,7 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
   const [note, setNote] = useState('')
   const [title, setTitle] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
+  const [picked, setPicked] = useState('')
   const detail = useQuery({
     queryKey: ['approvals', 'detail', id],
     queryFn: async () => {
@@ -103,7 +104,7 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
             : action === 'comment'
               ? await api.POST('/api/v1/approvals/{id}/comment', { params: { path }, body: { note } })
               : action === 'approve'
-                ? await api.POST('/api/v1/approvals/{id}/approve', { params: { path }, body: { note } })
+                ? await api.POST('/api/v1/approvals/{id}/approve', { params: { path }, body: { note, choice: picked || undefined } })
                 : action === 'reject'
                   ? await api.POST('/api/v1/approvals/{id}/reject', { params: { path }, body: { note } })
                   : await api.POST('/api/v1/approvals/{id}/send-back', { params: { path }, body: { note } })
@@ -125,7 +126,12 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
 
   if (detail.isPending) return <Skeleton className="m-4 h-40" />
   if (detail.isError) return <p role="alert" className="p-4">{t('error.unknown')}</p>
-  const { request, steps, events, payload } = detail.data
+  const { request, steps, events, payload, choices, choice } = detail.data
+  const choiceText = (code: string) => t(`approvals.choice.${request.type}.${code}`)
+  const approve = () => {
+    if (choices.length > 0 && !picked) return setProblem(t('error.approval.choice'))
+    act.mutate('approve')
+  }
   const when = (iso: string) => {
     const date = new Date(iso)
     return `${formatDate(date, settings?.dateFormat ?? 'DAY_MONTH_YEAR')}, ${formatTime(date, settings?.timeFormat ?? 'H12')}`
@@ -224,6 +230,13 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
         </div>
       )}
 
+      {choice && (
+        <p className="rounded-xl border bg-muted/60 px-4 py-3.5 text-sm">
+          <span className="block text-muted-foreground">{t('approvals.chosen')}</span>
+          <span className="font-medium">{choiceText(choice)}</span>
+        </p>
+      )}
+
       {(request.summary || Object.keys(payload).length > 0) && (
         <div className="divide-y rounded-xl border bg-muted/60 text-sm">
           {request.summary && <p className="px-4 py-3.5 break-words whitespace-pre-wrap">{request.summary}</p>}
@@ -248,13 +261,37 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
 
       {request.canDecide && (
         <section
-          className="-mx-5 mt-auto -mb-6 flex flex-col gap-3 border-t bg-background px-5 py-4 [@media(min-height:44rem)]:sticky [@media(min-height:44rem)]:-bottom-6"
+          // With a choice to make it is tall, and must not cover the facts the choice is about.
+          className={`-mx-5 mt-auto -mb-6 flex flex-col gap-3 border-t bg-background px-5 py-4 ${choices.length > 0 ? '' : '[@media(min-height:44rem)]:sticky [@media(min-height:44rem)]:-bottom-6'}`}
           aria-label={t('approvals.yourDecision')}
         >
+          {choices.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1.5 text-sm font-medium">{choiceText('title')}</legend>
+              {choices.map((code) => (
+                <label key={code} className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm font-medium transition-colors has-checked:border-primary has-checked:bg-accent/50">
+                  <input
+                    type="radio"
+                    name="approval-choice"
+                    className="mt-0.5"
+                    checked={picked === code}
+                    onChange={() => {
+                      setPicked(code)
+                      setProblem('')
+                    }}
+                  />
+                  <span>
+                    {choiceText(code)}
+                    <span className="block font-normal text-muted-foreground">{choiceText(`${code}_HINT`)}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {failure}
           <TextareaField label={t('approvals.note')} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Button className="max-sm:w-full" disabled={busy} onClick={() => act.mutate('approve')}>
+            <Button className="max-sm:w-full" disabled={busy} onClick={approve}>
               <Check aria-hidden />
               {t('approvals.approve')}
             </Button>

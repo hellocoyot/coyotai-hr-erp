@@ -720,7 +720,7 @@ class DailyAttendanceApiTest extends IntegrationTest {
         send(asha, post(CORRECTIONS), body.formatted("PRESENT")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("correction.no-change"));
         send(asha, post(CORRECTIONS), body.formatted("REMOVE_MARKS")).andExpect(status().isCreated());
-        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.correction") + "/approve"), "").andExpect(status().isNoContent());
+        send(mgr, post("/api/v1/approvals/" + inboxId(mgr, "attendance.correction") + "/approve"), "{\"choice\":\"MARK_ONLY\"}").andExpect(status().isNoContent());
         assertThat(JsonPath.<Integer>read(oneDay(hrA, ashaId, day), "$.lateMinutes")).isZero();
         send(hrA, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + day + "\",\"to\":\"" + day + "\"}")
                 .andExpect(status().isOk());

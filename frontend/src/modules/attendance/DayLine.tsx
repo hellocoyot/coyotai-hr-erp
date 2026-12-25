@@ -16,6 +16,7 @@ export function DayBadges({ day }: { day: DayView }) {
       {day.punchNotNeeded && day.status === 'PRESENT' && <Badge variant="outline">{t('time.attendance.punchNotNeeded')}</Badge>}
       {day.markedAbsent && <Badge variant="outline">{t('time.attendance.markedAbsent')}</Badge>}
       {day.regularized && <Badge variant="outline">{t('time.attendance.regularized')}</Badge>}
+      {day.creditMinutes > 0 && <Badge variant="outline">{t('time.attendance.credit', { time: minutesText(day.creditMinutes) })}</Badge>}
       {day.requestWaiting && <Badge variant="warning">{t('time.attendance.requestWaiting')}</Badge>}
       {day.overtimeMinutes > 0 && (
         <Badge variant="outline">{t(`time.attendance.overtime.${day.overtimeStatus}`, { time: minutesText(day.overtimeMinutes) })}</Badge>

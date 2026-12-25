@@ -177,6 +177,80 @@ class DayCalculatorTest {
                 .isEqualTo(lateAndShort.status());
     }
 
+    private static DayCalculator.Result excused(ShiftRules shift, Entry in, Entry out, boolean credit) {
+        var d = day(Kind.WORKING, false, shift);
+        return DayCalculator.adjust(DayCalculator.calculate(d, true, List.of(in, out), true, OT, credit), Kind.WORKING, false,
+                DayCalculator.Override.REMOVE_MARKS);
+    }
+
+    private static void excuse(Entry in, Entry out, boolean credit, Status status, int worked, int credited, int overtime) {
+        var r = excused(OFFICE, in, out, credit);
+        assertThat(r.status()).isEqualTo(status);
+        assertThat(r.workedMinutes()).isEqualTo(worked);
+        assertThat(r.creditMinutes()).isEqualTo(credited);
+        assertThat(r.overtimeMinutes()).isEqualTo(overtime);
+        assertThat(r.lateMinutes()).isZero();
+        assertThat(r.earlyMinutes()).isZero();
+    }
+
+    /** The table of rule R3 in docs/specs/working-time-plan.md. */
+    @Test
+    void anExcuseTakesOnlyTheMarkOrCreditsTheMissedTimeToo() {
+        excuse(in(10, 0), out(18, 0), false, Status.HALF_DAY, 420, 0, 0);
+        excuse(in(10, 0), out(18, 0), true, Status.PRESENT, 420, 60, 0);
+        excuse(in(10, 0), out(19, 0), false, Status.PRESENT, 480, 0, 0);
+        excuse(in(10, 0), out(19, 0), true, Status.PRESENT, 480, 60, 60);
+        excuse(in(10, 0), out(20, 0), false, Status.PRESENT, 540, 0, 60);
+        excuse(in(10, 0), out(20, 0), true, Status.PRESENT, 540, 60, 120);
+        // Leaving early, alone and with a late arrival.
+        excuse(in(9, 0), out(16, 0), false, Status.HALF_DAY, 360, 0, 0);
+        excuse(in(9, 0), out(16, 0), true, Status.PRESENT, 360, 120, 0);
+        excuse(in(10, 0), out(16, 0), true, Status.PRESENT, 300, 180, 0);
+        // The other side stays within its grace: that is no missed time, and the day is full all the same.
+        excuse(in(10, 0), out(17, 55), true, Status.PRESENT, 415, 60, 0);
+        // The break is not credited as work: a short stay had none taken off yet.
+        excuse(in(15, 0), out(18, 0), true, Status.PRESENT, 180, 300, 0);
+    }
+
+    /** Real punches have seconds; losing a minute to rounding would leave a Half day. */
+    @Test
+    void theSecondsOfAPunchDoNotCostTheCreditedDay() {
+        var came = new Entry(true, MONDAY.atTime(10, 0, 40));
+        var left = new Entry(false, MONDAY.atTime(16, 0, 20));
+        for (var r : List.of(excused(OFFICE, came, out(18, 0), true), excused(OFFICE, in(9, 0), left, true), excused(OFFICE, came, left, true))) {
+            assertThat(r.status()).isEqualTo(Status.PRESENT);
+            assertThat(r.workedMinutes() + r.creditMinutes()).isEqualTo(480);
+        }
+    }
+
+    @Test
+    void creditIsNeverMoreThanTheMissedPartOfTheShift() {
+        // On time: nothing to credit, and no more overtime.
+        excuse(in(9, 5), out(20, 0), true, Status.PRESENT, 595, 0, 120);
+        // Came only after the shift: overtime counts the real work, not the time since the shift's end.
+        excuse(in(19, 0), out(21, 0), true, Status.PRESENT, 120, 480, 120);
+        // Left again before the shift began.
+        excuse(in(6, 0), out(8, 0), true, Status.PRESENT, 120, 480, 0);
+        // A missing punch stays one: there are no hours to add to.
+        var missing = DayCalculator.calculate(day(Kind.WORKING, false, OFFICE), true, List.of(in(10, 0)), true, OT, true);
+        assertThat(missing.status()).isEqualTo(Status.MISSING_PUNCH);
+        assertThat(missing.creditMinutes()).isZero();
+        // Flexible hours, a half day off and days off have no marks, so no credit.
+        assertThat(excused(FLEX, in(10, 0), out(15, 0), true).creditMinutes()).isZero();
+        for (var d : List.of(day(Kind.WORKING, true, OFFICE), day(Kind.HOLIDAY, false, OFFICE))) {
+            assertThat(DayCalculator.calculate(d, true, List.of(in(11, 0), out(15, 0)), true, OT, true).creditMinutes()).isZero();
+        }
+        // A night shift, late and until after midnight.
+        var night = excused(NIGHT, new Entry(true, MONDAY.atTime(23, 0)), new Entry(false, MONDAY.plusDays(1).atTime(7, 0)), true);
+        assertThat(night.status()).isEqualTo(Status.PRESENT);
+        assertThat(night.creditMinutes()).isEqualTo(60);
+        assertThat(night.overtimeMinutes()).isEqualTo(60);
+        // Someone who need not punch has nothing to excuse.
+        var free = DayCalculator.withoutPunching(DayCalculator.calculate(day(Kind.WORKING, false, OFFICE), true,
+                List.of(in(10, 0), out(18, 0)), true, OT, true), Kind.WORKING, true);
+        assertThat(free.creditMinutes()).isZero();
+    }
+
     @Test
     void weeklyOffAndHolidayStayAndNoteWork() {
         assertThat(calc(day(Kind.WEEKLY_OFF, false, OFFICE), List.of(), true).status()).isEqualTo(Status.WEEKLY_OFF);

@@ -4292,6 +4292,10 @@ export interface components {
             title: string;
             summary?: string;
         };
+        Approve: {
+            note?: string;
+            choice?: string;
+        };
         NewStandIn: {
             /** Format: uuid */
             personId: string;
@@ -4899,6 +4903,8 @@ export interface components {
             dayOffStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
             dayOffForHr: boolean;
             punchNotNeeded: boolean;
+            /** Format: int32 */
+            creditMinutes: number;
         };
         Extra: {
             key: string;
@@ -5571,6 +5577,8 @@ export interface components {
             canCancel: boolean;
             canResubmit: boolean;
             canEditHere: boolean;
+            choices: string[];
+            choice?: string;
         };
         ApprovalEvent: {
             /** Format: date-time */
@@ -9873,7 +9881,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["Note"];
+                "application/json": components["schemas"]["Approve"];
             };
         };
         responses: {

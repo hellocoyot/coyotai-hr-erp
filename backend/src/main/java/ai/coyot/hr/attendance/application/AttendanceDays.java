@@ -70,7 +70,9 @@ public class AttendanceDays {
             /** Work on a day off that waits for HR here, for the same reason as overtime. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffForHr,
             /** The person does not need to punch, so a working day without punches counts as Present. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNotNeeded) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNotNeeded,
+            /** Missed time credited by the approver of an excuse; not part of the worked minutes. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int creditMinutes) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -369,7 +371,7 @@ public class AttendanceDays {
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
                     d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d),
                     d.getDayOffStatus(), dayOffForHr(d), punchNeeded.containsKey(d.getEmployeeId())
-                            && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate())));
+                            && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate()), d.getCreditMinutes()));
         }
         return out;
     }

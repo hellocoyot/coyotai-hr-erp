@@ -187,7 +187,7 @@ Every change counts from the day it is built; earlier days keep their result.
 4. ✅ Q2: approval of work on days off. Built 2026-12-25, see "Work on days off" in [2.3](2.3-daily-attendance.md). Extra pay waits for payroll.
 5. ✅ G1 and G2. Built 2026-12-25, see "Set for one person" in [2.3](2.3-daily-attendance.md).
 6. Step 2.6, leave in daily use, with the leave table above as its test list.
-   The rules of section 9 (R1 to R4) are written but **not built**; the owner says when each one starts.
+   Of the rules in section 9, R3 is ✅ built (2026-12-25). R1, R2 and R4 are written but **not built**; the owner says when each one starts.
 7. One trial month with made-up companies: office, shop, factory, hospital, security, flexible. Every day is compared with an answer worked out by hand.
 8. Payroll (Phase 3) only after that.
 
@@ -199,7 +199,7 @@ These come from articles, not from the law text. Each state can have its own rul
 - **Kerala, work on a national or festival holiday:** one page says twice the wage **and** another day off ([Simpliance](https://simpliance.in/nfh_detail/kerala)). Ask before the pay part of Q2 is decided.
 - **UAE:** 25% extra for overtime and 50% extra at night ([Zoho](https://www.zoho.com/en-ae/payroll/academy/compliance/working-hours-overtime-and-ramadan-rules-in-uae.html)). **USA:** 1.5 times beyond 40 hours a week ([Deel](https://www.deel.com/blog/global-overtime-laws-by-country/)).
 
-## 9. Real hours, long duty, excused lateness and extra shifts (written 2026-12-25, **nothing built**)
+## 9. Real hours, long duty, excused lateness and extra shifts (written 2026-12-25; **only R3 is built**)
 R1 to R3 are the owner's recommendations. R4 and the points marked *(Claude)* were suggested by Claude; the owner asked to write all of it into this plan. All four are extras that the requirements document does not spell out. Like every rule here, each counts from a date, and earlier days and locked months do not change.
 
 **How it was before:** checked in the program on 2026-12-25. A person has one shift a day and nobody can mark a second one. The hours of a finished day are first in to last out, minus the break, and are saved in full. Only the overtime is cut at the company's daily limit, and nobody is told how much was cut. When a duty runs past the time the app can follow, the day shows Missing punch with 0 hours; the punches themselves are kept.
@@ -214,7 +214,7 @@ R1 to R3 are the owner's recommendations. R4 and the points marked *(Claude)* we
 - *(Claude)* A company sets after how many hours without a break between duties HR gets a **warning** (for example 12). It is a warning only: it never hides, cuts or refuses hours.
 - The app never says that a long duty is legal. What each country and state allows, and the rest needed between duties, must be confirmed with a labour-law consultant.
 
-### R3. Two choices when lateness is excused (answers item 52)
+### R3. Two choices when lateness or leaving early is excused (answers item 52) ✅ Built 2026-12-25
 - **Excuse the late mark only.** The mark goes away; hours, status and overtime stay as they are.
 - **Excuse the late mark and give credit for the missed time.** The late minutes also count towards the full day and are not taken off the overtime.
 - *(Claude)* The real hours stay as they are and the credit is shown beside them: "Worked 9 h, credit 1 h". The credit is never more than the late minutes.
@@ -235,10 +235,9 @@ Known answers (shift 09:00–18:00, 1-hour break, full day 8 h, grace 10 minutes
 5. Companies without double shifts change nothing. This is not a monthly shift plan (G3 stays "only when a client needs it").
 
 ### Still to decide before building
-- **R3: who picks the choice?** Today the employee asks and the manager approves; HR cannot excuse a day directly (decided in step 2.4). *Suggest: whoever approves picks one of the two.*
-- **R3: leaving early.** Should the same two choices exist for it? *Suggest: yes.*
+- **R3** is answered (owner, 2026-12-25): whoever approves picks one of the two, and leaving early has the same two choices. As built: see [2.4](2.4-attendance-corrections.md).
 - **R4: overtime limit.** Does the daily overtime limit apply to an extra shift that counts as overtime? *Suggest: no, because it was approved by itself.*
 - **R4: pay and rest.** How do a hospital, a factory and a security company pay double shifts (item 39)? Ask before building R4.
 
 ### Suggested order
-R3 first (small, for every company), then the "over the limit" part of R1, then R4 together with R2 and the rest of R1. The owner has not yet chosen whether they come before or after step 2.6.
+✅ R3 first (small, for every company), then the "over the limit" part of R1, then R4 together with R2 and the rest of R1. The owner has not yet chosen whether they come before or after step 2.6.

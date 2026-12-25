@@ -25,6 +25,8 @@ public class AttendanceDay extends TimeRecord {
     private int lateMinutes;
     private int earlyMinutes;
     private int overtimeMinutes;
+    /** Missed time that an approver credited; never part of the worked minutes. */
+    private int creditMinutes;
     @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
     private OvertimeStatus overtimeStatus = OvertimeStatus.NONE;
     private UUID overtimeRequestId;
@@ -62,6 +64,8 @@ public class AttendanceDay extends TimeRecord {
     public void setEarlyMinutes(int v) { earlyMinutes = v; }
     public int getOvertimeMinutes() { return overtimeMinutes; }
     public void setOvertimeMinutes(int v) { overtimeMinutes = v; }
+    public int getCreditMinutes() { return creditMinutes; }
+    public void setCreditMinutes(int v) { creditMinutes = v; }
     public OvertimeStatus getOvertimeStatus() { return overtimeStatus; }
     public void setOvertimeStatus(OvertimeStatus v) { overtimeStatus = v; }
     public UUID getOvertimeRequestId() { return overtimeRequestId; }
