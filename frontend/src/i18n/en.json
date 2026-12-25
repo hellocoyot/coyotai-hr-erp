@@ -2460,7 +2460,7 @@
         "extraTitle": "Extra shifts and long duty",
         "extraAbout": "For companies where someone sometimes works a second shift, such as an evening nurse who stays for the night. Companies without extra shifts leave this off.",
         "extra": "People can be given extra shifts",
-        "extraHint": "HR or the manager adds one under People, Attendance, before or after the work. It counts only once it is approved.",
+        "extraHint": "HR or the manager adds one under Time and attendance → Attendance, before or after the work. It counts only once it is approved.",
         "extraCounts": "An extra shift counts as",
         "extraAsOvertime": "Overtime: its hours",
         "extraAsShift": "A second shift: one whole or half shift",
