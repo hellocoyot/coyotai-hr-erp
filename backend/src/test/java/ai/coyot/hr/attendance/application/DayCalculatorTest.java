@@ -206,6 +206,33 @@ class DayCalculatorTest {
         assertThat(calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(23, 59)), true).overtimeMinutes()).isEqualTo(240);
     }
 
+    /** Overtime of a day on the office shift (09:00-18:00) with one punch in and one out. */
+    static int overtime(LocalDate date, LocalTime in, LocalTime out) {
+        var d = new WorkDay(date, Kind.WORKING, false, null, null, UUID.randomUUID(), ShiftSource.OWN, OFFICE);
+        return calc(d, List.of(new Entry(true, date.atTime(in)), new Entry(false, date.atTime(out))), true).overtimeMinutes();
+    }
+
+    @Test
+    void whoComesAfterTheShiftHasEndedGetsOvertimeFromThePunchIn() {
+        var first = DayCalculator.OVERTIME_FROM_PUNCH_IN;
+        assertThat(overtime(first, LocalTime.of(9, 0), LocalTime.of(20, 0))).isEqualTo(120);
+        assertThat(overtime(first, LocalTime.of(14, 0), LocalTime.of(20, 0))).isEqualTo(120);
+        assertThat(overtime(first, LocalTime.of(18, 0), LocalTime.of(20, 0))).isEqualTo(120);
+        assertThat(overtime(first, LocalTime.of(19, 0), LocalTime.of(21, 0))).isEqualTo(120);
+        assertThat(overtime(first, LocalTime.of(20, 0), LocalTime.of(20, 20))).isZero();
+        assertThat(overtime(first, LocalTime.of(20, 0), LocalTime.of(20, 30))).isEqualTo(30);
+        assertThat(overtime(first, LocalTime.of(23, 21), LocalTime.of(23, 21))).isZero();
+        assertThat(overtime(first, LocalTime.of(18, 30), LocalTime.of(23, 30))).isEqualTo(240);
+    }
+
+    @Test
+    void daysBeforeTheNewOvertimeRuleKeepTheOldOne() {
+        var before = DayCalculator.OVERTIME_FROM_PUNCH_IN.minusDays(1);
+        assertThat(overtime(before, LocalTime.of(19, 0), LocalTime.of(21, 0))).isEqualTo(180);
+        assertThat(overtime(before, LocalTime.of(20, 0), LocalTime.of(20, 20))).isEqualTo(140);
+        assertThat(overtime(before, LocalTime.of(23, 21), LocalTime.of(23, 21))).isEqualTo(240);
+    }
+
     @Test
     void flexibleShiftHasNoLateOrEarlyAndOvertimeIsBeyondFullDay() {
         var r = calc(day(Kind.WORKING, false, FLEX), List.of(in(11, 0), out(19, 45)), true); // 525 min
