@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankShift, crossesMidnight, fromShift, hoursText, minutesOfHours, shiftBody, shiftProblem, spanMinutes, type ShiftFormValues } from './shiftValues'
+import { blankShift, crossesMidnight, fromShift, hoursText, minutesOfHours, shiftBody, shiftProblem, spanMinutes, unreachableFullDay, type ShiftFormValues } from './shiftValues'
 
 const day = (change: Partial<ShiftFormValues> = {}): ShiftFormValues => ({ ...blankShift(), name: 'General', code: 'G', ...change })
 
@@ -44,6 +44,22 @@ describe('shift values', () => {
     expect(shiftProblem(day({ flexible: true, startTime: '07:00', endTime: '19:00' }))).toBeNull()
     expect(shiftProblem(day({ flexible: true, startTime: '09:00', endTime: '16:00' }))).toBe('error.shift.window-short')
     expect(shiftProblem(day({ flexible: true, startTime: '20:00', endTime: '06:00' }))).toBe('error.shift.flexible-window')
+  })
+
+  it('notices a full day nobody can reach, and still lets it be saved', () => {
+    const nineToFive = day({ startTime: '09:00', endTime: '17:00' })
+    expect(unreachableFullDay(nineToFive)).toEqual({ worked: '7', full: '8' })
+    expect(shiftProblem(nineToFive)).toBeNull()
+    expect(unreachableFullDay(day())).toBeNull()
+    expect(unreachableFullDay(day({ endTime: '17:00', fullHours: '7' }))).toBeNull()
+    expect(unreachableFullDay(day({ endTime: '17:00', breakMinutes: '0' }))).toBeNull()
+    expect(unreachableFullDay(day({ endTime: '17:59' }))).not.toBeNull()
+    expect(unreachableFullDay(day({ startTime: '22:00', endTime: '06:00', breakMinutes: '30', fullHours: '7.5' }))).toBeNull()
+    expect(unreachableFullDay(day({ startTime: '22:00', endTime: '06:00', breakMinutes: '30' }))).toEqual({ worked: '7.5', full: '8' })
+    // the break only comes out of the time beyond the half day
+    expect(unreachableFullDay(day({ endTime: '13:30', fullHours: '5' }))).toEqual({ worked: '4', full: '5' })
+    expect(unreachableFullDay(day({ flexible: true }))).toBeNull()
+    expect(unreachableFullDay(day({ fullHours: '' }))).toBeNull()
   })
 
   it('builds the request, with no grace for a flexible shift', () => {

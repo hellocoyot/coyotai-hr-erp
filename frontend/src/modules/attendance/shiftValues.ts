@@ -105,6 +105,21 @@ export function shiftProblem(v: ShiftFormValues): string | null {
   return null
 }
 
+/**
+ * A fixed shift whose full day cannot be reached by coming and leaving on time: the hours it gives and the hours a full
+ * day needs, for a warning. Null when it can be reached. Counts the break as the server does (DayCalculator): only out
+ * of the time beyond the half day.
+ */
+export function unreachableFullDay(v: ShiftFormValues): { worked: string; full: string } | null {
+  const full = minutesOfHours(v.fullHours)
+  const half = minutesOfHours(v.halfHours)
+  const rest = wholeMinutes(v.breakMinutes)
+  if (v.flexible || !v.startTime || !v.endTime || v.startTime === v.endTime || full === null || half === null || rest === null) return null
+  const span = spanMinutes(v.startTime, v.endTime)
+  const worked = span - Math.min(rest, Math.max(0, span - half))
+  return worked < full ? { worked: hoursText(worked), full: hoursText(full) } : null
+}
+
 export function shiftBody(v: ShiftFormValues, version?: number) {
   return {
     name: v.name.trim(),

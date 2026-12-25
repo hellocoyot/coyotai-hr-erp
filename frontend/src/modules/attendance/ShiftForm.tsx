@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, errorCode } from '../../api/client'
 import { Button, Field } from '../../components/Form'
-import { blankShift, crossesMidnight, fromShift, shiftBody, shiftProblem, type ShiftFormValues, type ShiftView } from './shiftValues'
+import { blankShift, crossesMidnight, fromShift, shiftBody, shiftProblem, unreachableFullDay, type ShiftFormValues, type ShiftView } from './shiftValues'
 
 export type ShiftMode = { kind: 'add' } | { kind: 'edit'; shift: ShiftView }
 
@@ -30,6 +30,7 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
       close()
     },
   })
+  const unreachable = unreachableFullDay(values)
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     const found = shiftProblem(values)
@@ -71,6 +72,11 @@ export function ShiftForm({ mode, close }: { mode: ShiftMode; close: () => void 
           <Field label={t('time.shifts.appliesFrom')} type="date" value={values.appliesFrom} onChange={(e) => set('appliesFrom', e.target.value)} />
           <p className="text-sm text-muted-foreground">{t('time.shifts.appliesFromHint')}</p>
         </div>
+      )}
+      {unreachable && (
+        <p role="status" className="rounded-lg bg-warning-soft px-3.5 py-3 text-sm text-warning">
+          {t('time.shifts.fullDayUnreachable', unreachable)}
+        </p>
       )}
       {(problem || save.isError) && (
         <p role="alert" className="text-sm text-destructive">

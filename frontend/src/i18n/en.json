@@ -2027,6 +2027,7 @@
       "breakHint": "Enter 0 if the break counts as working time.",
       "fullDay": "Hours for a full day",
       "halfDay": "Hours for a half day",
+      "fullDayUnreachable": "This shift gives {{worked}} hours of work after the break, but a full day needs {{full}}. People who come and leave on time will never get a full day. You can still save it.",
       "lateGrace": "Late grace (minutes)",
       "earlyGrace": "Early-leaving grace (minutes)",
       "windowLine": "anytime {{times}}",

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -56,6 +56,18 @@ test('shifts show their times, a night shift says it ends the next day, and each
   const picker = (await screen.findByRole('combobox', { name: 'Kochi' })) as HTMLSelectElement
   expect(picker.value).toBe('s1')
   expect(within(picker).getByRole('option', { name: /Night/ })).toBeDefined()
+})
+
+test('the shift form warns about a full day nobody can reach, and saving still works', async () => {
+  const close = vi.fn()
+  show(<ShiftForm mode={{ kind: 'add' }} close={close} />, { '/api/v1/shifts': { id: 's9' } })
+  expect(screen.queryByText(/never get a full day/)).toBeNull()
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Nine to five' } })
+  fireEvent.change(screen.getByLabelText('Short code *'), { target: { value: 'N5' } })
+  fireEvent.change(screen.getByLabelText('Ends at'), { target: { value: '17:00' } })
+  expect(screen.getByText(/gives 7 hours of work after the break, but a full day needs 8/)).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(close).toHaveBeenCalled())
 })
 
 test('the shift form says that a break of 0 counts as working time', () => {
