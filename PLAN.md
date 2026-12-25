@@ -417,6 +417,7 @@ On their **own** record everyone except a Company admin acts as an ordinary empl
 - Shifts: start/end, breaks, night shifts that cross midnight, **(added)** flexible hours
 - Grace time, late-arrival and early-departure rules, half-day and full-day hour limits
 - **(added)** Shift rosters and rotations
+- **(added 2026-12-25, not built)** Extra shifts (double shifts), long duty across dates, all real hours shown beside the overtime limit, and two choices for excused lateness: rules R1 to R4 in `docs/specs/working-time-plan.md`, section 9
 - Weekly off management — pattern per branch (e.g. every Sunday; 2nd and 4th Saturday; Friday–Saturday)
 - Holiday calendars per country/state/branch; **(added)** optional holidays
 
