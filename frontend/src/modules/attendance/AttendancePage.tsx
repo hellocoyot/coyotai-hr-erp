@@ -144,7 +144,12 @@ export function AttendancePage() {
         description={t('time.attendance.hr.about')}
         action={
           <div className="flex flex-wrap gap-2">
-            <ExportButton report="attendance-days" permission="attendance.view" filters={{ from, to, branch, department, employee: person.id }} />
+            {/* The file holds what the page shows: the totals of the month, or its days. */}
+            <ExportButton
+              report={view === 'totals' ? 'attendance-totals' : 'attendance-days'}
+              permission="attendance.view"
+              filters={{ from, to, branch, department, employee: person.id, waiting: view === 'days' && waiting ? 'waiting' : '' }}
+            />
             {canManage && (
               <Button variant="outline" disabled={again.isPending} onClick={() => again.mutate()}>
                 <RefreshCw aria-hidden />

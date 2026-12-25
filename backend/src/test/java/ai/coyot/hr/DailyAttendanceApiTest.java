@@ -193,7 +193,16 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var request = JsonPath.<String>read(inbox, "$.items[0].id");
         assertThat(JsonPath.<Integer>read(totals(hrA, day, day), "$[0].overtimeApprovedMinutes")).isZero();
         assertThat(JsonPath.<Integer>read(totals(hrA, day, day), "$[0].overtimePendingMinutes")).isEqualTo(30);
+        // The file of the days with something waiting has this one day, until the overtime is decided.
+        created(hrA, PUNCHES, add(ashaId, "IN", day.minusDays(1), "09:00", "Phone died"));
+        created(hrA, PUNCHES, add(ashaId, "OUT", day.minusDays(1), "18:00", "Phone died"));
+        var file = "/api/v1/reports/attendance-days/run?size=50&f.from=" + day.minusDays(1) + "&f.to=" + day;
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, file), "$.total")).isEqualTo(2);
+        assertThat(JsonPath.<List<String>>read(mvcGet(hrA, file + "&f.waiting=waiting"), "$.rows[*][0]")).containsExactly(day.toString());
+        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.0, 0, 0.5, 0);
         send(mgr, post("/api/v1/approvals/" + request + "/approve"), "").andExpect(status().isNoContent());
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, file + "&f.waiting=waiting"), "$.total")).isZero();
+        assertThat(sums(day)).containsExactly("Asha Nair", 1, 0, 0, 0, 0, 8.5, 0.5, 0, 0.0, 0);
         assertThat(JsonPath.<String>read(oneDay(hrA, ashaId, day), "$.overtimeStatus")).isEqualTo("APPROVED");
         assertThat(JsonPath.<Integer>read(totals(hrA, day, day), "$[0].overtimeApprovedMinutes")).isEqualTo(30);
         // Cancelling the punch-out leaves a missing punch: no hours, no overtime.
@@ -342,6 +351,17 @@ class DailyAttendanceApiTest extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(mvcGet(hrA, report + ashaId), "$.total")).isEqualTo(1);
         assertThat(mvcGet(hrA, report + ashaId)).contains("Asha Nair").doesNotContain("Ravi Menon");
         assertThat(JsonPath.<Integer>read(mvcGet(puneHr, report + ashaId), "$.total")).isZero();
+        var sums = "/api/v1/reports/attendance-totals/run?size=50&f.from=" + day + "&f.to=" + day + "&f.employee=";
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, sums), "$.total")).isEqualTo(2);
+        assertThat(mvcGet(hrA, sums + ashaId)).contains("Asha Nair").doesNotContain("Ravi Menon");
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, sums + "&f.branch=" + pune), "$.total")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(mvcGet(puneHr, sums + ashaId), "$.total")).isZero();
+        assertThat(mvcGet(puneHr, sums)).contains("Ravi Menon").doesNotContain("Asha Nair");
+        for (var who : List.of(mgr, asha)) { // a manager reads the page, but makes no files
+            mvc.perform(get(sums).cookie(who.session())).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/v1/reports/attendance-totals/run?f.from=" + day.minusDays(70) + "&f.to=" + day).cookie(hrA.session()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("attendance.range"));
         // An employee with no team and no right sees no list.
         mvc.perform(get(DAYS + range).cookie(asha.session())).andExpect(status().isForbidden());
         // Ravi has only an IN, so his day is a missing punch (Pune has no shift here, so it would be NO_SHIFT).
@@ -556,6 +576,9 @@ class DailyAttendanceApiTest extends IntegrationTest {
         // Only the manager is asked, and sees the day as it is now.
         var request = inboxId(mgr, "attendance.correction");
         assertThat(mvcGet(mgr, "/api/v1/approvals/" + request)).contains("Add out 18:00", "In 09:00", "I forgot to punch out");
+        // A waiting request counts as something waiting in the file too.
+        var file = "/api/v1/reports/attendance-days/run?size=50&f.waiting=waiting&f.from=" + day + "&f.to=" + day;
+        assertThat(JsonPath.<Integer>read(mvcGet(hrA, file), "$.total")).isEqualTo(1);
         // HR adds a punch while it waits: the approver sees it.
         created(hrA, PUNCHES, add(ashaId, "IN", day, "09:05", "Second entry"));
         assertThat(mvcGet(mgr, "/api/v1/approvals/" + request)).contains("In 09:00, In 09:05");
@@ -875,6 +898,14 @@ class DailyAttendanceApiTest extends IntegrationTest {
         var page = mvcGet(who, DAYS + "?from=" + day + "&to=" + day + "&employeeId=" + employeeId);
         assertThat(JsonPath.<Integer>read(page, "$.total")).isEqualTo(1);
         return JsonPath.parse((Object) JsonPath.read(page, "$.items[0]")).jsonString();
+    }
+
+    /** Asha's line in the totals file of one day, without her number. */
+    private List<Object> sums(LocalDate day) throws Exception {
+        var run = mvcGet(hrA, "/api/v1/reports/attendance-totals/run?size=50&f.from=" + day + "&f.to=" + day);
+        assertThat(JsonPath.<Integer>read(run, "$.total")).isEqualTo(1);
+        var row = JsonPath.<List<Object>>read(run, "$.rows[0]");
+        return row.subList(1, row.size());
     }
 
     private String totals(Person who, LocalDate from, LocalDate to) throws Exception {

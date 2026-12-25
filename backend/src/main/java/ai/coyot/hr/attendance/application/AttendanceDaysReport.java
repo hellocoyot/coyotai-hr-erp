@@ -10,17 +10,17 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /** The calculated attendance of each person for each day (at most 62 days; today when no dates are chosen). */
 @Component
 class AttendanceDaysReport implements ReportDefinition {
 
+    /** Sent as the filter "waiting": overtime or a request that nobody has decided yet. */
+    private static final String WAITING = "waiting";
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
     private final AttendanceDays days;
@@ -74,23 +74,18 @@ class AttendanceDaysReport implements ReportDefinition {
 
     @Override
     public List<Filter> filters() {
-        var branches = organization.places().stream().map(b -> new Option(b.id().toString(), b.name())).toList();
-        var departments = organization.departmentsByName().values().stream()
-                .sorted(Comparator.comparing(e -> e.name().toLowerCase()))
-                .map(e -> new Option(e.id().toString(), e.name())).toList();
-        return List.of(
-                new Filter("from", "From day (blank: today)", FilterType.DATE, List.of()),
-                new Filter("to", "Up to day (blank: the same day as From)", FilterType.DATE, List.of()),
-                new Filter("branch", "Branch", FilterType.SELECT, branches),
-                new Filter("department", "Department", FilterType.SELECT, departments),
-                new Filter("employee", "Person", FilterType.PERSON, List.of()));
+        var all = new ArrayList<>(AttendanceFilters.of(organization, "From day (blank: today)",
+                "Up to day (blank: the same day as From)"));
+        all.add(new Filter("waiting", "Which days", FilterType.SELECT,
+                List.of(new Option(WAITING, "Only days with something waiting"))));
+        return all;
     }
 
     @Override
     public List<Map<String, Object>> rows(Map<String, String> filters) {
         var today = LocalDate.now(clock);
-        var from = filters.containsKey("from") ? LocalDate.parse(filters.get("from")) : null;
-        var to = filters.containsKey("to") ? LocalDate.parse(filters.get("to")) : null;
+        var from = AttendanceFilters.day(filters, "from");
+        var to = AttendanceFilters.day(filters, "to");
         if (from == null) {
             from = to == null ? today : to;
         }
@@ -99,8 +94,9 @@ class AttendanceDaysReport implements ReportDefinition {
         }
         List<AttendanceDays.View> found;
         try {
-            found = days.forExport(from, to, id(filters.get("branch")), id(filters.get("department")),
-                    id(filters.get("employee")), Reports.MAX_ROWS + 1);
+            found = days.forExport(from, to, AttendanceFilters.id(filters, "branch"), AttendanceFilters.id(filters, "department"),
+                    AttendanceFilters.id(filters, "employee"), filters.containsKey("waiting"),
+                    Reports.MAX_ROWS + 1);
         } catch (AttendanceException e) {
             throw new ReportException(e.code());
         }
@@ -144,9 +140,5 @@ class AttendanceDaysReport implements ReportDefinition {
             case NOT_EMPLOYED -> "Not employed";
             case IN_PROGRESS -> "In progress";
         };
-    }
-
-    private static UUID id(String text) {
-        return text == null ? null : UUID.fromString(text);
     }
 }

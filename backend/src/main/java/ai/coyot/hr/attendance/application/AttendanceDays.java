@@ -143,11 +143,7 @@ public class AttendanceDays {
         var visible = punches.visible(branch, department, employee);
         var canManage = TenantContext.current().permissions().contains(Permission.ATTENDANCE_MANAGE);
         return transaction.execute(tx -> {
-            var wanted = matching(from, to, visible);
-            if (waiting) {
-                wanted = wanted.and(withRequest(from, to));
-            }
-            var found = days.findAll(wanted, PageRequest.of(page, size,
+            var found = days.findAll(wanted(from, to, visible, waiting), PageRequest.of(page, size,
                     Sort.by(Sort.Order.desc("workDate"), Sort.Order.asc("employeeId"))));
             return new Page(views(found.getContent()), found.getTotalElements(), canManage);
         });
@@ -155,8 +151,18 @@ public class AttendanceDays {
 
     /** One line of totals for each person (at most 1000), for a month or any stretch of up to 62 days. */
     public List<Totals> totals(LocalDate from, LocalDate to, UUID branch, UUID department) {
+        return totals(from, to, branch, department, null, MOST_SUMMARY);
+    }
+
+    /** The same totals for the Excel file, which may be narrowed to one person. */
+    List<Totals> totalsForExport(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int most) {
+        TenantContext.require(Permission.ATTENDANCE_VIEW);
+        return totals(from, to, branch, department, employee, most);
+    }
+
+    private List<Totals> totals(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int most) {
         checkRange(from, to);
-        var visible = punches.visible(branch, department, null);
+        var visible = punches.visible(branch, department, employee);
         return transaction.execute(tx -> {
             var rows = days.findAll(matching(from, to, visible), Sort.by("employeeId", "workDate"));
             var labels = people.labels(rows.stream().map(AttendanceDay::getEmployeeId).distinct().toList());
@@ -168,16 +174,17 @@ public class AttendanceDays {
                 out.add(total(entry.getKey(), label, entry.getValue()));
             }
             out.sort(Comparator.comparing(Totals::employeeName, String.CASE_INSENSITIVE_ORDER));
-            return out.size() > MOST_SUMMARY ? out.subList(0, MOST_SUMMARY) : out;
+            return out.size() > most ? out.subList(0, most) : out;
         });
     }
 
     /** Every day of the list's filters, for the Excel file. */
-    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int most) {
+    List<View> forExport(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, boolean waiting,
+            int most) {
         TenantContext.require(Permission.ATTENDANCE_VIEW);
         checkRange(from, to);
         var visible = punches.visible(branch, department, employee);
-        return transaction.execute(tx -> views(days.findAll(matching(from, to, visible),
+        return transaction.execute(tx -> views(days.findAll(wanted(from, to, visible, waiting),
                 PageRequest.of(0, most, Sort.by(Sort.Order.asc("workDate"), Sort.Order.asc("employeeId")))).getContent()));
     }
 
@@ -231,6 +238,11 @@ public class AttendanceDays {
     private AttendanceDay row(UUID employeeId, LocalDate date) {
         return days.findByEmployeeIdAndWorkDate(employeeId, date)
                 .orElseThrow(() -> new AttendanceException("attendance.no-day"));
+    }
+
+    private Specification<AttendanceDay> wanted(LocalDate from, LocalDate to, Optional<Set<UUID>> visible, boolean waiting) {
+        var all = matching(from, to, visible);
+        return waiting ? all.and(withRequest(from, to)) : all;
     }
 
     private Specification<AttendanceDay> withRequest(LocalDate from, LocalDate to) {

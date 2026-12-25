@@ -9,11 +9,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -74,23 +72,15 @@ class PunchReport implements ReportDefinition {
 
     @Override
     public List<Filter> filters() {
-        var branches = organization.places().stream().map(b -> new Option(b.id().toString(), b.name())).toList();
-        var departments = organization.departmentsByName().values().stream()
-                .sorted(Comparator.comparing(e -> e.name().toLowerCase()))
-                .map(e -> new Option(e.id().toString(), e.name())).toList();
-        return List.of(
-                new Filter("from", "From day (blank: today)", FilterType.DATE, List.of()),
-                new Filter("to", "Up to day (blank: the same day as From)", FilterType.DATE, List.of()),
-                new Filter("branch", "Branch", FilterType.SELECT, branches),
-                new Filter("department", "Department", FilterType.SELECT, departments),
-                new Filter("employee", "Person", FilterType.PERSON, List.of()));
+        return AttendanceFilters.of(organization, "From day (blank: today)",
+                "Up to day (blank: the same day as From)");
     }
 
     @Override
     public List<Map<String, Object>> rows(Map<String, String> filters) {
         var today = LocalDate.now(clock);
-        var from = filters.containsKey("from") ? LocalDate.parse(filters.get("from")) : null;
-        var to = filters.containsKey("to") ? LocalDate.parse(filters.get("to")) : null;
+        var from = AttendanceFilters.day(filters, "from");
+        var to = AttendanceFilters.day(filters, "to");
         if (from == null) {
             from = to == null ? today : to;
         }
@@ -99,8 +89,8 @@ class PunchReport implements ReportDefinition {
         }
         List<PunchService.View> found;
         try {
-            found = punches.forExport(from, to, id(filters.get("branch")), id(filters.get("department")),
-                    id(filters.get("employee")), Reports.MAX_ROWS + 1);
+            found = punches.forExport(from, to, AttendanceFilters.id(filters, "branch"), AttendanceFilters.id(filters, "department"),
+                    AttendanceFilters.id(filters, "employee"), Reports.MAX_ROWS + 1);
         } catch (AttendanceException e) {
             throw new ReportException(e.code());
         }
@@ -128,9 +118,5 @@ class PunchReport implements ReportDefinition {
             out.add(row);
         }
         return out;
-    }
-
-    private static UUID id(String text) {
-        return text == null ? null : UUID.fromString(text);
     }
 }

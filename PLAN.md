@@ -471,7 +471,7 @@ View attendance · Request attendance corrections · Apply for leave · View lea
 Employees on leave · Employees absent today · Employees with late arrivals · Employees with missing punch records · Monthly attendance summary
 
 #### 2.9 Reports, part 2 — modules 5, 6, 19
-Attendance report · Monthly attendance reports · Branch-wise attendance reports · Leave report · Department-wise leave reports · Employee leave history · **(added)** late/early report, overtime report, attendance register
+Attendance report · Monthly attendance reports (month totals built 2026-12-25) · Branch-wise attendance reports · Leave report · Department-wise leave reports · Employee leave history · **(added)** late/early report, overtime report, attendance register
 
 #### 2.10 Getting ready for the pilot go-live — (added)
 - Choose hosting and the email-sending service; set up staging and production with HTTPS on your domain

@@ -152,11 +152,11 @@ class ModuleSwitchesApiTest extends IntegrationTest {
     @Test
     void reportsAndSummariesLeaveOutAModuleThatIsOff() throws Exception {
         assertThat(JsonPath.<List<String>>read(open(a, "/reports"), "$[*].code"))
-                .contains("punches", "attendance-days", "letters", "pending-documents", "employees");
+                .contains("punches", "attendance-days", "attendance-totals", "letters", "pending-documents", "employees");
         assertThat(JsonPath.<Integer>read(open(a, "/dashboard/hr"), "$.pendingDocuments")).isZero();
         ModuleControl.off(platform, a.company(), "attendance", "letters", "documents");
         assertThat(JsonPath.<List<String>>read(open(a, "/reports"), "$[*].code"))
-                .contains("employees").doesNotContain("punches", "attendance-days", "letters", "pending-documents");
+                .contains("employees").doesNotContain("punches", "attendance-days", "attendance-totals", "letters", "pending-documents");
         refused(a, "/reports/punches/run");
         refused(a, "/reports/letters/export");
         refused(a, "/reports/pending-documents/saved");

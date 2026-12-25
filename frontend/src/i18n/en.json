@@ -1262,6 +1262,7 @@
       "department-wise": "How many people each department has",
       "branch-wise": "How many people each branch has",
       "attendance-days": "Each person's day: shift, hours, late and absent",
+      "attendance-totals": "Each person's month: present, absent, late, hours and overtime",
       "punches": "Every punch in and out, with its time and place",
       "pending-documents": "Compulsory documents that are still missing",
       "letters": "The letters that were made, for whom and by whom",
