@@ -70,7 +70,7 @@ export function IdNumbers({ employeeId, canEdit }: { employeeId: string; canEdit
         <p className="text-sm text-muted-foreground">{t(masked ? 'employees.ids.maskedAbout' : 'employees.ids.about')}</p>
       </div>
       {saved.isError && <p role="alert">{t('error.unknown')}</p>}
-      <ul className="divide-y">
+      <ul className="-my-2 divide-y empty:hidden">
         {all.map((type) => {
           const key = `${type.countryCode}/${type.code}`
           const current = saved.data?.find((s) => s.countryCode === type.countryCode && s.typeCode === type.code)

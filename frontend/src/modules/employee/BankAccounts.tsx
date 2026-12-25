@@ -64,7 +64,7 @@ export function BankAccounts({ employeeId, canEdit, holderName }: { employeeId: 
       </div>
       {accounts.isError && <p role="alert">{t('error.unknown')}</p>}
       {accounts.isSuccess && accounts.data.length === 0 && <p className="text-sm text-muted-foreground">{t('employees.bank.none')}</p>}
-      <ul className="divide-y">
+      <ul className="-my-3 divide-y empty:hidden">
         {accounts.data?.map((a) => (
           <li key={a.id} className={`flex flex-wrap items-center justify-between gap-2 py-3 ${a.active ? '' : 'text-muted-foreground'}`}>
             <div className="min-w-0">

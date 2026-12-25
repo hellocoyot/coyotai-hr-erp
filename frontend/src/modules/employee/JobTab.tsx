@@ -1,11 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api } from '../../api/client'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { ShiftCard } from '../attendance/ShiftCard'
@@ -14,6 +12,7 @@ import { Details } from './Details'
 import { JobForm } from './JobForm'
 import type { JobView } from './jobValues'
 import { PayCard } from './PayCard'
+import { useJob } from './useJob'
 
 /** The Job tab of an employee: today's job, the next change, and the agreed pay. */
 export function JobTab({ employeeId, name }: { employeeId: string; name: string }) {
@@ -21,14 +20,7 @@ export function JobTab({ employeeId, name }: { employeeId: string; name: string 
   const settings = useCompanySettings()
   const [editing, setEditing] = useState(false)
   const hasAttendance = useModulesOn('attendance')
-  const job = useQuery({
-    queryKey: ['employees', employeeId, 'job'],
-    queryFn: async () => {
-      const { data, response } = await api.GET('/api/v1/employees/{id}/job', { params: { path: { id: employeeId } } })
-      if (!data) throw new Error(String(response.status))
-      return data
-    },
-  })
+  const job = useJob(employeeId)
   if (job.isPending) {
     return (
       <div role="status" aria-label={t('app.loading')} className="flex flex-col gap-3">

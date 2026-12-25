@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -11,6 +11,7 @@ import { api, errorCode } from '../../api/client'
 import { Banner } from '../../components/Banner'
 import { bannerTitle, onBanner } from '../../components/bannerStyles'
 import { PageHeader } from '../../components/PageHeader'
+import { Tabs } from '../../components/Tabs'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { Avatar } from '../employee/Avatar'
@@ -18,10 +19,12 @@ import { BankAccounts } from '../employee/BankAccounts'
 import { Details } from '../employee/Details'
 import { IdNumbers } from '../employee/IdNumbers'
 import { JobTab } from '../employee/JobTab'
+import { useJob } from '../employee/useJob'
 import { ChangeRequestForm } from './ChangeRequestForm'
 import { useOwnEmployee } from './useOwnEmployee'
 
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
+const TABS = ['personal', 'job', 'bank'] as const
 
 /** Me → My profile: the person's own record. Details are changed by asking HR; the photo is changed directly. */
 export function MyProfilePage() {
@@ -29,6 +32,9 @@ export function MyProfilePage() {
   const queryClient = useQueryClient()
   const settings = useCompanySettings()
   const own = useOwnEmployee()
+  const job = useJob(own.data?.id).data?.current
+  const [params, setParams] = useSearchParams()
+  const tab = TABS.find((name) => name === params.get('tab')) ?? 'personal'
   const [asking, setAsking] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const options = useQuery({
@@ -83,8 +89,8 @@ export function MyProfilePage() {
         picture={<Avatar id={e.id} name={e.name} photoFileId={e.photoFileId} size="lg" />}
         title={<h2 className={bannerTitle}>{e.name}</h2>}
         action={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className={onBanner.button} disabled={!!open || options.isPending} onClick={() => setAsking(true)}>
+          <div className="flex flex-wrap gap-2 max-sm:w-full">
+            <Button variant="outline" className={`${onBanner.button} max-sm:w-full`} disabled={!!open || options.isPending} onClick={() => setAsking(true)}>
               <Pencil />
               {t('me.profile.change.button')}
             </Button>
@@ -100,19 +106,20 @@ export function MyProfilePage() {
                 if (file) upload.mutate(file)
               }}
             />
-            <Button variant="ghost" className={onBanner.quiet} disabled={upload.isPending} onClick={() => photoInput.current?.click()}>
+            <Button variant="ghost" className={`${onBanner.quiet} max-sm:flex-1`} disabled={upload.isPending} onClick={() => photoInput.current?.click()}>
               <Camera />
               {t(e.photoFileId ? 'employees.photo.change' : 'employees.photo.upload')}
             </Button>
             {e.photoFileId && (
-              <Button variant="ghost" className={onBanner.quiet} disabled={remove.isPending} onClick={() => remove.mutate()}>
+              <Button variant="ghost" className={`${onBanner.quiet} max-sm:flex-1`} disabled={remove.isPending} onClick={() => remove.mutate()}>
                 {t('employees.photo.remove')}
               </Button>
             )}
           </div>
         }
       >
-        {e.employeeNumber}
+        {job && <p className="text-base font-medium text-white">{[job.designation.name, job.department.name].join(' · ')}</p>}
+        <p>{[e.employeeNumber, job?.branch.name].filter(Boolean).join(' · ')}</p>
       </Banner>
       {open && (
         <p className="rounded-lg bg-warning-soft px-4 py-3.5 text-sm text-warning sm:px-5" data-testid="change-waiting">
@@ -123,47 +130,64 @@ export function MyProfilePage() {
         </p>
       )}
 
-      <h2 className="-mb-1 text-lg font-semibold">{t('me.profile.work')}</h2>
-      <JobTab employeeId={e.id} name={e.name} />
-
-      <h2 className="-mb-1 text-lg font-semibold">{t('me.profile.personal')}</h2>
-      <div className="grid gap-5 lg:grid-cols-2">
-      <Details
-        title={t('employees.sections.basic')}
-        rows={[
-          [t('employees.dateOfBirth'), date(e.dateOfBirth)],
-          [t('employees.gender.label'), t(`employees.gender.${e.gender}`)],
-          [t('employees.marital.label'), e.maritalStatus ? t(`employees.marital.${e.maritalStatus}`) : undefined],
-          [t('employees.bloodGroup'), e.bloodGroup],
-          [t('employees.nationality'), e.nationality],
-        ]}
+      <Tabs
+        label={t('me.profile.tabs.label')}
+        value={tab}
+        onChange={(name) => setParams(name === 'personal' ? {} : { tab: name }, { replace: true })}
+        items={TABS.map((name) => ({ key: name, label: t(`me.profile.tabs.${name}`) }))}
       />
-      <Details
-        title={t('employees.sections.contact')}
-        rows={[
-          [t('employees.contactNumber'), e.contactNumber],
-          [t('employees.workEmail'), e.workEmail],
-          [t('employees.personalEmail'), e.personalEmail],
-        ]}
-      />
-      <Details
-        title={t('employees.sections.addresses')}
-        rows={[
-          [t('employees.residentialAddress'), e.residentialAddress],
-          [t('employees.permanentAddress'), e.permanentAddress],
-        ]}
-      />
-      <Details
-        title={t('employees.sections.emergency')}
-        rows={[
-          [t('employees.emergencyName'), e.emergencyContactName],
-          [t('employees.emergencyRelationship'), e.emergencyContactRelationship],
-          [t('employees.emergencyPhone'), e.emergencyContactPhone],
-        ]}
-      />
-      <IdNumbers employeeId={e.id} canEdit={false} />
-      <BankAccounts employeeId={e.id} canEdit={false} holderName={e.name} />
-      </div>
+      {tab === 'personal' && (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-5">
+            <Details
+              list
+              title={t('employees.sections.basic')}
+              rows={[
+                [t('employees.dateOfBirth'), date(e.dateOfBirth)],
+                [t('employees.gender.label'), t(`employees.gender.${e.gender}`)],
+                [t('employees.marital.label'), e.maritalStatus ? t(`employees.marital.${e.maritalStatus}`) : undefined],
+                [t('employees.bloodGroup'), e.bloodGroup],
+                [t('employees.nationality'), e.nationality],
+              ]}
+            />
+            <Details
+              list
+              title={t('employees.sections.addresses')}
+              rows={[
+                [t('employees.residentialAddress'), e.residentialAddress],
+                [t('employees.permanentAddress'), e.permanentAddress],
+              ]}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <Details
+              list
+              title={t('employees.sections.contact')}
+              rows={[
+                [t('employees.contactNumber'), e.contactNumber],
+                [t('employees.workEmail'), e.workEmail],
+                [t('employees.personalEmail'), e.personalEmail],
+              ]}
+            />
+            <Details
+              list
+              title={t('employees.sections.emergency')}
+              rows={[
+                [t('employees.emergencyName'), e.emergencyContactName],
+                [t('employees.emergencyRelationship'), e.emergencyContactRelationship],
+                [t('employees.emergencyPhone'), e.emergencyContactPhone],
+              ]}
+            />
+          </div>
+        </div>
+      )}
+      {tab === 'job' && <JobTab employeeId={e.id} name={e.name} />}
+      {tab === 'bank' && (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <IdNumbers employeeId={e.id} canEdit={false} />
+          <BankAccounts employeeId={e.id} canEdit={false} holderName={e.name} />
+        </div>
+      )}
 
       <Sheet open={asking} onOpenChange={setAsking}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

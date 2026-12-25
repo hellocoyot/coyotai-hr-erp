@@ -1761,8 +1761,12 @@
     "profile": {
       "title": "My profile",
       "about": "Your own details. To change some of them, ask HR; HR checks the change before it is made.",
-      "work": "Work",
-      "personal": "Personal",
+      "tabs": {
+        "label": "Profile sections",
+        "personal": "Personal",
+        "job": "Job and pay",
+        "bank": "ID and bank"
+      },
       "change": {
         "button": "Ask HR to change my details",
         "title": "Ask HR to change my details",
