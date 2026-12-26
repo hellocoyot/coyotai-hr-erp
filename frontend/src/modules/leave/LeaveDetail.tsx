@@ -7,11 +7,11 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { api } from '../../api/client'
-import { Field, TextareaField } from '../../components/Form'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { CancelForm } from './CancelForm'
 import { DocumentButton } from './DocumentButton'
 import { daysText, Refused } from './leaveValues'
-import { datesText, problemText, reasonOk, statusVariant, type LeaveView } from './myLeaveValues'
+import { datesText, problemText, statusVariant, type LeaveView } from './myLeaveValues'
 import { saveDocument } from './saveDocument'
 import { useRefreshLeave } from './useMyLeave'
 
@@ -58,8 +58,9 @@ export function LeaveDetail({ request: r, change }: { request: LeaveView; change
   const approval = last?.status === 'OPEN' ? last.approvalRequestId : r.approvalRequestId
   return (
     <div className="flex flex-1 flex-col gap-5 px-5 pb-6 text-sm">
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant={statusVariant[r.status]}>{t(`leave.mine.status.${r.status}`)}</Badge>
+        {r.enteredByHr && <Badge variant="outline">{t('leave.mine.byHr')}</Badge>}
       </div>
       <dl className="flex flex-col gap-3 rounded-lg border bg-muted/60 px-4 py-3">
         {facts.map(([label, value]) => (
@@ -110,7 +111,7 @@ export function LeaveDetail({ request: r, change }: { request: LeaveView; change
         </p>
       )}
       {cancelling ? (
-        <CancelForm request={r} busy={act.isPending} back={() => setCancelling(false)} send={(from, to, reason) => act.mutate(() => cancel(from, to, reason))} />
+        <CancelForm request={r} about={t(r.cancelsAtOnce ? 'leave.mine.cancelNow' : 'leave.mine.cancelAsk')} busy={act.isPending} back={() => setCancelling(false)} send={(from, to, reason) => act.mutate(() => cancel(from, to, reason))} />
       ) : (
         <div className="mt-auto flex flex-wrap gap-2">
           {r.status === 'SENT_BACK' && (
@@ -131,49 +132,5 @@ export function LeaveDetail({ request: r, change }: { request: LeaveView; change
         </div>
       )}
     </div>
-  )
-}
-
-function CancelForm({ request: r, busy, back, send }: { request: LeaveView; busy: boolean; back: () => void; send: (from: string, to: string, reason: string) => void }) {
-  const { t } = useTranslation()
-  // As it was when the form opened: once the days are cancelled there are none left, a moment before the form closes.
-  const [live] = useState(() => r.dates.filter((d) => !d.cancelled && !d.between && d.days > 0))
-  const [from, setFrom] = useState(live[0].date)
-  const [to, setTo] = useState(live[live.length - 1].date)
-  const [reason, setReason] = useState('')
-  const [problem, setProblem] = useState('')
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault()
-    const found = !from || !to || to < from ? 'error.leave.dates' : reasonOk(reason) ? '' : 'error.leave.reason'
-    setProblem(found && t(found))
-    if (!found) send(from, to, reason.trim())
-  }
-  return (
-    <form noValidate className="flex flex-col gap-4 rounded-xl border p-4" onSubmit={submit}>
-      <div>
-        <h3 className="font-semibold">{t('leave.mine.cancelTitle')}</h3>
-        <p className="text-muted-foreground">{t(r.cancelsAtOnce ? 'leave.mine.cancelNow' : 'leave.mine.cancelAsk')}</p>
-      </div>
-      {live.length > 1 && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('leave.mine.from')} type="date" min={live[0].date} max={live[live.length - 1].date} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label={t('leave.mine.to')} type="date" min={from} max={live[live.length - 1].date} value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
-      )}
-      <TextareaField label={t('leave.mine.cancelReason')} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-      {problem && (
-        <p role="alert" className="text-destructive">
-          {problem}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>
-          {t('leave.mine.cancelSend')}
-        </Button>
-        <Button type="button" variant="outline" onClick={back}>
-          {t('leave.mine.back')}
-        </Button>
-      </div>
-    </form>
   )
 }

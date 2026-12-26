@@ -34,6 +34,9 @@ public class LeaveRequest extends LeaveRecord {
     private UUID documentFileId;
     private Instant decidedAt;
     private UUID decidedBy;
+    private boolean enteredByHr;
+    /** Codes with commas between, for example leave.notice; null when it went past none. */
+    private String limitsBroken;
 
     protected LeaveRequest() {
     }
@@ -57,6 +60,18 @@ public class LeaveRequest extends LeaveRecord {
         status = result;
         decidedBy = by;
         decidedAt = at;
+    }
+
+    /** HR entered it, so nobody else has to approve it. */
+    public void enteredByHr(java.util.List<String> broken) {
+        enteredByHr = true;
+        limitsBroken = broken.isEmpty() ? null : String.join(",", broken);
+    }
+
+    public boolean isEnteredByHr() { return enteredByHr; }
+
+    public java.util.List<String> getLimitsBroken() {
+        return limitsBroken == null ? java.util.List.of() : java.util.List.of(limitsBroken.split(","));
     }
 
     /** Still counts: it holds its days back from the balance, or has taken them. */

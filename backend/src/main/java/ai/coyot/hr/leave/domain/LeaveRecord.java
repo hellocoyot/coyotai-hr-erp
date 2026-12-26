@@ -46,6 +46,7 @@ public abstract class LeaveRecord {
 
     public UUID getId() { return id; }
     public Instant getCreatedAt() { return createdAt; }
+    public UUID getCreatedBy() { return createdBy; }
     public Instant getUpdatedAt() { return updatedAt; }
     public UUID getUpdatedBy() { return updatedBy; }
     public Long getVersion() { return version; }

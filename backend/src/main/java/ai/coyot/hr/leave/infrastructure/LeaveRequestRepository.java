@@ -6,7 +6,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID> {
+public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<LeaveRequest> {
 
     List<LeaveRequest> findByEmployeeIdOrderByFromDateDescCreatedAtDesc(UUID employeeId);
 

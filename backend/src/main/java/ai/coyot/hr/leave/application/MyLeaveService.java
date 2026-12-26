@@ -11,6 +11,7 @@ import ai.coyot.hr.leave.domain.LeaveDays;
 import ai.coyot.hr.leave.domain.LeavePart;
 import ai.coyot.hr.leave.domain.LeaveRequest;
 import ai.coyot.hr.leave.domain.LeaveRequestDay;
+import ai.coyot.hr.leave.domain.LeaveRule;
 import ai.coyot.hr.leave.domain.LeaveType;
 import ai.coyot.hr.leave.infrastructure.LeaveCancellationRepository;
 import ai.coyot.hr.leave.infrastructure.LeaveRequestDayRepository;
@@ -70,8 +71,9 @@ public class MyLeaveService {
 
     @Schema(name = "MyLeaveBalance")
     public record Balance(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate yearStart,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate yearEnd,
+            /** Both empty for days that HR gives for each case: they belong to no leave year. */
+            LocalDate yearStart,
+            LocalDate yearEnd,
             /** What can still be asked for with the days credited so far; leave booked for later is taken off. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal available,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal credited,
@@ -86,7 +88,9 @@ public class MyLeaveService {
     public record Line(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate date,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LeaveBalanceLine.Kind kind,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days,
+            /** Why HR changed the balance. */
+            String note) {
     }
 
     @Schema(name = "LeaveDayView")
@@ -107,6 +111,13 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal after) {
     }
 
+    /** A limit of the policy that leave entered by HR goes past. */
+    @Schema(name = "LeaveLimit")
+    public record Limit(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> items) {
+    }
+
     @Schema(name = "LeavePreview")
     public record Preview(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days,
@@ -115,7 +126,9 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<YearPart> years,
             /** Why it cannot be sent; empty when it can. */
             String problem,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problemItems) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problemItems,
+            /** Only when HR enters the leave: the limits it goes past, which HR may do on purpose. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Limit> broken) {
     }
 
     /** WAITING and SENT_BACK are both still open. */
@@ -154,6 +167,7 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean cancelsAtOnce,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<DayView> dates,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<CancellationView> cancellations,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enteredByHr,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant askedAt) {
     }
 
@@ -194,50 +208,54 @@ public class MyLeaveService {
     public List<Kind> kinds() {
         return transaction.execute(tx -> leavePeople.open(me()).map(person -> {
             balances.credit(person);
-            return person.types().stream().filter(LeaveType::isActive).map(type -> kind(person, type))
-                    .filter(Objects::nonNull).toList();
+            return kindsOf(person, false);
         }).orElse(List.of()));
     }
 
     /** What the balance of one kind of leave is made of this year, the latest first. */
     public List<Line> lines(UUID typeId) {
-        return transaction.execute(tx -> leavePeople.open(me())
-                .flatMap(person -> person.yearOn(person.today()).map(year -> balances.of(person.id(), typeId, year)))
-                .orElse(List.of()).stream().map(l -> new Line(l.getLineDate(), l.getKind(), l.getDays()))
-                .toList().reversed());
+        return transaction.execute(tx -> leavePeople.open(me()).map(person -> linesOf(person, typeId, true)).orElse(List.of()));
     }
 
     /** All own requests, the latest leave first. */
     public List<View> requests() {
         return transaction.execute(tx -> {
             var me = me();
-            var found = requests.findByEmployeeIdOrderByFromDateDescCreatedAtDesc(me);
-            if (found.isEmpty()) {
-                return List.of();
-            }
-            var today = leavePeople.open(me).map(LeavePeople.Person::today).orElse(LocalDate.now(clock));
-            var ids = found.stream().map(LeaveRequest::getId).toList();
-            var dates = days.findByRequestIdInOrderByLeaveDateAsc(ids).stream()
-                    .collect(Collectors.groupingBy(LeaveRequestDay::getRequestId));
-            var wishes = cancellations.findByRequestIdInOrderByCreatedAtAsc(ids).stream()
-                    .collect(Collectors.groupingBy(LeaveCancellation::getRequestId));
-            var names = types.findAll().stream().collect(Collectors.toMap(LeaveType::getId, LeaveType::getName));
-            var statuses = approvals.statuses(found.stream().filter(r -> r.getStatus() == LeaveRequest.Status.OPEN)
-                    .map(LeaveRequest::getApprovalRequestId).filter(Objects::nonNull).toList());
-            return found.stream().map(r -> view(r, names, dates.getOrDefault(r.getId(), List.of()),
-                    wishes.getOrDefault(r.getId(), List.of()), statuses, today)).toList();
+            return views(requests.findByEmployeeIdOrderByFromDateDescCreatedAtDesc(me),
+                    leavePeople.open(me).map(LeavePeople.Person::today).orElse(LocalDate.now(clock)));
         });
+    }
+
+    /** These requests as the screens show them, in the same order. Run inside a transaction. */
+    List<View> views(List<LeaveRequest> found, LocalDate today) {
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        var ids = found.stream().map(LeaveRequest::getId).toList();
+        var dates = days.findByRequestIdInOrderByLeaveDateAsc(ids).stream()
+                .collect(Collectors.groupingBy(LeaveRequestDay::getRequestId));
+        var wishes = cancellations.findByRequestIdInOrderByCreatedAtAsc(ids).stream()
+                .collect(Collectors.groupingBy(LeaveCancellation::getRequestId));
+        var names = types.findAll().stream().collect(Collectors.toMap(LeaveType::getId, LeaveType::getName));
+        var statuses = approvals.statuses(found.stream().filter(r -> r.getStatus() == LeaveRequest.Status.OPEN)
+                .map(LeaveRequest::getApprovalRequestId).filter(Objects::nonNull).toList());
+        return found.stream().map(r -> view(r, names, dates.getOrDefault(r.getId(), List.of()),
+                wishes.getOrDefault(r.getId(), List.of()), statuses, today)).toList();
     }
 
     /** What a request would come to. {@code changing}: the request that was sent back, when it is being changed. */
     public Preview preview(Ask ask, UUID changing) {
-        var plan = leave.preview(me(), ask.inside(), changing);
+        return preview(leave.preview(me(), ask.inside(), changing));
+    }
+
+    static Preview preview(LeaveRequests.Plan plan) {
         return new Preview(plan.days(),
                 plan.rows().stream().map(r -> new DayView(r.date(), r.part(), r.days(), r.gap(), false)).toList(),
                 plan.documentNeeded(),
                 plan.years().stream().map(y -> new YearPart(y.year().start(), y.days(), y.before(), y.after())).toList(),
                 plan.problem() == null ? null : plan.problem().code(),
-                plan.problem() == null ? List.of() : plan.problem().items());
+                plan.problem() == null ? List.of() : plan.problem().items(),
+                plan.broken().stream().map(b -> new Limit(b.code(), b.items())).toList());
     }
 
     public UUID ask(Ask ask) {
@@ -299,14 +317,32 @@ public class MyLeaveService {
 
     // ----- inside -----
 
-    private Kind kind(LeavePeople.Person person, LeaveType type) {
+    /** {@code all}: also a kind whose days HR gives for each case, before any were given. Run inside a transaction. */
+    List<Kind> kindsOf(LeavePeople.Person person, boolean all) {
+        return person.types().stream().filter(LeaveType::isActive).map(type -> kind(person, type, all))
+                .filter(Objects::nonNull).toList();
+    }
+
+    /** What the balance is made of, the latest first. {@code notes}: whether the reader may see why HR changed it. */
+    List<Line> linesOf(LeavePeople.Person person, UUID typeId, boolean notes) {
+        var type = types.findById(typeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return balances.periodOf(person, type, person.today()).map(year -> balances.of(person.id(), typeId, year))
+                .orElse(List.of()).stream()
+                .map(l -> new Line(l.getLineDate(), l.getKind(), l.getDays(), notes ? l.getNote() : null)).toList().reversed();
+    }
+
+    private Kind kind(LeavePeople.Person person, LeaveType type, boolean all) {
         if (type.getKind() == LeaveType.Kind.LOSS_OF_PAY) {
             return new Kind(type.getId(), type.getName(), type.isPaid(), true, null, null);
         }
         var rule = person.ruleOn(type, person.today()).orElse(null);
-        var year = person.yearOn(person.today()).orElse(null);
-        // Days that HR gives for each case, and compensatory days, come with the next parts of step 2.6.
-        if (type.getKind() != LeaveType.Kind.STANDARD || rule == null || year == null || !LeaveBalances.periodic(rule)) {
+        var year = balances.periodOf(person, type, person.today()).orElse(null);
+        // Compensatory days come with the next part of step 2.6.
+        if (type.getKind() != LeaveType.Kind.STANDARD || rule == null || year == null || rule.credit() == LeaveRule.Credit.WORKED) {
+            return null;
+        }
+        // Days for a case are nothing to show until HR has given some.
+        if (!all && year.equals(LeaveBalances.CASES) && balances.of(person.id(), type.getId(), year).isEmpty()) {
             return null;
         }
         var from = person.usableFrom(rule);
@@ -317,7 +353,8 @@ public class MyLeaveService {
     private Balance balance(LeavePeople.Person person, LeaveType type, LeaveCredits.Period year) {
         var account = balances.account(person, type, year, null);
         var soFar = account.credits().stream().filter(c -> !c.date().isAfter(person.today())).toList();
-        return new Balance(year.start(), year.end(), LeaveDays.left(account.credits(), account.uses(), person.today()),
+        var cases = year.equals(LeaveBalances.CASES);
+        return new Balance(cases ? null : year.start(), cases ? null : year.end(), LeaveDays.left(account.credits(), account.uses(), person.today()),
                 LeaveDays.sum(soFar), LeaveDays.sum(balances.uses(person, type, year, null, LeaveRequest.Status.APPROVED)),
                 LeaveDays.sum(balances.uses(person, type, year, null, LeaveRequest.Status.OPEN)),
                 LeaveDays.sum(account.credits()).subtract(LeaveDays.sum(soFar)));
@@ -342,7 +379,7 @@ public class MyLeaveService {
                 dates.stream().map(d -> new DayView(d.getLeaveDate(), d.getPart(), d.getDays(), d.isGap(), d.isCancelled())).toList(),
                 wishes.stream().map(w -> new CancellationView(w.getFromDate(), w.getToDate(), w.getReason(), w.getStatus(),
                         w.getApprovalRequestId())).toList(),
-                r.getCreatedAt());
+                r.isEnteredByHr(), r.getCreatedAt());
     }
 
     private static boolean mayGive(LeaveRequest r) {

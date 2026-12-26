@@ -13,6 +13,7 @@ export const screenNeeds: Record<string, ModuleNeed> = {
   '/people/dashboard': ['dashboard'],
   '/people/punches': ['attendance'],
   '/people/attendance': ['attendance'],
+  '/people/leave': ['leave'],
   '/people/letters': ['letters'],
   '/me/profile': ['self_service'],
   '/me/documents': ['documents', 'self_service'],

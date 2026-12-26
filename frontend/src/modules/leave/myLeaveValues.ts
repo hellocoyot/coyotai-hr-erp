@@ -8,6 +8,9 @@ export type Kind = components['schemas']['MyLeaveKind']
 export type LeaveView = components['schemas']['LeaveRequestView']
 export type LeaveAsk = components['schemas']['LeaveAsk']
 export type Preview = components['schemas']['LeavePreview']
+export type BalanceLine = components['schemas']['LeaveBalanceLineView']
+export type TeamLeave = components['schemas']['TeamLeaveRequest']
+export type HrKind = components['schemas']['EmployeeLeaveKind']
 export type Part = LeaveAsk['fromPart']
 
 export const statusVariant: Record<LeaveView['status'], 'warning' | 'info' | 'success' | 'destructive' | 'secondary'> = {
@@ -48,14 +51,26 @@ export function datesText(t: TFunction, l: { from: string; to: string; fromPart?
   return `${day(l.from, format)}${half(l.fromPart)} – ${day(l.to, format)}${half(l.toPart)}`
 }
 
-/** Why a request is not possible, with the date or number the server gave. */
-export function problemText(t: TFunction, code: string, items: string[], format: DateFormat): string {
+/**
+ * Why something is not possible, with the date or number the server gave. {@code forOther}: HR reads it about someone
+ * else, so "you" becomes "the person" where that matters.
+ */
+export function problemText(t: TFunction, code: string, items: string[], format: DateFormat, forOther = false): string {
+  const isDate = (item: string) => /^\d{4}-\d\d-\d\d$/.test(item)
+  const shown = items.map((item) => (isDate(item) ? formatDate(item, format) : item))
   const item = items[0] ?? ''
-  const isDate = /^\d{4}-\d\d-\d\d$/.test(item)
   const number = Number(item)
-  return t(`error.${code}`, {
+  const own = `error.${code}`
+  return t(forOther ? [`leave.hr.problem.${code.replace(/^leave\./, '')}`, own] : own, {
     defaultValue: t('error.unknown'),
-    value: isDate ? formatDate(item, format) : item,
-    ...(item !== '' && !isDate && Number.isFinite(number) ? { count: number, days: daysText(t, number) } : {}),
+    value: shown[0] ?? '',
+    until: shown[1] ?? '',
+    ...(item !== '' && !isDate(item) && Number.isFinite(number) ? { count: number, days: daysText(t, number) } : {}),
   })
+}
+
+/** A typed number of days with at most one decimal (a comma also works), up to 366; undefined when it is not one. */
+export function typedDays(typed: string): number | undefined {
+  const text = typed.trim().replace(',', '.')
+  return /^-?\d{1,3}(\.\d)?$/.test(text) && Math.abs(Number(text)) <= 366 ? Number(text) : undefined
 }

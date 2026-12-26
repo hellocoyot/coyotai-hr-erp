@@ -69,7 +69,9 @@ delete from audit_events where entity_id in (select id from test_punches union a
 -- Steps 2.3 and 2.4: calculated days, alerts and attendance requests of the test employees (and of HR-added punches).
 -- Step 2.6: leave the test employees asked for, and their balances.
 delete from audit_events where entity_id in (select id from leave_requests where employee_id in (select id from test_employees)
-  union all select id from leave_cancellations where employee_id in (select id from test_employees));
+  union all select id from leave_cancellations where employee_id in (select id from test_employees)
+  union all select id from leave_openings where employee_id in (select id from test_employees));
+delete from leave_openings where employee_id in (select id from test_employees);
 delete from leave_balance_lines where employee_id in (select id from test_employees);
 delete from leave_cancellations where employee_id in (select id from test_employees);
 delete from leave_request_days where employee_id in (select id from test_employees);

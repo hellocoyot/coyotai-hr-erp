@@ -13,7 +13,7 @@ import java.util.UUID;
 @Table(name = "leave_balance_lines")
 public class LeaveBalanceLine extends LeaveRecord {
 
-    public enum Kind { CREDIT, TAKEN, RETURNED }
+    public enum Kind { CREDIT, TAKEN, RETURNED, OPENING, ADJUSTMENT, CASE }
 
     private UUID employeeId;
     private UUID leaveTypeId;
@@ -23,6 +23,7 @@ public class LeaveBalanceLine extends LeaveRecord {
     private Kind kind;
     private BigDecimal days;
     private UUID requestId;
+    private String note;
 
     protected LeaveBalanceLine() {
     }
@@ -38,6 +39,12 @@ public class LeaveBalanceLine extends LeaveRecord {
         this.requestId = requestId;
     }
 
+    public LeaveBalanceLine withNote(String why) {
+        note = why;
+        return this;
+    }
+
+    public String getNote() { return note; }
     public UUID getEmployeeId() { return employeeId; }
     public UUID getLeaveTypeId() { return leaveTypeId; }
     public LocalDate getYearStart() { return yearStart; }

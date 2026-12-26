@@ -24,6 +24,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
     items: [
       { to: '/people/attendance', label: 'nav.attendance', icon: CalendarCheck, needsCompany: true, anyPermission: ['attendance.view'], orTeam: true },
       { to: '/people/punches', label: 'nav.punches', icon: Clock, needsCompany: true, anyPermission: ['attendance.view'], orTeam: true },
+      { to: '/people/leave', label: 'nav.leave', icon: Plane, needsCompany: true, anyPermission: ['leave.view'], orTeam: true },
     ],
   },
   {

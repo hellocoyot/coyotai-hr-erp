@@ -23,6 +23,9 @@ final class LeaveTexts {
     static final String REQUEST = "leave.request";
     static final String CANCELLATION = "leave.cancellation";
     static final String CANCELLED_NOTICE = "leave.cancelled";
+    static final String ENTERED_NOTICE = "leave.entered";
+    static final String ENTRY_CANCELLED_NOTICE = "leave.entry-cancelled";
+    static final String BALANCE_NOTICE = "leave.balance-changed";
     /** A company may make an approval step depend on it, for example a last approval for more than 10 days. */
     static final String DAYS = "Days";
 
@@ -101,6 +104,27 @@ final class LeaveTexts {
             return new NotificationType(CANCELLED_NOTICE, "Leave I approved was cancelled", "{name} cancelled leave: {dates}",
                     "{name} cancelled approved leave ({leave}) before it began: {dates}. Reason: {reason}",
                     List.of("name", "leave", "dates", "reason"));
+        }
+
+        @Bean
+        NotificationType leaveEntered() {
+            return new NotificationType(ENTERED_NOTICE, "HR entered leave", "Leave entered for {name}: {dates}",
+                    "HR entered leave for {name} ({leave}): {dates}. It is approved. Reason: {reason}",
+                    List.of("name", "leave", "dates", "reason"));
+        }
+
+        @Bean
+        NotificationType leaveEntryCancelled() {
+            return new NotificationType(ENTRY_CANCELLED_NOTICE, "HR cancelled leave it had entered", "Leave of {name} cancelled: {dates}",
+                    "HR cancelled leave it had entered for {name} ({leave}): {dates}. Reason: {reason}",
+                    List.of("name", "leave", "dates", "reason"));
+        }
+
+        @Bean
+        NotificationType leaveBalanceChanged() {
+            return new NotificationType(BALANCE_NOTICE, "HR changed my leave balance", "Your leave balance was changed: {leave}",
+                    "HR changed your balance of {leave} by {days} days. Reason: {reason}",
+                    List.of("leave", "days", "reason"));
         }
     }
 }

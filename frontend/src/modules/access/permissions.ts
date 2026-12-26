@@ -57,7 +57,11 @@ export const PERMISSION_GROUPS: { key: string; permissions: PermissionInfo[] }[]
   },
   {
     key: 'leave',
-    permissions: [{ code: 'leave.setup', wide: true, needs: ['employee.view'], modules: ['leave'] }],
+    permissions: [
+      { code: 'leave.view', needs: ['employee.view'], modules: ['leave'] },
+      { code: 'leave.manage', needs: ['leave.view'], modules: ['leave'] },
+      { code: 'leave.setup', wide: true, needs: ['employee.view'], modules: ['leave'] },
+    ],
   },
   {
     key: 'company',

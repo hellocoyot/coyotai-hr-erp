@@ -83,11 +83,11 @@ class ReportsApiTest extends IntegrationTest {
     void everyoneSeesOnlyTheReportsTheirPermissionsAllow() throws Exception {
         var all = mvc.perform(get(API).cookie(adminA.session())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(all, "$[*].code")).containsExactly("attendance-days", "attendance-totals", "audit-log", "branch-wise", "branches",
-                "department-wise", "departments", "employees", "grades", "job-titles", "legal-companies", "letters",
+                "department-wise", "departments", "employees", "grades", "job-titles", "leave-requests", "legal-companies", "letters",
                 "new-joinings", "pending-documents", "people", "punches");
         var some = mvc.perform(get(API).cookie(executiveA.session())).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(some, "$[*].code")).containsExactly("attendance-days", "attendance-totals", "branch-wise", "branches", "department-wise",
-                "departments", "employees", "grades", "job-titles", "legal-companies", "letters", "new-joinings",
+                "departments", "employees", "grades", "job-titles", "leave-requests", "legal-companies", "letters", "new-joinings",
                 "pending-documents", "punches"); // not the people list or the audit log
         mvc.perform(get(API).cookie(plainA.session())).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get(API)).andExpect(status().isUnauthorized());

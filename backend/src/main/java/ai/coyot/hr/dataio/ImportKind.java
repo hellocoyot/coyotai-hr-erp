@@ -37,6 +37,11 @@ public interface ImportKind {
 
     Permission permission();
 
+    /** The module this belongs to: it is gone while that module is off. {@code null}: always there. */
+    default String module() {
+        return null;
+    }
+
     List<Column> columns();
 
     /** An example row for the template's notes sheet. */

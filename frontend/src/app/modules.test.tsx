@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 const ALL = ['dashboard', 'employees', 'attendance', 'leave', 'documents', 'policies', 'letters', 'reports', 'self_service']
-const PERMISSIONS = ['organization.view', 'employee.view', 'employee.documents_view', 'attendance.view', 'attendance.setup', 'letters.generate', 'letters.templates_manage']
+const PERMISSIONS = ['organization.view', 'employee.view', 'employee.documents_view', 'attendance.view', 'attendance.setup', 'leave.view', 'letters.generate', 'letters.templates_manage']
 
 const without = (...off: string[]) => ALL.filter((code) => !off.includes(code))
 
@@ -55,6 +55,7 @@ async function menu() {
 const SCREENS: [string, string[]][] = [
   ['dashboard', ['/people/dashboard']],
   ['attendance', ['/people/punches', '/people/attendance', '/me/punch', '/me/attendance']],
+  ['leave', ['/people/leave', '/me/leave']],
   ['documents', ['/me/documents']],
   ['letters', ['/people/letters', '/me/letters']],
   ['policies', ['/me/policies']],
@@ -78,7 +79,7 @@ test('the menu is in sections, in a fixed order', async () => {
   expect(sections).toEqual([
     ['', 'Home', 'Approvals'],
     ['People', 'HR dashboard', 'Employees', 'Letters'],
-    ['Time and attendance', 'Attendance', 'Punches'],
+    ['Time and attendance', 'Attendance', 'Punches', 'Leave'],
     ['Administration', 'Reports', 'Setup'],
     ['Me', 'My profile', 'Punch in and out', 'My attendance', 'My leave', 'Holidays and time', 'My requests', 'My documents', 'My letters', 'Policies', 'Announcements'],
   ])
@@ -119,7 +120,7 @@ test.each(SCREENS)('with %s off, its addresses open the Home page and ask the se
   for (const path of screens) {
     const asked = open(path, without(module))
     expect(await screen.findByRole('heading', { name: 'Welcome, Asha Nair' })).toBeDefined()
-    expect(asked.filter((p) => /punches|\/me\/(attendance|corrections|leave|time|documents|letters|change)|dashboard|\/reports|policies|announcements|\/letters/.test(p))).toEqual([])
+    expect(asked.filter((p) => /punches|leave-requests|\/me\/(attendance|corrections|leave|time|documents|letters|change)|dashboard|\/reports|policies|announcements|\/letters/.test(p))).toEqual([])
     cleanup()
   }
 })

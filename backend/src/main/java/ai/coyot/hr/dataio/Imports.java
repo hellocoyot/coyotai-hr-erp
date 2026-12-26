@@ -3,6 +3,7 @@ package ai.coyot.hr.dataio;
 import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.files.FileKind;
 import ai.coyot.hr.files.FileStorage;
+import ai.coyot.hr.tenancy.application.ModuleLookup;
 import ai.coyot.hr.tenancy.application.TenantContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayOutputStream;
@@ -82,8 +83,11 @@ public class Imports {
     private final AuditLog audit;
     private final Clock clock;
 
+    private final ModuleLookup modules;
+
     Imports(List<ImportKind> registered, JdbcTemplate jdbc, TransactionTemplate transaction, FileStorage files,
-            AuditLog audit, Clock clock) {
+            AuditLog audit, Clock clock, ModuleLookup modules) {
+        this.modules = modules;
         registered.stream().sorted(Comparator.comparing(ImportKind::code)).forEach(k -> kinds.put(k.code(), k));
         if (kinds.size() != registered.size()) {
             throw new IllegalStateException("Two import kinds share a code");
@@ -98,7 +102,7 @@ public class Imports {
     /** What the signed-in person may import. */
     public List<KindView> kinds() {
         var scope = TenantContext.current();
-        return kinds.values().stream().filter(k -> scope.permissions().contains(k.permission()) || scope.companyAdmin())
+        return kinds.values().stream().filter(this::switchedOn).filter(k -> scope.permissions().contains(k.permission()) || scope.companyAdmin())
                 .map(k -> new KindView(k.code(), k.label(), k.columns().stream()
                         .map(c -> new ColumnView(c.name(), c.required(), c.hint())).toList())).toList();
     }
@@ -249,10 +253,14 @@ public class Imports {
 
     private ImportKind kind(String code) {
         var kind = kinds.get(code);
-        if (kind == null) {
+        if (kind == null || !switchedOn(kind)) {
             throw new ImportException("import.unknown");
         }
         return kind;
+    }
+
+    private boolean switchedOn(ImportKind kind) {
+        return kind.module() == null || modules.enabledFor(TenantContext.current().tenantId()).contains(kind.module());
     }
 
     private static IssueView view(ImportKind.Issue issue) {

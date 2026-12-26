@@ -52,9 +52,9 @@ const oneDay = { date: '2026-11-05', part: 'FULL', days: 1, between: false, canc
 const leave = (over = {}) => ({
   id: 'r1', leaveTypeId: 'cl', leaveType: 'Casual leave', from: '2026-11-05', to: '2026-11-06', fromPart: 'FULL', toPart: 'FULL', days: 2, reason: 'Family visit',
   status: 'WAITING', approvalRequestId: 'a1', documentNeeded: false, documentGiven: false, canGiveDocument: true, canCancel: false, cancelsAtOnce: false,
-  dates: [oneDay, { ...oneDay, date: '2026-11-06' }], cancellations: [], askedAt: '2026-11-02T08:00:00Z', ...over,
+  dates: [oneDay, { ...oneDay, date: '2026-11-06' }], cancellations: [], enteredByHr: false, askedAt: '2026-11-02T08:00:00Z', ...over,
 })
-const plan = (over = {}) => ({ days: 1, dates: [oneDay], documentNeeded: false, years: [{ yearStart: '2026-01-01', days: 1, before: 7.5, after: 6.5 }], problemItems: [], ...over })
+const plan = (over = {}) => ({ days: 1, dates: [oneDay], documentNeeded: false, years: [{ yearStart: '2026-01-01', days: 1, before: 7.5, after: 6.5 }], problemItems: [], broken: [], ...over })
 const page = (requests: unknown[], more = {}) => ({ [`GET ${ME}/kinds`]: [casual, lop], [`GET ${ME}/requests`]: requests, ...more })
 
 test('balances are on top and open their lines; leave without a balance has no card', async () => {

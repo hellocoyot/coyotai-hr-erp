@@ -162,11 +162,14 @@ function Content({ kind, refresh, onDone }: { kind: string; refresh: string[]; o
 export function ImportButton({
   kind,
   label,
+  button,
   permission = 'organization.edit',
   refresh = ['organization'],
 }: {
   kind: string
   label: string
+  /** The words on the button, where "Import from Excel" does not say enough. */
+  button?: string
   /** What the person needs to be allowed to import this kind. */
   permission?: string
   /** The lists on screen that must reload after an import. */
@@ -180,7 +183,7 @@ export function ImportButton({
       <SheetTrigger asChild>
         <Button variant="outline">
           <Upload aria-hidden />
-          {t('import.button')}
+          {button ?? t('import.button')}
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="w-full sm:max-w-lg">

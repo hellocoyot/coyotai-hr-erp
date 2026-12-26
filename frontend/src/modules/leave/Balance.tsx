@@ -1,0 +1,67 @@
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Skeleton } from '@/components/ui/skeleton'
+import { formatDate, type DateFormat } from '../company/format'
+import { daysText, refusedText } from './leaveValues'
+import type { BalanceLine, Kind } from './myLeaveValues'
+
+/** One kind of leave and what is left of it; tap it to see how that comes about. */
+export function BalanceCard({ kind, format, open }: { kind: Kind; format: DateFormat; open: () => void }) {
+  const { t } = useTranslation()
+  const b = kind.balance!
+  const notes = [
+    b.taken > 0 && t('leave.mine.taken', { days: daysText(t, b.taken) }),
+    b.waiting > 0 && t('leave.mine.waiting', { days: daysText(t, b.waiting) }),
+    b.toCome > 0 && t(b.yearStart ? 'leave.mine.toCome' : 'leave.mine.toComeLater', { days: daysText(t, b.toCome) }),
+    kind.usableFrom && t('leave.mine.usableFrom', { date: formatDate(kind.usableFrom, format) }),
+  ].filter(Boolean)
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className="flex min-w-0 flex-col rounded-xl border bg-card px-4 py-3.5 text-start shadow-xs transition-colors outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="text-sm font-medium break-words">{kind.name}</span>
+      <span className="mt-1 font-display text-2xl leading-tight font-bold tracking-tight tabular-nums">
+        {b.available} <span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">{t('leave.mine.left')}</span>
+      </span>
+      {notes.map((note) => (
+        <span key={String(note)} className="mt-0.5 text-xs text-muted-foreground">
+          {note}
+        </span>
+      ))}
+    </button>
+  )
+}
+
+/** What the balance is made of, the latest on top. */
+export function BalanceLines({ kind, format, queryKey, load }: { kind: Kind; format: DateFormat; queryKey: string[]; load: () => Promise<BalanceLine[]> }) {
+  const { t } = useTranslation()
+  const lines = useQuery({ queryKey, queryFn: load })
+  const b = kind.balance!
+  return (
+    <div className="flex flex-col gap-3 px-5 pb-6 text-sm">
+      {b.yearStart && b.yearEnd && (
+        <p className="-mt-3 text-muted-foreground">{t('leave.mine.yearOf', { from: formatDate(b.yearStart, format), to: formatDate(b.yearEnd, format) })}</p>
+      )}
+      {lines.isPending && <Skeleton className="h-32 w-full" />}
+      {lines.isError && <p role="alert">{refusedText(t, lines.error)}</p>}
+      {lines.data?.length === 0 && <p className="text-muted-foreground">{t('leave.mine.lines.none')}</p>}
+      <ul className="divide-y">
+        {lines.data?.map((line, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-4 py-2.5">
+            <span>
+              {t(`leave.mine.lines.${line.kind}`)}
+              <span className="block text-muted-foreground tabular-nums">{formatDate(line.date, format)}</span>
+              {line.note && <span className="block break-words text-muted-foreground">{line.note}</span>}
+            </span>
+            <span className={`font-semibold tabular-nums ${line.days < 0 ? 'text-danger' : 'text-success'}`} dir="ltr">
+              {line.days > 0 ? '+' : '−'}
+              {Math.abs(line.days)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

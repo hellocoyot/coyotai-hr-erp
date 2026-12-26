@@ -49,6 +49,10 @@ public enum Permission {
     ATTENDANCE_LOCK("attendance.lock", true),
     // Leave types, leave policies and the leave year (company-wide).
     LEAVE_SETUP("leave.setup", true),
+    // Other people's leave: see requests, balances and documents; and enter leave, change balances and give case days.
+    // Both are limited like the employee permissions, by the person's current job.
+    LEAVE_VIEW("leave.view", false),
+    LEAVE_MANAGE("leave.manage", false),
     CUSTOM_FIELDS_MANAGE("customfields.manage", true);
 
     private final String code;

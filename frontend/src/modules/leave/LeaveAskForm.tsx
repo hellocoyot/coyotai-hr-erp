@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { api } from '../../api/client'
-import { Field, SelectField, TextareaField } from '../../components/Form'
+import { TextareaField } from '../../components/Form'
 import { useSettled } from '../../components/useSettled'
-import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { DocumentButton } from './DocumentButton'
-import { daysText, Refused } from './leaveValues'
-import { askBody, blankAsk, problemText, reasonOk, withDates, type AskValues, type Kind, type LeaveView, type Part } from './myLeaveValues'
+import { LeaveFields, PlanNote } from './LeaveFields'
+import { Refused } from './leaveValues'
+import { askBody, blankAsk, problemText, reasonOk, type AskValues, type Kind, type LeaveView } from './myLeaveValues'
 import { saveDocument } from './saveDocument'
 import { useRefreshLeave } from './useMyLeave'
 
@@ -68,13 +68,9 @@ export function LeaveAskForm({ kinds, request, close }: { kinds: Kind[]; request
     },
     onError: (error) => setProblem(problemText(t, error.message, error instanceof Refused ? error.items : [], format)),
   })
-  const set = (patch: Partial<AskValues>) => {
+  const change = (next: AskValues) => {
     setProblem('')
-    setValues((v) => ({ ...v, ...patch }))
-  }
-  const dates = (patch: { from?: string; to?: string }) => {
-    setProblem('')
-    setValues((v) => withDates(v, patch))
+    setValues(next)
   }
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -83,61 +79,11 @@ export function LeaveAskForm({ kinds, request, close }: { kinds: Kind[]; request
     if (!reasonOk(values.reason)) return setProblem(t('error.leave.reason'))
     send.mutate()
   }
-  const single = values.from !== '' && values.from === values.to
-  const several = values.from !== '' && values.to > values.from
   return (
     <form noValidate className="flex flex-1 flex-col gap-5 px-5" onSubmit={submit}>
-      <SelectField label={t('leave.mine.kind')} value={values.leaveTypeId} onChange={(e) => set({ leaveTypeId: e.target.value })}>
-        <option value="">{t('leave.mine.choose')}</option>
-        {kinds.map((k) => (
-          <option key={k.typeId} value={k.typeId}>
-            {k.name}
-          </option>
-        ))}
-      </SelectField>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={t('leave.mine.from')} type="date" value={values.from} onChange={(e) => dates({ from: e.target.value })} />
-        <Field label={t('leave.mine.to')} type="date" min={values.from || undefined} value={values.to} onChange={(e) => dates({ to: e.target.value })} />
-      </div>
-      {halfDays && single && (
-        <SelectField label={t('leave.mine.howMuch')} value={values.fromPart} onChange={(e) => set({ fromPart: e.target.value as Part, toPart: e.target.value as Part })}>
-          {(['FULL', 'FIRST', 'SECOND'] as const).map((part) => (
-            <option key={part} value={part}>
-              {t(`leave.mine.part.${part}`)}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      {halfDays && several && (
-        <div className="grid grid-cols-2 gap-3">
-          <SelectField label={t('leave.mine.startsAt')} value={values.fromPart} onChange={(e) => set({ fromPart: e.target.value as Part })}>
-            <option value="FULL">{t('leave.mine.part.FULL')}</option>
-            <option value="SECOND">{t('leave.mine.fromMiddle')}</option>
-          </SelectField>
-          <SelectField label={t('leave.mine.endsAt')} value={values.toPart} onChange={(e) => set({ toPart: e.target.value as Part })}>
-            <option value="FULL">{t('leave.mine.part.FULL')}</option>
-            <option value="FIRST">{t('leave.mine.untilMiddle')}</option>
-          </SelectField>
-        </div>
-      )}
-      {plan && (
-        <div aria-live="polite" className={`flex flex-col gap-1 rounded-lg px-4 py-3 text-sm ${plan.problem ? 'bg-warning-soft' : 'bg-muted'}`}>
-          {plan.days > 0 && (
-            <p className="font-medium">
-              {t('leave.mine.takes', { days: daysText(t, plan.days) })} {plan.dates.some((d) => d.between) && t('leave.mine.takesOff')}
-            </p>
-          )}
-          {!plan.problem &&
-            plan.years.map((y) => (
-              <p key={y.yearStart}>
-                {t(plan.years.length > 1 ? 'leave.mine.leavesYear' : 'leave.mine.leaves', { days: daysText(t, y.after), date: formatDate(y.yearStart, format) })}
-              </p>
-            ))}
-          {!plan.problem && kind && !kind.paid && <p>{t('leave.mine.unpaid')}</p>}
-          {plan.problem && <p className="font-medium">{problemText(t, plan.problem, plan.problemItems, format)}</p>}
-        </div>
-      )}
-      <TextareaField label={t('leave.mine.reason')} maxLength={500} value={values.reason} onChange={(e) => set({ reason: e.target.value })} />
+      <LeaveFields kinds={kinds} values={values} change={change} />
+      {plan && <PlanNote plan={plan} kind={kind} />}
+      <TextareaField label={t('leave.mine.reason')} maxLength={500} value={values.reason} onChange={(e) => change({ ...values, reason: e.target.value })} />
       {plan?.documentNeeded && !request?.documentGiven && (
         <div className="flex flex-col gap-2 text-sm">
           <p>{t('leave.mine.documentNeeded')}</p>

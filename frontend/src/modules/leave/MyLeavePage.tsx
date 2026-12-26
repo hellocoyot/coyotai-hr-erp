@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Plane, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,13 +9,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '../../api/client'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
-import { formatDate, type DateFormat } from '../company/format'
+import { type DateFormat } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { BalanceCard, BalanceLines } from './Balance'
 import { LeaveAskForm } from './LeaveAskForm'
 import { LeaveDetail } from './LeaveDetail'
 import { daysText, Refused, refusedText } from './leaveValues'
-import { datesText, statusVariant, type Kind, type LeaveView } from './myLeaveValues'
+import { datesText, statusVariant, type LeaveView } from './myLeaveValues'
 import { useMyKinds, useMyRequests } from './useMyLeave'
+
+async function myLines(typeId: string) {
+  const { data, error } = await api.GET('/api/v1/me/leave/kinds/{typeId}/lines', { params: { path: { typeId } } })
+  if (!data) throw new Refused(error)
+  return data
+}
 
 type Shows = { what: 'ask' } | { what: 'request'; id: string } | { what: 'change'; id: string } | { what: 'balance'; typeId: string }
 
@@ -38,7 +44,9 @@ export function MyLeavePage() {
   const request = 'id' in shows ? requests.data?.find((r) => r.id === shows.id) : undefined
   const balance = shows.what === 'balance' ? withBalance.find((k) => k.typeId === shows.typeId) : undefined
   const title = balance
-    ? t('leave.mine.lines.title', { name: balance.name })
+    ? balance.balance?.yearStart
+      ? t('leave.mine.lines.title', { name: balance.name })
+      : balance.name
     : shows.what === 'request' && request
       ? request.leaveType
       : t(shows.what === 'change' ? 'leave.mine.change' : 'leave.mine.ask')
@@ -88,7 +96,7 @@ export function MyLeavePage() {
             <SheetTitle>{title}</SheetTitle>
           </SheetHeader>
           {balance ? (
-            <BalanceLines kind={balance} format={format} />
+            <BalanceLines kind={balance} format={format} queryKey={['me', 'leave', 'lines', balance.typeId]} load={() => myLines(balance.typeId)} />
           ) : shows.what === 'request' && request ? (
             <LeaveDetail key={request.id} request={request} change={() => show({ what: 'change', id: request.id })} />
           ) : (
@@ -97,34 +105,6 @@ export function MyLeavePage() {
         </SheetContent>
       </Sheet>
     </div>
-  )
-}
-
-function BalanceCard({ kind, format, open }: { kind: Kind; format: DateFormat; open: () => void }) {
-  const { t } = useTranslation()
-  const b = kind.balance!
-  const notes = [
-    b.taken > 0 && t('leave.mine.taken', { days: daysText(t, b.taken) }),
-    b.waiting > 0 && t('leave.mine.waiting', { days: daysText(t, b.waiting) }),
-    b.toCome > 0 && t('leave.mine.toCome', { days: daysText(t, b.toCome) }),
-    kind.usableFrom && t('leave.mine.usableFrom', { date: formatDate(kind.usableFrom, format) }),
-  ].filter(Boolean)
-  return (
-    <button
-      type="button"
-      onClick={open}
-      className="flex min-w-0 flex-col rounded-xl border bg-card px-4 py-3.5 text-start shadow-xs transition-colors outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="text-sm font-medium break-words">{kind.name}</span>
-      <span className="mt-1 font-display text-2xl leading-tight font-bold tracking-tight tabular-nums">
-        {b.available} <span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">{t('leave.mine.left')}</span>
-      </span>
-      {notes.map((note) => (
-        <span key={String(note)} className="mt-0.5 text-xs text-muted-foreground">
-          {note}
-        </span>
-      ))}
-    </button>
   )
 }
 
@@ -153,41 +133,5 @@ function RequestLine({ request: r, format, open }: { request: LeaveView; format:
       </div>
       <ChevronRight aria-hidden className="absolute end-4 size-4 text-muted-foreground rtl:rotate-180" />
     </li>
-  )
-}
-
-/** What the balance is made of, the latest on top. */
-function BalanceLines({ kind, format }: { kind: Kind; format: DateFormat }) {
-  const { t } = useTranslation()
-  const lines = useQuery({
-    queryKey: ['me', 'leave', 'lines', kind.typeId],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/api/v1/me/leave/kinds/{typeId}/lines', { params: { path: { typeId: kind.typeId } } })
-      if (!data) throw new Refused(error)
-      return data
-    },
-  })
-  const b = kind.balance!
-  return (
-    <div className="flex flex-col gap-3 px-5 pb-6 text-sm">
-      <p className="-mt-3 text-muted-foreground">{t('leave.mine.yearOf', { from: formatDate(b.yearStart, format), to: formatDate(b.yearEnd, format) })}</p>
-      {lines.isPending && <Skeleton className="h-32 w-full" />}
-      {lines.isError && <p role="alert">{refusedText(t, lines.error)}</p>}
-      {lines.data?.length === 0 && <p className="text-muted-foreground">{t('leave.mine.lines.none')}</p>}
-      <ul className="divide-y">
-        {lines.data?.map((line, i) => (
-          <li key={i} className="flex items-baseline justify-between gap-4 py-2.5">
-            <span>
-              {t(`leave.mine.lines.${line.kind}`)}
-              <span className="block text-muted-foreground tabular-nums">{formatDate(line.date, format)}</span>
-            </span>
-            <span className={`font-semibold tabular-nums ${line.days < 0 ? 'text-danger' : 'text-success'}`} dir="ltr">
-              {line.days > 0 ? '+' : '−'}
-              {Math.abs(line.days)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }

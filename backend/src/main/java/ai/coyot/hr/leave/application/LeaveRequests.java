@@ -68,10 +68,11 @@ class LeaveRequests {
 
     /**
      * What a request comes to. {@code problem}: why it cannot be sent, with a number, date or name to show in the text.
-     * {@code years} is empty for leave without a balance.
+     * {@code years} is empty for leave without a balance. {@code broken}: only when HR enters the leave, the limits of the
+     * policy it goes past, which HR may do on purpose.
      */
     record Plan(LeaveType type, List<Row> rows, BigDecimal days, boolean offsCount, boolean documentNeeded,
-            List<YearPart> years, LeaveException problem) {
+            List<YearPart> years, LeaveException problem, List<LeaveException> broken) {
     }
 
     private final LeaveRequestRepository requests;
@@ -113,12 +114,29 @@ class LeaveRequests {
 
     // ----- what the person does -----
 
+    /** The days of an approved leave that lie in these dates; refused when there are none, or they cannot be cancelled now. */
+    private List<LeaveRequestDay> cancellable(LeaveRequest request, LocalDate from, LocalDate to) {
+        if (from == null || to == null || to.isBefore(from)) {
+            throw new LeaveException("leave.dates");
+        }
+        var chosen = liveDays(request.getId()).stream().filter(d -> within(d, from, to)).toList();
+        if (chosen.stream().noneMatch(d -> d.getDays().signum() > 0)) {
+            throw new LeaveException("leave.cancel-days");
+        }
+        if (cancellations.findByRequestIdInOrderByCreatedAtAsc(List.of(request.getId())).stream()
+                .anyMatch(c -> c.getStatus() == LeaveCancellation.Status.OPEN)) {
+            throw new LeaveException("leave.cancel-open");
+        }
+        requireOpen(request.getEmployeeId(), chosen, () -> new LeaveException("month.locked"));
+        return chosen;
+    }
+
     /** What the request would come to; nothing is saved. {@code changing}: a request that was sent back, or null. */
     Plan preview(UUID me, Ask ask, UUID changing) {
         return transaction.execute(tx -> {
             var person = person(me);
             balances.credit(person);
-            return plan(person, ask, changing);
+            return plan(person, ask, changing, false);
         });
     }
 
@@ -128,7 +146,7 @@ class LeaveRequests {
             turn.take(me);
             var person = person(me);
             balances.credit(person);
-            var plan = accepted(plan(person, ask, null));
+            var plan = accepted(plan(person, ask, null, false));
             var request = fill(new LeaveRequest(me), ask, reason, plan);
             request.setApprovalRequestId(approvals.submit(new Approvals.Submission(LeaveTexts.REQUEST,
                     LeaveTexts.title(plan.type(), request), reason, request.getId().toString(),
@@ -149,7 +167,7 @@ class LeaveRequests {
             }
             var person = person(me);
             balances.credit(person);
-            var plan = accepted(plan(person, ask, id));
+            var plan = accepted(plan(person, ask, id, false));
             days.deleteAll(days.findByRequestIdOrderByLeaveDateAsc(id));
             days.flush();
             fill(request, ask, reason, plan);
@@ -183,19 +201,8 @@ class LeaveRequests {
             if (request.getStatus() != LeaveRequest.Status.APPROVED) {
                 throw new LeaveException("leave.not-approved");
             }
-            if (from == null || to == null || to.isBefore(from)) {
-                throw new LeaveException("leave.dates");
-            }
             var live = liveDays(id);
-            var chosen = live.stream().filter(d -> within(d, from, to)).toList();
-            if (chosen.stream().noneMatch(d -> d.getDays().signum() > 0)) {
-                throw new LeaveException("leave.cancel-days");
-            }
-            if (cancellations.findByRequestIdInOrderByCreatedAtAsc(List.of(id)).stream()
-                    .anyMatch(c -> c.getStatus() == LeaveCancellation.Status.OPEN)) {
-                throw new LeaveException("leave.cancel-open");
-            }
-            requireOpen(me, chosen, () -> new LeaveException("month.locked"));
+            var chosen = cancellable(request, from, to);
             var type = type(request);
             if (live.getFirst().getLeaveDate().isAfter(person(me).today())) {
                 drop(request, chosen, me());
@@ -211,6 +218,66 @@ class LeaveRequests {
             cancellations.saveAndFlush(saved);
             return false;
         }));
+    }
+
+    // ----- what HR does for someone (the caller has checked that they may) -----
+
+    Plan previewByHr(UUID employeeId, Ask ask) {
+        return transaction.execute(tx -> {
+            var person = person(employeeId);
+            balances.credit(person);
+            return plan(person, ask, null, true);
+        });
+    }
+
+    /** Leave that HR enters is approved at once. {@code breakLimits}: HR knows that it goes past limits of the policy. */
+    UUID enter(UUID employeeId, Ask ask, boolean breakLimits) {
+        var reason = reason(ask.reason());
+        return transaction.execute(tx -> {
+            turn.take(employeeId);
+            var person = person(employeeId);
+            balances.credit(person);
+            var plan = accepted(plan(person, ask, null, true));
+            if (!plan.broken().isEmpty() && !breakLimits) {
+                throw plan.broken().getFirst();
+            }
+            var request = fill(new LeaveRequest(employeeId), ask, reason, plan);
+            request.enteredByHr(plan.broken().stream().map(LeaveException::code).toList());
+            request.finish(LeaveRequest.Status.APPROVED, me(), clock.instant());
+            requests.saveAndFlush(request);
+            var own = liveDays(request.getId());
+            balances.settle(person, plan.type(), request, own, me());
+            attendanceAgain(employeeId, own);
+            tellPersonAndManager(LeaveTexts.ENTERED_NOTICE, employeeId, plan.type(), LeaveTexts.dates(request), reason);
+            return request.getId();
+        });
+    }
+
+    /** Takes back days of leave that HR entered, at once. Leave that was asked for is cancelled by the person. */
+    void cancelEntered(UUID id, LocalDate from, LocalDate to, String why) {
+        var reason = reason(why);
+        transaction.executeWithoutResult(tx -> {
+            var employeeId = requests.findById(id).orElseThrow().getEmployeeId();
+            turn.take(employeeId);
+            var request = own(employeeId, id);
+            if (!request.isEnteredByHr() || request.getStatus() != LeaveRequest.Status.APPROVED) {
+                throw new LeaveException("leave.not-entered");
+            }
+            var chosen = cancellable(request, from, to);
+            drop(request, chosen, me());
+            tellPersonAndManager(LeaveTexts.ENTRY_CANCELLED_NOTICE, employeeId, type(request),
+                    LeaveTexts.dates(from, LeavePart.FULL, to, LeavePart.FULL), reason);
+        });
+    }
+
+    private void tellPersonAndManager(String notice, UUID employeeId, LeaveType type, String dates, String reason) {
+        var name = people.labels(List.of(employeeId)).get(employeeId).name();
+        var users = new java.util.LinkedHashMap<UUID, String>();
+        people.managerOf(employeeId).flatMap(people::userIdOf).ifPresent(u -> users.put(u, "/people/leave"));
+        people.userIdOf(employeeId).ifPresent(u -> users.put(u, "/me/leave"));
+        users.remove(me());
+        users.forEach((user, link) -> notifications.send(new Notice(user, notice,
+                Map.of("name", name, "leave", type.getName(), "dates", dates, "reason", reason), link)));
     }
 
     void withdrawCancellation(UUID me, UUID requestId) {
@@ -300,7 +367,15 @@ class LeaveRequests {
 
     private void tellApprovers(LeaveRequest request, LeaveType type, LocalDate from, LocalDate to, String reason) {
         var name = people.labels(List.of(request.getEmployeeId())).get(request.getEmployeeId()).name();
-        for (var user : approvals.approversOf(request.getApprovalRequestId())) {
+        // Nobody approved leave that HR entered: then the reporting manager and who entered it are told.
+        var told = new java.util.LinkedHashSet<UUID>();
+        if (request.isEnteredByHr()) {
+            people.managerOf(request.getEmployeeId()).flatMap(people::userIdOf).ifPresent(told::add);
+            told.add(request.getCreatedBy());
+        } else {
+            told.addAll(approvals.approversOf(request.getApprovalRequestId()));
+        }
+        for (var user : told) {
             notifications.send(new Notice(user, LeaveTexts.CANCELLED_NOTICE, Map.of("name", name, "leave", type.getName(),
                     "dates", LeaveTexts.dates(from, LeavePart.FULL, to, LeavePart.FULL), "reason", reason), "/approvals"));
         }
@@ -432,7 +507,7 @@ class LeaveRequests {
 
     // ----- the rules -----
 
-    private Plan plan(LeavePeople.Person person, Ask ask, UUID changing) {
+    private Plan plan(LeavePeople.Person person, Ask ask, UUID changing, boolean byHr) {
         LeaveType type = null;
         try {
             type = ask.leaveTypeId() == null ? null : types.findById(ask.leaveTypeId()).filter(LeaveType::isActive).orElse(null);
@@ -440,9 +515,9 @@ class LeaveRequests {
                 throw new LeaveException("leave.type");
             }
             checkDates(ask);
-            return planned(person, type, ask, changing);
+            return planned(person, type, ask, changing, byHr);
         } catch (LeaveException e) {
-            return new Plan(type, List.of(), LeaveDays.NONE, false, false, List.of(), e);
+            return new Plan(type, List.of(), LeaveDays.NONE, false, false, List.of(), e, List.of());
         }
     }
 
@@ -461,7 +536,7 @@ class LeaveRequests {
         }
     }
 
-    private Plan planned(LeavePeople.Person person, LeaveType type, Ask ask, UUID changing) {
+    private Plan planned(LeavePeople.Person person, LeaveType type, Ask ask, UUID changing, boolean byHr) {
         var unpaid = type.getKind() == LeaveType.Kind.LOSS_OF_PAY;
         var employed = people.employedDays(person.id(), ask.from(), ask.to());
         if (!employed.contains(ask.from()) || !employed.contains(ask.to())) {
@@ -482,6 +557,12 @@ class LeaveRequests {
             rows.add(new Row(date, part, LeaveDays.taken(day.kind() == WorkCalendar.Kind.WORKING, day.halfDayOff(), part, offsCount), false));
         }
         around.refuseOverlap(rows);
+        balances.opening(person.id(), type.getId()).ifPresent(o -> rows.stream()
+                .filter(r -> r.days().signum() > 0 && !r.date().isAfter(o.getOpeningDate()))
+                .filter(r -> person.yearOn(r.date()).equals(person.yearOn(o.getOpeningDate().plusDays(1)))).findFirst()
+                .ifPresent(r -> {
+                    throw new LeaveException("leave.before-opening", List.of(o.getOpeningDate().toString()));
+                }));
         for (var row : rows) {
             if (locks.isLockedFor(person.id(), row.date())) {
                 throw new LeaveException("month.locked");
@@ -498,35 +579,45 @@ class LeaveRequests {
         var together = total.add(beside.days());
         var needsDocument = rule != null && rule.documentAfterDays() != null
                 && together.compareTo(BigDecimal.valueOf(rule.documentAfterDays())) > 0;
-        var years = rule == null || !LeaveBalances.periodic(rule) ? List.<YearPart>of() : years(person, type, rows, changing);
-        return new Plan(type, rows, total, offsCount, needsDocument, years,
-                rule == null ? noDays(total) : problem(person, type, rule, ask, rows, total, together, changing));
+        var years = rule == null || rule.credit() == LeaveRule.Credit.WORKED ? List.<YearPart>of() : years(person, type, rows, changing);
+        var broken = rule == null ? List.<LeaveException>of() : limits(person, rule, ask, together);
+        var problem = rule == null ? noDays(total)
+                : problem(person, type, rule, rows, total, byHr ? List.of() : broken, changing);
+        return new Plan(type, rows, total, offsCount, needsDocument, years, problem, byHr ? broken : List.of());
     }
 
     private static LeaveException noDays(BigDecimal total) {
         return total.signum() == 0 ? new LeaveException("leave.no-days") : null;
     }
 
-    private LeaveException problem(LeavePeople.Person person, LeaveType type, LeaveRule rule, Ask ask, List<Row> rows,
-            BigDecimal total, BigDecimal together, UUID changing) {
+    /** The limits of the policy that HR may go past on purpose: the smallest and largest leave, asking late, and notice. */
+    private static List<LeaveException> limits(LeavePeople.Person person, LeaveRule rule, Ask ask, BigDecimal together) {
+        var out = new ArrayList<LeaveException>();
+        if (together.compareTo(rule.minDays()) < 0) {
+            out.add(new LeaveException("leave.min-days", List.of(LeaveTexts.number(rule.minDays()))));
+        }
+        if (rule.maxDays() != null && together.compareTo(rule.maxDays()) > 0) {
+            out.add(new LeaveException("leave.max-days", List.of(LeaveTexts.number(rule.maxDays()))));
+        }
+        if (rule.lateDays() > 0 ? ask.to().plusDays(rule.lateDays()).isBefore(person.today())
+                : rule.noticeDays() == 0 && ask.from().isBefore(person.today())) {
+            out.add(new LeaveException("leave.too-late", List.of(String.valueOf(rule.lateDays()))));
+        } else if (ask.from().isBefore(person.today().plusDays(rule.noticeDays())) && rule.noticeDays() > 0) {
+            out.add(new LeaveException("leave.notice", List.of(String.valueOf(rule.noticeDays()))));
+        }
+        return out;
+    }
+
+    private LeaveException problem(LeavePeople.Person person, LeaveType type, LeaveRule rule, List<Row> rows,
+            BigDecimal total, List<LeaveException> limits, UUID changing) {
         if (total.signum() == 0) {
             return noDays(total);
         }
         if (!rule.halfDays() && rows.stream().anyMatch(r -> r.part() != LeavePart.FULL)) {
             return new LeaveException("leave.half-days");
         }
-        if (together.compareTo(rule.minDays()) < 0) {
-            return new LeaveException("leave.min-days", List.of(LeaveTexts.number(rule.minDays())));
-        }
-        if (rule.maxDays() != null && together.compareTo(rule.maxDays()) > 0) {
-            return new LeaveException("leave.max-days", List.of(LeaveTexts.number(rule.maxDays())));
-        }
-        if (rule.lateDays() > 0 ? ask.to().plusDays(rule.lateDays()).isBefore(person.today())
-                : rule.noticeDays() == 0 && ask.from().isBefore(person.today())) {
-            return new LeaveException("leave.too-late", List.of(String.valueOf(rule.lateDays())));
-        }
-        if (ask.from().isBefore(person.today().plusDays(rule.noticeDays())) && rule.noticeDays() > 0) {
-            return new LeaveException("leave.notice", List.of(String.valueOf(rule.noticeDays())));
+        if (!limits.isEmpty()) {
+            return limits.getFirst();
         }
         for (var row : rows) {
             if (row.days().signum() == 0) {
@@ -540,11 +631,14 @@ class LeaveRequests {
                 return new LeaveException("leave.not-yet", List.of(person.usableFrom(then.get()).toString()));
             }
         }
-        if (!LeaveBalances.periodic(rule)) {
-            return new LeaveException("leave.by-hr"); // days for each case are given by HR (part 2 of step 2.6)
+        if (rule.credit() == LeaveRule.Credit.WORKED) {
+            return new LeaveException("leave.type"); // earned by work: part 3 of step 2.6
         }
-        for (var entry : byYear(person, rows).entrySet()) {
+        for (var entry : byYear(person, type, rows).entrySet()) {
             var account = balances.account(person, type, entry.getKey(), changing);
+            if (entry.getKey().equals(LeaveBalances.CASES) && LeaveDays.sum(account.credits()).signum() <= 0) {
+                return new LeaveException("leave.by-hr"); // HR has not given the days of a case yet
+            }
             var uses = new ArrayList<>(account.uses());
             uses.addAll(entry.getValue());
             var shortOn = LeaveDays.firstShort(account.credits(), uses, rule.belowZeroDays(), entry.getValue().getFirst().date());
@@ -557,7 +651,7 @@ class LeaveRequests {
 
     private List<YearPart> years(LeavePeople.Person person, LeaveType type, List<Row> rows, UUID changing) {
         var out = new ArrayList<YearPart>();
-        for (var entry : byYear(person, rows).entrySet()) {
+        for (var entry : byYear(person, type, rows).entrySet()) {
             var account = balances.account(person, type, entry.getKey(), changing);
             var last = entry.getValue().getLast().date();
             var taken = LeaveDays.sum(entry.getValue());
@@ -567,10 +661,10 @@ class LeaveRequests {
         return out;
     }
 
-    /** The days taken from the balance of each leave year. */
-    private static Map<LeaveCredits.Period, List<Move>> byYear(LeavePeople.Person person, List<Row> rows) {
+    /** The days taken from the balance of each leave year, or from that of the cases. */
+    private Map<LeaveCredits.Period, List<Move>> byYear(LeavePeople.Person person, LeaveType type, List<Row> rows) {
         var out = new TreeMap<LeaveCredits.Period, List<Move>>(Comparator.comparing(LeaveCredits.Period::start));
-        rows.stream().filter(r -> r.days().signum() > 0).forEach(r -> person.yearOn(r.date())
+        rows.stream().filter(r -> r.days().signum() > 0).forEach(r -> balances.periodOf(person, type, r.date())
                 .ifPresent(y -> out.computeIfAbsent(y, k -> new ArrayList<>()).add(new Move(r.date(), r.days()))));
         return out;
     }

@@ -23,6 +23,7 @@ import { HistoryTab } from './HistoryTab'
 import { JobTab } from './JobTab'
 import { DocumentsTab } from './DocumentsTab'
 import { EmployeeLettersTab } from '../letters/EmployeeLettersTab'
+import { EmployeeLeaveTab } from '../leave/EmployeeLeaveTab'
 import { RecordsTab } from './RecordsTab'
 import { SignInTab } from './SignInTab'
 import { useJob } from './useJob'
@@ -45,6 +46,7 @@ export function EmployeePage() {
   const [params, setParams] = useSearchParams()
   const permissions = useCompanies().data?.permissions ?? []
   const hasDocuments = useModulesOn('documents')
+  const hasLeave = useModulesOn('leave')
   const hasLetters = useModulesOn('letters')
   const requested = params.get('tab')
   const photoInput = useRef<HTMLInputElement>(null)
@@ -104,6 +106,7 @@ export function EmployeePage() {
     'personal',
     'job',
     ...(e.own || permissions.includes('employee.history_view') ? ['history'] : []),
+    ...(hasLeave && permissions.includes('leave.view') ? ['leave'] : []),
     ...(hasDocuments && (e.own || permissions.includes('employee.documents_view')) ? ['documents'] : []),
     ...(hasLetters && permissions.includes('letters.generate') ? ['letters'] : []),
     ...(permissions.includes('employee.records_manage') ? ['records'] : []),
@@ -172,6 +175,7 @@ export function EmployeePage() {
 
       {tab === 'job' && <JobTab employeeId={e.id} name={e.name} />}
       {tab === 'history' && <HistoryTab employeeId={e.id} />}
+      {tab === 'leave' && <EmployeeLeaveTab employeeId={e.id} name={e.name} />}
       {tab === 'documents' && <DocumentsTab employeeId={e.id} name={e.name} />}
       {tab === 'letters' && <EmployeeLettersTab employeeId={e.id} name={e.name} />}
       {tab === 'records' && <RecordsTab employeeId={e.id} name={e.name} hidden={e.own && !e.canEdit} />}

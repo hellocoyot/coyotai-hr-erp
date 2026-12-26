@@ -230,6 +230,17 @@ public class PeopleLookup {
         return myEmployeeId().map(jobService::directReports).orElse(List.of());
     }
 
+    /** The person's reporting manager today, when the job names one. No permission check. */
+    public Optional<UUID> managerOf(UUID employeeId) {
+        return jobs.applying(List.of(employeeId), LocalDate.now(java.time.ZoneOffset.UTC)).stream().findFirst()
+                .map(ai.coyot.hr.employee.domain.EmployeeJob::getReportingManagerId);
+    }
+
+    /** The employee with this number, in any capitals. No permission check. */
+    public Optional<UUID> byNumber(String employeeNumber) {
+        return employees.findByEmployeeNumberIgnoreCase(employeeNumber).map(Employee::getId);
+    }
+
     /** The others who have the same reporting manager today; empty when the person has none. No permission check. */
     public List<UUID> teammates(UUID employeeId) {
         return jobs.applying(List.of(employeeId), LocalDate.now(java.time.ZoneOffset.UTC)).stream().findFirst()

@@ -107,6 +107,7 @@ class LeaveRequestsApiTest extends IntegrationTest {
     @Autowired ai.coyot.hr.leave.infrastructure.LeaveRequestDayRepository dayRows;
     @Autowired ai.coyot.hr.leave.infrastructure.LeaveCancellationRepository cancellationRows;
     @Autowired ai.coyot.hr.leave.infrastructure.LeaveBalanceLineRepository lineRows;
+    @Autowired ai.coyot.hr.leave.infrastructure.LeaveOpeningRepository openingRows;
 
     UUID company;
     Person admin;
@@ -574,6 +575,237 @@ class LeaveRequestsApiTest extends IntegrationTest {
         assertThat(opened).isEqualTo(1);
     }
 
+    // ----- what HR does -----
+
+    @Test
+    void hrEntersLeaveThatIsApprovedAtOnceAndMayGoPastLimitsOnPurpose() throws Exception {
+        rule(casual, "MONTHLY", "12", ",\"noticeDays\":7,\"maxDays\":2");
+        // Three days that began today: too long, and without notice.
+        var body = ask(casual, "2026-11-02", "2026-11-04");
+        var plan = hrPreview(ashaId, body);
+        assertThat(JsonPath.<Map<String, Object>>read(plan, "$").get("problem")).isNull();
+        assertThat(JsonPath.<List<String>>read(plan, "$.broken[*].code")).containsExactly("leave.max-days", "leave.notice");
+        problem(body, "leave.max-days", "2");
+        assertThat(JsonPath.<List<String>>read(preview(body), "$.broken")).as("nobody may go past them for themself").isEmpty();
+        refused(hr, post(leaveOf(ashaId) + "/requests"), entry(body, false), "leave.max-days");
+        var id = entered(body, true);
+        assertThat(request(id)).containsEntry("status", "APPROVED").containsEntry("enteredByHr", true).containsEntry("days", 3.0);
+        assertThat(kind("Casual leave")).containsEntry("taken", 3.0).containsEntry("available", 8.0);
+        assertThat(statusOf(LocalDate.of(2026, 11, 2))).isEqualTo("ON_LEAVE");
+        assertThat(inbox(mgr)).isEmpty();
+        assertThat(told(asha, "leave.entered")).isEqualTo(1);
+        assertThat(told(mgr, "leave.entered")).isEqualTo(1);
+        assertThat(JsonPath.<List<String>>read(read(hr, "/api/v1/leave-requests"), "$.items[0].limitsBroken[*]"))
+                .containsExactly("leave.max-days", "leave.notice");
+        // What HR may not go past: days that are not there, other leave, whole days only, a locked month.
+        refused(hr, post(leaveOf(ashaId) + "/requests"), entry(body, true), "leave.overlap");
+        refused(hr, post(leaveOf(ashaId) + "/requests"), entry(ask(casual, "2026-11-16", "2026-11-28"), true), "leave.balance");
+        rule(casual, "MONTHLY", "12", ",\"halfDays\":false,\"minDays\":1");
+        refused(hr, post(leaveOf(ashaId) + "/requests"), entry(half(casual, "2026-11-10", "FIRST"), true), "leave.half-days");
+        at(LocalDate.of(2026, 12, 4), 12);
+        lock("2026-11-01").andExpect(status().is2xxSuccessful());
+        refused(hr, post(leaveOf(ashaId) + "/requests"), entry(ask(casual, "2026-11-12", "2026-11-12"), true), "month.locked");
+        refused(hr, post("/api/v1/leave-requests/" + id + "/cancel"), cancel("2026-11-02", "2026-11-04"), "month.locked");
+    }
+
+    @Test
+    void hrTakesBackOnlyLeaveThatHrEntered() throws Exception {
+        var id = entered(ask(casual, "2026-11-02", "2026-11-04"), false);
+        assertThat(JsonPath.<List<Boolean>>read(read(hr, "/api/v1/leave-requests"), "$.items[*].canCancelEntry")).containsExactly(true);
+        send(mgr, post("/api/v1/leave-requests/" + id + "/cancel"), cancel("2026-11-03", "2026-11-04")).andExpect(status().isForbidden());
+        send(hr, post("/api/v1/leave-requests/" + id + "/cancel"), cancel("2026-11-03", "2026-11-04")).andExpect(status().isNoContent());
+        assertThat(request(id)).containsEntry("status", "APPROVED").containsEntry("days", 1.0);
+        assertThat(kind("Casual leave")).containsEntry("taken", 1.0).containsEntry("available", 10.0);
+        assertThat(told(asha, "leave.entry-cancelled")).isEqualTo(1);
+        var asked = taken("2026-11-20", "2026-11-20");
+        refused(hr, post("/api/v1/leave-requests/" + asked + "/cancel"), cancel("2026-11-20", "2026-11-20"), "leave.not-entered");
+        // The person cancels leave that HR entered for later: nobody approved it, so the manager and HR are told.
+        var later = entered(ask(casual, "2026-11-25", "2026-11-25"), false);
+        assertThat(cancelled(later, "2026-11-25", "2026-11-25")).isTrue();
+        assertThat(told(mgr, "leave.cancelled")).isEqualTo(1);
+        assertThat(told(hr, "leave.cancelled")).isEqualTo(1);
+    }
+
+    @Test
+    void anOpeningBalanceHoldsTheCreditsUpToItsDay() throws Exception {
+        kind("Casual leave");
+        // 11 were credited; at the end of 31 October 4.5 were left. November's day is credited after that.
+        send(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-10-31", "4.5")).andExpect(status().isNoContent());
+        assertThat(kind("Casual leave")).containsEntry("available", 5.5).containsEntry("toCome", 1.0);
+        var count = lines("Casual leave").size();
+        send(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-10-31", "4.5")).andExpect(status().isNoContent());
+        assertThat(lines("Casual leave")).as("saving it again changes nothing").hasSize(count);
+        assertThat(creditJob()).as("only Mira's").isEqualTo(11);
+        // A correction, also of the date.
+        send(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-09-30", "6")).andExpect(status().isNoContent());
+        assertThat(kind("Casual leave")).containsEntry("available", 8.0);
+        var tab = read(hr, leaveOf(ashaId));
+        assertThat(JsonPath.<String>read(tab, "$.kinds[0].openingDate")).isEqualTo("2026-09-30");
+        assertThat(JsonPath.<Double>read(tab, "$.kinds[0].openingDays")).isEqualTo(6.0);
+        // Leave up to that day is part of what was left.
+        rule(casual, "MONTHLY", "12", ",\"lateDays\":90");
+        refused(hr, post(leaveOf(ashaId) + "/requests"), entry(ask(casual, "2026-09-30", "2026-09-30"), true), "leave.before-opening");
+        problem(ask(casual, "2026-09-30", "2026-09-30"), "leave.before-opening", "2026-09-30");
+        entered(ask(casual, "2026-10-05", "2026-10-05"), false);
+        refused(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-10-31", "4"), "leave.opening-used");
+        refused(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-11-03", "4"), "leave.opening-date");
+        refused(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2025-12-30", "4"), "leave.opening-date");
+        refused(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-09-30", "4.55"), "leave.balance-days");
+        // Without it the credits come back.
+        send(hr, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(leaveOf(ashaId) + "/openings/" + casual), "")
+                .andExpect(status().isNoContent());
+        assertThat(kind("Casual leave")).containsEntry("available", 10.0);
+    }
+
+    @Test
+    void theLastDayOfTheOldYearOpensTheNewOne() throws Exception {
+        send(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2025-12-31", "3")).andExpect(status().isNoContent());
+        assertThat(kind("Casual leave")).as("all credits of 2026 come on top").containsEntry("available", 14.0);
+    }
+
+    @Test
+    void hrCorrectsABalanceWithAReason() throws Exception {
+        refused(hr, post(leaveOf(ashaId) + "/adjustments"), adjustment(casual, "2", ""), "leave.reason");
+        refused(hr, post(leaveOf(ashaId) + "/adjustments"), adjustment(casual, "0", "Mistake"), "leave.balance-days");
+        send(hr, post(leaveOf(ashaId) + "/adjustments"), adjustment(casual, "-2.5", "Counted twice")).andExpect(status().isNoContent());
+        assertThat(kind("Casual leave")).containsEntry("available", 8.5);
+        assertThat(lines("Casual leave").getFirst()).containsEntry("kind", "ADJUSTMENT").containsEntry("note", "Counted twice");
+        assertThat(told(asha, "leave.balance-changed")).isEqualTo(1);
+        var path = leaveOf(ashaId) + "/kinds/" + casual + "/lines";
+        assertThat(JsonPath.<List<String>>read(read(hr, path), "$[?(@.kind=='ADJUSTMENT')].note")).containsExactly("Counted twice");
+        assertThat(JsonPath.<List<String>>read(read(mgr, path), "$[?(@.kind=='ADJUSTMENT')].note")).as("not for the manager").containsOnlyNulls();
+        // An opening balance says what is left that evening, whatever was corrected before.
+        send(hr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-11-02", "5")).andExpect(status().isNoContent());
+        assertThat(kind("Casual leave")).containsEntry("available", 5.0);
+        var log = asCompany(() -> transaction.execute(tx -> new JdbcTemplate(dataSource).queryForList(
+                "select summary || coalesce(changes::text, '') from audit_events where entity_type = 'Leave balance'", String.class)));
+        assertThat(log).hasSize(1).allMatch(t -> t.contains("by -2.5 days") && !t.contains("Counted twice"));
+        var lop = type("Loss of pay");
+        refused(hr, post(leaveOf(ashaId) + "/adjustments"), adjustment(lop, "2", "Mistake"), "leave.no-balance");
+    }
+
+    @Test
+    void maternityDaysAreGivenForOneCaseAndMayRunOverTheYear() throws Exception {
+        var maternity = type("Maternity leave");
+        rule(maternity, "PER_CASE", "84", ",\"offsCount\":true");
+        var kinds = LEAVE + "/kinds";
+        assertThat(JsonPath.<List<Object>>read(read(asha, kinds), "$[?(@.name=='Maternity leave')]")).isEmpty();
+        assertThat(JsonPath.<List<Double>>read(read(hr, leaveOf(ashaId)), "$.kinds[?(@.byCase==true)].caseDays")).containsExactly(84.0);
+        problem(ask(maternity, "2026-12-01", "2027-02-22"), "leave.by-hr");
+        refused(hr, post(leaveOf(ashaId) + "/cases"), caseDays(casual, "84", "2026-12-01"), "leave.not-by-case");
+        refused(hr, post(leaveOf(ashaId) + "/cases"), caseDays(maternity, "-1", "2026-12-01"), "leave.balance-days");
+        send(hr, post(leaveOf(ashaId) + "/cases"), caseDays(maternity, "84", "2026-12-01")).andExpect(status().isNoContent());
+        assertThat(kind("Maternity leave")).containsEntry("available", 0.0).containsEntry("toCome", 84.0)
+                .containsEntry("yearStart", null);
+        problem(ask(maternity, "2026-11-30", "2026-12-05"), "leave.balance");
+        problem(ask(maternity, "2026-12-01", "2027-02-23"), "leave.balance");
+        fine(ask(maternity, "2026-12-01", "2027-02-22"), 84);
+        var id = takes(ask(maternity, "2026-12-01", "2027-02-22"));
+        assertThat(lines("Maternity leave")).extracting(l -> l.get("kind") + " " + l.get("days")).containsExactly("TAKEN -84.0", "CASE 84.0");
+        // In the new year the days are still one case.
+        at(LocalDate.of(2027, 1, 4), 12);
+        assertThat(kind("Maternity leave")).containsEntry("available", 0.0).containsEntry("taken", 84.0);
+        assertThat(request(id)).containsEntry("status", "APPROVED");
+    }
+
+    @Test
+    void whoSeesTheLeaveOfOthers() throws Exception {
+        var ravi = person(false);
+        var raviId = employee("Ravi");
+        job(raviId, kochi, "2026-01-01", "ACTIVE", null);
+        link(raviId, ravi);
+        askedBy(ravi, ask(casual, "2026-11-10", "2026-11-10"));
+        asked(ask(casual, "2026-11-05", "2026-11-05"));
+        var list = "/api/v1/leave-requests";
+        assertThat(JsonPath.<List<String>>read(read(hr, list), "$.items[*].request.from")).containsExactly("2026-11-10", "2026-11-05");
+        assertThat(JsonPath.<List<String>>read(read(mgr, list), "$.items[*].employeeName")).containsExactly("Asha Test");
+        assertThat(JsonPath.<Boolean>read(read(mgr, list), "$.canManage")).isFalse();
+        mvc.perform(get(list).cookie(ravi.session())).andExpect(status().isForbidden());
+        mvc.perform(get(leaveOf(raviId)).cookie(mgr.session())).andExpect(status().isForbidden());
+        assertThat(JsonPath.<Boolean>read(read(mgr, leaveOf(ashaId)), "$.canManage")).isFalse();
+        for (var path : List.of("/adjustments", "/cases", "/requests", "/preview")) {
+            send(mgr, post(leaveOf(ashaId) + path), "{\"breakLimits\":true}").andExpect(status().isForbidden());
+        }
+        send(mgr, put(leaveOf(ashaId) + "/openings/" + casual), opening("2026-10-31", "4")).andExpect(status().isForbidden());
+        // Filters.
+        assertThat(total(hr, list + "?employeeId=" + ashaId)).isEqualTo(1);
+        assertThat(total(hr, list + "?from=2026-11-06")).isEqualTo(1);
+        assertThat(total(hr, list + "?to=2026-11-06")).isEqualTo(1);
+        assertThat(total(hr, list + "?status=APPROVED")).isZero();
+        assertThat(total(hr, list + "?status=OPEN&typeId=" + casual + "&branchId=" + kochi + "&departmentId=" + department)).isEqualTo(2);
+        assertThat(total(hr, list + "?documentMissing=true")).isZero();
+        // HR limited to another branch reaches nobody here.
+        var pune = branch("Pune", INDIA, entity);
+        var far = person(false);
+        give(far, ai.coyot.hr.access.domain.BuiltinRole.HR_EXECUTIVE, ai.coyot.hr.access.domain.ScopeType.BRANCHES, List.of(UUID.fromString(pune)));
+        assertThat(total(far, list)).isZero();
+        send(far, post(leaveOf(ashaId) + "/adjustments"), adjustment(casual, "2", "Mistake")).andExpect(status().isForbidden());
+        // The file has the same rows, without the reasons.
+        var file = mvc.perform(get("/api/v1/reports/leave-requests/export?format=xlsx").cookie(hr.session())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var book = org.apache.poi.ss.usermodel.WorkbookFactory.create(new java.io.ByteArrayInputStream(file))) {
+            assertThat(book.getSheetAt(0).getLastRowNum()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void hrDoesNotManageTheirOwnLeaveButACompanyAdminMay() throws Exception {
+        var ownId = employee("Hema");
+        job(ownId, kochi, "2026-01-01", "ACTIVE", null);
+        link(ownId, hr);
+        send(hr, post(leaveOf(ownId) + "/adjustments"), adjustment(casual, "2", "For me")).andExpect(status().isForbidden());
+        send(hr, post(leaveOf(ownId) + "/requests"), entry(ask(casual, "2026-11-02", "2026-11-02"), true)).andExpect(status().isForbidden());
+        send(hr, put(leaveOf(ownId) + "/openings/" + casual), opening("2026-10-31", "40")).andExpect(status().isForbidden());
+        assertThat(JsonPath.<Boolean>read(read(hr, leaveOf(ownId)), "$.canManage")).isFalse();
+        var bossId = employee("Boss");
+        job(bossId, kochi, "2026-01-01", "ACTIVE", null);
+        link(bossId, admin);
+        send(admin, post(leaveOf(bossId) + "/adjustments"), adjustment(casual, "2", "Agreed")).andExpect(status().isNoContent());
+        Integer noted = asCompany(() -> transaction.execute(tx -> new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from audit_events where summary like 'Changed own record (as Company admin)%'", Integer.class)));
+        assertThat(noted).isEqualTo(1);
+    }
+
+    @Test
+    void hrOpensACertificateAndTheManagerDoesNot() throws Exception {
+        var sick = type("Sick leave");
+        rule(sick, "YEARLY", "6", ",\"lateDays\":3,\"documentAfterDays\":1");
+        var id = asked(ask(sick, "2026-11-02", "2026-11-03"));
+        var list = "/api/v1/leave-requests";
+        assertThat(total(hr, list + "?documentMissing=true")).isEqualTo(1);
+        upload(id, PDF).andExpect(status().isNoContent());
+        assertThat(total(hr, list + "?documentMissing=true")).isZero();
+        var path = list + "/" + id + "/document";
+        assertThat(mvc.perform(get(path).cookie(hr.session())).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).isEqualTo(PDF);
+        mvc.perform(get(path).cookie(mgr.session())).andExpect(status().isForbidden());
+        assertThat(JsonPath.<List<Boolean>>read(read(mgr, list), "$.items[*].canOpenDocument")).containsExactly(false);
+        assertThat(JsonPath.<List<Boolean>>read(read(mgr, list), "$.items[*].request.documentGiven")).containsExactly(true);
+        Integer opened = asCompany(() -> transaction.execute(tx -> new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from audit_events where action = 'ACCESS' and entity_type = 'Leave request'", Integer.class)));
+        assertThat(opened).isEqualTo(1);
+    }
+
+    @Test
+    void openingBalancesOfManyPeopleFromExcel() throws Exception {
+        var ashaNumber = number(ashaId);
+        var mira = number(mgrId);
+        var wrong = checked(sheet(new String[] {ashaNumber, "Casual leave", "2026-10-31", "4.5"}, new String[] {ashaNumber, "casual leave", "2026-10-31", "4"},
+                new String[] {"NOBODY", "Casual leave", "2026-10-31", "4"}, new String[] {mira, "Tea leave", "2026-10-31", "4"},
+                new String[] {mira, "Casual leave", "2027-10-31", "4"}, new String[] {mira, "Loss of pay", "2026-10-31", "4"},
+                new String[] {mira, "Casual leave", "2026-10-31", "many"}));
+        assertThat(JsonPath.<Boolean>read(wrong, "$.canApply")).isFalse();
+        assertThat(JsonPath.<List<String>>read(wrong, "$.issues[*].code")).containsExactlyInAnyOrder("duplicate-in-file", "employee-not-found", "not-found",
+                "leave-opening-date", "leave-no-opening", "leave-days");
+        var good = checked(sheet(new String[] {ashaNumber, "Casual leave", "2026-10-31", "4.5"}, new String[] {mira, "Casual leave", "2026-10-31", "-1"}));
+        assertThat(kind("Casual leave")).as("the check saves nothing").containsEntry("available", 11.0);
+        send(hr, post("/api/v1/imports/batches/" + JsonPath.<String>read(good, "$.id") + "/apply"), "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.added").value(2));
+        assertThat(kind("Casual leave")).containsEntry("available", 5.5);
+        assertThat(JsonPath.<List<Double>>read(read(hr, leaveOf(mgrId)), "$.kinds[*].kind.balance.available")).containsExactly(0.0);
+        var again = checked(sheet(new String[][] {{ashaNumber, "Casual leave", "2026-10-31", "9"}}));
+        assertThat(JsonPath.<List<String>>read(again, "$.issues[*].code")).containsExactly("leave-opening-exists");
+    }
+
     // ----- other people and other companies -----
 
     @Test
@@ -594,6 +826,7 @@ class LeaveRequestsApiTest extends IntegrationTest {
         var id = UUID.fromString(taken("2026-11-05", "2026-11-05"));
         at(LocalDate.of(2026, 11, 5), 12);
         cancelled(id.toString(), "2026-11-05", "2026-11-05");
+        send(hr, put(leaveOf(mgrId) + "/openings/" + casual), opening("2026-10-31", "4")).andExpect(status().isNoContent());
         var other = companies.createCompany("Other " + UUID.randomUUID(), null);
         var jdbc = new JdbcTemplate(dataSource);
         inCompany(other, () -> {
@@ -601,9 +834,10 @@ class LeaveRequestsApiTest extends IntegrationTest {
             assertThat(dayRows.findByRequestIdOrderByLeaveDateAsc(id)).isEmpty();
             assertThat(cancellationRows.findByRequestIdInOrderByCreatedAtAsc(List.of(id))).isEmpty();
             assertThat(lineRows.findByRequestId(id)).isEmpty();
+            assertThat(openingRows.findByEmployeeIdAndLeaveTypeId(UUID.fromString(mgrId), UUID.fromString(casual))).isEmpty();
             return null;
         });
-        for (var table : List.of("leave_requests", "leave_request_days", "leave_cancellations", "leave_balance_lines")) {
+        for (var table : List.of("leave_requests", "leave_request_days", "leave_cancellations", "leave_balance_lines", "leave_openings")) {
             assertThat(inCompany(other, () -> jdbc.queryForObject("select count(*) from " + table + " where tenant_id = ?", Integer.class, company))).as(table).isZero();
             assertThat(inCompany(company, () -> jdbc.queryForObject("select count(*) from " + table, Integer.class))).as(table).isPositive();
             if (!table.equals("leave_balance_lines")) { // nobody changes or deletes those
@@ -618,6 +852,77 @@ class LeaveRequestsApiTest extends IntegrationTest {
     }
 
     // ----- helpers of this test -----
+
+    private static String leaveOf(String employeeId) {
+        return "/api/v1/employees/" + employeeId + "/leave";
+    }
+
+    private static String opening(String date, String days) {
+        return "{\"date\":\"" + date + "\",\"days\":" + days + "}";
+    }
+
+    private static String adjustment(String type, String days, String reason) {
+        return "{\"leaveTypeId\":\"" + type + "\",\"days\":" + days + ",\"reason\":\"" + reason + "\"}";
+    }
+
+    private static String caseDays(String type, String days, String from) {
+        return "{\"leaveTypeId\":\"" + type + "\",\"days\":" + days + ",\"from\":\"" + from + "\",\"reason\":\"First child\"}";
+    }
+
+    private static String entry(String ask, boolean breakLimits) {
+        return "{\"leave\":" + ask + ",\"breakLimits\":" + breakLimits + "}";
+    }
+
+    private String entered(String ask, boolean breakLimits) throws Exception {
+        return JsonPath.read(send(hr, post(leaveOf(ashaId) + "/requests"), entry(ask, breakLimits)).andExpect(status().isCreated()).andReturn()
+                .getResponse().getContentAsString(), "$.id");
+    }
+
+    private String hrPreview(String employeeId, String body) throws Exception {
+        return send(hr, post(leaveOf(employeeId) + "/preview"), body).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private int total(Person who, String path) throws Exception {
+        return JsonPath.read(read(who, path), "$.total");
+    }
+
+    private int told(Person who, String type) {
+        return asCompany(() -> transaction.execute(tx -> new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from notifications where user_id = ? and type = ?", Integer.class, who.id(), type)));
+    }
+
+    private void give(Person who, ai.coyot.hr.access.domain.BuiltinRole role, ai.coyot.hr.access.domain.ScopeType scope, List<UUID> where) {
+        TenantContext.runAs(new TenantContext.Scope(admin.id(), company, Set.of(ai.coyot.hr.tenancy.application.Permission.ROLES_MANAGE), true), () -> {
+            roleService.assign(companies.membershipIdOf(who.id()).orElseThrow(),
+                    List.of(new ai.coyot.hr.access.application.RoleService.Assignment(role, null, scope, where)));
+            return null;
+        });
+    }
+
+    private String number(String employeeId) {
+        return asCompany(() -> employees.findById(UUID.fromString(employeeId)).orElseThrow().getEmployeeNumber());
+    }
+
+    private static byte[] sheet(String[]... rows) throws java.io.IOException {
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(); var out = new java.io.ByteArrayOutputStream()) {
+            var sheet = book.createSheet();
+            var head = List.of("Employee number", "Leave type", "As at date", "Days left");
+            for (var i = 0; i <= rows.length; i++) {
+                var row = sheet.createRow(i);
+                for (var c = 0; c < 4; c++) {
+                    row.createCell(c).setCellValue(i == 0 ? head.get(c) : rows[i - 1][c]);
+                }
+            }
+            book.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private String checked(byte[] file) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/imports/leave-openings/check")
+                .file(new MockMultipartFile("file", "openings.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file))
+                .cookie(hr.session()).with(csrf())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
 
     private void at(LocalDate date, int hour) {
         // The hourly job has run every day until then.

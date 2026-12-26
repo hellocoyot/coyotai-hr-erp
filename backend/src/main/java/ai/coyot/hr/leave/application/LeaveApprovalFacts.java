@@ -77,9 +77,9 @@ class LeaveApprovalFacts implements ApprovalFacts {
             var last = new TreeMap<LocalDate, LocalDate>();
             days.findByRequestIdOrderByLeaveDateAsc(request.getId()).stream()
                     .filter(d -> !d.isCancelled() && d.getDays().signum() > 0)
-                    .forEach(d -> person.yearOn(d.getLeaveDate()).ifPresent(y -> last.put(y.start(), d.getLeaveDate())));
+                    .forEach(d -> balances.periodOf(person, type, d.getLeaveDate()).ifPresent(y -> last.put(y.start(), d.getLeaveDate())));
             return last.values().stream().map(day -> {
-                var year = person.yearOn(day).orElseThrow();
+                var year = balances.periodOf(person, type, day).orElseThrow();
                 var account = balances.account(person, type, year, null);
                 return LeaveTexts.number(LeaveDays.left(account.credits(), account.uses(), day)) + " days"
                         + (last.size() > 1 ? " (year from " + LeaveTexts.DATE.format(year.start()) + ")" : "");

@@ -596,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/leave/openings/{typeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["open"];
+        post?: never;
+        delete: operations["removeOpening"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/document-types/{id}": {
         parameters: {
             query?: never;
@@ -1364,6 +1380,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leave-policies": {
         parameters: {
             query?: never;
@@ -1796,6 +1828,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/leave/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/leave/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/leave/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["giveCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/leave/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adjust"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/sign-in/bulk-invite": {
         parameters: {
             query?: never;
@@ -2205,7 +2301,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_2"];
+        post: operations["cancel_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2996,6 +3092,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_14"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-requests/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["document_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leave-policies/coverage": {
         parameters: {
             query?: never;
@@ -3140,6 +3268,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/leave/kinds/{typeId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["lines_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/team": {
         parameters: {
             query?: never;
@@ -3275,7 +3435,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_14"];
+        get: operations["list_15"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3355,7 +3515,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3643,7 +3803,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4039,6 +4199,11 @@ export interface components {
             /** Format: date */
             validFrom: string;
         };
+        LeaveOpeningBalance: {
+            /** Format: date */
+            date: string;
+            days: number;
+        };
         TypeRequest: {
             name: string;
             hasExpiry?: boolean;
@@ -4274,6 +4439,10 @@ export interface components {
             between: boolean;
             cancelled: boolean;
         };
+        LeaveLimit: {
+            code: string;
+            items: string[];
+        };
         LeavePreview: {
             days: number;
             dates: components["schemas"]["LeaveDayView"][];
@@ -4281,6 +4450,7 @@ export interface components {
             years: components["schemas"]["LeaveYearPart"][];
             problem?: string;
             problemItems: string[];
+            broken: components["schemas"]["LeaveLimit"][];
         };
         LeaveYearPart: {
             /** Format: date */
@@ -4318,6 +4488,13 @@ export interface components {
         LeaveSaved: {
             /** Format: uuid */
             id: string;
+        };
+        LeaveEntryCancel: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            reason: string;
         };
         LeavePolicyCreateRequest: {
             name: string;
@@ -4449,6 +4626,28 @@ export interface components {
             reason?: string;
         };
         RejectRequest: {
+            reason: string;
+        };
+        LeaveEntry: {
+            leave: components["schemas"]["LeaveAsk"];
+            breakLimits: boolean;
+        };
+        LeaveEntered: {
+            /** Format: uuid */
+            id: string;
+        };
+        LeaveCase: {
+            /** Format: uuid */
+            leaveTypeId: string;
+            days: number;
+            /** Format: date */
+            from: string;
+            reason: string;
+        };
+        LeaveAdjustment: {
+            /** Format: uuid */
+            leaveTypeId: string;
+            days: number;
             reason: string;
         };
         BulkRequest: {
@@ -5085,14 +5284,15 @@ export interface components {
             cancelsAtOnce: boolean;
             dates: components["schemas"]["LeaveDayView"][];
             cancellations: components["schemas"]["LeaveCancellationView"][];
+            enteredByHr: boolean;
             /** Format: date-time */
             askedAt: string;
         };
         MyLeaveBalance: {
             /** Format: date */
-            yearStart: string;
+            yearStart?: string;
             /** Format: date */
-            yearEnd: string;
+            yearEnd?: string;
             available: number;
             credited: number;
             taken: number;
@@ -5113,8 +5313,9 @@ export interface components {
             /** Format: date */
             date: string;
             /** @enum {string} */
-            kind: "CREDIT" | "TAKEN" | "RETURNED";
+            kind: "CREDIT" | "TAKEN" | "RETURNED" | "OPENING" | "ADJUSTMENT" | "CASE";
             days: number;
+            note?: string;
         };
         DocumentFileVersion: {
             /** Format: uuid */
@@ -5369,6 +5570,28 @@ export interface components {
             nextJoinerRule?: "BY_15TH" | "FULL_MONTH" | "EXACT_DAYS";
             noPolicies: boolean;
             hasTemplate: boolean;
+        };
+        LeaveTypeName: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        TeamLeavePage: {
+            items: components["schemas"]["TeamLeaveRequest"][];
+            /** Format: int64 */
+            total: number;
+            types: components["schemas"]["LeaveTypeName"][];
+            canManage: boolean;
+        };
+        TeamLeaveRequest: {
+            /** Format: uuid */
+            employeeId: string;
+            employeeNumber: string;
+            employeeName: string;
+            request: components["schemas"]["LeaveRequestView"];
+            limitsBroken: string[];
+            canOpenDocument: boolean;
+            canCancelEntry: boolean;
         };
         LeavePolicyView: {
             /** Format: uuid */
@@ -5699,6 +5922,18 @@ export interface components {
             startTime: string;
             /** Format: time-local */
             endTime: string;
+        };
+        EmployeeLeave: {
+            kinds: components["schemas"]["EmployeeLeaveKind"][];
+            canManage: boolean;
+        };
+        EmployeeLeaveKind: {
+            kind: components["schemas"]["MyLeaveKind"];
+            byCase: boolean;
+            caseDays?: number;
+            /** Format: date */
+            openingDate?: string;
+            openingDays?: number;
         };
         TeamMember: {
             /** Format: uuid */
@@ -7267,6 +7502,52 @@ export interface operations {
                 "application/json": components["schemas"]["ShiftAssignRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveOpeningBalance"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeOpening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -8949,6 +9230,30 @@ export interface operations {
             };
         };
     };
+    cancel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveEntryCancel"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     policies: {
         parameters: {
             query?: never;
@@ -9875,6 +10180,106 @@ export interface operations {
             };
         };
     };
+    enter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveEntry"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveEntered"];
+                };
+            };
+        };
+    };
+    preview_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeavePreview"];
+                };
+            };
+        };
+    };
+    giveCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveCase"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adjust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveAdjustment"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     bulk_1: {
         parameters: {
             query?: never;
@@ -10565,7 +10970,7 @@ export interface operations {
             };
         };
     };
-    cancel_2: {
+    cancel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -11803,6 +12208,59 @@ export interface operations {
             };
         };
     };
+    list_14: {
+        parameters: {
+            query?: {
+                typeId?: string;
+                status?: "OPEN" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
+                from?: string;
+                to?: string;
+                branchId?: string;
+                departmentId?: string;
+                employeeId?: string;
+                documentMissing?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TeamLeavePage"];
+                };
+            };
+        };
+    };
+    document_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     coverage: {
         parameters: {
             query?: never;
@@ -11997,6 +12455,51 @@ export interface operations {
             };
         };
     };
+    of: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EmployeeLeave"];
+                };
+            };
+        };
+    };
+    lines_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveBalanceLineView"][];
+                };
+            };
+        };
+    };
     team: {
         parameters: {
             query?: never;
@@ -12162,7 +12665,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_15: {
         parameters: {
             query?: {
                 entityType?: string;
@@ -12276,7 +12779,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_16: {
         parameters: {
             query: {
                 from: string;
@@ -12666,7 +13169,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_17: {
         parameters: {
             query?: never;
             header?: never;

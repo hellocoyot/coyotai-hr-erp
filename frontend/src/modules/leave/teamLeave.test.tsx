@@ -1,0 +1,181 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { Toaster } from 'sonner'
+import { afterEach, expect, test, vi } from 'vitest'
+import '../../i18n'
+import { EmployeeLeaveTab } from './EmployeeLeaveTab'
+import { typedDays } from './myLeaveValues'
+import { TeamLeavePage } from './TeamLeavePage'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+type Sent = { method: string; path: string; body: unknown }
+const LIST = '/api/v1/leave-requests'
+const OF = '/api/v1/employees/e1/leave'
+
+function show(page: ReactNode, replies: Record<string, unknown>) {
+  const sent: Sent[] = []
+  const asked: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url)
+      if (request.method === 'GET') asked.push(url.pathname + url.search)
+      else {
+        const typed = await request.text()
+        sent.push({ method: request.method, path: url.pathname, body: typed.startsWith('{') ? JSON.parse(typed) : undefined })
+      }
+      const reply = replies[`${request.method} ${url.pathname}`]
+      return reply === undefined ? new Response(null, { status: request.method === 'GET' ? 404 : 204 }) : Response.json(reply)
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        {page}
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return { sent, asked }
+}
+
+const day = (date: string) => ({ date, part: 'FULL', days: 1, between: false, cancelled: false })
+const item = (over = {}, request = {}) => ({
+  employeeId: 'e1', employeeNumber: 'EMP-7', employeeName: 'Asha Nair', limitsBroken: [], canOpenDocument: false, canCancelEntry: false,
+  request: {
+    id: 'r1', leaveTypeId: 'sl', leaveType: 'Sick leave', from: '2026-11-05', to: '2026-11-06', fromPart: 'FULL', toPart: 'FULL', days: 2, reason: 'Fever',
+    status: 'APPROVED', documentNeeded: true, documentGiven: false, canGiveDocument: false, canCancel: true, cancelsAtOnce: false,
+    dates: [day('2026-11-05'), day('2026-11-06')], cancellations: [], enteredByHr: false, askedAt: '2026-11-02T08:00:00Z', ...request,
+  },
+  ...over,
+})
+const page = (items: unknown[], canManage = true) => ({ items, total: items.length, types: [{ id: 'sl', name: 'Sick leave' }], canManage })
+const balance = { yearStart: '2026-01-01', yearEnd: '2026-12-31', available: 7.5, credited: 11, taken: 2, waiting: 0, toCome: 1 }
+const casual = { kind: { typeId: 'cl', name: 'Casual leave', paid: true, halfDays: true, balance }, byCase: false }
+const maternity = { kind: { typeId: 'ml', name: 'Maternity leave', paid: true, halfDays: false, balance: { ...balance, yearStart: undefined, yearEnd: undefined, available: 0, taken: 0, toCome: 0 } }, byCase: true, caseDays: 84 }
+const tab = (canManage: boolean, more = {}) => ({ [`GET ${OF}`]: { kinds: [casual, maternity], canManage }, [`GET ${LIST}`]: page([]), ...more })
+
+test('the list shows whose leave it is, and "Document missing" is a filter', async () => {
+  const { asked } = show(<TeamLeavePage />, { [`GET ${LIST}`]: page([item()]) })
+  expect(await screen.findByText(/Sick leave · Thu 05\/11\/2026 – Fri 06\/11\/2026 · 2 days/)).toBeDefined()
+  expect(screen.getByText('1 request')).toBeDefined()
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'MISSING' } })
+  await waitFor(() => expect(asked.some((a) => a.includes('documentMissing=true') && !a.includes('status='))).toBe(true))
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'OPEN' } })
+  await waitFor(() => expect(asked.some((a) => a.includes('status=OPEN') && a.includes('documentMissing=false'))).toBe(true))
+})
+
+test('a manager opens a request but can enter, cancel and open nothing more', async () => {
+  show(<TeamLeavePage />, { [`GET ${LIST}`]: page([item({}, { documentGiven: true })], false) })
+  fireEvent.click(await screen.findByRole('button', { name: 'Asha Nair' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Sick leave' }))
+  expect(sheet.getByText('Given')).toBeDefined()
+  expect(sheet.queryByRole('link', { name: 'Open the document' })).toBeNull()
+  expect(sheet.queryByRole('button', { name: 'Cancel leave' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Enter leave', hidden: true })).toBeNull()
+})
+
+test('leave that HR entered shows the limits it went past and is taken back with a reason', async () => {
+  const { sent } = show(<TeamLeavePage />, {
+    [`GET ${LIST}`]: page([item({ canCancelEntry: true, canOpenDocument: true, limitsBroken: ['leave.notice', 'leave.max-days'] }, { enteredByHr: true, documentGiven: true })]),
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Asha Nair' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Sick leave' }))
+  expect(sheet.getByText('Entered by HR')).toBeDefined()
+  expect(sheet.getByText('Notice, Most days at a time')).toBeDefined()
+  expect(sheet.getByRole('link', { name: 'Open the document' }).getAttribute('href')).toBe(`${LIST}/r1/document`)
+  fireEvent.click(sheet.getByRole('button', { name: 'Cancel leave' }))
+  fireEvent.change(sheet.getByLabelText('First day'), { target: { value: '2026-11-06' } })
+  fireEvent.change(sheet.getByLabelText('Why?'), { target: { value: 'Wrong person' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Cancel these days' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'POST', path: `${LIST}/r1/cancel`, body: { from: '2026-11-06', to: '2026-11-06', reason: 'Wrong person' } }]))
+})
+
+test('entering leave past a limit needs a tick, and other days need a new one', async () => {
+  const { sent } = show(
+    <EmployeeLeaveTab employeeId="e1" name="Asha Nair" />,
+    tab(true, {
+      [`POST ${OF}/preview`]: { days: 1, dates: [day('2026-11-05')], documentNeeded: false, years: [], problemItems: [], broken: [{ code: 'leave.notice', items: ['7'] }] },
+      [`POST ${OF}/requests`]: { id: 'r9' },
+    }),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Enter leave' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Enter leave for Asha Nair' }))
+  fireEvent.change(await sheet.findByLabelText('Kind of leave'), { target: { value: 'cl' } })
+  fireEvent.change(sheet.getByLabelText('First day'), { target: { value: '2026-11-05' } })
+  expect(await sheet.findByText('It must be asked for at least 7 days before it begins.')).toBeDefined()
+  fireEvent.change(sheet.getByLabelText('Reason'), { target: { value: 'Phoned in sick' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Enter this leave' }))
+  expect(sheet.getByRole('alert').textContent).toContain('Tick')
+  fireEvent.click(sheet.getByLabelText('Enter it anyway'))
+  fireEvent.change(sheet.getByLabelText('First day'), { target: { value: '2026-11-06' } })
+  expect((sheet.getByLabelText('Enter it anyway') as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(sheet.getByLabelText('Enter it anyway'))
+  fireEvent.click(sheet.getByRole('button', { name: 'Enter this leave' }))
+  await waitFor(() => expect(sent.at(-1)?.path).toBe(`${OF}/requests`))
+  expect(sent.at(-1)?.body).toEqual({ breakLimits: true, leave: { leaveTypeId: 'cl', from: '2026-11-06', to: '2026-11-06', fromPart: 'FULL', toPart: 'FULL', reason: 'Phoned in sick' } })
+})
+
+test('a balance opens with its lines and is corrected with a reason', async () => {
+  const { sent } = show(
+    <EmployeeLeaveTab employeeId="e1" name="Asha Nair" />,
+    tab(true, { [`GET ${OF}/kinds/cl/lines`]: [{ date: '2026-11-02', kind: 'ADJUSTMENT', days: 1, note: 'Worked on a holiday' }] }),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: /Casual leave/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Casual leave' }))
+  expect(await sheet.findByText('Worked on a holiday')).toBeDefined()
+  fireEvent.click(sheet.getByRole('button', { name: 'Correct the balance' }))
+  fireEvent.change(sheet.getByLabelText('What to do'), { target: { value: 'take' } })
+  fireEvent.change(sheet.getByLabelText('Days'), { target: { value: '1,55' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }))
+  expect(sheet.getByRole('alert').textContent).toContain('At most one decimal')
+  fireEvent.change(sheet.getByLabelText('Days'), { target: { value: '1,5' } })
+  fireEvent.change(sheet.getByLabelText('Reason'), { target: { value: 'Counted twice' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'POST', path: `${OF}/adjustments`, body: { leaveTypeId: 'cl', days: -1.5, reason: 'Counted twice' } }]))
+})
+
+test('maternity days are given for a case, with the days of the policy filled in', async () => {
+  const { sent } = show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, tab(true, { [`GET ${OF}/kinds/ml/lines`]: [] }))
+  fireEvent.click(await screen.findByRole('button', { name: /Maternity leave/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Maternity leave' }))
+  expect(sheet.queryByRole('button', { name: 'Opening balance' })).toBeNull()
+  fireEvent.click(sheet.getByRole('button', { name: 'Give days' }))
+  expect((sheet.getByLabelText('Days') as HTMLInputElement).value).toBe('84')
+  fireEvent.change(sheet.getByLabelText('Can be used from'), { target: { value: '2026-12-01' } })
+  fireEvent.change(sheet.getByLabelText('Reason'), { target: { value: 'First child' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Give these days' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'POST', path: `${OF}/cases`, body: { leaveTypeId: 'ml', days: 84, from: '2026-12-01', reason: 'First child' } }]))
+})
+
+test('an opening balance is saved for a day', async () => {
+  const { sent } = show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, tab(true, { [`GET ${OF}/kinds/cl/lines`]: [] }))
+  fireEvent.click(await screen.findByRole('button', { name: /Casual leave/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Casual leave' }))
+  fireEvent.click(sheet.getByRole('button', { name: 'Opening balance' }))
+  fireEvent.change(sheet.getByLabelText('At the end of'), { target: { value: '2025-12-31' } })
+  fireEvent.change(sheet.getByLabelText('Days left'), { target: { value: '0' } })
+  expect(sheet.queryByRole('button', { name: 'Remove the opening balance' })).toBeNull()
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: `${OF}/openings/cl`, body: { date: '2025-12-31', days: 0 } }]))
+})
+
+test('without the right to change, the tab only shows', async () => {
+  show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, tab(false, { [`GET ${OF}/kinds/cl/lines`]: [] }))
+  fireEvent.click(await screen.findByRole('button', { name: /Casual leave/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Casual leave' }))
+  expect(await sheet.findByText('Nothing yet this year.')).toBeDefined()
+  expect(sheet.queryByRole('button', { name: 'Correct the balance' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Enter leave', hidden: true })).toBeNull()
+})
+
+test('typed days', () => {
+  expect(['2', '2,5', '-1.5', ' 366 '].map(typedDays)).toEqual([2, 2.5, -1.5, 366])
+  expect(['', '2.55', '367', 'many', '1e2'].map(typedDays)).toEqual([undefined, undefined, undefined, undefined, undefined])
+})
