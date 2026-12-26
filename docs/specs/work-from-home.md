@@ -73,6 +73,24 @@ Each company chooses its own. A change counts from a date (empty = today). Earli
 - Overtime that does not count is still shown, marked "not counted".
 - Weekly offs, holidays and approved leave come first: such a day gets no mark. Work on a day off keeps its own approval.
 
+### D2. Leave and work from home on the same day
+**Owner's rule (2026-12-26):** a person cannot have approved leave and approved work from home for the same time. Half a day of leave and half a day at home are allowed when they are different halves.
+
+| Leave | Work from home | Allowed? |
+|---|---|---|
+| Full day | Full or half day | No |
+| First half | First half | No |
+| First half | Second half | Yes |
+| Second half | First half | Yes |
+| Half day | Full day | No; only the other half can be at home |
+
+How the rule is kept (Claude's suggestion, question 21):
+- **Asking for work from home over leave** that is approved or waiting is refused, and the form says why.
+- **Asking for leave on a day at home** is allowed, because people fall ill. When the leave is approved, work from home is cancelled for that time only and given back to the limit. With half a day of leave, the other half stays at home.
+- **Fixed days and always:** the leave takes that time; the setting itself does not change.
+- The check is made when asking **and again when approving**, so two requests approved at the same moment cannot both pass.
+- On a day with half leave and half at home, the person only has to work the home half.
+
 ### E. Coming to the office instead, or cancelling
 - The person taps **I am at the office today**. The mark goes away and the office checks apply. This works for all three types, for that one day.
 - An approved day can be cancelled by the person until the day starts, and by HR with a reason until the month is locked.
@@ -117,7 +135,7 @@ Tracking the location at home, screenshots, activity or mouse tracking, a home-o
 ## Edge cases to test
 - Limits: the last allowed day and the one after; half days; a range over a week end and over a month end; the limit lowered while requests are waiting.
 - Waiting on the morning of the day: office checks apply. Approved during the day: home rules from then on.
-- Leave approved for a day already at home: the leave wins, and the day is given back to the limit.
+- Leave and work from home: every row of the table in D2, for all three types; leave approved for a day already at home; both approved at the same moment; the leave cancelled afterwards (work from home does not come back by itself).
 - A holiday added on an approved day: no mark, and the day is given back.
 - Night shift from a day at home into an office day, and the other way round.
 - "I am at the office today" after punching in from home.
@@ -149,6 +167,7 @@ Each has my suggestion. "Go with your suggestions" is enough.
 18. **Waiting requests at the month lock.** *Suggest: the lock is refused and lists them, as with corrections.*
 19. **Switching it off** with approved days ahead: keep those days or cancel them? *Suggest: cancel them from the date it ends, and tell the people.*
 20. **When to build it?** *Suggest: after step 2.6 (leave in daily use), because leave and work from home must not clash on the same day.*
+21. **Leave and work from home on the same day.** Your rule is in D2. Is the way it is kept right: work from home over leave is refused, and approved leave cancels work from home for that time? *Suggest: yes.*
 
 ## To ask the pilot clients (item 36)
 - Do you allow work from home? For whom, and how many days?
