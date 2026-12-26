@@ -63,6 +63,12 @@ class TeamLeaveController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days) {
     }
 
+    record LeavePayoutWish(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate yearStart,
+            /** Empty: the person does not want days paid out any more. */
+            BigDecimal days) {
+    }
+
     private final TeamLeaveService leave;
 
     TeamLeaveController(TeamLeaveService leave) {
@@ -96,6 +102,13 @@ class TeamLeaveController {
         leave.cancel(id, body.from(), body.to(), body.reason());
     }
 
+    @GetMapping("/leave-year-ends")
+    TeamLeaveService.YearEndPage yearEnds(@RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID departmentId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return leave.yearEnds(branchId, departmentId, page, size);
+    }
+
     @GetMapping("/employees/{employeeId}/leave")
     TeamLeaveService.Overview of(@PathVariable UUID employeeId) {
         return leave.of(employeeId);
@@ -127,6 +140,12 @@ class TeamLeaveController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void giveCase(@PathVariable UUID employeeId, @RequestBody LeaveCase body) {
         leave.giveCase(employeeId, body.leaveTypeId(), body.days(), body.from(), body.reason());
+    }
+
+    @PutMapping("/employees/{employeeId}/leave/payouts/{typeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void payOut(@PathVariable UUID employeeId, @PathVariable UUID typeId, @RequestBody LeavePayoutWish body) {
+        leave.payOut(employeeId, typeId, body.yearStart(), body.days());
     }
 
     @PutMapping("/employees/{employeeId}/leave/openings/{typeId}")

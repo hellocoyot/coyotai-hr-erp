@@ -10,13 +10,14 @@ import { Pager } from '../../components/Pager'
 import { SectionCard } from '../../components/SectionCard'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { BalanceCard, BalanceLines } from './Balance'
-import { AdjustForm, CaseForm, OpeningForm } from './BalanceForms'
+import { AdjustForm, CaseForm, OpeningForm, PayoutForm } from './BalanceForms'
 import { EnterLeaveForm } from './EnterLeaveForm'
 import { Refused, refusedText } from './leaveValues'
 import type { HrKind } from './myLeaveValues'
 import { TeamLeaveDetail } from './TeamLeaveDetail'
 import { TeamLeaveLines } from './TeamLeaveLines'
 import { useEmployeeLeave } from './useTeamLeave'
+import { YearEndNote } from './YearEnd'
 
 const PAGE = 25
 type Shows = { what: 'enter' } | { what: 'request'; id: string } | { what: 'balance'; typeId: string }
@@ -109,14 +110,14 @@ export function EmployeeLeaveTab({ employeeId, name }: { employeeId: string; nam
 function BalanceSheet({ employeeId, kind, canManage }: { employeeId: string; kind: HrKind; canManage: boolean }) {
   const { t } = useTranslation()
   const format = useCompanySettings().data?.dateFormat ?? 'DAY_MONTH_YEAR'
-  const [form, setForm] = useState<'adjust' | 'case' | 'opening'>()
+  const [form, setForm] = useState<'adjust' | 'case' | 'opening' | 'payout'>()
   const typeId = kind.kind.typeId
   const load = async () => {
     const { data, error } = await api.GET('/api/v1/employees/{employeeId}/leave/kinds/{typeId}/lines', { params: { path: { employeeId, typeId } } })
     if (!data) throw new Refused(error)
     return data
   }
-  const Form = form === 'adjust' ? AdjustForm : form === 'case' ? CaseForm : OpeningForm
+  const Form = form === 'adjust' ? AdjustForm : form === 'case' ? CaseForm : form === 'payout' ? PayoutForm : OpeningForm
   return (
     <>
       {canManage && form && <Form employeeId={employeeId} kind={kind} back={() => setForm(undefined)} />}
@@ -128,8 +129,14 @@ function BalanceSheet({ employeeId, kind, canManage }: { employeeId: string; kin
           <Button size="sm" variant="outline" onClick={() => setForm(kind.byCase ? 'case' : 'opening')}>
             {t(kind.byCase ? 'leave.hr.giveCase' : 'leave.hr.opening')}
           </Button>
+          {kind.yearEnd?.canWish && (
+            <Button size="sm" variant="outline" onClick={() => setForm('payout')}>
+              {t('leave.end.payOut')}
+            </Button>
+          )}
         </div>
       )}
+      {kind.yearEnd && !form && <YearEndNote yearEnd={kind.yearEnd} format={format} />}
       <BalanceLines kind={kind.kind} format={format} queryKey={['employees', employeeId, 'leave', 'lines', typeId]} load={load} />
     </>
   )

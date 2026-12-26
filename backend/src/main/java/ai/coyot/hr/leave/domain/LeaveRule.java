@@ -76,15 +76,19 @@ public record LeaveRule(
     }
 
     /**
-     * Splits what is left on the last day of a leave year. A balance of zero or less moves nothing (what to do with a
-     * balance below zero is decided in step 2.6). {@code carriedUntil}: the last day carried days can be used.
+     * Splits what is left on the last day of a leave year. A balance below zero goes along as it is, so that the next
+     * credits fill it. {@code wish}: the days the person asked to have paid out, or zero; days the rule pays out anyway
+     * are part of them. {@code carriedUntil}: the last day carried days can be used.
      */
-    public YearEnd closeYear(BigDecimal left, LocalDate nextYearStart) {
-        var balance = left.max(BigDecimal.ZERO);
-        var carried = balance.min(carryDays);
-        var rest = balance.subtract(carried);
-        var encashed = !encashRest ? BigDecimal.ZERO : encashLimit == null ? rest : rest.min(encashLimit);
-        return new YearEnd(carried, encashed, rest.subtract(encashed),
+    public YearEnd closeYear(BigDecimal left, LocalDate nextYearStart, BigDecimal wish) {
+        if (left.signum() < 0) {
+            return new YearEnd(left, BigDecimal.ZERO, BigDecimal.ZERO, null);
+        }
+        var above = left.subtract(left.min(carryDays));
+        var byRule = !encashRest ? BigDecimal.ZERO : encashLimit == null ? above : above.min(encashLimit);
+        var encashed = byRule.max(wish.min(left));
+        var carried = left.subtract(encashed).min(carryDays);
+        return new YearEnd(carried, encashed, left.subtract(encashed).subtract(carried),
                 carryMonths == null || carried.signum() == 0 ? null : nextYearStart.plusMonths(carryMonths).minusDays(1));
     }
 

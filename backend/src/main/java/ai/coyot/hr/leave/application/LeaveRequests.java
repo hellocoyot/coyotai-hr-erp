@@ -148,6 +148,7 @@ class LeaveRequests {
                     LeaveTexts.title(plan.type(), request), reason, request.getId().toString(),
                     LeaveTexts.facts(plan.type(), request, plan.days()))));
             requests.saveAndFlush(request);
+            balances.close(person); // late leave in a year that is over holds its days there
             return request.getId();
         });
     }
@@ -169,6 +170,7 @@ class LeaveRequests {
             fill(request, ask, reason, plan);
             requests.saveAndFlush(request);
             tidyGaps(person, null);
+            balances.close(person);
             approvals.resubmit(request.getApprovalRequestId(), LeaveTexts.title(plan.type(), request), reason,
                     LeaveTexts.facts(plan.type(), request, plan.days()));
         });
@@ -334,6 +336,7 @@ class LeaveRequests {
             attendanceAgain(request.getEmployeeId(), own);
         } else {
             tidyGaps(person, event.decidedBy());
+            balances.close(person);
         }
     }
 
@@ -455,6 +458,7 @@ class LeaveRequests {
             attendanceAgain(employeeId, changed);
         }
         tidyGaps(person, null);
+        balances.close(person);
     }
 
     /** Everyone who has leave on one of these dates. */
@@ -645,31 +649,39 @@ class LeaveRequests {
         if (rule.credit() == LeaveRule.Credit.WORKED) {
             return new LeaveException("leave.type"); // earned by work: part 3 of step 2.6
         }
-        for (var entry : byYear(person, type, rows).entrySet()) {
-            var account = balances.account(person, type, entry.getKey(), changing);
+        var parts = byYear(person, type, rows);
+        for (var entry : parts.entrySet()) {
+            var account = balances.account(person, type, entry.getKey(), changing, added(parts, entry.getKey()));
             if (entry.getKey().equals(LeaveBalances.CASES) && LeaveDays.sum(account.credits()).signum() <= 0) {
                 return new LeaveException("leave.by-hr"); // HR has not given the days of a case yet
             }
-            var uses = new ArrayList<>(account.uses());
-            uses.addAll(entry.getValue());
-            var shortOn = LeaveDays.firstShort(account.credits(), uses, rule.belowZeroDays(), entry.getValue().getFirst().date());
+            var shortOn = LeaveDays.firstShort(account.credits(), account.uses(), rule.belowZeroDays(), entry.getValue().getFirst().date());
             if (shortOn.isPresent()) {
                 return new LeaveException("leave.balance", List.of(shortOn.get().toString()));
             }
         }
-        return null;
+        // Days taken now are not carried over: leave already booked in the next year may need them.
+        return parts.keySet().stream().filter(y -> !y.equals(LeaveBalances.CASES)).max(Comparator.comparing(LeaveCredits.Period::start))
+                .flatMap(y -> balances.shortLater(person, type, y, changing, added(parts, y), rule.belowZeroDays()))
+                .map(d -> new LeaveException("leave.balance-later", List.of(d.toString()))).orElse(null);
     }
 
     private List<YearPart> years(LeavePeople.Person person, LeaveType type, List<Row> rows, UUID changing) {
         var out = new ArrayList<YearPart>();
-        for (var entry : byYear(person, type, rows).entrySet()) {
-            var account = balances.account(person, type, entry.getKey(), changing);
+        var parts = byYear(person, type, rows);
+        for (var entry : parts.entrySet()) {
             var last = entry.getValue().getLast().date();
-            var taken = LeaveDays.sum(entry.getValue());
-            var before = LeaveDays.left(account.credits(), account.uses(), last);
-            out.add(new YearPart(entry.getKey(), taken, before, before.subtract(taken)));
+            out.add(new YearPart(entry.getKey(), LeaveDays.sum(entry.getValue()),
+                    balances.account(person, type, entry.getKey(), changing, List.of()).left(last),
+                    balances.account(person, type, entry.getKey(), changing, added(parts, entry.getKey())).left(last)));
         }
         return out;
+    }
+
+    /** The days asked for that a balance has to give: those of the cases, or of all leave years (one hands on to the next). */
+    private static List<Move> added(Map<LeaveCredits.Period, List<Move>> parts, LeaveCredits.Period year) {
+        var cases = year.equals(LeaveBalances.CASES);
+        return parts.entrySet().stream().filter(e -> e.getKey().equals(LeaveBalances.CASES) == cases).flatMap(e -> e.getValue().stream()).toList();
     }
 
     /** The days taken from the balance of each leave year, or from that of the cases. */

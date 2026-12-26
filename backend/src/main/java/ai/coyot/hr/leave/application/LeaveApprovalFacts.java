@@ -1,7 +1,6 @@
 package ai.coyot.hr.leave.application;
 
 import ai.coyot.hr.employee.application.PeopleLookup;
-import ai.coyot.hr.leave.domain.LeaveDays;
 import ai.coyot.hr.leave.domain.LeaveRequest;
 import ai.coyot.hr.leave.domain.LeaveRequestDay;
 import ai.coyot.hr.leave.domain.LeaveType;
@@ -12,6 +11,7 @@ import ai.coyot.hr.workflow.ApprovalFacts;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -80,8 +80,8 @@ class LeaveApprovalFacts implements ApprovalFacts {
                     .forEach(d -> balances.periodOf(person, type, d.getLeaveDate()).ifPresent(y -> last.put(y.start(), d.getLeaveDate())));
             return last.values().stream().map(day -> {
                 var year = balances.periodOf(person, type, day).orElseThrow();
-                var account = balances.account(person, type, year, null);
-                return LeaveTexts.number(LeaveDays.left(account.credits(), account.uses(), day)) + " days"
+                var account = balances.account(person, type, year, null, List.of());
+                return LeaveTexts.number(account.left(day)) + " days"
                         + (last.size() > 1 ? " (year from " + LeaveTexts.DATE.format(year.start()) + ")" : "");
             }).collect(Collectors.joining(", "));
         }).filter(text -> !text.isEmpty());

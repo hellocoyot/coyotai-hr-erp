@@ -81,7 +81,10 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal taken,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal waiting,
             /** Credits later in this year. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal toCome) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal toCome,
+            /** Days carried from the year before that are lost if they are not used by {@code expiringOn}; or empty. */
+            BigDecimal expiring,
+            LocalDate expiringOn) {
     }
 
     @Schema(name = "LeaveBalanceLineView")
@@ -353,13 +356,16 @@ public class MyLeaveService {
     }
 
     private Balance balance(LeavePeople.Person person, LeaveType type, LeaveCredits.Period year) {
-        var account = balances.account(person, type, year, null);
+        var account = balances.account(person, type, year, null, List.of());
         var soFar = account.credits().stream().filter(c -> !c.date().isAfter(person.today())).toList();
         var cases = year.equals(LeaveBalances.CASES);
-        return new Balance(cases ? null : year.start(), cases ? null : year.end(), LeaveDays.left(account.credits(), account.uses(), person.today()),
+        var expiring = account.expiring() == null || account.expiring().days().signum() == 0
+                || account.expiring().until().isBefore(person.today()) ? null : account.expiring();
+        return new Balance(cases ? null : year.start(), cases ? null : year.end(), account.left(person.today()),
                 LeaveDays.sum(soFar), LeaveDays.sum(balances.uses(person, type, year, null, LeaveRequest.Status.APPROVED)),
                 LeaveDays.sum(balances.uses(person, type, year, null, LeaveRequest.Status.OPEN)),
-                LeaveDays.sum(account.credits()).subtract(LeaveDays.sum(soFar)));
+                LeaveDays.sum(account.credits()).subtract(LeaveDays.sum(soFar)).add(expiring == null ? BigDecimal.ZERO : expiring.days()),
+                expiring == null ? null : expiring.days(), expiring == null ? null : expiring.until());
     }
 
     private static View view(LeaveRequest r, Map<UUID, String> names, List<LeaveRequestDay> dates,

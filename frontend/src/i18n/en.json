@@ -506,7 +506,9 @@
       "no-opening": "This kind of leave has no opening balance.",
       "opening-used": "There is leave of this kind on {{value}}. Leave up to the opening day would be counted twice.",
       "before-opening": "Leave up to {{value}} is already part of the opening balance.",
-      "no-balance": "This kind of leave has no balance to change."
+      "no-balance": "This kind of leave has no balance to change.",
+      "balance-later": "You already have leave booked for {{value}} that needs these days. Fewer days would be carried into the new year.",
+      "no-payout": "There is nothing to pay out for this kind of leave now."
     }
   },
   "company": {
@@ -2951,9 +2953,15 @@
         "RETURNED": "Given back",
         "OPENING": "Opening balance",
         "ADJUSTMENT": "Corrected by HR",
-        "CASE": "Given by HR"
+        "CASE": "Given by HR",
+        "CARRIED_OVER": "Carried to the next year",
+        "ENCASHED": "Paid out",
+        "LAPSED": "Lapsed",
+        "CARRIED": "From last year",
+        "EXPIRED": "Carried days that expired"
       },
-      "yearOf": "Leave year {{from}} to {{to}}"
+      "yearOf": "Leave year {{from}} to {{to}}",
+      "expiring": "Use {{days}} from last year by {{date}}"
     },
     "hr": {
       "title": "Leave",
@@ -3032,8 +3040,29 @@
         "too-late_one": "It can be asked for up to {{count}} day after it ends.",
         "too-late_other": "It can be asked for up to {{count}} days after it ends.",
         "min-days": "At least {{days}} at a time.",
-        "max-days": "At most {{days}} at a time. Leave right before or after it counts too."
+        "max-days": "At most {{days}} at a time. Leave right before or after it counts too.",
+        "balance-later": "This person already has leave booked for {{value}} that needs these days. Fewer days would be carried into the new year."
       }
+    },
+    "end": {
+      "title": "Year end",
+      "about": "What happens to the days left when a leave year ends. You see a preview in its last 30 days, and the result afterwards. The branch and department chosen on the page apply here too.",
+      "preview": "Preview for {{date}}",
+      "closed": "Closed on {{date}}",
+      "previewAbout": "As things stand today. Leave taken until then changes it.",
+      "carried": "{{days}} carried over",
+      "carriedUntil": "{{days}} carried over, to be used by {{date}}",
+      "minus": "{{days}} below zero, taken along to the next year",
+      "encashed": "{{days}} paid out",
+      "lapsed": "{{days}} lost",
+      "nothing": "Nothing is left.",
+      "none": "Nothing is left at the year end.",
+      "later": "The preview shows from {{date}}.",
+      "wish": "The person asked to have {{days}} paid out.",
+      "payOut": "Days to pay out",
+      "payOutAbout": "How many days the person wants as money at the end of this leave year. Days the policy pays out anyway are part of this number. Payroll pays them.",
+      "wishSaved": "The wish was saved.",
+      "wishRemove": "Take the wish back"
     }
   }
 }

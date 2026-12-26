@@ -11,6 +11,7 @@ export type Preview = components['schemas']['LeavePreview']
 export type BalanceLine = components['schemas']['LeaveBalanceLineView']
 export type TeamLeave = components['schemas']['TeamLeaveRequest']
 export type HrKind = components['schemas']['EmployeeLeaveKind']
+export type YearEnd = components['schemas']['LeaveYearEnd']
 export type Part = LeaveAsk['fromPart']
 
 export const statusVariant: Record<LeaveView['status'], 'warning' | 'info' | 'success' | 'destructive' | 'secondary'> = {

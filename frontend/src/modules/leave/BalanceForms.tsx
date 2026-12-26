@@ -162,3 +162,35 @@ export function OpeningForm({ employeeId, kind, back }: Props) {
     </form>
   )
 }
+
+/** How many days the person wants paid out at the end of the leave year. */
+export function PayoutForm({ employeeId, kind, back }: Props) {
+  const { t } = useTranslation()
+  const [days, setDays] = useState(kind.yearEnd?.wish ? String(kind.yearEnd.wish) : '')
+  const change = useBalanceChange('leave.end.wishSaved', back)
+  const save = (number: number | undefined) =>
+    api.PUT('/api/v1/employees/{employeeId}/leave/payouts/{typeId}', {
+      params: { path: { employeeId, typeId: kind.kind.typeId } },
+      body: { yearStart: kind.yearEnd!.yearStart, days: number },
+    })
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const number = typedDays(days)
+    change.run(!number || number < 0 ? 'error.leave.balance-days' : '', () => save(number))
+  }
+  return (
+    <form noValidate className={formClass} onSubmit={submit}>
+      <div>
+        <h3 className="font-semibold">{t('leave.end.payOut')}</h3>
+        <p className="text-muted-foreground">{t('leave.end.payOutAbout')}</p>
+      </div>
+      <Field label={t('leave.mine.days')} inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} />
+      <Buttons problem={change.problem} busy={change.busy} save={t('leave.hr.save')} back={back} />
+      {kind.yearEnd?.wish != null && (
+        <Button type="button" variant="ghost" className="self-start" disabled={change.busy} onClick={() => change.run('', () => save(undefined))}>
+          {t('leave.end.wishRemove')}
+        </Button>
+      )}
+    </form>
+  )
+}

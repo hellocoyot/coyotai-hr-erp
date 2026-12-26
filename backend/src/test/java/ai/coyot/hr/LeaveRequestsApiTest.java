@@ -108,6 +108,7 @@ class LeaveRequestsApiTest extends IntegrationTest {
     @Autowired ai.coyot.hr.leave.infrastructure.LeaveCancellationRepository cancellationRows;
     @Autowired ai.coyot.hr.leave.infrastructure.LeaveBalanceLineRepository lineRows;
     @Autowired ai.coyot.hr.leave.infrastructure.LeaveOpeningRepository openingRows;
+    @Autowired ai.coyot.hr.leave.infrastructure.LeavePayoutRepository payoutRows;
 
     UUID company;
     Person admin;
@@ -189,9 +190,198 @@ class LeaveRequestsApiTest extends IntegrationTest {
         var kind = kind("Casual leave");
         assertThat(kind.get("yearStart")).isEqualTo("2027-01-01");
         assertThat(kind.get("available")).isEqualTo(1.0);
-        // December's credit was missed (nobody looked and no job ran): it is added to the old year now.
+        // December's credit was missed (nobody looked and no job ran): it is added to the old year now, which then lapses.
         assertThat(inCompany(company, () -> lineRows.findByEmployeeIdAndLeaveTypeIdAndYearStartOrderByLineDateAscCreatedAtAsc(UUID.fromString(ashaId),
-                UUID.fromString(casual), LocalDate.of(2026, 1, 1)))).hasSize(12);
+                UUID.fromString(casual), LocalDate.of(2026, 1, 1)))).hasSize(13);
+    }
+
+    // ----- the end of a leave year -----
+
+    private static final String CARRY_30 = ",\"carryDays\":30,\"encashRest\":true,\"encashOnExit\":true";
+
+    /** 33 days at the end of October and 1.5 a month: 36 at the end of the year. */
+    private String earned() throws Exception {
+        var earned = type("Earned leave");
+        rule(earned, "MONTHLY", "18", CARRY_30);
+        send(hr, put(leaveOf(ashaId) + "/openings/" + earned), opening("2026-10-31", "33")).andExpect(status().isNoContent());
+        return earned;
+    }
+
+    @Test
+    void of36EarnedDays30AreCarriedAnd6PaidOut() throws Exception {
+        earned();
+        at(LocalDate.of(2026, 11, 30), 12);
+        assertThat(yearEnd("Earned leave")).as("31 days before the end there is nothing to see yet").isNull();
+        at(LocalDate.of(2026, 12, 1), 12);
+        assertThat(yearEnd("Earned leave")).containsEntry("closed", false).containsEntry("yearEnd", "2026-12-31")
+                .containsEntry("left", 36.0).containsEntry("carried", 30.0).containsEntry("encashed", 6.0).containsEntry("lapsed", 0.0);
+        assertThat(closing("Earned leave", 2026)).isEmpty();
+        // The job closes the year on 1 January, and running it again changes nothing.
+        at(LocalDate.of(2027, 1, 1), 1);
+        creditJob();
+        assertThat(creditJob()).isZero();
+        assertThat(closing("Earned leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -30.0, "ENCASHED", -6.0));
+        assertThat(closing("Earned leave", 2027)).isEqualTo(Map.of("CARRIED", 30.0));
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5).containsEntry("credited", 31.5).containsEntry("toCome", 16.5);
+        assertThat(yearEnd("Earned leave")).containsEntry("closed", true).containsEntry("left", 36.0).containsEntry("encashed", 6.0);
+        // Casual leave lapses.
+        assertThat(closing("Casual leave", 2026)).isEqualTo(Map.of("LAPSED", -12.0));
+        assertThat(kind("Casual leave")).containsEntry("available", 1.0);
+        // The next year end starts from what was carried: 30 + 18.
+        at(LocalDate.of(2028, 1, 1), 1);
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5);
+        assertThat(closing("Earned leave", 2027)).isEqualTo(Map.of("CARRIED", 30.0, "CARRIED_OVER", -30.0, "ENCASHED", -18.0));
+    }
+
+    @Test
+    void lateLeaveInTheOldYearWorksTheYearEndOutAgainWhileTheMonthIsOpen() throws Exception {
+        var earned = earned();
+        at(LocalDate.of(2027, 1, 4), 12);
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5);
+        var id = entered(ask(earned, "2026-12-28", "2026-12-30"), true);
+        assertThat(closing("Earned leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -30.0, "ENCASHED", -3.0));
+        var more = entered(ask(earned, "2026-12-21", "2026-12-24"), true);
+        assertThat(closing("Earned leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -29.0));
+        assertThat(kind("Earned leave")).containsEntry("available", 30.5);
+        send(hr, post("/api/v1/leave-requests/" + more + "/cancel"), cancel("2026-12-21", "2026-12-24")).andExpect(status().isNoContent());
+        assertThat(closing("Earned leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -30.0, "ENCASHED", -3.0));
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5);
+        // Late leave that still waits holds its days in the old year, until it is refused.
+        rule(earned, "MONTHLY", "18", CARRY_30 + ",\"lateDays\":20");
+        var waiting = asked(ask(earned, "2026-12-21", "2026-12-24"));
+        assertThat(kind("Earned leave")).containsEntry("available", 30.5);
+        send(mgr, post(APPROVALS + request(waiting).get("approvalRequestId") + "/reject"), "{\"note\":\"Too late\"}").andExpect(status().is2xxSuccessful());
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5);
+        // Once December is locked neither the leave nor the wish changes any more.
+        lock("2026-12-01").andExpect(status().is2xxSuccessful());
+        refused(hr, post("/api/v1/leave-requests/" + id + "/cancel"), cancel("2026-12-28", "2026-12-30"), "month.locked");
+        assertThat(yearEnd("Earned leave")).containsEntry("canWish", false);
+        refused(hr, put(leaveOf(ashaId) + "/payouts/" + earned), wish("2026-01-01", "5"), "month.locked");
+        assertThat(closing("Earned leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -30.0, "ENCASHED", -3.0));
+    }
+
+    @Test
+    void aMinusGoesAlongAndTheNextCreditsFillIt() throws Exception {
+        rule(casual, "MONTHLY", "12", ",\"belowZeroDays\":3");
+        taken("2026-11-16", "2026-12-01"); // 14 working days
+        at(LocalDate.of(2027, 1, 1), 12);
+        assertThat(kind("Casual leave")).containsEntry("available", -1.0);
+        assertThat(closing("Casual leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", 2.0));
+        assertThat(closing("Casual leave", 2027)).isEqualTo(Map.of("CARRIED", -2.0));
+        at(LocalDate.of(2027, 3, 1), 12);
+        assertThat(kind("Casual leave")).containsEntry("available", 1.0);
+    }
+
+    @Test
+    void carriedDaysAreUsedFirstAndExpire() throws Exception {
+        rule(casual, "MONTHLY", "12", ",\"carryDays\":5,\"carryMonths\":3");
+        kind("Casual leave"); // a year without any balance in the app is not made up afterwards
+        at(LocalDate.of(2027, 1, 4), 12);
+        creditJob();
+        assertThat(closing("Casual leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -5.0, "LAPSED", -7.0));
+        assertThat(kind("Casual leave")).containsEntry("available", 6.0).containsEntry("expiring", 5.0)
+                .containsEntry("expiringOn", "2027-03-31").containsEntry("toCome", 11.0);
+        taken("2027-01-05", "2027-01-06");
+        assertThat(kind("Casual leave")).containsEntry("available", 4.0).containsEntry("expiring", 3.0);
+        // In April the 3 days are gone, so 4 credits are all there is; leave in March may still use them.
+        problem(ask(casual, "2027-04-05", "2027-04-09"), "leave.balance", "2027-04-09");
+        fine(ask(casual, "2027-03-22", "2027-03-27"), 6.0);
+        at(LocalDate.of(2027, 4, 1), 12);
+        assertThat(kind("Casual leave")).containsEntry("available", 4.0);
+        assertThat(kind("Casual leave").get("expiring")).isNull();
+        assertThat(closing("Casual leave", 2027)).isEqualTo(Map.of("CARRIED", 5.0, "EXPIRED", -3.0));
+        // Leave of February entered now uses carried days after all.
+        entered(ask(casual, "2027-02-08", "2027-02-09"), true);
+        assertThat(closing("Casual leave", 2027)).isEqualTo(Map.of("CARRIED", 5.0, "EXPIRED", -1.0));
+        assertThat(kind("Casual leave")).containsEntry("available", 4.0);
+    }
+
+    @Test
+    void leaveOfTheNextYearCountsOnTheDaysThatWillBeCarried() throws Exception {
+        rule(casual, "MONTHLY", "12", ",\"carryDays\":5");
+        at(LocalDate.of(2026, 12, 14), 12);
+        // 12 left in December; on 9 January there are 5 carried and 1 new.
+        problem(ask(casual, "2027-01-04", "2027-01-11"), "leave.balance", "2027-01-11");
+        asked(ask(casual, "2027-01-04", "2027-01-09"));
+        // 7 days now leave 5 to carry; 8 would leave only 4.
+        fine(ask(casual, "2026-12-15", "2026-12-22"), 7.0);
+        problem(ask(casual, "2026-12-15", "2026-12-23"), "leave.balance-later", "2027-01-09");
+        // One leave over the end of the year: the days of December are not carried.
+        var over = preview(ask(casual, "2026-12-30", "2027-01-02"));
+        assertThat(JsonPath.<List<Double>>read(over, "$.years[*].days")).containsExactly(2.0, 2.0);
+    }
+
+    @Test
+    void hrEntersTheWishToHaveDaysPaidOut() throws Exception {
+        var earned = earned();
+        var wishes = leaveOf(ashaId) + "/payouts/" + earned;
+        refused(hr, put(wishes), wish("2026-01-01", "10"), "leave.no-payout"); // too early
+        at(LocalDate.of(2026, 12, 10), 12);
+        assertThat(yearEnd("Earned leave")).containsEntry("canWish", true);
+        refused(hr, put(wishes), wish("2026-01-01", "-1"), "leave.balance-days");
+        refused(hr, put(wishes), wish("2026-01-01", "1.25"), "leave.balance-days");
+        refused(hr, put(wishes), wish("2025-01-01", "10"), "leave.no-payout");
+        refused(hr, put(leaveOf(ashaId) + "/payouts/" + casual), wish("2026-01-01", "2"), "leave.no-payout"); // never paid out
+        send(asha, put(wishes), wish("2026-01-01", "10")).andExpect(status().isForbidden());
+        send(mgr, put(wishes), wish("2026-01-01", "10")).andExpect(status().isForbidden());
+        send(hr, put(wishes), wish("2026-01-01", "10")).andExpect(status().isNoContent());
+        assertThat(yearEnd("Earned leave")).containsEntry("wish", 10.0).containsEntry("encashed", 10.0).containsEntry("carried", 26.0);
+        at(LocalDate.of(2027, 1, 2), 12);
+        assertThat(kind("Earned leave")).containsEntry("available", 27.5);
+        // Taken back while December is still open.
+        send(hr, put(wishes), wish("2026-01-01", "null")).andExpect(status().isNoContent());
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5);
+        assertThat(closing("Earned leave", 2026)).isEqualTo(Map.of("CARRIED_OVER", -30.0, "ENCASHED", -6.0));
+        int noted = asCompany(() -> transaction.execute(tx -> new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from audit_events where entity_type = 'Leave pay-out wish' and actor_user_id = ?", Integer.class, hr.id())));
+        assertThat(noted).isEqualTo(2);
+        // Nobody but a Company admin does it for themself.
+        var hrId = employee("Hema");
+        job(hrId, kochi, "2026-01-01", "ACTIVE", null);
+        link(hrId, hr);
+        send(hr, put(leaveOf(hrId) + "/payouts/" + earned), wish("2026-01-01", "1")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void hrSeesTheYearEndOfEveryoneTheyReachAndAManagerDoesNot() throws Exception {
+        earned();
+        assertThat(JsonPath.<List<String>>read(read(hr, "/api/v1/leave-year-ends"), "$.items[*].previewFrom")).containsExactly("2026-12-01", "2026-12-01");
+        at(LocalDate.of(2026, 12, 10), 12);
+        var page = read(hr, "/api/v1/leave-year-ends");
+        assertThat(JsonPath.<Integer>read(page, "$.total")).isEqualTo(2);
+        assertThat(JsonPath.<List<String>>read(page, "$.items[*].employeeName")).containsExactly("Asha Test", "Mira Test");
+        assertThat(JsonPath.<List<Double>>read(page, "$.items[0].kinds[?(@.leaveType=='Earned leave')].yearEnd.encashed")).containsExactly(6.0);
+        assertThat(JsonPath.<List<Double>>read(page, "$.items[1].kinds[?(@.leaveType=='Casual leave')].yearEnd.lapsed")).containsExactly(12.0);
+        assertThat(JsonPath.<List<Object>>read(read(hr, "/api/v1/leave-year-ends?page=1&size=1"), "$.items")).hasSize(1);
+        send(mgr, get("/api/v1/leave-year-ends"), "").andExpect(status().isForbidden());
+        send(asha, get("/api/v1/leave-year-ends"), "").andExpect(status().isForbidden());
+        // The manager sees the balance of a direct report, but not what is paid out.
+        assertThat(JsonPath.<List<Map<String, Object>>>read(read(mgr, leaveOf(ashaId)), "$.kinds")).isNotEmpty().allMatch(k -> k.get("yearEnd") == null);
+    }
+
+    @Test
+    void anOpeningBalanceOfTheLastDayReplacesWhatWasCarried() throws Exception {
+        var earned = earned();
+        at(LocalDate.of(2027, 1, 4), 12);
+        assertThat(kind("Earned leave")).containsEntry("available", 31.5);
+        send(hr, put(leaveOf(ashaId) + "/openings/" + earned), opening("2026-12-31", "20")).andExpect(status().isNoContent());
+        assertThat(kind("Earned leave")).containsEntry("available", 21.5);
+        assertThat(closing("Earned leave", 2026)).isEmpty();
+        assertThat(closing("Earned leave", 2027)).isEmpty();
+        assertThat(creditJob()).as("only Mira's").isPositive();
+        assertThat(creditJob()).isZero();
+    }
+
+    @Test
+    void whoHasLeftIsNotClosed() throws Exception {
+        earned();
+        at(LocalDate.of(2026, 12, 14), 12);
+        kind("Earned leave");
+        job(ashaId, kochi, "2026-12-20", "EXITED", null);
+        at(LocalDate.of(2027, 1, 2), 12);
+        creditJob();
+        assertThat(closing("Earned leave", 2026)).isEmpty();
+        assertThat(closing("Earned leave", 2027)).isEmpty();
     }
 
     // ----- asking and deciding -----
@@ -876,6 +1066,9 @@ class LeaveRequestsApiTest extends IntegrationTest {
         at(LocalDate.of(2026, 11, 5), 12);
         cancelled(id.toString(), "2026-11-05", "2026-11-05");
         send(hr, put(leaveOf(mgrId) + "/openings/" + casual), opening("2026-10-31", "4")).andExpect(status().isNoContent());
+        rule(casual, "MONTHLY", "12", CARRY_30);
+        at(LocalDate.of(2026, 12, 10), 12);
+        send(hr, put(leaveOf(ashaId) + "/payouts/" + casual), wish("2026-01-01", "2")).andExpect(status().isNoContent());
         var other = companies.createCompany("Other " + UUID.randomUUID(), null);
         var jdbc = new JdbcTemplate(dataSource);
         inCompany(other, () -> {
@@ -884,9 +1077,10 @@ class LeaveRequestsApiTest extends IntegrationTest {
             assertThat(cancellationRows.findByRequestIdInOrderByCreatedAtAsc(List.of(id))).isEmpty();
             assertThat(lineRows.findByRequestId(id)).isEmpty();
             assertThat(openingRows.findByEmployeeIdAndLeaveTypeId(UUID.fromString(mgrId), UUID.fromString(casual))).isEmpty();
+            assertThat(payoutRows.findByEmployeeIdAndLeaveTypeIdAndYearStart(UUID.fromString(ashaId), UUID.fromString(casual), LocalDate.of(2026, 1, 1))).isEmpty();
             return null;
         });
-        for (var table : List.of("leave_requests", "leave_request_days", "leave_cancellations", "leave_balance_lines", "leave_openings")) {
+        for (var table : List.of("leave_requests", "leave_request_days", "leave_cancellations", "leave_balance_lines", "leave_openings", "leave_payouts")) {
             assertThat(inCompany(other, () -> jdbc.queryForObject("select count(*) from " + table + " where tenant_id = ?", Integer.class, company))).as(table).isZero();
             assertThat(inCompany(company, () -> jdbc.queryForObject("select count(*) from " + table, Integer.class))).as(table).isPositive();
             if (!table.equals("leave_balance_lines")) { // nobody changes or deletes those
@@ -908,6 +1102,26 @@ class LeaveRequestsApiTest extends IntegrationTest {
 
     private static String opening(String date, String days) {
         return "{\"date\":\"" + date + "\",\"days\":" + days + "}";
+    }
+
+    private static String wish(String yearStart, String days) {
+        return "{\"yearStart\":\"" + yearStart + "\",\"days\":" + days + "}";
+    }
+
+    /** What HR sees of the year end of one kind of leave of Asha; null when there is nothing to see. */
+    private Map<String, Object> yearEnd(String name) throws Exception {
+        return JsonPath.<List<Map<String, Map<String, Object>>>>read(read(hr, leaveOf(ashaId)), "$.kinds[?(@.kind.name=='" + name + "')]").getFirst().get("yearEnd");
+    }
+
+    /** The lines the year end wrote for Asha in a leave year, added up by kind; those that came to nothing are left out. */
+    private Map<String, Double> closing(String name, int year) throws Exception {
+        var typeId = UUID.fromString(type(name));
+        var out = new java.util.TreeMap<String, Double>();
+        inCompany(company, () -> lineRows.findByEmployeeIdAndLeaveTypeIdAndYearStartOrderByLineDateAscCreatedAtAsc(UUID.fromString(ashaId), typeId,
+                LocalDate.of(year, 1, 1))).stream().filter(l -> l.getKind().ofYearEnd())
+                .forEach(l -> out.merge(l.getKind().name(), l.getDays().doubleValue(), Double::sum));
+        out.values().removeIf(d -> d == 0);
+        return out;
     }
 
     private static String adjustment(String type, String days, String reason) {

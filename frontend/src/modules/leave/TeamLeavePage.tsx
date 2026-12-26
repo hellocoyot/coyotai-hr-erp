@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Plane, Plus } from 'lucide-react'
+import { CalendarCheck, Plane, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -16,10 +16,12 @@ import { ExportButton } from '../dataio/ExportButton'
 import { ImportButton } from '../dataio/ImportButton'
 import { PersonSearch } from '../employee/PersonSearch'
 import { useJobChoices } from '../employee/useJobChoices'
+import { useCan } from '../tenancy/useCompanies'
 import { EnterLeaveForm } from './EnterLeaveForm'
 import { Refused, refusedText } from './leaveValues'
 import { TeamLeaveDetail } from './TeamLeaveDetail'
 import { TeamLeaveLines } from './TeamLeaveLines'
+import { YearEndList } from './YearEndList'
 
 const PAGE = 25
 const STATUSES = ['OPEN', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'CANCELLED'] as const
@@ -36,6 +38,8 @@ export function TeamLeavePage() {
   const [page, setPage] = useState(0)
   const [shown, setShown] = useState<string>()
   const [open, setOpen] = useState(false)
+  const [yearEnd, setYearEnd] = useState(false)
+  const seesYearEnd = useCan('leave.view')
   const status = STATUSES.find((s) => s === filter.status)
   const missing = filter.status === MISSING
   const list = useQuery({
@@ -85,6 +89,12 @@ export function TeamLeavePage() {
               filters={{ type: filter.typeId, status: status ?? '', document: missing ? 'missing' : '', from: filter.from, to: filter.to, branch: filter.branchId, department: filter.departmentId, employee: person.id }}
             />
             <ImportButton kind="leave-openings" label={t('leave.hr.openings')} button={t('leave.hr.importOpenings')} permission="leave.manage" refresh={['employees', 'leave-requests', 'me']} />
+            {seesYearEnd && (
+              <Button variant="outline" onClick={() => setYearEnd(true)}>
+                <CalendarCheck aria-hidden />
+                {t('leave.end.title')}
+              </Button>
+            )}
             {list.data?.canManage && (
               <Button onClick={() => show()}>
                 <Plus aria-hidden />
@@ -167,6 +177,14 @@ export function TeamLeavePage() {
             <SheetTitle>{request?.request.leaveType ?? t('leave.hr.enter')}</SheetTitle>
           </SheetHeader>
           {request ? <TeamLeaveDetail key={request.request.id} item={request} close={close} /> : !shown && <EnterLeaveForm close={close} />}
+        </SheetContent>
+      </Sheet>
+      <Sheet open={yearEnd} onOpenChange={setYearEnd}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>{t('leave.end.title')}</SheetTitle>
+          </SheetHeader>
+          <YearEndList branchId={filter.branchId} departmentId={filter.departmentId} format={format} />
         </SheetContent>
       </Sheet>
     </div>

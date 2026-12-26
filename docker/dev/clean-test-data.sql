@@ -70,7 +70,9 @@ delete from audit_events where entity_id in (select id from test_punches union a
 -- Step 2.6: leave the test employees asked for, and their balances.
 delete from audit_events where entity_id in (select id from leave_requests where employee_id in (select id from test_employees)
   union all select id from leave_cancellations where employee_id in (select id from test_employees)
-  union all select id from leave_openings where employee_id in (select id from test_employees));
+  union all select id from leave_openings where employee_id in (select id from test_employees)
+  union all select id from leave_payouts where employee_id in (select id from test_employees));
+delete from leave_payouts where employee_id in (select id from test_employees);
 delete from leave_openings where employee_id in (select id from test_employees);
 delete from leave_balance_lines where employee_id in (select id from test_employees);
 delete from leave_cancellations where employee_id in (select id from test_employees);

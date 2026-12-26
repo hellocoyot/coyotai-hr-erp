@@ -13,7 +13,23 @@ import java.util.UUID;
 @Table(name = "leave_balance_lines")
 public class LeaveBalanceLine extends LeaveRecord {
 
-    public enum Kind { CREDIT, TAKEN, RETURNED, OPENING, ADJUSTMENT, CASE }
+    public enum Kind {
+        CREDIT, TAKEN, RETURNED, OPENING, ADJUSTMENT, CASE,
+        /** In the year that closes: moved to the next year (or a minus taken along), paid as money, or lost. */
+        CARRIED_OVER, ENCASHED, LAPSED,
+        /** In the next year: what came from the year before, and carried days that were not used in time. */
+        CARRIED, EXPIRED;
+
+        /** Written by the year end, which works them out again from all the other lines. */
+        public boolean ofYearEnd() {
+            return compareTo(CARRIED_OVER) >= 0;
+        }
+
+        /** Takes days out of the year that closes. */
+        public boolean closes() {
+            return this == CARRIED_OVER || this == ENCASHED || this == LAPSED;
+        }
+    }
 
     private UUID employeeId;
     private UUID leaveTypeId;

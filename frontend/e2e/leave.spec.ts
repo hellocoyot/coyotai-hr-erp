@@ -106,7 +106,7 @@ test('an employee asks for leave, the first step is approved, and it is withdraw
   // The Company admin sees the facts and approves the first step.
   await signIn(page, 'admin@example.test')
   await page.goto('/approvals')
-  await page.getByText(/^Sick leave: /).first().click()
+  await page.getByRole('listitem').filter({ hasText: `${first} Tester` }).getByText(/^Sick leave: /).click()
   await expect(page.getByText(`E2E leave ${stamp}`)).toBeVisible()
   await expect(page.getByText('Balance after this leave')).toBeVisible()
   await expect(page.getByText('Also away')).toBeVisible()

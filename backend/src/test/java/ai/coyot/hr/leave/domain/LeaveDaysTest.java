@@ -38,6 +38,22 @@ class LeaveDaysTest {
     }
 
     @Test
+    void carriedDaysCanBeUsedUntilTheyExpire() {
+        // 5 carried until 31 March, 1 a month; 1 is booked for April. The loss of the 5 is in the credits.
+        var credits = List.of(move("2027-01-01", "5"), move("2027-01-01", "1"), move("2027-02-01", "1"), move("2027-03-01", "1"),
+                move("2027-04-01", "1"), move("2027-04-01", "-5"));
+        var uses = List.of(move("2027-04-10", "1"));
+        var expiring = new LeaveDays.Expiring(new BigDecimal("5"), LocalDate.of(2027, 3, 31));
+        assertThat(LeaveDays.left(credits, uses, LocalDate.of(2027, 1, 15), expiring)).isEqualByComparingTo("6");
+        assertThat(LeaveDays.left(credits, uses, LocalDate.of(2027, 3, 31), expiring)).isEqualByComparingTo("8");
+        assertThat(LeaveDays.left(credits, uses, LocalDate.of(2027, 4, 1), expiring)).isEqualByComparingTo("3");
+        // All 4 later credits are booked for April: only the carried days are free now.
+        var april = List.of(move("2027-04-10", "4"));
+        assertThat(LeaveDays.left(credits, april, LocalDate.of(2027, 1, 15), expiring)).isEqualByComparingTo("5");
+        assertThat(LeaveDays.left(credits, april, LocalDate.of(2027, 1, 15), null)).isEqualByComparingTo("0");
+    }
+
+    @Test
     void theFirstDayThatIsNotCovered() {
         var credits = List.of(move("2027-01-01", "1"), move("2027-02-01", "1"));
         var uses = List.of(move("2027-01-30", "1"), move("2027-01-31", "1"), move("2027-02-01", "1"));

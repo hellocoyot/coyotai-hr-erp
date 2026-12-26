@@ -1,5 +1,6 @@
 package ai.coyot.hr.leave.application;
 
+import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.files.FileStorage;
@@ -87,7 +88,50 @@ public class TeamLeaveService {
             /** How many days the policy names for one case. */
             BigDecimal caseDays,
             LocalDate openingDate,
-            BigDecimal openingDays) {
+            BigDecimal openingDays,
+            /** Only for {@code leave.view}: the coming year end in its last 30 days, else the last one that was closed. */
+            YearEnd yearEnd) {
+    }
+
+    @Schema(name = "LeaveYearEnd")
+    public record YearEnd(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate yearStart,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate yearEnd,
+            /** False: a preview, as things stand now. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean closed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal left,
+            /** Below zero when a minus goes into the next year. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal carried,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal encashed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal lapsed,
+            /** The last day the carried days can be used; empty when they do not expire. */
+            LocalDate carriedUntil,
+            /** How many days the person asked to have paid out. */
+            BigDecimal wish,
+            /** The signed-in person may enter that wish. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canWish) {
+    }
+
+    @Schema(name = "LeaveYearEndKind")
+    public record YearEndKind(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String leaveType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) YearEnd yearEnd) {
+    }
+
+    @Schema(name = "LeaveYearEndPerson")
+    public record YearEndPerson(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID employeeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeNumber,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<YearEndKind> kinds,
+            /** Only when there is no year end to see yet: the day from which the preview shows. */
+            LocalDate previewFrom) {
+    }
+
+    @Schema(name = "LeaveYearEndPage")
+    public record YearEndPage(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<YearEndPerson> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long total) {
     }
 
     @Schema(name = "EmployeeLeave")
@@ -104,6 +148,7 @@ public class TeamLeaveService {
     private final LeavePeople leavePeople;
     private final PersonTurn turn;
     private final PeopleLookup people;
+    private final AttendanceLocks locks;
     private final FileStorage files;
     private final Notifications notifications;
     private final AuditLog audit;
@@ -111,8 +156,8 @@ public class TeamLeaveService {
     private final Clock clock;
 
     TeamLeaveService(MyLeaveService own, LeaveRequests leave, LeaveRequestRepository requests, LeaveTypeRepository types,
-            LeaveBalances balances, LeavePeople leavePeople, PersonTurn turn, PeopleLookup people, FileStorage files,
-            Notifications notifications, AuditLog audit, TransactionTemplate transaction, Clock clock) {
+            LeaveBalances balances, LeavePeople leavePeople, PersonTurn turn, PeopleLookup people, AttendanceLocks locks,
+            FileStorage files, Notifications notifications, AuditLog audit, TransactionTemplate transaction, Clock clock) {
         this.own = own;
         this.leave = leave;
         this.requests = requests;
@@ -121,6 +166,7 @@ public class TeamLeaveService {
         this.leavePeople = leavePeople;
         this.turn = turn;
         this.people = people;
+        this.locks = locks;
         this.files = files;
         this.notifications = notifications;
         this.audit = audit;
@@ -181,13 +227,16 @@ public class TeamLeaveService {
         return transaction.execute(tx -> {
             var kinds = leavePeople.open(employeeId).map(person -> {
                 balances.credit(person);
+                var sees = people.reaches(Permission.LEAVE_VIEW, employeeId);
+                var manages = mayManage(employeeId);
                 var byId = person.types().stream().collect(java.util.stream.Collectors.toMap(LeaveType::getId, t -> t));
                 return own.kindsOf(person, true).stream().map(k -> {
                     var type = byId.get(k.typeId());
                     var byCase = balances.ofCases(person, type, person.today());
                     var opening = balances.opening(employeeId, k.typeId());
                     return new Kind(k, byCase, byCase ? person.ruleOn(type, person.today()).orElseThrow().days() : null,
-                            opening.map(o -> o.getOpeningDate()).orElse(null), opening.map(o -> o.getDays()).orElse(null));
+                            opening.map(o -> o.getOpeningDate()).orElse(null), opening.map(o -> o.getDays()).orElse(null),
+                            sees ? balances.closing(person, type).map(c -> yearEnd(person, c, manages)).orElse(null) : null);
                 }).toList();
             }).orElse(List.of());
             return new Overview(kinds, mayManage(employeeId));
@@ -201,7 +250,64 @@ public class TeamLeaveService {
         return transaction.execute(tx -> leavePeople.open(employeeId).map(p -> own.linesOf(p, typeId, notes)).orElse(List.of()));
     }
 
+    /**
+     * The year end of everyone {@code leave.view} reaches, by name: a preview in the last 30 days of a leave year, else
+     * how the last one was closed. Only kinds of leave with something left, or below zero, are listed.
+     */
+    public YearEndPage yearEnds(UUID branch, UUID department, int page, int size) {
+        if (page < 0 || size < 1 || size > MOST_PER_PAGE) {
+            throw new LeaveException("leave.page");
+        }
+        TenantContext.require(Permission.LEAVE_VIEW);
+        var all = transaction.execute(tx -> people.reachable(Permission.LEAVE_VIEW, department, branch, MOST_PEOPLE));
+        // One transaction for each person, so that nobody's turn is held while the others are worked out.
+        var items = all.stream().skip((long) page * size).limit(size).map(p -> transaction.execute(tx -> {
+            var person = leavePeople.open(p.id()).orElse(null);
+            if (person == null) {
+                return new YearEndPerson(p.id(), p.number(), p.name(), List.of(), null);
+            }
+            balances.credit(person);
+            var kinds = person.types().stream().filter(LeaveType::isActive).flatMap(type -> balances.closing(person, type)
+                    .map(c -> new YearEndKind(type.getName(), yearEnd(person, c, false))).stream()).toList();
+            return new YearEndPerson(p.id(), p.number(), p.name(),
+                    kinds.stream().filter(k -> k.yearEnd().left().signum() != 0).toList(),
+                    kinds.isEmpty() ? balances.previewFrom(person).orElse(null) : null);
+        })).toList();
+        return new YearEndPage(items, all.size());
+    }
+
+    private YearEnd yearEnd(LeavePeople.Person person, LeaveBalances.Closing c, boolean manages) {
+        return new YearEnd(c.year().start(), c.year().end(), c.closed(), c.left(), c.end().carried(), c.end().encashed(),
+                c.end().lapsed(), c.end().carriedUntil(), c.wish(), manages && mayWish(person, c));
+    }
+
+    /** Only leave the policy pays out at all, and not once the last month of the leave year is locked. */
+    private boolean mayWish(LeavePeople.Person person, LeaveBalances.Closing c) {
+        return (c.rule().encashRest() || c.rule().encashOnExit()) && !locks.isLockedFor(person.id(), c.year().end());
+    }
+
     // ----- what HR does -----
+
+    /**
+     * How many days the person wants paid out at the end of a leave year; {@code days} empty takes the wish back.
+     * {@code yearStart}: the year HR was looking at.
+     */
+    public void payOut(UUID employeeId, UUID typeId, LocalDate yearStart, BigDecimal days) {
+        change(employeeId, typeId, (person, type) -> {
+            var closing = balances.closing(person, type).filter(c -> c.year().start().equals(yearStart))
+                    .orElseThrow(() -> new LeaveException("leave.no-payout"));
+            if (locks.isLockedFor(employeeId, closing.year().end())) {
+                throw new LeaveException("month.locked");
+            }
+            if (!mayWish(person, closing)) {
+                throw new LeaveException("leave.no-payout");
+            }
+            if (days != null && days(days).signum() < 0) {
+                throw new LeaveException("leave.balance-days");
+            }
+            balances.payOut(person, type, closing.year(), days, me());
+        });
+    }
 
     public MyLeaveService.Preview preview(UUID employeeId, MyLeaveService.Ask ask) {
         people.requireReach(Permission.LEAVE_MANAGE, employeeId);

@@ -179,6 +179,50 @@ test('an opening balance is saved for a day', async () => {
   await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: `${OF}/openings/cl`, body: { date: '2025-12-31', days: 0 } }]))
 })
 
+const yearEnd = { yearStart: '2026-01-01', yearEnd: '2026-12-31', closed: false, left: 36, carried: 30, encashed: 6, lapsed: 0, canWish: true }
+
+test('HR sees the year end of a balance and enters how many days to pay out', async () => {
+  const kinds = [{ ...casual, yearEnd: { ...yearEnd, wish: 4 } }]
+  const { sent } = show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, { ...tab(true, { [`GET ${OF}/kinds/cl/lines`]: [] }), [`GET ${OF}`]: { kinds, canManage: true } })
+  fireEvent.click(await screen.findByRole('button', { name: /Casual leave/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Casual leave' }))
+  expect(sheet.getByText('Preview for 31/12/2026')).toBeDefined()
+  expect(sheet.getByText('30 days carried over · 6 days paid out')).toBeDefined()
+  fireEvent.click(sheet.getByRole('button', { name: 'Days to pay out' }))
+  fireEvent.change(sheet.getByLabelText('Days'), { target: { value: '0' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }))
+  expect(sheet.getByRole('alert').textContent).toContain('Write a number of days')
+  fireEvent.change(sheet.getByLabelText('Days'), { target: { value: '10' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: `${OF}/payouts/cl`, body: { yearStart: '2026-01-01', days: 10 } }]))
+  fireEvent.click(await sheet.findByRole('button', { name: 'Days to pay out' }))
+  fireEvent.click(sheet.getByRole('button', { name: 'Take the wish back' }))
+  await waitFor(() => expect(sent.at(-1)?.body).toEqual({ yearStart: '2026-01-01' }))
+})
+
+test('the year end of everyone, for who may see all leave; a manager has no such button', async () => {
+  const mayView = { 'GET /api/v1/companies/mine': { permissions: ['leave.view'], companies: [], modules: ['leave'] } }
+  const ME = { [`GET ${LIST}`]: page([]) }
+  const minus = { ...yearEnd, closed: true, left: -2, carried: -2, encashed: 0 }
+  const items = [
+    { employeeId: 'e1', employeeNumber: 'EMP-7', employeeName: 'Asha Nair', kinds: [{ leaveType: 'Earned leave', yearEnd }, { leaveType: 'Casual leave', yearEnd: minus }] },
+    { employeeId: 'e2', employeeNumber: 'EMP-8', employeeName: 'Ravi Menon', kinds: [] },
+    { employeeId: 'e3', employeeNumber: 'EMP-9', employeeName: 'Mira Das', kinds: [], previewFrom: '2026-12-01' },
+  ]
+  show(<TeamLeavePage />, ME)
+  expect(await screen.findByText('No leave found.')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Year end' })).toBeNull()
+  cleanup()
+  show(<TeamLeavePage />, { ...ME, ...mayView, 'GET /api/v1/leave-year-ends': { items, total: 2 } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Year end' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Year end' }))
+  expect((await sheet.findByRole('link', { name: 'Asha Nair' })).getAttribute('href')).toBe('/people/employees/e1?tab=leave')
+  expect(sheet.getByText('30 days carried over · 6 days paid out')).toBeDefined()
+  expect(sheet.getByText('2 days below zero, taken along to the next year')).toBeDefined()
+  expect(sheet.getByText('Nothing is left at the year end.')).toBeDefined()
+  expect(sheet.getByText('The preview shows from 01/12/2026.')).toBeDefined()
+})
+
 test('without the right to change, the tab only shows', async () => {
   show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, tab(false, { [`GET ${OF}/kinds/cl/lines`]: [] }))
   fireEvent.click(await screen.findByRole('button', { name: /Casual leave/ }))

@@ -87,6 +87,11 @@ test('HR sets and corrects a balance, enters leave and takes it back', async ({ 
     await goTo(page, 'Leave')
     await expect(page.getByRole('heading', { name: 'Leave', exact: true })).toBeVisible()
     await fitsPhone(page)
+    // The year end of everyone: a preview in the last 30 days of the leave year, else the last result.
+    await page.getByRole('button', { name: 'Year end' }).click()
+    await expect(sheet.getByRole('link').first()).toBeVisible()
+    await fitsPhone(page)
+    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: `${first} Tester` }).click()
     await expect(sheet.getByText('Entered by HR')).toBeVisible()
     await sheet.getByRole('button', { name: 'Cancel leave' }).click()

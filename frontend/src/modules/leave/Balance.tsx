@@ -13,6 +13,7 @@ export function BalanceCard({ kind, format, open }: { kind: Kind; format: DateFo
     b.taken > 0 && t('leave.mine.taken', { days: daysText(t, b.taken) }),
     b.waiting > 0 && t('leave.mine.waiting', { days: daysText(t, b.waiting) }),
     b.toCome > 0 && t(b.yearStart ? 'leave.mine.toCome' : 'leave.mine.toComeLater', { days: daysText(t, b.toCome) }),
+    !!b.expiring && b.expiringOn && t('leave.mine.expiring', { days: daysText(t, b.expiring), date: formatDate(b.expiringOn, format) }),
     kind.usableFrom && t('leave.mine.usableFrom', { date: formatDate(kind.usableFrom, format) }),
   ].filter(Boolean)
   return (

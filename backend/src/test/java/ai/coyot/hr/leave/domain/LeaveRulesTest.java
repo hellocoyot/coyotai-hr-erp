@@ -164,17 +164,25 @@ class LeaveRulesTest {
 
     @ParameterizedTest
     @CsvSource(nullValues = "-", value = {
-            // left, carry, encash, limit, carried, encashed, lapsed
-            "42,   30, true,  -, 30,   12, 0",
-            "42,   30, true,  5, 30,   5,  7",
-            "42,   30, false, -, 30,   0,  12",
-            "30,   30, true,  -, 30,   0,  0",
-            "7.5,  30, true,  -, 7.5,  0,  0",
-            "4,    0,  false, -, 0,    0,  4",
-            "-2,   30, true,  -, 0,    0,  0"})
-    void theYearEndSplitsWhatIsLeft(BigDecimal left, BigDecimal carry, boolean encash, BigDecimal limit,
+            // left, carry, encash, limit, wish, carried, encashed, lapsed
+            "36,   30, true,  -, 0,  30,   6,  0",
+            "42,   30, true,  5, 0,  30,   5,  7",
+            "42,   30, false, -, 0,  30,   0,  12",
+            "30,   30, true,  -, 0,  30,   0,  0",
+            "7.5,  30, true,  -, 0,  7.5,  0,  0",
+            "4,    0,  false, -, 0,  0,    0,  4",
+            "0,    30, true,  -, 0,  0,    0,  0",
+            // a minus goes along, also when nothing may be carried
+            "-2,   30, true,  -, 0,  -2,   0,  0",
+            "-1.5, 0,  false, -, 5,  -1.5, 0,  0",
+            // days the rule pays out anyway are part of the wish
+            "36,   30, true,  -, 4,  30,   6,  0",
+            "36,   30, true,  -, 10, 26,   10, 0",
+            "42,   30, true,  5, 8,  30,   8,  4",
+            "3,    30, true,  -, 10, 0,    3,  0"})
+    void theYearEndSplitsWhatIsLeft(BigDecimal left, BigDecimal carry, boolean encash, BigDecimal limit, BigDecimal wish,
             BigDecimal carried, BigDecimal encashed, BigDecimal lapsed) {
-        var end = yearEnd(carry, null, encash, limit).closeYear(left, date("2027-01-01"));
+        var end = yearEnd(carry, null, encash, limit).closeYear(left, date("2027-01-01"), wish);
         assertThat(end.carried()).isEqualByComparingTo(carried);
         assertThat(end.encashed()).isEqualByComparingTo(encashed);
         assertThat(end.lapsed()).isEqualByComparingTo(lapsed);
@@ -184,8 +192,8 @@ class LeaveRulesTest {
     @Test
     void carriedDaysCanExpire() {
         var rule = yearEnd(new BigDecimal("10"), 3, false, null);
-        assertThat(rule.closeYear(new BigDecimal("4"), date("2027-01-01")).carriedUntil()).isEqualTo(date("2027-03-31"));
-        assertThat(rule.closeYear(BigDecimal.ZERO, date("2027-01-01")).carriedUntil()).isNull();
+        assertThat(rule.closeYear(new BigDecimal("4"), date("2027-01-01"), BigDecimal.ZERO).carriedUntil()).isEqualTo(date("2027-03-31"));
+        assertThat(rule.closeYear(BigDecimal.ZERO, date("2027-01-01"), BigDecimal.ZERO).carriedUntil()).isNull();
     }
 
     @ParameterizedTest

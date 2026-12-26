@@ -21,6 +21,10 @@ public final class LeaveDays {
     public record Move(LocalDate date, BigDecimal days) {
     }
 
+    /** Days carried from the year before that are lost if they are not used by a day; {@code days} are still unused. */
+    public record Expiring(BigDecimal days, LocalDate until) {
+    }
+
     private LeaveDays() {
     }
 
@@ -44,6 +48,22 @@ public final class LeaveDays {
         var dates = new ArrayList<LocalDate>(List.of(day));
         uses.stream().map(Move::date).filter(d -> d.isAfter(day)).distinct().forEach(dates::add);
         return dates.stream().map(d -> until(credits, d).subtract(until(uses, d))).min(BigDecimal::compareTo).orElseThrow();
+    }
+
+    /**
+     * {@link #left(Collection, Collection, LocalDate)} when {@code credits} also contains the loss of carried days that
+     * expire. Such days can still be used up to their last day, although leave booked for later does not have them.
+     */
+    public static BigDecimal left(Collection<Move> credits, Collection<Move> uses, LocalDate day, Expiring expiring) {
+        if (expiring == null || expiring.days().signum() == 0 || day.isAfter(expiring.until())) {
+            return left(credits, uses, day);
+        }
+        var dates = new ArrayList<LocalDate>(List.of(day));
+        uses.stream().map(Move::date).filter(d -> d.isAfter(day)).distinct().forEach(dates::add);
+        return dates.stream().map(d -> {
+            var then = until(credits, d).subtract(until(uses, d));
+            return d.isAfter(expiring.until()) && then.signum() >= 0 ? then.add(expiring.days()) : then;
+        }).min(BigDecimal::compareTo).orElseThrow();
     }
 
     /** The first day of use, from {@code from} on, on which the balance goes further below zero than allowed. */

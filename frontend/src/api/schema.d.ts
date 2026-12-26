@@ -596,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/leave/payouts/{typeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["payOut"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{employeeId}/leave/openings/{typeId}": {
         parameters: {
             query?: never;
@@ -3076,6 +3092,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-year-ends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["yearEnds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leave-settings": {
         parameters: {
             query?: never;
@@ -4199,6 +4231,11 @@ export interface components {
             /** Format: date */
             validFrom: string;
         };
+        LeavePayoutWish: {
+            /** Format: date */
+            yearStart: string;
+            days?: number;
+        };
         LeaveOpeningBalance: {
             /** Format: date */
             date: string;
@@ -5299,6 +5336,9 @@ export interface components {
             taken: number;
             waiting: number;
             toCome: number;
+            expiring?: number;
+            /** Format: date */
+            expiringOn?: string;
         };
         MyLeaveKind: {
             /** Format: uuid */
@@ -5314,7 +5354,7 @@ export interface components {
             /** Format: date */
             date: string;
             /** @enum {string} */
-            kind: "CREDIT" | "TAKEN" | "RETURNED" | "OPENING" | "ADJUSTMENT" | "CASE";
+            kind: "CREDIT" | "TAKEN" | "RETURNED" | "OPENING" | "ADJUSTMENT" | "CASE" | "CARRIED_OVER" | "ENCASHED" | "LAPSED" | "CARRIED" | "EXPIRED";
             days: number;
             note?: string;
         };
@@ -5533,6 +5573,39 @@ export interface components {
             signerTitle?: string;
             hasSignature: boolean;
             hasStamp: boolean;
+        };
+        LeaveYearEnd: {
+            /** Format: date */
+            yearStart: string;
+            /** Format: date */
+            yearEnd: string;
+            closed: boolean;
+            left: number;
+            carried: number;
+            encashed: number;
+            lapsed: number;
+            /** Format: date */
+            carriedUntil?: string;
+            wish?: number;
+            canWish: boolean;
+        };
+        LeaveYearEndKind: {
+            leaveType: string;
+            yearEnd: components["schemas"]["LeaveYearEnd"];
+        };
+        LeaveYearEndPage: {
+            items: components["schemas"]["LeaveYearEndPerson"][];
+            /** Format: int64 */
+            total: number;
+        };
+        LeaveYearEndPerson: {
+            /** Format: uuid */
+            employeeId: string;
+            employeeNumber: string;
+            employeeName: string;
+            kinds: components["schemas"]["LeaveYearEndKind"][];
+            /** Format: date */
+            previewFrom?: string;
         };
         LeaveTypeView: {
             /** Format: uuid */
@@ -5935,6 +6008,7 @@ export interface components {
             /** Format: date */
             openingDate?: string;
             openingDays?: number;
+            yearEnd?: components["schemas"]["LeaveYearEnd"];
         };
         TeamMember: {
             /** Format: uuid */
@@ -7501,6 +7575,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ShiftAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    payOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePayoutWish"];
             };
         };
         responses: {
@@ -12185,6 +12284,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LetterSigningView"][];
+                };
+            };
+        };
+    };
+    yearEnds: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                departmentId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveYearEndPage"];
                 };
             };
         };
