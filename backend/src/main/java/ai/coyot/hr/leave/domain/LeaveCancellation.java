@@ -8,7 +8,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** A wish to cancel some days of an approved leave that has begun. */
+/** Days of an approved leave to cancel: the person's wish once the leave has begun, or done at once by HR. */
 @Audited("Leave cancellation")
 @Entity
 @Table(name = "leave_cancellations")
@@ -24,6 +24,7 @@ public class LeaveCancellation extends LeaveRecord {
     @Enumerated(EnumType.STRING)
     private Status status = Status.OPEN;
     private UUID approvalRequestId;
+    private boolean byHr;
 
     protected LeaveCancellation() {
     }
@@ -36,6 +37,14 @@ public class LeaveCancellation extends LeaveRecord {
         this.reason = reason;
     }
 
+    /** HR cancelled these days at once; nobody has to approve it. */
+    public static LeaveCancellation byHr(UUID requestId, UUID employeeId, LocalDate fromDate, LocalDate toDate, String reason) {
+        var done = new LeaveCancellation(requestId, employeeId, fromDate, toDate, reason);
+        done.byHr = true;
+        done.status = Status.APPROVED;
+        return done;
+    }
+
     public UUID getRequestId() { return requestId; }
     public UUID getEmployeeId() { return employeeId; }
     public LocalDate getFromDate() { return fromDate; }
@@ -45,4 +54,5 @@ public class LeaveCancellation extends LeaveRecord {
     public void setStatus(Status v) { status = v; }
     public UUID getApprovalRequestId() { return approvalRequestId; }
     public void setApprovalRequestId(UUID v) { approvalRequestId = v; }
+    public boolean isByHr() { return byHr; }
 }

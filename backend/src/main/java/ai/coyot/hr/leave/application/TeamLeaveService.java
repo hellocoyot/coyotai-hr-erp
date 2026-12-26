@@ -56,7 +56,7 @@ public class TeamLeaveService {
             /** The signed-in person may open the certificate; managers only see that it was given. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canOpenDocument,
             /** HR entered this leave, and the signed-in person may take it back. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canCancelEntry) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canCancelForThem) {
     }
 
     @Schema(name = "LeaveTypeName")
@@ -164,12 +164,12 @@ public class TeamLeaveService {
         });
     }
 
-    /** Takes back leave that HR entered, or some days of it. */
-    public void cancelEntered(UUID id, LocalDate from, LocalDate to, String reason) {
+    /** Cancels approved leave, or some days of it, whoever asked for it. HR cannot do this for themself; a Company admin can. */
+    public void cancel(UUID id, LocalDate from, LocalDate to, String reason) {
         TenantContext.require(Permission.LEAVE_MANAGE);
         transaction.executeWithoutResult(tx -> {
             people.requireReachForChange(Permission.LEAVE_MANAGE, request(id).getEmployeeId());
-            leave.cancelEntered(id, from, to, reason);
+            leave.cancelByHr(id, from, to, reason);
         });
     }
 
@@ -391,7 +391,8 @@ public class TeamLeaveService {
             out.add(new Row(person, label.number(), label.name(), views.get(i), request.getLimitsBroken(),
                     request.getDocumentFileId() != null
                             && opens.computeIfAbsent(person, p -> people.reaches(Permission.LEAVE_VIEW, p)),
-                    request.isEnteredByHr() && views.get(i).canCancel() && manages.computeIfAbsent(person, this::mayManage)));
+                    request.getStatus() == LeaveRequest.Status.APPROVED && views.get(i).days().signum() > 0
+                            && manages.computeIfAbsent(person, this::mayManage)));
         }
         return out;
     }

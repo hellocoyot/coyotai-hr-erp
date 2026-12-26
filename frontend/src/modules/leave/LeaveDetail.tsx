@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { api } from '../../api/client'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { CancelledByHr } from './CancelledByHr'
 import { CancelForm } from './CancelForm'
 import { DocumentButton } from './DocumentButton'
 import { daysText, Refused } from './leaveValues'
@@ -49,7 +50,8 @@ export function LeaveDetail({ request: r, change }: { request: LeaveView; change
     return data.done ? 'leave.mine.cancelled' : 'leave.mine.cancelAsked'
   }
   const open = r.status === 'WAITING' || r.status === 'SENT_BACK'
-  const last = r.cancellations.at(-1)
+  const wishes = r.cancellations.filter((c) => !c.byHr)
+  const last = wishes.find((c) => c.status === 'OPEN') ?? wishes.at(-1)
   const facts: [string, string][] = [
     [t('leave.mine.dates'), datesText(t, r, format)],
     [t('leave.mine.days'), daysText(t, r.days)],
@@ -85,6 +87,7 @@ export function LeaveDetail({ request: r, change }: { request: LeaveView; change
         </div>
       )}
       {last?.status === 'REJECTED' && r.status === 'APPROVED' && <p className="rounded-lg bg-muted px-4 py-3">{t('leave.mine.cancelRejected', { dates: datesText(t, last, format) })}</p>}
+      <CancelledByHr request={r} />
       {r.documentGiven && (
         <Button asChild variant="outline">
           <a href={`/api/v1/me/leave/requests/${r.id}/document`} download>

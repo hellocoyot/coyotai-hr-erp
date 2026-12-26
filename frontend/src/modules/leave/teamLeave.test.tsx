@@ -47,7 +47,7 @@ function show(page: ReactNode, replies: Record<string, unknown>) {
 
 const day = (date: string) => ({ date, part: 'FULL', days: 1, between: false, cancelled: false })
 const item = (over = {}, request = {}) => ({
-  employeeId: 'e1', employeeNumber: 'EMP-7', employeeName: 'Asha Nair', limitsBroken: [], canOpenDocument: false, canCancelEntry: false,
+  employeeId: 'e1', employeeNumber: 'EMP-7', employeeName: 'Asha Nair', limitsBroken: [], canOpenDocument: false, canCancelForThem: false,
   request: {
     id: 'r1', leaveTypeId: 'sl', leaveType: 'Sick leave', from: '2026-11-05', to: '2026-11-06', fromPart: 'FULL', toPart: 'FULL', days: 2, reason: 'Fever',
     status: 'APPROVED', documentNeeded: true, documentGiven: false, canGiveDocument: false, canCancel: true, cancelsAtOnce: false,
@@ -83,7 +83,7 @@ test('a manager opens a request but can enter, cancel and open nothing more', as
 
 test('leave that HR entered shows the limits it went past and is taken back with a reason', async () => {
   const { sent } = show(<TeamLeavePage />, {
-    [`GET ${LIST}`]: page([item({ canCancelEntry: true, canOpenDocument: true, limitsBroken: ['leave.notice', 'leave.max-days'] }, { enteredByHr: true, documentGiven: true })]),
+    [`GET ${LIST}`]: page([item({ canCancelForThem: true, canOpenDocument: true, limitsBroken: ['leave.notice', 'leave.max-days'] }, { enteredByHr: true, documentGiven: true })]),
   })
   fireEvent.click(await screen.findByRole('button', { name: 'Asha Nair' }))
   const sheet = within(await screen.findByRole('dialog', { name: 'Sick leave' }))
@@ -95,6 +95,19 @@ test('leave that HR entered shows the limits it went past and is taken back with
   fireEvent.change(sheet.getByLabelText('Why?'), { target: { value: 'Wrong person' } })
   fireEvent.click(sheet.getByRole('button', { name: 'Cancel these days' }))
   await waitFor(() => expect(sent).toEqual([{ method: 'POST', path: `${LIST}/r1/cancel`, body: { from: '2026-11-06', to: '2026-11-06', reason: 'Wrong person' } }]))
+})
+
+test('leave the person asked for can be cancelled by HR, and what HR cancelled before is shown', async () => {
+  const before = { from: '2026-11-07', to: '2026-11-07', reason: 'Came to work', status: 'APPROVED', byHr: true }
+  const wish = { from: '2026-11-06', to: '2026-11-06', reason: 'Better again', status: 'OPEN', approvalRequestId: 'a9', byHr: false }
+  show(<TeamLeavePage />, { [`GET ${LIST}`]: page([item({ canCancelForThem: true }, { cancellations: [wish, before] })]) })
+  fireEvent.click(await screen.findByRole('button', { name: 'Asha Nair' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Sick leave' }))
+  expect(sheet.getByText(/^HR cancelled .*: Came to work$/)).toBeDefined()
+  expect(sheet.getByText(/^The person asked to cancel/)).toBeDefined()
+  fireEvent.click(sheet.getByRole('button', { name: 'Cancel leave' }))
+  fireEvent.click(sheet.getByRole('button', { name: 'Cancel these days' }))
+  expect(sheet.getByRole('alert').textContent).toContain('Write a reason')
 })
 
 test('entering leave past a limit needs a tick, and other days need a new one', async () => {

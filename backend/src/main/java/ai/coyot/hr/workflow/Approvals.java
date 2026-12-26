@@ -279,11 +279,7 @@ public class Approvals {
             jdbc.update("update approval_steps set status = ?, acted_by = ?, acted_at = ?, note = ? where id = ?",
                     stepStatus, me, Timestamp.from(now), blankToNull(note), step.id());
             event(id, step.id(), me, action, blankToNull(note));
-            if (!matches(step, req, me, acting.get(me))) {
-                var standIn = acting.keySet().stream().filter(u -> !u.equals(me))
-                        .filter(u -> matches(step, req, u, acting.get(u))).findFirst();
-                standIn.ifPresent(u -> event(id, step.id(), me, "STAND_IN", name(u)));
-            }
+            noteStandIn(step, req, me, acting);
             audit.record("UPDATE", "Approval request", id, switch (action) {
                 case "APPROVED" -> "Approved “" + req.title() + "”" + (choice == null ? "" : ", choice " + choice);
                 case "REJECTED" -> "Rejected “" + req.title() + "”";
@@ -292,9 +288,10 @@ public class Approvals {
             switch (action) {
                 case "APPROVED" -> {
                     var next = nextWaiting(req);
-                    if (next.isPresent()) {
-                        activate(req, next.get(), false);
-                    } else {
+                    while (next.isPresent() && activate(req, next.get(), false)) {
+                        next = nextWaiting(req);
+                    }
+                    if (next.isEmpty()) {
                         finish(req, "APPROVED", me, note);
                     }
                 }
@@ -564,7 +561,11 @@ public class Approvals {
         activate(req, nextWaiting(req).orElseThrow(), firstStepMustHaveSomeone);
     }
 
-    private void activate(Req req, Step step, boolean mustHaveSomeone) {
+    /**
+     * Makes a step the one that waits. Returns true when it is approved already: someone who approved an earlier step of
+     * this round may decide this one too, and one approval by the same person counts for both (owner's rule).
+     */
+    private boolean activate(Req req, Step step, boolean mustHaveSomeone) {
         var resolution = resolve(step, req.requesterId());
         var now = clock.instant();
         jdbc.update("""
@@ -579,13 +580,47 @@ public class Approvals {
                 throw new WorkflowException("approval.no-approver");
             }
             event(req.id(), step.id(), null, "NO_APPROVER", null);
-            return;
+            return false;
         }
         if (resolution.note() != null) {
             event(req.id(), step.id(), null, "TO_ADMINS", resolution.note());
         }
+        if (approvedAlready(req, active)) {
+            return true;
+        }
         for (var user : who) {
             tell(user, "approval.requested", req, name(req.requesterId()), null, null);
+        }
+        return false;
+    }
+
+    private boolean approvedAlready(Req req, Step step) {
+        var earlier = jdbc.queryForList("""
+                select acted_by from approval_steps where request_id = ? and round = ? and status = 'APPROVED'
+                order by acted_at desc, position desc""", UUID.class, req.id(), req.round());
+        // Where the approver also picks a choice, only the latest approval was given for the choice that stands.
+        var counts = choices(req).isEmpty() ? new LinkedHashSet<>(earlier) : new LinkedHashSet<>(earlier.stream().limit(1).toList());
+        counts.retainAll(company.activeUserIds());
+        for (var person : counts) {
+            var acting = acting(person);
+            if (canAct(step, req, acting)) {
+                jdbc.update("update approval_steps set status = 'APPROVED', acted_by = ?, acted_at = ? where id = ?",
+                        person, Timestamp.from(clock.instant()), step.id());
+                event(req.id(), step.id(), person, "SAME_APPROVER", null);
+                noteStandIn(step, req, person, acting);
+                audit.record("UPDATE", "Approval request", req.id(), "Step " + step.position() + " of “" + req.title()
+                        + "” counts as approved by " + name(person) + ", who approved an earlier step");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** When someone decided only because another person named them as a stand-in, the history says for whom. */
+    private void noteStandIn(Step step, Req req, UUID who, Map<UUID, RoleLookup.Held> acting) {
+        if (!matches(step, req, who, acting.get(who))) {
+            acting.keySet().stream().filter(u -> !u.equals(who)).filter(u -> matches(step, req, u, acting.get(u))).findFirst()
+                    .ifPresent(u -> event(req.id(), step.id(), who, "STAND_IN", name(u)));
         }
     }
 

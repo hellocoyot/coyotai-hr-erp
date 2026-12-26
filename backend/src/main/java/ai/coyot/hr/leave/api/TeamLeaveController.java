@@ -93,7 +93,7 @@ class TeamLeaveController {
     @PostMapping("/leave-requests/{id}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void cancel(@PathVariable UUID id, @RequestBody LeaveEntryCancel body) {
-        leave.cancelEntered(id, body.from(), body.to(), body.reason());
+        leave.cancel(id, body.from(), body.to(), body.reason());
     }
 
     @GetMapping("/employees/{employeeId}/leave")

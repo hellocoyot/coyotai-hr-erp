@@ -123,10 +123,6 @@ class LeaveRequests {
         if (chosen.stream().noneMatch(d -> d.getDays().signum() > 0)) {
             throw new LeaveException("leave.cancel-days");
         }
-        if (cancellations.findByRequestIdInOrderByCreatedAtAsc(List.of(request.getId())).stream()
-                .anyMatch(c -> c.getStatus() == LeaveCancellation.Status.OPEN)) {
-            throw new LeaveException("leave.cancel-open");
-        }
         requireOpen(request.getEmployeeId(), chosen, () -> new LeaveException("month.locked"));
         return chosen;
     }
@@ -203,6 +199,9 @@ class LeaveRequests {
             }
             var live = liveDays(id);
             var chosen = cancellable(request, from, to);
+            if (openWish(id).isPresent()) {
+                throw new LeaveException("leave.cancel-open");
+            }
             var type = type(request);
             if (live.getFirst().getLeaveDate().isAfter(person(me).today())) {
                 drop(request, chosen, me());
@@ -253,21 +252,35 @@ class LeaveRequests {
         });
     }
 
-    /** Takes back days of leave that HR entered, at once. Leave that was asked for is cancelled by the person. */
-    void cancelEntered(UUID id, LocalDate from, LocalDate to, String why) {
+    /**
+     * HR cancels days of approved leave at once, whoever asked for it. What the person themself asked to cancel no longer
+     * waits for an answer when none of those days are left.
+     */
+    void cancelByHr(UUID id, LocalDate from, LocalDate to, String why) {
         var reason = reason(why);
         transaction.executeWithoutResult(tx -> {
             var employeeId = requests.findById(id).orElseThrow().getEmployeeId();
             turn.take(employeeId);
             var request = own(employeeId, id);
-            if (!request.isEnteredByHr() || request.getStatus() != LeaveRequest.Status.APPROVED) {
-                throw new LeaveException("leave.not-entered");
+            if (request.getStatus() != LeaveRequest.Status.APPROVED) {
+                throw new LeaveException("leave.not-approved");
             }
             var chosen = cancellable(request, from, to);
+            var done = LeaveCancellation.byHr(id, employeeId, from, to, reason);
+            done.touch(me(), clock.instant());
+            cancellations.saveAndFlush(done);
             drop(request, chosen, me());
-            tellPersonAndManager(LeaveTexts.ENTRY_CANCELLED_NOTICE, employeeId, type(request),
+            var left = liveDays(id);
+            openWish(id).filter(w -> left.stream().noneMatch(d -> within(d, w.getFromDate(), w.getToDate()) && d.getDays().signum() > 0))
+                    .ifPresent(w -> approvals.cancelBySystem(w.getApprovalRequestId()));
+            tellPersonAndManager(LeaveTexts.CANCELLED_BY_HR_NOTICE, employeeId, type(request),
                     LeaveTexts.dates(from, LeavePart.FULL, to, LeavePart.FULL), reason);
         });
+    }
+
+    private java.util.Optional<LeaveCancellation> openWish(UUID requestId) {
+        return cancellations.findByRequestIdInOrderByCreatedAtAsc(List.of(requestId)).stream()
+                .filter(c -> c.getStatus() == LeaveCancellation.Status.OPEN).findFirst();
     }
 
     private void tellPersonAndManager(String notice, UUID employeeId, LeaveType type, String dates, String reason) {
@@ -283,9 +296,7 @@ class LeaveRequests {
     void withdrawCancellation(UUID me, UUID requestId) {
         transaction.executeWithoutResult(tx -> {
             own(me, requestId);
-            var open = cancellations.findByRequestIdInOrderByCreatedAtAsc(List.of(requestId)).stream()
-                    .filter(c -> c.getStatus() == LeaveCancellation.Status.OPEN).findFirst()
-                    .orElseThrow(() -> new LeaveException("leave.decided"));
+            var open = openWish(requestId).orElseThrow(() -> new LeaveException("leave.decided"));
             approvals.cancel(open.getApprovalRequestId());
         });
     }

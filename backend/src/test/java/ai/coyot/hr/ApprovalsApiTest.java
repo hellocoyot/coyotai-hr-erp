@@ -194,6 +194,51 @@ class ApprovalsApiTest extends IntegrationTest {
                 .containsExactly("SUBMITTED", "APPROVED", "APPROVED", "APPROVED");
     }
 
+    /** Owner's rule: the same person allowed at two steps approves once; different people each approve. */
+    @Test
+    void oneApprovalCountsForEveryStepTheSamePersonMayDecide() throws Exception {
+        when(chart.reportingManager(worker.id())).thenReturn(Optional.of(hr.id()));
+        var id = submit(worker, 5);
+        decide(hr, id, "approve", "{\"note\":\"fine\"}").andExpect(status().isNoContent());
+        // The manager's step and the HR step are both theirs; the Company admins still have to approve.
+        assertThat(FINISHED).isEmpty();
+        assertThat(inboxIds(hr)).isEmpty();
+        assertThat(inboxIds(adminA)).containsExactly(id);
+        var detail = mvc.perform(get(API + "/" + id).cookie(worker.session())).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(detail, "$.steps[*].status")).containsExactly("APPROVED", "APPROVED", "PENDING");
+        assertThat(JsonPath.<List<String>>read(detail, "$.steps[*].actedAt")).filteredOn(java.util.Objects::nonNull).hasSize(2);
+        assertThat(JsonPath.<List<String>>read(detail, "$.events[*].action")).containsExactly("SUBMITTED", "APPROVED", "SAME_APPROVER");
+        decide(adminA, id, "approve", null).andExpect(status().isNoContent());
+        assertThat(FINISHED).hasSize(1);
+        assertThat(approvals(companyA, worker, () -> approvals.approversOf(id))).containsExactlyInAnyOrder(hr.id(), adminA.id());
+    }
+
+    @Test
+    void anEarlierApprovalAlsoCountsWhenSomeoneElseApprovedInBetween() throws Exception {
+        when(chart.reportingManager(worker.id())).thenReturn(Optional.of(adminA.id()));
+        var id = submit(worker, 5);
+        decide(adminA, id, "approve", null).andExpect(status().isNoContent());
+        assertThat(inboxIds(hr)).as("a different approver still has to approve").containsExactly(id);
+        decide(hr, id, "approve", null).andExpect(status().isNoContent());
+        assertThat(FINISHED).hasSize(1);
+        assertThat(FINISHED.get(0).outcome()).isEqualTo(ApprovalFinished.Outcome.APPROVED);
+        assertThat(inboxIds(adminA2)).isEmpty();
+    }
+
+    @Test
+    void approvalsFromBeforeARequestWasSentBackDoNotCount() throws Exception {
+        when(chart.reportingManager(worker.id())).thenReturn(Optional.of(adminA.id()));
+        var id = submit(worker, 5);
+        decide(adminA, id, "approve", null).andExpect(status().isNoContent());
+        decide(hr, id, "send-back", "{\"note\":\"wrong days\"}").andExpect(status().isNoContent());
+        asUser(worker, companyA, Set.of(), () -> {
+            approvals.resubmit(id, "Leave for 4 days", null, Map.of("days", "4"));
+            return null;
+        });
+        assertThat(inboxIds(adminA)).containsExactly(id);
+        assertThat(FINISHED).isEmpty();
+    }
+
     @Test
     void aRequestWhoseStepsAllDoNotApplyIsApprovedAtOnce() {
         var id = asUser(worker, companyA, Set.of(), () -> approvals.submit(new Approvals.Submission(
@@ -387,8 +432,9 @@ class ApprovalsApiTest extends IntegrationTest {
         mvc.perform(get("/api/v1/notifications").cookie(adminA2.session()))
                 .andExpect(jsonPath("$.items[0].title").value("Waiting too long: Leave for 1 days"));
         decide(adminA, id, "approve", null).andExpect(status().isNoContent());
-        // The step after is the admins' own.
-        assertThat(inboxIds(adminA2)).containsExactly(id);
+        // The step after is the admins' own: the same person's approval counts for it too.
+        assertThat(inboxIds(adminA2)).isEmpty();
+        assertThat(FINISHED).hasSize(1);
     }
 
     @Test
@@ -440,8 +486,9 @@ class ApprovalsApiTest extends IntegrationTest {
         // Changing the chain now does not disturb the request already under way.
         send(adminA, put(API + "/chains/general.request"), chain("{\"kind\":\"COMPANY_ADMINS\"}")).andExpect(status().isNoContent());
         decide(hr, id, "approve", null).andExpect(status().isNoContent());
-        assertThat(inboxIds(hr)).containsExactly(id); // step 2 is the HR role, still as it began
-        decide(hr, id, "approve", null).andExpect(status().isNoContent());
+        // Step 2 is still the HR role, as it began, and the same person holds it: one approval counts for both.
+        mvc.perform(get(API + "/" + id).cookie(worker.session())).andExpect(jsonPath("$.steps.length()").value(2))
+                .andExpect(jsonPath("$.steps[1].kind").value("ROLE")).andExpect(jsonPath("$.steps[1].status").value("APPROVED"));
         mvc.perform(get(API + "/mine").cookie(worker.session())).andExpect(jsonPath("$.items[0].status").value("APPROVED"));
 
         send(adminA, delete(API + "/chains/general.request"), "").andExpect(status().isNoContent());

@@ -5255,6 +5255,7 @@ export interface components {
             status: "OPEN" | "APPROVED" | "REJECTED" | "WITHDRAWN";
             /** Format: uuid */
             approvalRequestId?: string;
+            byHr: boolean;
         };
         /** @enum {string} */
         LeaveRequestStatus: "WAITING" | "SENT_BACK" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
@@ -5591,7 +5592,7 @@ export interface components {
             request: components["schemas"]["LeaveRequestView"];
             limitsBroken: string[];
             canOpenDocument: boolean;
-            canCancelEntry: boolean;
+            canCancelForThem: boolean;
         };
         LeavePolicyView: {
             /** Format: uuid */

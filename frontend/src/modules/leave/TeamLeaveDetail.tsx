@@ -7,12 +7,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { api } from '../../api/client'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { CancelledByHr } from './CancelledByHr'
 import { CancelForm } from './CancelForm'
 import { daysText, Refused } from './leaveValues'
 import { datesText, problemText, statusVariant, type TeamLeave } from './myLeaveValues'
 import { useRefreshTeamLeave } from './useTeamLeave'
 
-/** Someone's leave, opened: how it stands, its certificate, and taking back leave that HR entered. */
+/** Someone's leave, opened: how it stands, its certificate, and cancelling it for them. */
 export function TeamLeaveDetail({ item, close }: { item: TeamLeave; close: () => void }) {
   const { t } = useTranslation()
   const format = useCompanySettings().data?.dateFormat ?? 'DAY_MONTH_YEAR'
@@ -40,7 +41,7 @@ export function TeamLeaveDetail({ item, close }: { item: TeamLeave; close: () =>
     ...(r.documentNeeded || r.documentGiven ? [[t('leave.mine.document'), t(r.documentGiven ? 'leave.mine.given' : 'leave.mine.notGiven')] as [string, string]] : []),
     ...(item.limitsBroken.length > 0 ? [[t('leave.hr.wentPast'), item.limitsBroken.map((code) => t(`leave.hr.limit.${code.replace(/^leave\./, '')}`)).join(', ')] as [string, string]] : []),
   ]
-  const wish = r.cancellations.at(-1)
+  const wish = r.cancellations.find((c) => c.status === 'OPEN')
   return (
     <div className="flex flex-1 flex-col gap-5 px-5 pb-6 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -55,7 +56,8 @@ export function TeamLeaveDetail({ item, close }: { item: TeamLeave; close: () =>
           </div>
         ))}
       </dl>
-      {wish?.status === 'OPEN' && <p className="rounded-lg bg-warning-soft px-4 py-3">{t('leave.hr.cancelWaiting', { dates: datesText(t, wish, format) })}</p>}
+      {wish && <p className="rounded-lg bg-warning-soft px-4 py-3">{t('leave.hr.cancelWaiting', { dates: datesText(t, wish, format) })}</p>}
+      <CancelledByHr request={r} />
       {item.canOpenDocument && (
         <Button asChild variant="outline">
           <a href={`/api/v1/leave-requests/${r.id}/document`} download>
@@ -72,7 +74,7 @@ export function TeamLeaveDetail({ item, close }: { item: TeamLeave; close: () =>
       {cancelling ? (
         <CancelForm request={r} about={t('leave.hr.cancelAbout')} busy={cancel.isPending} back={() => setCancelling(false)} send={(from, to, reason) => cancel.mutate({ from, to, reason })} />
       ) : (
-        item.canCancelEntry && (
+        item.canCancelForThem && (
           <Button size="lg" variant="outline" className="mt-auto self-start" onClick={() => setCancelling(true)}>
             {t('leave.mine.cancel')}
           </Button>

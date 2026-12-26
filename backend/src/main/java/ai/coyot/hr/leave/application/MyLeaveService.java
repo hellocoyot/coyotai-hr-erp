@@ -141,7 +141,9 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate to,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String reason,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LeaveCancellation.Status status,
-            UUID approvalRequestId) {
+            UUID approvalRequestId,
+            /** HR cancelled these days at once. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean byHr) {
     }
 
     @Schema(name = "LeaveRequestView")
@@ -378,7 +380,7 @@ public class MyLeaveService {
                 approved && live.getFirst().getLeaveDate().isAfter(today),
                 dates.stream().map(d -> new DayView(d.getLeaveDate(), d.getPart(), d.getDays(), d.isGap(), d.isCancelled())).toList(),
                 wishes.stream().map(w -> new CancellationView(w.getFromDate(), w.getToDate(), w.getReason(), w.getStatus(),
-                        w.getApprovalRequestId())).toList(),
+                        w.getApprovalRequestId(), w.isByHr())).toList(),
                 r.isEnteredByHr(), r.getCreatedAt());
     }
 

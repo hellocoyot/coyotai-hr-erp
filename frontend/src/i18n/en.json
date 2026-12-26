@@ -499,7 +499,6 @@
       "cancel-open": "You have already asked to cancel days of this leave.",
       "document-closed": "The document cannot be changed any more.",
       "page": "This page does not exist.",
-      "not-entered": "Only leave that HR entered can be cancelled here. The person cancels their own leave under My leave.",
       "balance-days": "Write a number of days, for example 2.5. At most one decimal, and up to 366 days.",
       "case-date": "Choose the first day, at most a year from today.",
       "not-by-case": "The policy does not give this leave for each case.",
@@ -1165,6 +1164,7 @@
       "SENT_BACK": "{{name}} sent it back",
       "CANCELLED": "{{name}} cancelled the request",
       "COMMENT": "{{name}} commented",
+      "SAME_APPROVER": "{{name}} had already approved, so this step counts as approved too",
       "STAND_IN": "Decided as stand-in for {{note}}",
       "REMINDED": "Reminder sent",
       "ESCALATED": "Moved up to the Company admins after waiting too long",
@@ -2980,7 +2980,8 @@
       },
       "sentBack": "Sent back",
       "cancelWaiting": "The person asked to cancel {{dates}}. The reporting manager has not decided yet.",
-      "cancelAbout": "HR entered this leave, so the days are cancelled at once. The person and their manager are told.",
+      "cancelAbout": "This is done at once and the days go back to the balance. The person and their manager are told, with your reason.",
+      "cancelledByHr": "HR cancelled {{dates}}: {{reason}}",
       "status": "Status",
       "allKinds": "All kinds",
       "allStatuses": "All",
@@ -3031,8 +3032,7 @@
         "too-late_one": "It can be asked for up to {{count}} day after it ends.",
         "too-late_other": "It can be asked for up to {{count}} days after it ends.",
         "min-days": "At least {{days}} at a time.",
-        "max-days": "At most {{days}} at a time. Leave right before or after it counts too.",
-        "cancel-open": "The person has already asked to cancel days of this leave."
+        "max-days": "At most {{days}} at a time. Leave right before or after it counts too."
       }
     }
   }

@@ -221,23 +221,17 @@ class LeaveRequestsApiTest extends IntegrationTest {
         assertThat(lines("Casual leave").getFirst()).containsEntry("kind", "TAKEN").containsEntry("days", -4.0);
     }
 
-    /** The engine never leaves a step out: one person in both steps decides twice, once for each. */
+    /** Owner's rule: one approval counts for both steps when the same person may decide both. */
     @Test
-    void whoIsBothReportingManagerAndHrManagerDecidesTwice() throws Exception {
-        TenantContext.runAs(new TenantContext.Scope(admin.id(), company, Set.of(ai.coyot.hr.tenancy.application.Permission.ROLES_MANAGE), true), () -> {
-            roleService.assign(companies.membershipIdOf(mgr.id()).orElseThrow(),
-                    List.of(new ai.coyot.hr.access.application.RoleService.Assignment(ai.coyot.hr.access.domain.BuiltinRole.HR_MANAGER, null,
-                            ai.coyot.hr.access.domain.ScopeType.COMPANY, List.of())));
-            return null;
-        });
+    void whoIsBothReportingManagerAndHrManagerApprovesOnce() throws Exception {
+        give(mgr, ai.coyot.hr.access.domain.BuiltinRole.HR_MANAGER, ai.coyot.hr.access.domain.ScopeType.COMPANY, List.of());
         var id = asked(ask(casual, "2026-11-05", "2026-11-05"));
         var approval = (String) request(id).get("approvalRequestId");
         approve(mgr, approval).andExpect(status().is2xxSuccessful());
-        assertThat(request(id)).containsEntry("status", "WAITING");
-        assertThat(inbox(mgr)).containsExactly(approval);
-        assertThat(inbox(hr)).as("any other HR manager may take the second step").containsExactly(approval);
-        approve(mgr, approval).andExpect(status().is2xxSuccessful());
         assertThat(request(id)).containsEntry("status", "APPROVED");
+        assertThat(inbox(mgr)).isEmpty();
+        assertThat(inbox(hr)).isEmpty();
+        assertThat(JsonPath.<List<String>>read(read(asha, APPROVALS + approval), "$.steps[*].status")).containsExactly("APPROVED", "APPROVED");
         assertThat(kind("Casual leave")).containsEntry("taken", 1.0);
     }
 
@@ -609,21 +603,69 @@ class LeaveRequestsApiTest extends IntegrationTest {
     }
 
     @Test
-    void hrTakesBackOnlyLeaveThatHrEntered() throws Exception {
+    void hrCancelsLeaveThatHrEntered() throws Exception {
         var id = entered(ask(casual, "2026-11-02", "2026-11-04"), false);
-        assertThat(JsonPath.<List<Boolean>>read(read(hr, "/api/v1/leave-requests"), "$.items[*].canCancelEntry")).containsExactly(true);
+        assertThat(JsonPath.<List<Boolean>>read(read(hr, "/api/v1/leave-requests"), "$.items[*].canCancelForThem")).containsExactly(true);
         send(mgr, post("/api/v1/leave-requests/" + id + "/cancel"), cancel("2026-11-03", "2026-11-04")).andExpect(status().isForbidden());
         send(hr, post("/api/v1/leave-requests/" + id + "/cancel"), cancel("2026-11-03", "2026-11-04")).andExpect(status().isNoContent());
         assertThat(request(id)).containsEntry("status", "APPROVED").containsEntry("days", 1.0);
         assertThat(kind("Casual leave")).containsEntry("taken", 1.0).containsEntry("available", 10.0);
         assertThat(told(asha, "leave.entry-cancelled")).isEqualTo(1);
-        var asked = taken("2026-11-20", "2026-11-20");
-        refused(hr, post("/api/v1/leave-requests/" + asked + "/cancel"), cancel("2026-11-20", "2026-11-20"), "leave.not-entered");
         // The person cancels leave that HR entered for later: nobody approved it, so the manager and HR are told.
         var later = entered(ask(casual, "2026-11-25", "2026-11-25"), false);
         assertThat(cancelled(later, "2026-11-25", "2026-11-25")).isTrue();
         assertThat(told(mgr, "leave.cancelled")).isEqualTo(1);
         assertThat(told(hr, "leave.cancelled")).isEqualTo(1);
+    }
+
+    @Test
+    void hrCancelsApprovedLeaveThatThePersonAskedForUntilTheMonthIsLocked() throws Exception {
+        var path = "/api/v1/leave-requests/";
+        var waiting = asked(ask(casual, "2026-11-20", "2026-11-20"));
+        refused(hr, post(path + waiting + "/cancel"), cancel("2026-11-20", "2026-11-20"), "leave.not-approved");
+        approveAll((String) request(waiting).get("approvalRequestId"));
+        var id = taken("2026-11-05", "2026-11-07");
+        at(LocalDate.of(2026, 11, 9), 12);
+        assertThat(statusOf(LocalDate.of(2026, 11, 6))).isEqualTo("ON_LEAVE");
+        assertThat(JsonPath.<List<Boolean>>read(read(mgr, "/api/v1/leave-requests"), "$.items[*].canCancelForThem")).containsExactly(false, false);
+        send(mgr, post(path + id + "/cancel"), cancel("2026-11-06", "2026-11-06")).andExpect(status().isForbidden());
+        refused(hr, post(path + id + "/cancel"), "{\"from\":\"2026-11-06\",\"to\":\"2026-11-06\",\"reason\":\" \"}", "leave.reason");
+        // Also after the leave began, at once, with the balance and the attendance put right.
+        send(hr, post(path + id + "/cancel"), cancel("2026-11-06", "2026-11-06")).andExpect(status().isNoContent());
+        assertThat(request(id)).containsEntry("status", "APPROVED").containsEntry("days", 2.0);
+        assertThat(kind("Casual leave")).containsEntry("available", 8.0).containsEntry("taken", 3.0);
+        assertThat(lines("Casual leave")).filteredOn(l -> "RETURNED".equals(l.get("kind"))).hasSize(1)
+                .allMatch(l -> l.get("days").equals(1.0));
+        assertThat(statusOf(LocalDate.of(2026, 11, 6))).isNotEqualTo("ON_LEAVE");
+        assertThat(told(asha, "leave.entry-cancelled")).isEqualTo(1);
+        assertThat(told(mgr, "leave.entry-cancelled")).isEqualTo(1);
+        // Kept beside the leave and in the audit log: who, which days, why.
+        var kept = JsonPath.<List<Map<String, Object>>>read(read(asha, LEAVE + "/requests"), "$[?(@.id=='" + id + "')].cancellations[*]");
+        assertThat(kept).hasSize(1);
+        assertThat(kept.getFirst()).containsEntry("byHr", true).containsEntry("status", "APPROVED").containsEntry("from", "2026-11-06");
+        Integer logged = asCompany(() -> transaction.execute(tx -> new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from audit_events where entity_type = 'Leave cancellation' and action = 'CREATE' and actor_user_id = ?", Integer.class, hr.id())));
+        assertThat(logged).isEqualTo(1);
+        // A locked month never changes.
+        at(LocalDate.of(2026, 12, 4), 12);
+        lock("2026-11-01").andExpect(status().is2xxSuccessful());
+        refused(hr, post(path + id + "/cancel"), cancel("2026-11-05", "2026-11-07"), "month.locked");
+        assertThat(request(id)).containsEntry("days", 2.0);
+    }
+
+    @Test
+    void aWishToCancelStopsWaitingOnceHrCancelledItsDays() throws Exception {
+        var path = "/api/v1/leave-requests/";
+        var id = taken("2026-11-05", "2026-11-07");
+        at(LocalDate.of(2026, 11, 6), 12);
+        assertThat(cancelled(id, "2026-11-06", "2026-11-07")).isFalse();
+        // One of its two days is left, so the manager still decides about that one.
+        send(hr, post(path + id + "/cancel"), cancel("2026-11-06", "2026-11-06")).andExpect(status().isNoContent());
+        assertThat(inbox(mgr)).hasSize(1);
+        send(hr, post(path + id + "/cancel"), cancel("2026-11-07", "2026-11-07")).andExpect(status().isNoContent());
+        assertThat(inbox(mgr)).isEmpty();
+        assertThat(request(id)).containsEntry("status", "APPROVED").containsEntry("days", 1.0).containsEntry("canCancel", true);
+        assertThat(kind("Casual leave")).containsEntry("available", 10.0);
     }
 
     @Test
@@ -757,6 +799,13 @@ class LeaveRequestsApiTest extends IntegrationTest {
         send(hr, post(leaveOf(ownId) + "/requests"), entry(ask(casual, "2026-11-02", "2026-11-02"), true)).andExpect(status().isForbidden());
         send(hr, put(leaveOf(ownId) + "/openings/" + casual), opening("2026-10-31", "40")).andExpect(status().isForbidden());
         assertThat(JsonPath.<Boolean>read(read(hr, leaveOf(ownId)), "$.canManage")).isFalse();
+        // Nor cancel it as HR; a Company admin does that.
+        var given = JsonPath.<String>read(send(admin, post(leaveOf(ownId) + "/requests"), entry(ask(casual, "2026-11-02", "2026-11-02"), true))
+                .andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString(), "$.id");
+        var cancelPath = "/api/v1/leave-requests/" + given + "/cancel";
+        assertThat(JsonPath.<List<Boolean>>read(read(hr, "/api/v1/leave-requests"), "$.items[*].canCancelForThem")).containsExactly(false);
+        send(hr, post(cancelPath), cancel("2026-11-02", "2026-11-02")).andExpect(status().isForbidden());
+        send(admin, post(cancelPath), cancel("2026-11-02", "2026-11-02")).andExpect(status().isNoContent());
         var bossId = employee("Boss");
         job(bossId, kochi, "2026-01-01", "ACTIVE", null);
         link(bossId, admin);

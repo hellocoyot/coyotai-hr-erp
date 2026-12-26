@@ -24,7 +24,7 @@ final class LeaveTexts {
     static final String CANCELLATION = "leave.cancellation";
     static final String CANCELLED_NOTICE = "leave.cancelled";
     static final String ENTERED_NOTICE = "leave.entered";
-    static final String ENTRY_CANCELLED_NOTICE = "leave.entry-cancelled";
+    static final String CANCELLED_BY_HR_NOTICE = "leave.entry-cancelled";
     static final String BALANCE_NOTICE = "leave.balance-changed";
     /** A company may make an approval step depend on it, for example a last approval for more than 10 days. */
     static final String DAYS = "Days";
@@ -114,9 +114,9 @@ final class LeaveTexts {
         }
 
         @Bean
-        NotificationType leaveEntryCancelled() {
-            return new NotificationType(ENTRY_CANCELLED_NOTICE, "HR cancelled leave it had entered", "Leave of {name} cancelled: {dates}",
-                    "HR cancelled leave it had entered for {name} ({leave}): {dates}. Reason: {reason}",
+        NotificationType leaveCancelledByHr() {
+            return new NotificationType(CANCELLED_BY_HR_NOTICE, "HR cancelled leave", "Leave of {name} cancelled: {dates}",
+                    "HR cancelled leave of {name} ({leave}): {dates}. Reason: {reason}",
                     List.of("name", "leave", "dates", "reason"));
         }
 
