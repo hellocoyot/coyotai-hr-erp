@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 2: Attendance + Leave** in progress. Steps 2.1 to 2.5 done; the extra step 1.13 (own-record rule) done; step 2.6 (leave in daily use): parts 1 and 2 of 3 and the year end built, waiting for the owner to try them |
-| **Next step** | Restart the backend (new database file for the year end), then the owner tries parts 1 and 2 of step 2.6 and the year end. The rest of part 3 (comp off, optional holidays, calendar) starts after the owner's go-ahead |
+| **Next step** | Owner answers the 9 questions about comp off, optional holidays and the calendar (item 60) and tries parts 1 and 2 of step 2.6 and the year end. Then Claude builds comp off first |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -124,6 +124,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 57 | Should HR also be able to cancel approved leave that the person asked for themself? | Before the pilot | ✅ Answered 2026-12-26: yes, until the month is locked, with a reason, a message to the person, the days given back and an audit history. Not their own leave; only a Company admin can do that. Built |
 | 58 | Year end, days a person wants paid out: Claude allows it only for leave the policy pays out (at year end or on leaving), and lets HR go above the policy's own pay-out limit. Is that right? | Before the first real year end | Open |
 | 59 | Someone moves to a legal company with another leave year (for example January and April): what happens to the days left? Now nothing is carried between the two | Before a client has such a case | Open |
+| 60 | Answer the 9 questions in [docs/specs/2.6-part-3-comp-off-optional-holidays-calendar.md](docs/specs/2.6-part-3-comp-off-optional-holidays-calendar.md); "go with your suggestions" is enough | Rest of step 2.6 | Open |
 | 45 | Which Indian states the pilot clients work in, and a labour-law consultant or CA to confirm the leave numbers for those states | Before the pilot | ⏳ Open (not blocking) |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
@@ -454,3 +455,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-26 | Built part 2 of step 2.6: People → Leave, HR entering and taking back leave, corrections, opening balances (one by one and from Excel), maternity and paternity days, HR opening certificates, two new permissions (`leave.view`, `leave.manage`: Company admin, HR manager, HR executive). New database file `V202612261500__leave_by_hr.sql`: restart the backend. 577 server tests, 323 screen tests, lint and build pass. The browser tests for sign-in, HR leave (new), leave, leave set-up, approvals, corrections, shifts and reports pass on a separate copy of the sample data, now deleted; the other browser tests were not run |
 | 2026-12-26 | Built the owner's answers to items 56 and 57: one approval for both steps, and HR cancelling leave that employees asked for. New database file `V202612261800__leave_cancelled_by_hr.sql`: restart the backend. 582 server tests, 324 screen tests, lint and build pass. The browser tests for sign-in, HR leave and leave pass, and both rules were checked in the browser, on a copy of the sample data, now deleted; the other browser tests were not run. Part 3 waits until the owner has tested part 2 |
 | 2026-12-26 | Built the leave year end: carry forward with expiry, lapse, days paid out, minus carried, preview, HR's days to pay out, year-end list. New database file `V202612261900__leave_year_end.sql` (one table, new line kinds): restart the backend. 598 server tests, 326 screen tests, lint and build pass. The browser tests for sign-in, HR leave and leave pass on a copy of the sample data, now deleted; the other browser tests were not run. The leave browser test now opens its own request instead of the first one |
+| 2026-12-26 | Backend restarted with the year end. Wrote the draft spec for the rest of step 2.6 (comp off, optional holidays, leave calendar) with 9 questions (item 60). Documents only: no code changed, no tests run |
