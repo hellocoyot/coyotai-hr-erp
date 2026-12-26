@@ -515,7 +515,23 @@
       "before-opening": "Leave up to {{value}} is already part of the opening balance.",
       "no-balance": "This kind of leave has no balance to change.",
       "balance-later": "You already have leave booked for {{value}} that needs these days. Fewer days would be carried into the new year.",
-      "no-payout": "There is nothing to pay out for this kind of leave now."
+      "no-payout": "There is nothing to pay out for this kind of leave now.",
+      "comp-off": "You have no comp off left for {{value}}: not earned yet, used, or expired. Waiting requests count too.",
+      "comp-off-days": "A comp off is a whole day or half a day.",
+      "comp-off-worked": "Choose the day worked: today or a day in the past year.",
+      "no-comp-off": "The leave policy does not give a comp off.",
+      "comp-off-over": "A comp off for that day could be used until {{value}}. Choose a later last day.",
+      "comp-off-until": "The last day can be at most a year from today.",
+      "comp-off-waits": "That day’s work still waits for approval. Approve or reject it there first.",
+      "comp-off-twice": "There is already a comp off for work on {{value}}.",
+      "comp-off-by-day": "Give a comp off for the day worked instead.",
+      "comp-off-left": "You can take away at most {{days}}."
+    },
+    "optional": {
+      "not-there": "There is no optional holiday on that day.",
+      "too-late": "An optional holiday can be changed until the day before. Ask HR.",
+      "weekly-off": "That day is a weekly off already.",
+      "limit": "All optional holidays for the year are picked. Undo one first."
     }
   },
   "company": {
@@ -2275,7 +2291,7 @@
       "weeks": "weeks {{weeks}}",
       "holidays": "Holidays {{year}}",
       "noHolidays": "No holidays are listed for this year.",
-      "optionalLimit": "You may pick up to {{count}} optional holidays a year.",
+      "optionalPicked": "{{picked}} of {{count}} optional holidays picked. You can change your choice until the day before.",
       "onWeeklyOff": "Weekly off anyway",
       "previousYear": "Previous year",
       "nextYear": "Next year",
@@ -2987,10 +3003,17 @@
         "ENCASHED": "Paid out",
         "LAPSED": "Lapsed",
         "CARRIED": "From last year",
-        "EXPIRED": "Carried days that expired"
+        "EXPIRED": "Carried days that expired",
+        "noneEver": "Nothing yet.",
+        "EARNED": "Earned by work on a day off",
+        "GIVEN": "Given by HR for work on a day off",
+        "notUsed": "Not used in time",
+        "until": "Can be used up to {{date}}"
       },
       "yearOf": "Leave year {{from}} to {{to}}",
-      "expiring": "Use {{days}} from last year by {{date}}"
+      "expiring": "Use {{days}} from last year by {{date}}",
+      "useBy": "Use {{days}} by {{date}}",
+      "earned": "Still to use"
     },
     "hr": {
       "title": "Leave",
@@ -3070,8 +3093,17 @@
         "too-late_other": "It can be asked for up to {{count}} days after it ends.",
         "min-days": "At least {{days}} at a time.",
         "max-days": "At most {{days}} at a time. Leave right before or after it counts too.",
-        "balance-later": "This person already has leave booked for {{value}} that needs these days. Fewer days would be carried into the new year."
-      }
+        "balance-later": "This person already has leave booked for {{value}} that needs these days. Fewer days would be carried into the new year.",
+        "comp-off": "There is no comp off left for {{value}}: not earned yet, used, or expired. Waiting requests count too."
+      },
+      "giveCompOff": "Give a comp off",
+      "compOffAbout": "For work on a day off that is not in attendance. The person is told, with your reason.",
+      "worked": "Day worked",
+      "howMuch": "How much",
+      "halfDay": "Half a day",
+      "useUntil": "Can be used until",
+      "useUntilHint": "Leave it empty to follow the leave policy.",
+      "takeAbout": "The days that expire first go first. The person is told, with your reason."
     },
     "end": {
       "title": "Year end",
@@ -3092,6 +3124,35 @@
       "payOutAbout": "How many days the person wants as money at the end of this leave year. Days the policy pays out anyway are part of this number. Payroll pays them.",
       "wishSaved": "The wish was saved.",
       "wishRemove": "Take the wish back"
+    },
+    "optional": {
+      "title": "Optional holidays",
+      "picked": "{{picked}} of {{limit}} picked",
+      "isPicked": "Picked",
+      "pick": "Pick",
+      "undo": "Undo",
+      "pickName": "Pick {{name}}",
+      "undoName": "Undo {{name}}",
+      "none": "No optional holidays this year."
+    },
+    "calendar": {
+      "open": "Calendar",
+      "title": "Leave calendar",
+      "about": "Who is away on each day of the month.",
+      "who": "Who",
+      "team": "My team",
+      "offsOf": "Weekly offs and holidays of {{branch}}",
+      "weeklyOff": "Weekly off",
+      "halfOff": "Half day off",
+      "half": "Half day",
+      "nobody": "Nobody is away.",
+      "nobodyMonth": "Nobody is away this month.",
+      "away_one": "{{count}} person away",
+      "away_other": "{{count}} people away",
+      "more": "+{{count}} more",
+      "whoIsAway": "Who is away",
+      "awayAbout": "{{department}}, {{branch}}. Approved leave only.",
+      "noDepartment": "You are not in a department, so there are no colleagues to show."
     }
   }
 }

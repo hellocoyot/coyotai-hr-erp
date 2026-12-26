@@ -90,6 +90,12 @@ test('an employee asks for leave, the first step is approved, and it is withdraw
   await openMenu(page, 'My leave')
   await expect(page.getByRole('heading', { name: 'My leave' })).toBeVisible()
   await fitsPhone(page)
+  // The colleagues who are away: a month of names, for the own department and branch.
+  await page.getByRole('button', { name: 'Who is away' }).click()
+  await expect(page.getByRole('dialog').getByText(/Approved leave only/)).toBeVisible()
+  await fitsPhone(page)
+  await page.screenshot({ path: 'test-results/who-is-away.png' })
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Ask for leave' }).click()
   await page.getByLabel('Kind of leave').selectOption({ label: 'Sick leave' })
   await page.getByLabel('First day').fill(soon())

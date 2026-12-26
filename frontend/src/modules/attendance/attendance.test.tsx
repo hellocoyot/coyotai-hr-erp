@@ -185,7 +185,7 @@ test('the shift card is left out for a person who may not see shifts', async () 
 })
 
 /** Me → Holidays and time on 10 December 2026, for a night shift with some Saturdays and all Sundays off. */
-const showTime = (holidays: { date: string; name: string; optional: boolean; onWeeklyOff: boolean }[]) => {
+const showTime = (holidays: { date: string; name: string; optional: boolean; onWeeklyOff: boolean; picked?: boolean; canChange?: boolean }[]) => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T12:00:00') })
   show(<MyTimePage />, {
     '/api/v1/me/time': {
@@ -196,6 +196,7 @@ const showTime = (holidays: { date: string; name: string; optional: boolean; onW
       weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }, { dayOfWeek: 6, weeks: [2, 4], halfDay: true }],
       calendarName: 'Kochi calendar',
       optionalLimit: 2,
+      optionalPicked: holidays.filter((h) => h.picked).length,
       holidays,
     },
     '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', timeFormat: 'H12' },
@@ -217,7 +218,7 @@ test('my time shows the shift, every day of the week and the holidays with the o
   expect(screen.getByText('Christmas Eve')).toBeDefined()
   expect(screen.getByText('Optional')).toBeDefined()
   expect(screen.getByText('Weekly off anyway')).toBeDefined()
-  expect(screen.getByText('You may pick up to 2 optional holidays a year.')).toBeDefined()
+  expect(screen.getByText(/^0 of 2 optional holidays picked/)).toBeDefined()
 })
 
 test('the next holiday skips past and optional ones, and the holidays still to come stand above the past ones', async () => {
@@ -233,4 +234,21 @@ test('the next holiday skips past and optional ones, and the holidays still to c
   expect(within(coming).getAllByRole('listitem')).toHaveLength(2)
   expect(within(past).getByText('Independence Day')).toBeDefined()
   expect(coming.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('an optional holiday is picked and undone in the list, and a picked one can be the next holiday', async () => {
+  showTime([
+    { date: '2026-12-11', name: 'Optional feast', optional: true, onWeeklyOff: false, picked: true, canChange: true },
+    { date: '2026-12-18', name: 'Second feast', optional: true, onWeeklyOff: false, picked: false, canChange: true },
+    { date: '2026-12-25', name: 'Christmas', optional: false, onWeeklyOff: false },
+  ])
+  expect(within(await screen.findByTestId('next-holiday')).getByText('Optional feast')).toBeDefined()
+  expect(screen.getByText(/^1 of 2 optional holidays picked/)).toBeDefined()
+  expect(screen.getAllByText('Picked')).toHaveLength(1)
+  const asked = () => vi.mocked(fetch).mock.calls.map(([r]) => r as Request).filter((r) => r.method !== 'GET').map((r) => `${r.method} ${new URL(r.url).pathname}`)
+  fireEvent.click(screen.getByRole('button', { name: 'Pick Second feast' }))
+  await waitFor(() => expect(asked()).toContain('PUT /api/v1/me/time/optional-holidays/2026-12-18'))
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Undo Optional feast' }) as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo Optional feast' }))
+  await waitFor(() => expect(asked()).toContain('DELETE /api/v1/me/time/optional-holidays/2026-12-11'))
 })

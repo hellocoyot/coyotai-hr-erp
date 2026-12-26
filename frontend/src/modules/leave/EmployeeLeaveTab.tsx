@@ -10,9 +10,10 @@ import { Pager } from '../../components/Pager'
 import { SectionCard } from '../../components/SectionCard'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { BalanceCard, BalanceLines } from './Balance'
-import { AdjustForm, CaseForm, OpeningForm, PayoutForm } from './BalanceForms'
+import { AdjustForm, CaseForm, CompOffForm, OpeningForm, PayoutForm } from './BalanceForms'
 import { EnterLeaveForm } from './EnterLeaveForm'
 import { Refused, refusedText } from './leaveValues'
+import { OptionalHolidaysCard } from './OptionalHolidaysCard'
 import type { HrKind } from './myLeaveValues'
 import { TeamLeaveDetail } from './TeamLeaveDetail'
 import { TeamLeaveLines } from './TeamLeaveLines'
@@ -88,6 +89,7 @@ export function EmployeeLeaveTab({ employeeId, name }: { employeeId: string; nam
         )}
         <Pager page={page} pages={Math.ceil(requests.data.total / PAGE)} onPage={setPage} />
       </SectionCard>
+      <OptionalHolidaysCard employeeId={employeeId} format={format} />
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>
@@ -110,25 +112,33 @@ export function EmployeeLeaveTab({ employeeId, name }: { employeeId: string; nam
 function BalanceSheet({ employeeId, kind, canManage }: { employeeId: string; kind: HrKind; canManage: boolean }) {
   const { t } = useTranslation()
   const format = useCompanySettings().data?.dateFormat ?? 'DAY_MONTH_YEAR'
-  const [form, setForm] = useState<'adjust' | 'case' | 'opening' | 'payout'>()
+  const [form, setForm] = useState<'adjust' | 'case' | 'compOff' | 'opening' | 'payout'>()
+  const compOff = !!kind.kind.earned
   const typeId = kind.kind.typeId
   const load = async () => {
     const { data, error } = await api.GET('/api/v1/employees/{employeeId}/leave/kinds/{typeId}/lines', { params: { path: { employeeId, typeId } } })
     if (!data) throw new Refused(error)
     return data
   }
-  const Form = form === 'adjust' ? AdjustForm : form === 'case' ? CaseForm : form === 'payout' ? PayoutForm : OpeningForm
+  const Form = form === 'adjust' ? AdjustForm : form === 'case' ? CaseForm : form === 'compOff' ? CompOffForm : form === 'payout' ? PayoutForm : OpeningForm
   return (
     <>
       {canManage && form && <Form employeeId={employeeId} kind={kind} back={() => setForm(undefined)} />}
       {canManage && !form && (
         <div className="flex flex-wrap gap-2 px-5 pb-5">
+          {compOff && (
+            <Button size="sm" variant="outline" onClick={() => setForm('compOff')}>
+              {t('leave.hr.giveCompOff')}
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={() => setForm('adjust')}>
-            {t('leave.hr.adjust')}
+            {t(compOff ? 'leave.hr.take' : 'leave.hr.adjust')}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setForm(kind.byCase ? 'case' : 'opening')}>
-            {t(kind.byCase ? 'leave.hr.giveCase' : 'leave.hr.opening')}
-          </Button>
+          {!compOff && (
+            <Button size="sm" variant="outline" onClick={() => setForm(kind.byCase ? 'case' : 'opening')}>
+              {t(kind.byCase ? 'leave.hr.giveCase' : 'leave.hr.opening')}
+            </Button>
+          )}
           {kind.yearEnd?.canWish && (
             <Button size="sm" variant="outline" onClick={() => setForm('payout')}>
               {t('leave.end.payOut')}

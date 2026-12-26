@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api } from '../../api/client'
+import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
 import { EmptyState } from '../../components/EmptyState'
 import { MonthGrid } from '../../components/MonthGrid'
@@ -35,7 +36,7 @@ const useMyTime = (year: number, enabled = true) =>
 
 /**
  * Me → Holidays and time: the next holiday first, then the holidays of a year with the ones still to come on top;
- * my shift and my working week stand beside them. Read only.
+ * my shift and my working week stand beside them. An optional holiday is picked, or undone, in the list until the day before.
  */
 export function MyTimePage() {
   const { t } = useTranslation()
@@ -44,8 +45,8 @@ export function MyTimePage() {
   const [year, setYear] = useState(thisYear)
   const now = useMyTime(thisYear)
   const chosen = useMyTime(year)
-  // An optional holiday is not everyone's day off, so it is never announced as the next one.
-  const comes = (h: MyHoliday) => h.date >= today && !h.optional
+  // An optional holiday is only a day off for those who picked it.
+  const comes = (h: MyHoliday) => h.date >= today && (!h.optional || h.picked)
   const nextHere = now.data?.holidays.find(comes)
   const after = useMyTime(thisYear + 1, now.isSuccess && !nextHere)
   const next = nextHere ?? after.data?.holidays.find(comes)
@@ -123,7 +124,7 @@ function NextHoliday({ holiday, today }: { holiday: MyHoliday; today: string }) 
 
 function Holidays({ time, today }: { time: MyTime; today: string }) {
   const { t } = useTranslation()
-  const { holidays, optionalLimit } = time
+  const { holidays, optionalLimit, optionalPicked } = time
   if (holidays.length === 0) {
     return (
       <div className="p-5">
@@ -136,7 +137,7 @@ function Holidays({ time, today }: { time: MyTime; today: string }) {
   const past = holidays.filter((h) => h.date < today).reverse()
   return (
     <>
-      {optionalLimit > 0 && holidays.some((h) => h.optional) && <p className="border-b bg-info-soft px-4 py-2.5 text-sm text-info sm:px-5">{t('time.my.optionalLimit', { count: optionalLimit })}</p>}
+      {optionalLimit > 0 && holidays.some((h) => h.optional) && <p className="border-b bg-info-soft px-4 py-2.5 text-sm text-info sm:px-5">{t('time.my.optionalPicked', { picked: optionalPicked, count: optionalLimit })}</p>}
       {coming.length > 0 && <HolidayList label={t('time.my.coming')} holidays={coming} />}
       {past.length > 0 && <HolidayList label={t('time.my.past')} holidays={past} past />}
     </>
@@ -146,6 +147,18 @@ function Holidays({ time, today }: { time: MyTime; today: string }) {
 function HolidayList({ label, holidays, past }: { label: string; holidays: MyHoliday[]; past?: boolean }) {
   const { t } = useTranslation()
   const dateFormat = useCompanySettings().data?.dateFormat ?? 'DAY_MONTH_YEAR'
+  const client = useQueryClient()
+  const change = useMutation({
+    mutationFn: async (h: MyHoliday) => {
+      const params = { params: { path: { date: h.date } } }
+      const path = '/api/v1/me/time/optional-holidays/{date}'
+      const { error, response } = h.picked ? await api.DELETE(path, params) : await api.PUT(path, params)
+      if (!response.ok) throw new Error(errorCode(error))
+    },
+    // Leave on that day may have been given back, so the balances are read again too.
+    onSettled: () => client.invalidateQueries({ queryKey: ['me'] }),
+    onError: (error) => toast.error(t(`error.${error.message}`, { defaultValue: t('error.unknown') })),
+  })
   return (
     <section aria-label={label} className="not-first:border-t">
       <h3 className="bg-muted/60 px-4 py-2 text-xs font-semibold text-muted-foreground sm:px-5">{label}</h3>
@@ -165,9 +178,20 @@ function HolidayList({ label, holidays, past }: { label: string; holidays: MyHol
                 </span>
               </span>
               {(h.optional || h.onWeeklyOff) && (
-                <span className="flex flex-wrap gap-2">
-                  {h.optional && <Badge variant="outline">{t('time.holidays.optionalBadge')}</Badge>}
+                <span className="flex flex-wrap items-center gap-2">
+                  {h.optional && <Badge variant={h.picked ? 'success' : 'outline'}>{t(h.picked ? 'leave.optional.isPicked' : 'time.holidays.optionalBadge')}</Badge>}
                   {h.onWeeklyOff && <Badge variant="secondary">{t('time.my.onWeeklyOff')}</Badge>}
+                  {h.canChange && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={change.isPending}
+                      aria-label={t(h.picked ? 'leave.optional.undoName' : 'leave.optional.pickName', { name: h.name })}
+                      onClick={() => change.mutate(h)}
+                    >
+                      {t(h.picked ? 'leave.optional.undo' : 'leave.optional.pick')}
+                    </Button>
+                  )}
                 </span>
               )}
             </span>

@@ -2,6 +2,7 @@ package ai.coyot.hr.attendance.api;
 
 import ai.coyot.hr.attendance.application.HolidayService;
 import ai.coyot.hr.attendance.application.MyTimeService;
+import ai.coyot.hr.attendance.application.OptionalHolidays;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
@@ -61,7 +62,10 @@ class HolidayController {
     private final HolidayService holidays;
     private final MyTimeService myTime;
 
-    HolidayController(HolidayService holidays, MyTimeService myTime) {
+    private final OptionalHolidays optional;
+
+    HolidayController(HolidayService holidays, MyTimeService myTime, OptionalHolidays optional) {
+        this.optional = optional;
         this.holidays = holidays;
         this.myTime = myTime;
     }
@@ -138,5 +142,34 @@ class HolidayController {
     @GetMapping("/me/time")
     MyTimeService.View myTime(@RequestParam(required = false) Integer year) {
         return myTime.mine(year);
+    }
+
+    @PutMapping("/me/time/optional-holidays/{date}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void pick(@PathVariable LocalDate date) {
+        optional.pickMine(date);
+    }
+
+    @DeleteMapping("/me/time/optional-holidays/{date}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void undo(@PathVariable LocalDate date) {
+        optional.undoMine(date);
+    }
+
+    @GetMapping("/employees/{employeeId}/optional-holidays")
+    OptionalHolidays.Year optionalHolidays(@PathVariable UUID employeeId, @RequestParam int year) {
+        return optional.of(employeeId, year);
+    }
+
+    @PutMapping("/employees/{employeeId}/optional-holidays/{date}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void pickFor(@PathVariable UUID employeeId, @PathVariable LocalDate date) {
+        optional.change(employeeId, date, true);
+    }
+
+    @DeleteMapping("/employees/{employeeId}/optional-holidays/{date}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void undoFor(@PathVariable UUID employeeId, @PathVariable LocalDate date) {
+        optional.change(employeeId, date, false);
     }
 }

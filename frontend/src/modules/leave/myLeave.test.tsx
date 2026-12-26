@@ -175,3 +175,37 @@ test('a month counts half days of leave as the server does', () => {
     present: 1, half: 2, absent: 1.5, leave: 2,
   })
 })
+
+test('a comp off shows what is still to use and until when', async () => {
+  const earned = [
+    { worked: '2026-12-06', days: 1, until: '2027-02-04', used: 0, left: 1, expired: false, byHr: false },
+    { worked: '2026-11-22', days: 1, until: '2027-01-21', used: 0.5, left: 0.5, expired: false, byHr: true },
+    { worked: '2026-08-02', days: 1, until: '2026-10-01', used: 0, left: 1, expired: true, byHr: false },
+  ]
+  const compOff = { typeId: 'co', name: 'Comp off', paid: true, halfDays: true, earned, balance: { available: 1.5, credited: 3, taken: 0.5, waiting: 0, toCome: 0, expiring: 0.5, expiringOn: '2027-01-21' } }
+  show(page([], {
+    [`GET ${ME}/kinds`]: [compOff],
+    [`GET ${ME}/kinds/co/lines`]: [{ date: '2026-10-02', kind: 'EXPIRED', days: -1 }, { date: '2026-11-22', kind: 'GIVEN', days: 1, usableUntil: '2027-01-21', note: 'Stock taking' }],
+  }))
+  fireEvent.click(await screen.findByRole('button', { name: /Comp off.*1\.5 left.*Use 0\.5 days by 21\/01\/2027/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Comp off' }))
+  const usable = within(sheet.getByRole('region', { name: 'Still to use' })).getAllByRole('listitem')
+  expect(usable.map((l) => l.textContent)).toEqual(['Use 0.5 days by 21/01/2027', 'Use 1 day by 04/02/2027'])
+  expect(await sheet.findByText('Not used in time')).toBeDefined()
+  expect(sheet.getByText('Can be used up to 21/01/2027')).toBeDefined()
+})
+
+test('who is away shows colleagues by day, by name only', async () => {
+  const quiet = { weeklyOff: false, half: false, people: [] }
+  show(page([], {
+    [`GET ${ME}/away`]: { month: '2026-12-01', department: 'Nursing', branch: 'Kochi', days: [
+      { ...quiet, date: '2026-12-01' },
+      { ...quiet, date: '2026-12-02', people: [{ name: 'Bela Das', half: true }, { name: 'Chitra Rao', half: false }] },
+      { ...quiet, date: '2026-12-25', holiday: 'Christmas' },
+    ] },
+  }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Who is away' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Who is away' }))
+  expect(await sheet.findByText('Nursing, Kochi. Approved leave only.')).toBeDefined()
+  expect(sheet.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Wed 02/12/2026Bela Das · Half dayChitra Rao', 'Fri 25/12/2026Christmas'])
+})

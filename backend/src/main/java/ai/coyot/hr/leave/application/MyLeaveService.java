@@ -4,6 +4,7 @@ import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.files.FileKind;
 import ai.coyot.hr.files.FileStorage;
+import ai.coyot.hr.leave.domain.CompOff;
 import ai.coyot.hr.leave.domain.LeaveBalanceLine;
 import ai.coyot.hr.leave.domain.LeaveCancellation;
 import ai.coyot.hr.leave.domain.LeaveCredits;
@@ -66,12 +67,28 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean halfDays,
             /** The day from which it may be used, when that is still to come. */
             LocalDate usableFrom,
-            Balance balance) {
+            Balance balance,
+            /** Only for compensatory off: each day earned, the latest first. */
+            List<EarnedDay> earned) {
+    }
+
+    @Schema(name = "CompOffDay")
+    public record EarnedDay(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate worked,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days,
+            /** The last day it can be used. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate until,
+            /** Also by leave that is asked for and still waits. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal used,
+            /** Not used; lost when {@code expired}. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal left,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean expired,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean byHr) {
     }
 
     @Schema(name = "MyLeaveBalance")
     public record Balance(
-            /** Both empty for days that HR gives for each case: they belong to no leave year. */
+            /** Both empty for compensatory off and days that HR gives for each case: they belong to no leave year. */
             LocalDate yearStart,
             LocalDate yearEnd,
             /** What can still be asked for with the days credited so far; leave booked for later is taken off. */
@@ -82,7 +99,7 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal waiting,
             /** Credits later in this year. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal toCome,
-            /** Days carried from the year before that are lost if they are not used by {@code expiringOn}; or empty. */
+            /** Days carried from the year before, or of compensatory off, that are lost if not used by {@code expiringOn}; or empty. */
             BigDecimal expiring,
             LocalDate expiringOn) {
     }
@@ -93,7 +110,9 @@ public class MyLeaveService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LeaveBalanceLine.Kind kind,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days,
             /** Why HR changed the balance. */
-            String note) {
+            String note,
+            /** Compensatory off: the last day it can be used. The date is the day worked. */
+            LocalDate usableUntil) {
     }
 
     @Schema(name = "LeaveDayView")
@@ -182,6 +201,7 @@ public class MyLeaveService {
     private final LeaveCancellationRepository cancellations;
     private final LeaveTypeRepository types;
     private final LeaveBalances balances;
+    private final CompOffs compOffs;
     private final LeavePeople leavePeople;
     private final PeopleLookup people;
     private final Approvals approvals;
@@ -192,7 +212,7 @@ public class MyLeaveService {
 
     MyLeaveService(LeaveRequests leave, LeaveRequestRepository requests, LeaveRequestDayRepository days,
             LeaveCancellationRepository cancellations, LeaveTypeRepository types, LeaveBalances balances,
-            LeavePeople leavePeople, PeopleLookup people, Approvals approvals, FileStorage files, AuditLog audit,
+            CompOffs compOffs, LeavePeople leavePeople, PeopleLookup people, Approvals approvals, FileStorage files, AuditLog audit,
             TransactionTemplate transaction, Clock clock) {
         this.leave = leave;
         this.requests = requests;
@@ -200,6 +220,7 @@ public class MyLeaveService {
         this.cancellations = cancellations;
         this.types = types;
         this.balances = balances;
+        this.compOffs = compOffs;
         this.leavePeople = leavePeople;
         this.people = people;
         this.approvals = approvals;
@@ -333,17 +354,19 @@ public class MyLeaveService {
         var type = types.findById(typeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return balances.periodOf(person, type, person.today()).map(year -> balances.of(person.id(), typeId, year))
                 .orElse(List.of()).stream()
-                .map(l -> new Line(l.getLineDate(), l.getKind(), l.getDays(), notes ? l.getNote() : null)).toList().reversed();
+                .map(l -> new Line(l.getLineDate(), l.getKind(), l.getDays(), notes ? l.getNote() : null, l.getUsableUntil())).toList().reversed();
     }
 
     private Kind kind(LeavePeople.Person person, LeaveType type, boolean all) {
         if (type.getKind() == LeaveType.Kind.LOSS_OF_PAY) {
-            return new Kind(type.getId(), type.getName(), type.isPaid(), true, null, null);
+            return new Kind(type.getId(), type.getName(), type.isPaid(), true, null, null, null);
+        }
+        if (CompOffs.is(type)) {
+            return compOff(person, type, all);
         }
         var rule = person.ruleOn(type, person.today()).orElse(null);
         var year = balances.periodOf(person, type, person.today()).orElse(null);
-        // Compensatory days come with the next part of step 2.6.
-        if (type.getKind() != LeaveType.Kind.STANDARD || rule == null || year == null || rule.credit() == LeaveRule.Credit.WORKED) {
+        if (rule == null || year == null) {
             return null;
         }
         // Days for a case are nothing to show until HR has given some.
@@ -352,7 +375,29 @@ public class MyLeaveService {
         }
         var from = person.usableFrom(rule);
         return new Kind(type.getId(), type.getName(), type.isPaid(), rule.halfDays(),
-                from.isAfter(person.today()) ? from : null, balance(person, type, year));
+                from.isAfter(person.today()) ? from : null, balance(person, type, year), null);
+    }
+
+    /** Shown to the person once there is something to show; to HR ({@code all}) as soon as the policy gives it. */
+    private Kind compOff(LeavePeople.Person person, LeaveType type, boolean all) {
+        var rule = compOffs.rule(person, type, person.today());
+        if (person.yearOn(person.today()).isEmpty() || !compOffs.any(person, type) && !(all && rule.isPresent())) {
+            return null;
+        }
+        var today = person.today();
+        var standing = compOffs.standing(person, type, null, List.of());
+        var usable = standing.usable(today);
+        var first = usable.isEmpty() ? null : usable.getFirst().earned().until();
+        var from = rule.map(person::usableFrom).filter(d -> d.isAfter(today)).orElse(null);
+        return new Kind(type.getId(), type.getName(), type.isPaid(), rule.map(LeaveRule::halfDays).orElse(false), from,
+                new Balance(null, null, standing.available(today),
+                        standing.lots().stream().map(l -> l.earned().days()).reduce(LeaveDays.NONE, BigDecimal::add),
+                        LeaveDays.sum(balances.uses(person, type, LeaveBalances.CASES, null, LeaveRequest.Status.APPROVED)),
+                        LeaveDays.sum(balances.uses(person, type, LeaveBalances.CASES, null, LeaveRequest.Status.OPEN)), LeaveDays.NONE,
+                        first == null ? null : usable.stream().filter(l -> l.earned().until().equals(first)).map(CompOff.Lot::left)
+                                .reduce(LeaveDays.NONE, BigDecimal::add), first),
+                standing.lots().stream().map(l -> new EarnedDay(l.earned().worked(), l.earned().days(), l.earned().until(),
+                        l.used(), l.left(), l.over(today), l.earned().byHr())).toList().reversed());
     }
 
     private Balance balance(LeavePeople.Person person, LeaveType type, LeaveCredits.Period year) {

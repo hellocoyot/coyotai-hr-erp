@@ -7,6 +7,7 @@ import ai.coyot.hr.attendance.domain.ShiftVersion;
 import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.LocationDefaultShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.OptionalHolidayPickRepository;
 import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.ShiftVersionRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
@@ -28,8 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Rules: a person's own weekly offs count instead of the branch's from the date they were given. The branch is the one in the person's job on that day (no job, no branch: an ordinary working day with no
  * shift). A day that is a whole-day weekly off is a weekly off even when a holiday falls on it (it does not count
- * twice; the holiday name is still given). A public holiday beats a half-day weekly off. An optional holiday changes
- * nothing here: it only takes effect when a person picks it (leave, step 2.6). The shift is the person's own from the
+ * twice; the holiday name is still given). A public holiday beats a half-day weekly off. An optional holiday counts
+ * as a holiday only for the people who picked it. The shift is the person's own from the
  * latest start date up to the day, else the branch's default shift, else none.
  */
 @Service
@@ -54,7 +55,7 @@ public class WorkCalendar {
 
     /**
      * One day of one person. {@code halfDayOff}: a working day whose half is a weekly off. {@code holidayName}: a
-     * public holiday on this day (also when the day is a whole weekly off). {@code optionalHolidayName}: an optional
+     * public holiday, or an optional one that the person picked (also when the day is a whole weekly off). {@code optionalHolidayName}: an optional
      * holiday that anyone may pick. {@code punchNeeded}: false when the person counts as present without punching.
      */
     public record WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
@@ -76,10 +77,13 @@ public class WorkCalendar {
     private final ShiftVersionRepository versions;
     private final PersonalTime personal;
     private final ExtraShiftRepository extraShifts;
+    private final OptionalHolidayPickRepository picks;
 
     WorkCalendar(PeopleLookup people, OrganizationLookup organization, HolidayService holidays,
             ShiftRepository shifts, EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults,
-            ShiftVersionRepository versions, PersonalTime personal, ExtraShiftRepository extraShifts) {
+            ShiftVersionRepository versions, PersonalTime personal, ExtraShiftRepository extraShifts,
+            OptionalHolidayPickRepository picks) {
+        this.picks = picks;
         this.extraShifts = extraShifts;
         this.personal = personal;
         this.people = people;
@@ -121,11 +125,13 @@ public class WorkCalendar {
         var extras = new HashMap<LocalDate, List<ai.coyot.hr.attendance.domain.ExtraShift>>();
         extraShifts.findByEmployeeIdAndWorkDateBetweenAndRemovedFalse(employeeId, from, to)
                 .forEach(e -> extras.computeIfAbsent(e.getWorkDate(), k -> new ArrayList<>()).add(e));
+        var picked = picks.findByEmployeeIdAndActiveTrueAndHolidayDateBetween(employeeId, from, to).stream()
+                .map(p -> p.getHolidayDate()).collect(java.util.stream.Collectors.toSet());
         var out = new ArrayList<WorkDay>();
         for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
             var branch = branchByDay.get(date);
             var holiday = branch == null ? null : holidayByBranch.get(branch).get(date);
-            var publicName = holiday != null && !holiday.optional() ? holiday.name() : null;
+            var holidayName = holiday != null && (!holiday.optional() || picked.contains(date)) ? holiday.name() : null;
             var optionalName = holiday != null && holiday.optional() ? holiday.name() : null;
             var mine = ownOffs.apply(date);
             var off = branch == null ? java.util.Optional.<WeeklyOffHistory.Rule>empty()
@@ -134,7 +140,7 @@ public class WorkCalendar {
             var halfOff = false;
             if (off.isPresent() && !off.get().halfDay()) {
                 kind = Kind.WEEKLY_OFF;
-            } else if (publicName != null) {
+            } else if (holidayName != null) {
                 kind = Kind.HOLIDAY;
             } else if (off.isPresent()) {
                 halfOff = true;
@@ -149,11 +155,27 @@ public class WorkCalendar {
                 shift = shiftsById.get(defaultOn(defaultShift.get(branch), date));
                 source = ShiftSource.BRANCH_DEFAULT;
             }
-            out.add(new WorkDay(date, kind, halfOff, publicName, optionalName, branch, source,
+            out.add(new WorkDay(date, kind, halfOff, holidayName, optionalName, branch, source,
                     rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date),
                     punchNeeded.test(date), extrasOn(extras.get(date), date, shiftsById, versionsByShift)));
         }
         return out;
+    }
+
+    /** One day of a branch, for a calendar. {@code half}: half of the day is a weekly off. */
+    public record BranchDay(LocalDate date, boolean weeklyOff, boolean half, String holidayName) {
+    }
+
+    /** The weekly offs and public holidays of a branch, without anybody's own weekly offs. No permission check. */
+    public List<BranchDay> branchDays(UUID branch, LocalDate from, LocalDate to) {
+        var weekly = organization.weeklyOffs(branch);
+        var found = holidays.forBranch(branch, from, to);
+        return from.datesUntil(to.plusDays(1)).map(date -> {
+            var off = WeeklyOffHistory.ruleFor(weekly.on(date), date);
+            var holiday = found.get(date);
+            return new BranchDay(date, off.isPresent(), off.isPresent() && off.get().halfDay(),
+                    holiday == null || holiday.optional() ? null : holiday.name());
+        }).toList();
     }
 
     /** A shift changed to flexible hours since has no start or end to share the punches by: it is left out. */

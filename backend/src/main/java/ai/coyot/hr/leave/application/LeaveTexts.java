@@ -26,6 +26,8 @@ final class LeaveTexts {
     static final String ENTERED_NOTICE = "leave.entered";
     static final String CANCELLED_BY_HR_NOTICE = "leave.entry-cancelled";
     static final String BALANCE_NOTICE = "leave.balance-changed";
+    static final String EXPIRING_NOTICE = "leave.comp-off-expiring";
+    static final String TAKEN_BACK_NOTICE = "leave.comp-off-taken-back";
     /** A company may make an approval step depend on it, for example a last approval for more than 10 days. */
     static final String DAYS = "Days";
 
@@ -118,6 +120,22 @@ final class LeaveTexts {
             return new NotificationType(CANCELLED_BY_HR_NOTICE, "HR cancelled leave", "Leave of {name} cancelled: {dates}",
                     "HR cancelled leave of {name} ({leave}): {dates}. Reason: {reason}",
                     List.of("name", "leave", "dates", "reason"));
+        }
+
+        @Bean
+        NotificationType compOffExpiring() {
+            return new NotificationType(EXPIRING_NOTICE, "My comp off is about to expire", "Use your {leave} by {date}",
+                    "You have {days} days of {leave} that can be used up to and including {date}. After that they are lost.",
+                    List.of("leave", "days", "date"));
+        }
+
+        @Bean
+        NotificationType compOffTakenBack() {
+            return new NotificationType(TAKEN_BACK_NOTICE, "Comp off was used but no longer earned (HR)",
+                    "{leave} of {name} is below what was used",
+                    "The work of {name} on {date} no longer counts, but its {leave} was already used. The balance is now {days} days."
+                            + " The next day earned fills it, or you can correct it on the Leave tab.",
+                    List.of("name", "leave", "date", "days"));
         }
 
         @Bean

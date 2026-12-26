@@ -317,6 +317,9 @@ public class AttendanceDays {
             var what = decision.apply(row);
             row.touch(scope.userId(), clock.instant());
             days.saveAndFlush(row);
+            if (row.isWorkedOnOffDay()) {
+                daily.dayOffWorkChanged(row);
+            }
             audit.record("UPDATE", "Attendance day", row.getId(),
                     (approve ? "Approved " : "Rejected ") + what + date + (why.isEmpty() ? "" : ": " + why));
         });

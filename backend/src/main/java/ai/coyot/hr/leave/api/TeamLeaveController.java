@@ -1,6 +1,7 @@
 package ai.coyot.hr.leave.api;
 
 import ai.coyot.hr.leave.application.MyLeaveService;
+import ai.coyot.hr.leave.application.LeaveCalendar;
 import ai.coyot.hr.leave.application.TeamLeaveService;
 import ai.coyot.hr.leave.domain.LeaveRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -58,6 +59,15 @@ class TeamLeaveController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String reason) {
     }
 
+    record CompOffEntry(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID leaveTypeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate worked,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days,
+            /** The last day it can be used; empty: as the policy says. */
+            LocalDate until,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String reason) {
+    }
+
     record LeaveOpeningBalance(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate date,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal days) {
@@ -71,7 +81,10 @@ class TeamLeaveController {
 
     private final TeamLeaveService leave;
 
-    TeamLeaveController(TeamLeaveService leave) {
+    private final LeaveCalendar calendar;
+
+    TeamLeaveController(TeamLeaveService leave, LeaveCalendar calendar) {
+        this.calendar = calendar;
         this.leave = leave;
     }
 
@@ -136,6 +149,12 @@ class TeamLeaveController {
         leave.adjust(employeeId, body.leaveTypeId(), body.days(), body.reason());
     }
 
+    @PostMapping("/employees/{employeeId}/leave/comp-off")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void giveCompOff(@PathVariable UUID employeeId, @RequestBody CompOffEntry body) {
+        leave.giveCompOff(employeeId, body.leaveTypeId(), body.worked(), body.days(), body.until(), body.reason());
+    }
+
     @PostMapping("/employees/{employeeId}/leave/cases")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void giveCase(@PathVariable UUID employeeId, @RequestBody LeaveCase body) {
@@ -161,5 +180,12 @@ class TeamLeaveController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void removeOpening(@PathVariable UUID employeeId, @PathVariable UUID typeId) {
         leave.open(employeeId, typeId, null, null);
+    }
+
+    /** Who is away in a month. {@code month}: any day of it; empty: this month. */
+    @GetMapping("/leave-calendar")
+    LeaveCalendar.Month calendar(@RequestParam(required = false) LocalDate month, @RequestParam(required = false) UUID branch,
+            @RequestParam(required = false) UUID department, @RequestParam(defaultValue = "false") boolean team) {
+        return calendar.team(month, branch, department, team);
     }
 }

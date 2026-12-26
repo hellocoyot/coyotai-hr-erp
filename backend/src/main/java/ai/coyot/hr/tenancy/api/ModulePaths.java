@@ -57,6 +57,8 @@ final class ModulePaths {
             Map.entry("/api/v1/me/leave", all("leave", "self_service")),
             Map.entry("/api/v1/leave-requests", all("leave")),
             Map.entry("/api/v1/leave-year-ends", all("leave")),
+            Map.entry("/api/v1/leave-calendar", all("leave")),
+            Map.entry("/api/v1/employees/{}/optional-holidays", new Need(List.of(Set.of("attendance", "leave")))),
             Map.entry("/api/v1/employees/{}/leave", all("leave")),
             Map.entry("/api/v1/leave-types", all("leave")),
             Map.entry("/api/v1/leave-settings", all("leave")),

@@ -290,6 +290,7 @@ public class HolidayService {
                 }
                 var sameDay = holidays.findByCalendarIdAndHolidayDate(calendarId, details.date());
                 Holiday holiday;
+                var optionalDates = new HashSet<LocalDate>();
                 if (id == null) {
                     holiday = sameDay.orElse(null);
                     if (holiday != null && holiday.isActive()) {
@@ -313,6 +314,9 @@ public class HolidayService {
                     if (sameDay.isPresent() && !sameDay.get().getId().equals(id)) {
                         throw new AttendanceException("holiday.date-taken");
                     }
+                    if (holiday.isOptional()) {
+                        optionalDates.add(holiday.getHolidayDate());
+                    }
                     if (!holiday.getHolidayDate().equals(details.date())) {
                         // The date belongs to the row; a new date is a new row and the old one is taken out.
                         holiday.setActive(false);
@@ -335,6 +339,7 @@ public class HolidayService {
                 holiday.touch(scope.userId(), clock.instant());
                 var saved = holidays.saveAndFlush(holiday).getId();
                 changed(calendarId, dates);
+                optionalChanged(calendarId, optionalDates);
                 return saved;
             });
         } catch (DataIntegrityViolationException e) {
@@ -352,17 +357,35 @@ public class HolidayService {
             holidays.flush();
             if (!holiday.isOptional()) {
                 changed(calendarId, java.util.Set.of(holiday.getHolidayDate()));
+            } else {
+                optionalChanged(calendarId, java.util.Set.of(holiday.getHolidayDate()));
             }
         });
     }
 
     /** Tells the attendance calculation that public holidays of the branches on a calendar changed. */
     private void changed(UUID calendarId, java.util.Set<LocalDate> dates) {
-        var branches = links.findByCalendarId(calendarId).stream().map(LocationHolidayCalendar::getLocationId)
-                .collect(Collectors.toSet());
+        var branches = branchesOn(calendarId);
         if (!branches.isEmpty() && !dates.isEmpty()) {
             events.publishEvent(new HolidaysChanged(branches, dates));
         }
+    }
+
+    /** The same for optional holidays, which matter to the people who picked them. */
+    private void optionalChanged(UUID calendarId, java.util.Set<LocalDate> dates) {
+        var branches = branchesOn(calendarId);
+        if (!branches.isEmpty() && !dates.isEmpty()) {
+            events.publishEvent(new OptionalHolidaysChanged(branches, dates));
+        }
+    }
+
+    private java.util.Set<UUID> branchesOn(UUID calendarId) {
+        return links.findByCalendarId(calendarId).stream().map(LocationHolidayCalendar::getLocationId).collect(Collectors.toSet());
+    }
+
+    private java.util.Set<LocalDate> optionalDates(UUID calendarId) {
+        return holidays.findByCalendarIdOrderByHolidayDateAscIdAsc(calendarId).stream()
+                .filter(h -> h.isActive() && h.isOptional()).map(Holiday::getHolidayDate).collect(Collectors.toSet());
     }
 
     private java.util.Set<LocalDate> publicDates(UUID calendarId) {
@@ -397,13 +420,17 @@ public class HolidayService {
             wanted.stream().filter(b -> !following.contains(b)).forEach(b -> changes.put(b, calendarId));
             var moved = new HashSet<UUID>();
             var dates = new HashSet<LocalDate>();
+            var optional = new HashSet<LocalDate>();
             for (var change : changes.entrySet()) {
                 var history = links.findByLocationIdAndYear(change.getKey(), year);
                 var from = requestedFrom != null ? requestedFrom
                         : history.isEmpty() ? ShiftVersion.BEGINNING : organization.todayAt(change.getKey(), clock.instant());
                 var affected = new HashSet<>(publicDates(calendarId));
                 history.stream().map(LocationHolidayCalendar::getCalendarId).filter(java.util.Objects::nonNull)
-                        .forEach(c -> affected.addAll(publicDates(c)));
+                        .forEach(c -> {
+                            affected.addAll(publicDates(c));
+                            optionalDates(c).stream().filter(d -> !d.isBefore(from)).forEach(optional::add);
+                        });
                 affected.removeIf(d -> d.isBefore(from));
                 var link = history.stream().filter(l -> l.getValidFrom().equals(from)).findFirst()
                         .orElseGet(() -> new LocationHolidayCalendar(change.getKey(), year, from));
@@ -418,6 +445,9 @@ public class HolidayService {
             links.flush();
             if (!moved.isEmpty()) {
                 events.publishEvent(new HolidaysChanged(moved, dates));
+            }
+            if (!optional.isEmpty()) {
+                events.publishEvent(new OptionalHolidaysChanged(java.util.Set.copyOf(changes.keySet()), optional));
             }
         });
     }

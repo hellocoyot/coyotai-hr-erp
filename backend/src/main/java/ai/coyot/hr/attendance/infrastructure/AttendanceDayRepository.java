@@ -17,6 +17,8 @@ public interface AttendanceDayRepository extends JpaRepository<AttendanceDay, UU
 
     List<AttendanceDay> findByEmployeeIdInAndWorkDateBetween(Collection<UUID> employeeIds, LocalDate from, LocalDate to);
 
+    List<AttendanceDay> findByEmployeeIdAndWorkedOnOffDayTrueAndWorkDateBetweenOrderByWorkDateAsc(UUID employeeId, LocalDate from, LocalDate to);
+
     Optional<AttendanceDay> findByOvertimeRequestId(UUID requestId);
 
     Optional<AttendanceDay> findByDayOffRequestId(UUID requestId);

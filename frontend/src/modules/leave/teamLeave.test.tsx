@@ -6,6 +6,8 @@ import { Toaster } from 'sonner'
 import { afterEach, expect, test, vi } from 'vitest'
 import '../../i18n'
 import { EmployeeLeaveTab } from './EmployeeLeaveTab'
+import { LeaveCalendarPage } from './LeaveCalendarPage'
+import { monthWeeks } from './leaveCalendarValues'
 import { typedDays } from './myLeaveValues'
 import { TeamLeavePage } from './TeamLeavePage'
 
@@ -235,4 +237,61 @@ test('without the right to change, the tab only shows', async () => {
 test('typed days', () => {
   expect(['2', '2,5', '-1.5', ' 366 '].map(typedDays)).toEqual([2, 2.5, -1.5, 366])
   expect(['', '2.55', '367', 'many', '1e2'].map(typedDays)).toEqual([undefined, undefined, undefined, undefined, undefined])
+})
+
+const compOff = { kind: { typeId: 'co', name: 'Comp off', paid: true, halfDays: true, earned: [], balance: { available: 0, credited: 0, taken: 0, waiting: 0, toCome: 0 } }, byCase: false }
+
+test('HR gives a comp off for a day worked and can only take days away otherwise', async () => {
+  const { sent } = show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, { ...tab(true), [`GET ${OF}`]: { kinds: [compOff], canManage: true }, [`GET ${OF}/kinds/co/lines`]: [] })
+  fireEvent.click(await screen.findByRole('button', { name: /Comp off/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Comp off' }))
+  expect(sheet.queryByRole('button', { name: 'Opening balance' })).toBeNull()
+  fireEvent.click(sheet.getByRole('button', { name: 'Give a comp off' }))
+  fireEvent.click(sheet.getByRole('button', { name: 'Give these days' }))
+  expect(sheet.getByRole('alert').textContent).toContain('Choose the day worked')
+  fireEvent.change(sheet.getByLabelText('Day worked'), { target: { value: '2026-12-06' } })
+  fireEvent.change(sheet.getByLabelText('How much'), { target: { value: '0.5' } })
+  fireEvent.change(sheet.getByLabelText('Reason'), { target: { value: 'Stock taking' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Give these days' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'POST', path: `${OF}/comp-off`, body: { leaveTypeId: 'co', worked: '2026-12-06', days: 0.5, reason: 'Stock taking' } }]))
+  fireEvent.click(await sheet.findByRole('button', { name: 'Take days away' }))
+  expect(sheet.queryByLabelText('What to do')).toBeNull()
+  fireEvent.change(sheet.getByLabelText('Days'), { target: { value: '1' } })
+  fireEvent.change(sheet.getByLabelText('Reason'), { target: { value: 'Entered twice' } })
+  fireEvent.click(sheet.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent.at(-1)?.body).toEqual({ leaveTypeId: 'co', days: -1, reason: 'Entered twice' }))
+})
+
+test('HR picks an optional holiday for someone', async () => {
+  const path = '/api/v1/employees/e1/optional-holidays'
+  const { sent } = show(<EmployeeLeaveTab employeeId="e1" name="Asha Nair" />, {
+    ...tab(true),
+    [`GET ${path}`]: { year: 2026, limit: 2, picked: 1, days: [{ date: '2026-08-26', name: 'Onam', picked: true, onWeeklyOff: false, canChange: false }, { date: '2026-12-30', name: 'Local feast', picked: false, onWeeklyOff: false, canChange: true }] },
+  })
+  expect(await screen.findByText('1 of 2 picked')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Undo Onam' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Pick Local feast' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: `${path}/2026-12-30`, body: undefined }]))
+})
+
+test('the calendar shows names on each day, and a day opens as a list', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T12:00:00') })
+  const away = (name: string, over = {}) => ({ employeeId: name, name, part: 'FULL', leaveType: 'Casual leave', waiting: false, ...over })
+  const days = Array.from({ length: 31 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, weeklyOff: (i + 1) % 7 === 6, half: false, people: [] as unknown[] }))
+  days[13].people = [away('Asha Nair'), away('Bela Das', { waiting: true }), away('Chitra Rao', { part: 'FIRST' }), away('Dev Iyer', { leaveType: undefined })]
+  const { asked } = show(<LeaveCalendarPage />, { 'GET /api/v1/leave-calendar': { month: '2026-12-01', offsOf: 'Kochi', hasTeam: true, days } })
+  vi.useRealTimers()
+  fireEvent.click(await screen.findByRole('button', { name: 'Mon 14/12/2026, 4 people away' }))
+  expect(asked.some((a) => a.includes('month=2026-12-01'))).toBe(true)
+  expect(screen.getByText('+1 more')).toBeDefined()
+  expect(screen.getByText('Weekly offs and holidays of Kochi')).toBeDefined()
+  const list = within(await screen.findByRole('dialog', { name: 'Mon 14/12/2026' })).getAllByRole('listitem')
+  expect(list.map((l) => l.textContent)).toEqual(['Asha NairCasual leave', 'Bela DasCasual leaveWaiting', 'Chitra RaoCasual leave · First half', 'Dev IyerOptional holiday'])
+})
+
+test('a month begins under its weekday', () => {
+  const weeks = monthWeeks('2027-02', [{ date: '2027-02-01' }, { date: '2027-02-28' }])
+  expect(weeks).toHaveLength(4)
+  expect([weeks[0][0]?.date, weeks[3][6]?.date]).toEqual(['2027-02-01', '2027-02-28'])
+  expect(monthWeeks('2027-08', [])).toHaveLength(6)
 })

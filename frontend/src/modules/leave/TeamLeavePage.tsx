@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { CalendarCheck, Plane, Plus } from 'lucide-react'
+import { CalendarCheck, CalendarDays, Plane, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -83,6 +84,12 @@ export function TeamLeavePage() {
         description={t('leave.hr.about')}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/people/leave/calendar">
+                <CalendarDays aria-hidden />
+                {t('leave.calendar.open')}
+              </Link>
+            </Button>
             <ExportButton
               report="leave-requests"
               permission="leave.view"

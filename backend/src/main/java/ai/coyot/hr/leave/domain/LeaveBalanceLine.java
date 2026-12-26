@@ -15,6 +15,8 @@ public class LeaveBalanceLine extends LeaveRecord {
 
     public enum Kind {
         CREDIT, TAKEN, RETURNED, OPENING, ADJUSTMENT, CASE,
+        /** Compensatory off: a day worked that counts, found in attendance or entered by HR. */
+        EARNED, GIVEN,
         /** In the year that closes: moved to the next year (or a minus taken along), paid as money, or lost. */
         CARRIED_OVER, ENCASHED, LAPSED,
         /** In the next year: what came from the year before, and carried days that were not used in time. */
@@ -40,6 +42,8 @@ public class LeaveBalanceLine extends LeaveRecord {
     private BigDecimal days;
     private UUID requestId;
     private String note;
+    /** Only for days of compensatory off: the last day they can be used. The line's date is the day worked. */
+    private LocalDate usableUntil;
 
     protected LeaveBalanceLine() {
     }
@@ -60,6 +64,12 @@ public class LeaveBalanceLine extends LeaveRecord {
         return this;
     }
 
+    public LeaveBalanceLine usableUntil(LocalDate lastDay) {
+        usableUntil = lastDay;
+        return this;
+    }
+
+    public LocalDate getUsableUntil() { return usableUntil; }
     public String getNote() { return note; }
     public UUID getEmployeeId() { return employeeId; }
     public UUID getLeaveTypeId() { return leaveTypeId; }

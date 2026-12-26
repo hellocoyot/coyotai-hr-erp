@@ -1,4 +1,4 @@
-import { ChevronRight, Plane, Plus } from 'lucide-react'
+import { ChevronRight, Plane, Plus, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
@@ -17,6 +17,7 @@ import { LeaveDetail } from './LeaveDetail'
 import { daysText, Refused, refusedText } from './leaveValues'
 import { datesText, statusVariant, type LeaveView } from './myLeaveValues'
 import { useMyKinds, useMyRequests } from './useMyLeave'
+import { WhoIsAway } from './WhoIsAway'
 
 async function myLines(typeId: string) {
   const { data, error } = await api.GET('/api/v1/me/leave/kinds/{typeId}/lines', { params: { path: { typeId } } })
@@ -24,7 +25,7 @@ async function myLines(typeId: string) {
   return data
 }
 
-type Shows = { what: 'ask' } | { what: 'request'; id: string } | { what: 'change'; id: string } | { what: 'balance'; typeId: string }
+type Shows = { what: 'ask' } | { what: 'away' } | { what: 'request'; id: string } | { what: 'change'; id: string } | { what: 'balance'; typeId: string }
 
 /** Me → My leave: my balances on top, then the leave I asked for, the latest first. A line or a balance opens in a sheet. */
 export function MyLeavePage() {
@@ -49,19 +50,27 @@ export function MyLeavePage() {
       : balance.name
     : shows.what === 'request' && request
       ? request.leaveType
-      : t(shows.what === 'change' ? 'leave.mine.change' : 'leave.mine.ask')
+      : shows.what === 'away'
+        ? t('leave.calendar.whoIsAway')
+        : t(shows.what === 'change' ? 'leave.mine.change' : 'leave.mine.ask')
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title={t('leave.mine.title')}
         description={t('leave.mine.about')}
         action={
-          !!kinds.data?.length && (
-            <Button onClick={() => show({ what: 'ask' })}>
-              <Plus aria-hidden />
-              {t('leave.mine.ask')}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => show({ what: 'away' })}>
+              <UsersRound aria-hidden />
+              {t('leave.calendar.whoIsAway')}
             </Button>
-          )
+            {!!kinds.data?.length && (
+              <Button onClick={() => show({ what: 'ask' })}>
+                <Plus aria-hidden />
+                {t('leave.mine.ask')}
+              </Button>
+            )}
+          </div>
         }
       />
       {failed && <p role="alert">{refusedText(t, failed)}</p>}
@@ -95,7 +104,9 @@ export function MyLeavePage() {
           <SheetHeader>
             <SheetTitle>{title}</SheetTitle>
           </SheetHeader>
-          {balance ? (
+          {shows.what === 'away' ? (
+            <WhoIsAway format={format} />
+          ) : balance ? (
             <BalanceLines kind={balance} format={format} queryKey={['me', 'leave', 'lines', balance.typeId]} load={() => myLines(balance.typeId)} />
           ) : shows.what === 'request' && request ? (
             <LeaveDetail key={request.id} request={request} change={() => show({ what: 'change', id: request.id })} />

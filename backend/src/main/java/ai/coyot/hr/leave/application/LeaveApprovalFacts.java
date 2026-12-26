@@ -34,15 +34,17 @@ class LeaveApprovalFacts implements ApprovalFacts {
     private final LeaveRequestDayRepository days;
     private final LeaveTypeRepository types;
     private final LeaveBalances balances;
+    private final CompOffs compOffs;
     private final LeavePeople leavePeople;
     private final PeopleLookup people;
 
     LeaveApprovalFacts(LeaveRequestRepository requests, LeaveRequestDayRepository days, LeaveTypeRepository types,
-            LeaveBalances balances, LeavePeople leavePeople, PeopleLookup people) {
+            LeaveBalances balances, CompOffs compOffs, LeavePeople leavePeople, PeopleLookup people) {
         this.requests = requests;
         this.days = days;
         this.types = types;
         this.balances = balances;
+        this.compOffs = compOffs;
         this.leavePeople = leavePeople;
         this.people = people;
     }
@@ -59,6 +61,9 @@ class LeaveApprovalFacts implements ApprovalFacts {
             var type = types.findById(request.getLeaveTypeId()).orElseThrow();
             if (type.getKind() == LeaveType.Kind.STANDARD) {
                 balance(request, type).ifPresent(text -> out.put("Balance after this leave", text));
+            } else if (CompOffs.is(type)) {
+                leavePeople.open(request.getEmployeeId()).ifPresent(person -> out.put("Balance after this leave", LeaveTexts.number(
+                        compOffs.standing(person, type, null, List.of()).available(person.today())) + " days"));
             }
             if (request.getDocumentFileId() != null) {
                 out.put("Document", "Given");

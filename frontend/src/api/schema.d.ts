@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/time/optional-holidays/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["pick"];
+        post?: never;
+        delete: operations["undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/leave/requests/{id}": {
         parameters: {
             query?: never;
@@ -591,6 +607,22 @@ export interface paths {
         put: operations["assign"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/optional-holidays/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["pickFor"];
+        post?: never;
+        delete: operations["undoFor"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1908,6 +1940,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employeeId}/leave/comp-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["giveCompOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{employeeId}/leave/cases": {
         parameters: {
             query?: never;
@@ -2980,6 +3028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/leave/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["away"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/documents/{id}/file": {
         parameters: {
             query?: never;
@@ -3236,6 +3300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -3340,6 +3420,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["workingTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employeeId}/optional-holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["optionalHolidays"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4748,6 +4844,16 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        CompOffEntry: {
+            /** Format: uuid */
+            leaveTypeId: string;
+            /** Format: date */
+            worked: string;
+            days: number;
+            /** Format: date */
+            until?: string;
+            reason: string;
+        };
         LeaveCase: {
             /** Format: uuid */
             leaveTypeId: string;
@@ -5256,6 +5362,8 @@ export interface components {
             name: string;
             optional: boolean;
             onWeeklyOff: boolean;
+            picked: boolean;
+            canChange: boolean;
         };
         MyTime: {
             /** Format: int32 */
@@ -5268,6 +5376,8 @@ export interface components {
             calendarName?: string;
             /** Format: int32 */
             optionalLimit: number;
+            /** Format: int32 */
+            optionalPicked: number;
             holidays: components["schemas"]["MyHoliday"][];
         };
         MyWeeklyOff: {
@@ -5404,6 +5514,17 @@ export interface components {
             /** Format: date-time */
             askedAt: string;
         };
+        CompOffDay: {
+            /** Format: date */
+            worked: string;
+            days: number;
+            /** Format: date */
+            until: string;
+            used: number;
+            left: number;
+            expired: boolean;
+            byHr: boolean;
+        };
         MyLeaveBalance: {
             /** Format: date */
             yearStart?: string;
@@ -5427,14 +5548,36 @@ export interface components {
             /** Format: date */
             usableFrom?: string;
             balance?: components["schemas"]["MyLeaveBalance"];
+            earned?: components["schemas"]["CompOffDay"][];
         };
         LeaveBalanceLineView: {
             /** Format: date */
             date: string;
             /** @enum {string} */
-            kind: "CREDIT" | "TAKEN" | "RETURNED" | "OPENING" | "ADJUSTMENT" | "CASE" | "CARRIED_OVER" | "ENCASHED" | "LAPSED" | "CARRIED" | "EXPIRED";
+            kind: "CREDIT" | "TAKEN" | "RETURNED" | "OPENING" | "ADJUSTMENT" | "CASE" | "EARNED" | "GIVEN" | "CARRIED_OVER" | "ENCASHED" | "LAPSED" | "CARRIED" | "EXPIRED";
             days: number;
             note?: string;
+            /** Format: date */
+            usableUntil?: string;
+        };
+        AwayColleague: {
+            name: string;
+            half: boolean;
+        };
+        AwayDay: {
+            /** Format: date */
+            date: string;
+            weeklyOff: boolean;
+            half: boolean;
+            holiday?: string;
+            people: components["schemas"]["AwayColleague"][];
+        };
+        AwayMonth: {
+            /** Format: date */
+            month: string;
+            department?: string;
+            branch?: string;
+            days: components["schemas"]["AwayDay"][];
         };
         DocumentFileVersion: {
             /** Format: uuid */
@@ -5821,6 +5964,30 @@ export interface components {
             usableFrom: string;
             credits: components["schemas"]["LeaveCheckCredit"][];
         };
+        LeaveCalendarDay: {
+            /** Format: date */
+            date: string;
+            weeklyOff: boolean;
+            half: boolean;
+            holiday?: string;
+            people: components["schemas"]["LeaveCalendarPerson"][];
+        };
+        LeaveCalendarMonth: {
+            /** Format: date */
+            month: string;
+            offsOf?: string;
+            hasTeam: boolean;
+            days: components["schemas"]["LeaveCalendarDay"][];
+        };
+        LeaveCalendarPerson: {
+            /** Format: uuid */
+            employeeId: string;
+            name: string;
+            /** @enum {string} */
+            part: "FULL" | "FIRST" | "SECOND";
+            leaveType?: string;
+            waiting: boolean;
+        };
         ImportColumn: {
             name: string;
             required: boolean;
@@ -6074,6 +6241,23 @@ export interface components {
             startTime: string;
             /** Format: time-local */
             endTime: string;
+        };
+        OptionalHolidayDay: {
+            /** Format: date */
+            date: string;
+            name: string;
+            picked: boolean;
+            onWeeklyOff: boolean;
+            canChange: boolean;
+        };
+        OptionalHolidayYear: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            limit: number;
+            /** Format: int32 */
+            picked: number;
+            days: components["schemas"]["OptionalHolidayDay"][];
         };
         EmployeeLeave: {
             kinds: components["schemas"]["EmployeeLeaveKind"][];
@@ -7017,6 +7201,46 @@ export interface operations {
             };
         };
     };
+    pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     change: {
         parameters: {
             query?: never;
@@ -7680,6 +7904,48 @@ export interface operations {
                 "application/json": components["schemas"]["ShiftAssignRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pickFor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    undoFor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -10505,6 +10771,30 @@ export interface operations {
             };
         };
     };
+    giveCompOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompOffEntry"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     giveCase: {
         parameters: {
             query?: never;
@@ -12274,6 +12564,28 @@ export interface operations {
             };
         };
     };
+    away: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AwayMonth"];
+                };
+            };
+        };
+    };
     documentFile: {
         parameters: {
             query?: never;
@@ -12627,6 +12939,31 @@ export interface operations {
             };
         };
     };
+    calendar: {
+        parameters: {
+            query?: {
+                month?: string;
+                branch?: string;
+                department?: string;
+                team?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveCalendarMonth"];
+                };
+            };
+        };
+    };
     kinds_1: {
         parameters: {
             query?: never;
@@ -12775,6 +13112,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PersonWorkingTime"];
+                };
+            };
+        };
+    };
+    optionalHolidays: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OptionalHolidayYear"];
                 };
             };
         };

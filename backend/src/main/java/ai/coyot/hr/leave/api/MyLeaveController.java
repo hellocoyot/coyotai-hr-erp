@@ -1,5 +1,6 @@
 package ai.coyot.hr.leave.api;
 
+import ai.coyot.hr.leave.application.LeaveCalendar;
 import ai.coyot.hr.leave.application.MyLeaveService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
@@ -43,7 +44,10 @@ class MyLeaveController {
 
     private final MyLeaveService leave;
 
-    MyLeaveController(MyLeaveService leave) {
+    private final LeaveCalendar calendar;
+
+    MyLeaveController(MyLeaveService leave, LeaveCalendar calendar) {
+        this.calendar = calendar;
         this.leave = leave;
     }
 
@@ -110,5 +114,11 @@ class MyLeaveController {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(file.fileName()).build().toString())
                 .header("X-Content-Type-Options", "nosniff").body(file.bytes());
+    }
+
+    /** Which colleagues of the own department and branch are away in a month. */
+    @GetMapping("/away")
+    LeaveCalendar.AwayMonth away(@RequestParam(required = false) LocalDate month) {
+        return calendar.colleagues(month);
     }
 }

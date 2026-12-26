@@ -33,6 +33,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -80,6 +81,7 @@ class LeaveRequests {
     private final LeaveCancellationRepository cancellations;
     private final LeaveTypeRepository types;
     private final LeaveBalances balances;
+    private final CompOffs compOffs;
     private final LeavePeople leavePeople;
     private final PersonTurn turn;
     private final PeopleLookup people;
@@ -92,14 +94,15 @@ class LeaveRequests {
     private final Clock clock;
 
     LeaveRequests(LeaveRequestRepository requests, LeaveRequestDayRepository days, LeaveCancellationRepository cancellations,
-            LeaveTypeRepository types, LeaveBalances balances, LeavePeople leavePeople, PersonTurn turn, PeopleLookup people,
-            WorkCalendar calendar, AttendanceLocks locks, DailyAttendance attendance, Approvals approvals,
+            LeaveTypeRepository types, LeaveBalances balances, CompOffs compOffs, LeavePeople leavePeople, PersonTurn turn,
+            PeopleLookup people, WorkCalendar calendar, AttendanceLocks locks, DailyAttendance attendance, Approvals approvals,
             Notifications notifications, TransactionTemplate transaction, Clock clock) {
         this.requests = requests;
         this.days = days;
         this.cancellations = cancellations;
         this.types = types;
         this.balances = balances;
+        this.compOffs = compOffs;
         this.leavePeople = leavePeople;
         this.turn = turn;
         this.people = people;
@@ -280,7 +283,7 @@ class LeaveRequests {
         });
     }
 
-    private java.util.Optional<LeaveCancellation> openWish(UUID requestId) {
+    private Optional<LeaveCancellation> openWish(UUID requestId) {
         return cancellations.findByRequestIdInOrderByCreatedAtAsc(List.of(requestId)).stream()
                 .filter(c -> c.getStatus() == LeaveCancellation.Status.OPEN).findFirst();
     }
@@ -526,7 +529,7 @@ class LeaveRequests {
         LeaveType type = null;
         try {
             type = ask.leaveTypeId() == null ? null : types.findById(ask.leaveTypeId()).filter(LeaveType::isActive).orElse(null);
-            if (type == null || type.getKind() == LeaveType.Kind.COMP_OFF) {
+            if (type == null) {
                 throw new LeaveException("leave.type");
             }
             checkDates(ask);
@@ -557,7 +560,7 @@ class LeaveRequests {
         if (!employed.contains(ask.from()) || !employed.contains(ask.to())) {
             throw new LeaveException("leave.not-employed");
         }
-        var rule = unpaid ? null : person.ruleOn(type, ask.from()).orElseThrow(() -> new LeaveException("leave.type"));
+        var rule = unpaid ? null : rule(person, type, ask.from()).orElseThrow(() -> new LeaveException("leave.type"));
         var offsCount = rule != null && rule.offsCount();
         var around = Around.of(person.id(), type, ask, changing, calendar, days, requests);
 
@@ -594,7 +597,7 @@ class LeaveRequests {
         var together = total.add(beside.days());
         var needsDocument = rule != null && rule.documentAfterDays() != null
                 && together.compareTo(BigDecimal.valueOf(rule.documentAfterDays())) > 0;
-        var years = rule == null || rule.credit() == LeaveRule.Credit.WORKED ? List.<YearPart>of() : years(person, type, rows, changing);
+        var years = rule == null ? List.<YearPart>of() : years(person, type, rows, changing);
         var broken = rule == null ? List.<LeaveException>of() : limits(person, rule, ask, together);
         var problem = rule == null ? noDays(total)
                 : problem(person, type, rule, rows, total, byHr ? List.of() : broken, changing);
@@ -638,7 +641,7 @@ class LeaveRequests {
             if (row.days().signum() == 0) {
                 continue;
             }
-            var then = person.ruleOn(type, row.date());
+            var then = rule(person, type, row.date());
             if (then.isEmpty()) {
                 return new LeaveException("leave.type");
             }
@@ -646,8 +649,9 @@ class LeaveRequests {
                 return new LeaveException("leave.not-yet", List.of(person.usableFrom(then.get()).toString()));
             }
         }
-        if (rule.credit() == LeaveRule.Credit.WORKED) {
-            return new LeaveException("leave.type"); // earned by work: part 3 of step 2.6
+        if (CompOffs.is(type)) {
+            return compOffs.firstShort(person, type, changing, moves(rows))
+                    .map(d -> new LeaveException("leave.comp-off", List.of(d.toString()))).orElse(null);
         }
         var parts = byYear(person, type, rows);
         for (var entry : parts.entrySet()) {
@@ -666,7 +670,21 @@ class LeaveRequests {
                 .map(d -> new LeaveException("leave.balance-later", List.of(d.toString()))).orElse(null);
     }
 
+    private Optional<LeaveRule> rule(LeavePeople.Person person, LeaveType type, LocalDate day) {
+        return CompOffs.is(type) ? compOffs.rule(person, type, day) : person.ruleOn(type, day);
+    }
+
+    private static List<Move> moves(List<Row> rows) {
+        return rows.stream().filter(r -> r.days().signum() > 0).map(r -> new Move(r.date(), r.days())).toList();
+    }
+
     private List<YearPart> years(LeavePeople.Person person, LeaveType type, List<Row> rows, UUID changing) {
+        if (CompOffs.is(type)) {
+            var asked = moves(rows);
+            return asked.isEmpty() ? List.of() : List.of(new YearPart(LeaveBalances.CASES, LeaveDays.sum(asked),
+                    compOffs.standing(person, type, changing, List.of()).available(person.today()),
+                    compOffs.standing(person, type, changing, asked).available(person.today())));
+        }
         var out = new ArrayList<YearPart>();
         var parts = byYear(person, type, rows);
         for (var entry : parts.entrySet()) {

@@ -145,6 +145,7 @@ public class TeamLeaveService {
     private final LeaveRequestRepository requests;
     private final LeaveTypeRepository types;
     private final LeaveBalances balances;
+    private final CompOffs compOffs;
     private final LeavePeople leavePeople;
     private final PersonTurn turn;
     private final PeopleLookup people;
@@ -156,13 +157,14 @@ public class TeamLeaveService {
     private final Clock clock;
 
     TeamLeaveService(MyLeaveService own, LeaveRequests leave, LeaveRequestRepository requests, LeaveTypeRepository types,
-            LeaveBalances balances, LeavePeople leavePeople, PersonTurn turn, PeopleLookup people, AttendanceLocks locks,
+            LeaveBalances balances, CompOffs compOffs, LeavePeople leavePeople, PersonTurn turn, PeopleLookup people, AttendanceLocks locks,
             FileStorage files, Notifications notifications, AuditLog audit, TransactionTemplate transaction, Clock clock) {
         this.own = own;
         this.leave = leave;
         this.requests = requests;
         this.types = types;
         this.balances = balances;
+        this.compOffs = compOffs;
         this.leavePeople = leavePeople;
         this.turn = turn;
         this.people = people;
@@ -330,10 +332,30 @@ public class TeamLeaveService {
         change(employeeId, typeId, (person, type) -> {
             var number = days(days);
             var reason = reason(why);
+            if (CompOffs.is(type)) {
+                compOffs.take(person, type, number, reason, me());
+                changed(person, type, number, reason);
+                return;
+            }
             requireRule(person, type, person.today());
             var year = balances.periodOf(person, type, person.today()).orElseThrow(() -> new LeaveException("leave.not-employed"));
             balances.addByHr(person, type, year, person.today(), LeaveBalanceLine.Kind.ADJUSTMENT, number, reason, me());
             changed(person, type, number, reason);
+        });
+    }
+
+    /**
+     * Gives a comp off for work that is not in the app. {@code until}: the last day it can be used; empty: as the policy
+     * says for that day.
+     */
+    public void giveCompOff(UUID employeeId, UUID typeId, LocalDate worked, BigDecimal days, LocalDate until, String why) {
+        change(employeeId, typeId, (person, type) -> {
+            var reason = reason(why);
+            if (!CompOffs.is(type)) {
+                throw new LeaveException("leave.no-comp-off");
+            }
+            compOffs.give(person, type, worked, days, until, reason, me());
+            changed(person, type, days, reason);
         });
     }
 
@@ -534,7 +556,7 @@ public class TeamLeaveService {
     }
 
     /** The people whose leave the signed-in person may see; empty means everyone in the company. */
-    private Optional<Set<UUID>> visible(UUID branch, UUID department, UUID employee) {
+    Optional<Set<UUID>> visible(UUID branch, UUID department, UUID employee) {
         var scope = TenantContext.current();
         if (scope.tenantId() == null) {
             throw new AccessDeniedException("No active company");

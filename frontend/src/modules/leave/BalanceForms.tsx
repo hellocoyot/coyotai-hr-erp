@@ -63,7 +63,9 @@ const formClass = 'mx-5 mb-6 flex flex-col gap-4 rounded-xl border p-4 text-sm'
 /** Adds days to a balance or takes some away, with the reason. */
 export function AdjustForm({ employeeId, kind, back }: Props) {
   const { t } = useTranslation()
-  const [way, setWay] = useState<'add' | 'take'>('add')
+  // A comp off is given for a day worked, in its own form.
+  const onlyTake = !!kind.kind.earned
+  const [way, setWay] = useState<'add' | 'take'>(onlyTake ? 'take' : 'add')
   const [days, setDays] = useState('')
   const [reason, setReason] = useState('')
   const change = useBalanceChange('leave.hr.balanceSaved', back)
@@ -80,18 +82,58 @@ export function AdjustForm({ employeeId, kind, back }: Props) {
   return (
     <form noValidate className={formClass} onSubmit={submit}>
       <div>
-        <h3 className="font-semibold">{t('leave.hr.adjust')}</h3>
-        <p className="text-muted-foreground">{t('leave.hr.adjustAbout')}</p>
+        <h3 className="font-semibold">{t(onlyTake ? 'leave.hr.take' : 'leave.hr.adjust')}</h3>
+        <p className="text-muted-foreground">{t(onlyTake ? 'leave.hr.takeAbout' : 'leave.hr.adjustAbout')}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <SelectField label={t('leave.hr.way')} value={way} onChange={(e) => setWay(e.target.value as 'add' | 'take')}>
+        {!onlyTake && <SelectField label={t('leave.hr.way')} value={way} onChange={(e) => setWay(e.target.value as 'add' | 'take')}>
           <option value="add">{t('leave.hr.add')}</option>
           <option value="take">{t('leave.hr.take')}</option>
-        </SelectField>
+        </SelectField>}
         <Field label={t('leave.mine.days')} inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} />
       </div>
       <TextareaField label={t('leave.mine.reason')} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       <Buttons problem={change.problem} busy={change.busy} save={t('leave.hr.save')} back={back} />
+    </form>
+  )
+}
+
+/** Gives a comp off for a day worked that is not in the app. */
+export function CompOffForm({ employeeId, kind, back }: Props) {
+  const { t } = useTranslation()
+  const [worked, setWorked] = useState('')
+  const [days, setDays] = useState('1')
+  const [until, setUntil] = useState('')
+  const [reason, setReason] = useState('')
+  const change = useBalanceChange('leave.hr.caseSaved', back)
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    change.run(!worked ? 'error.leave.comp-off-worked' : reasonOk(reason) ? '' : 'error.leave.reason', () =>
+      api.POST('/api/v1/employees/{employeeId}/leave/comp-off', {
+        params: { path: { employeeId } },
+        body: { leaveTypeId: kind.kind.typeId, worked, days: Number(days), until: until || undefined, reason: reason.trim() },
+      }),
+    )
+  }
+  return (
+    <form noValidate className={formClass} onSubmit={submit}>
+      <div>
+        <h3 className="font-semibold">{t('leave.hr.giveCompOff')}</h3>
+        <p className="text-muted-foreground">{t('leave.hr.compOffAbout')}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('leave.hr.worked')} type="date" value={worked} onChange={(e) => setWorked(e.target.value)} />
+        <SelectField label={t('leave.hr.howMuch')} value={days} onChange={(e) => setDays(e.target.value)}>
+          <option value="1">{t('leave.mine.part.FULL')}</option>
+          <option value="0.5">{t('leave.hr.halfDay')}</option>
+        </SelectField>
+      </div>
+      <div>
+        <Field label={t('leave.hr.useUntil')} type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+        <p className="mt-1 text-xs text-muted-foreground">{t('leave.hr.useUntilHint')}</p>
+      </div>
+      <TextareaField label={t('leave.mine.reason')} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Buttons problem={change.problem} busy={change.busy} save={t('leave.hr.giveCaseSave')} back={back} />
     </form>
   )
 }

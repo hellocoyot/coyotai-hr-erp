@@ -71,7 +71,10 @@ delete from audit_events where entity_id in (select id from test_punches union a
 delete from audit_events where entity_id in (select id from leave_requests where employee_id in (select id from test_employees)
   union all select id from leave_cancellations where employee_id in (select id from test_employees)
   union all select id from leave_openings where employee_id in (select id from test_employees)
-  union all select id from leave_payouts where employee_id in (select id from test_employees));
+  union all select id from leave_payouts where employee_id in (select id from test_employees)
+  union all select id from optional_holiday_picks where employee_id in (select id from test_employees));
+delete from optional_holiday_picks where employee_id in (select id from test_employees);
+delete from leave_expiry_reminders where employee_id in (select id from test_employees);
 delete from leave_payouts where employee_id in (select id from test_employees);
 delete from leave_openings where employee_id in (select id from test_employees);
 delete from leave_balance_lines where employee_id in (select id from test_employees);

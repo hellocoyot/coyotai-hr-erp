@@ -1,5 +1,6 @@
 package ai.coyot.hr.leave.application;
 
+import ai.coyot.hr.attendance.application.DayOffWorkChanged;
 import ai.coyot.hr.attendance.application.HolidaysChanged;
 import ai.coyot.hr.attendance.application.PersonCalendarChanged;
 import ai.coyot.hr.employee.application.JobChanged;
@@ -12,8 +13,10 @@ import org.springframework.stereotype.Component;
 class LeaveCalendarChanges {
 
     private final LeaveRequests requests;
+    private final LeaveBalances balances;
 
-    LeaveCalendarChanges(LeaveRequests requests) {
+    LeaveCalendarChanges(LeaveRequests requests, LeaveBalances balances) {
+        this.balances = balances;
         this.requests = requests;
     }
 
@@ -30,6 +33,11 @@ class LeaveCalendarChanges {
     @EventListener
     void own(PersonCalendarChanged change) {
         requests.recount(change.employeeId(), change.from());
+    }
+
+    @EventListener
+    void work(DayOffWorkChanged change) {
+        balances.workChanged(change.employeeId());
     }
 
     @EventListener

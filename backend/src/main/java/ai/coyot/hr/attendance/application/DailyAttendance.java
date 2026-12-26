@@ -69,13 +69,16 @@ public class DailyAttendance {
     private final PunchDating dating;
     private final ExtraShiftRepository extraShifts;
     private final org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     DailyAttendance(WorkCalendar calendar, PunchRepository punches, AttendanceDayRepository days,
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
             CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc,
             PunchDating dating, ExtraShiftRepository extraShifts,
-            org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave) {
+            org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave,
+            org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.leave = leave;
         this.extraShifts = extraShifts;
         this.dating = dating;
@@ -187,6 +190,10 @@ public class DailyAttendance {
                     cancelPending(existing.getOvertimeStatus(), existing.getOvertimeRequestId());
                     cancelPending(existing.getDayOffStatus(), existing.getDayOffRequestId());
                     days.delete(existing);
+                    if (existing.isWorkedOnOffDay()) {
+                        days.flush();
+                        dayOffWorkChanged(existing);
+                    }
                     written++;
                     continue;
                 }
@@ -404,6 +411,7 @@ public class DailyAttendance {
         if (unchanged) {
             return false;
         }
+        var concernsDayOff = row.isWorkedOnOffDay() || r.workedOnOffDay();
         if (!sameOvertime) {
             cancelPending(row.getOvertimeStatus(), row.getOvertimeRequestId());
             row.setOvertimeRequestId(null);
@@ -435,6 +443,9 @@ public class DailyAttendance {
         var saved = days.saveAndFlush(row);
         var user = people.userIdOf(saved.getEmployeeId());
         if (user.isEmpty()) {
+            if (concernsDayOff) {
+                dayOffWorkChanged(saved);
+            }
             return true; // no sign-in, so nobody can ask for them: HR decides on the Attendance page
         }
         var date = DATE.format(saved.getWorkDate());
@@ -452,7 +463,15 @@ public class DailyAttendance {
                             "Worked", hours(saved.getWorkedMinutes())))));
         }
         days.saveAndFlush(saved);
+        if (concernsDayOff) {
+            dayOffWorkChanged(saved);
+        }
         return true;
+    }
+
+    /** Leave works out again what the day earns. */
+    void dayOffWorkChanged(AttendanceDay day) {
+        events.publishEvent(new DayOffWorkChanged(day.getEmployeeId(), day.getWorkDate()));
     }
 
     private static Map<String, String> overtimeFacts(AttendanceDay day, String date, AttendanceRules.DayRules rules) {
@@ -725,6 +744,7 @@ public class DailyAttendance {
                 day.setDayOffStatus(status);
                 day.touch(event.decidedBy(), clock.instant());
                 days.saveAndFlush(day);
+                dayOffWorkChanged(day);
             });
         } else if (EXTRA_SHIFT_TYPE.equals(event.type())) {
             extraShifts.findByApprovalRequestId(event.requestId()).ifPresent(row -> {

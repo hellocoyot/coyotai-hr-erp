@@ -43,8 +43,8 @@ class LeaveBalances {
     private static final Logger LOG = LoggerFactory.getLogger(LeaveBalances.class);
 
     /**
-     * The one "year" of days that HR gives for each case: a maternity leave may run over the end of a leave year, so its
-     * days belong to none.
+     * The one "year" of days that belong to no leave year: those HR gives for each case (a maternity leave may run over
+     * the end of a year), and compensatory off, where every day has its own last day.
      */
     static final LeaveCredits.Period CASES = new LeaveCredits.Period(LocalDate.of(1900, 1, 1), LocalDate.of(2200, 12, 31));
 
@@ -83,12 +83,13 @@ class LeaveBalances {
     private final PolicyBook book;
     private final PeopleLookup people;
     private final PersonTurn turn;
+    private final CompOffs compOffs;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     LeaveBalances(LeaveBalanceLineRepository lines, LeaveRequestRepository requests, LeaveRequestDayRepository days,
             LeaveOpeningRepository openings, LeavePayoutRepository payouts, LeavePeople leavePeople, PolicyBook book,
-            PeopleLookup people, PersonTurn turn, TransactionTemplate transaction, Clock clock) {
+            PeopleLookup people, PersonTurn turn, CompOffs compOffs, TransactionTemplate transaction, Clock clock) {
         this.lines = lines;
         this.requests = requests;
         this.days = days;
@@ -98,6 +99,7 @@ class LeaveBalances {
         this.book = book;
         this.people = people;
         this.turn = turn;
+        this.compOffs = compOffs;
         this.transaction = transaction;
         this.clock = clock;
     }
@@ -108,7 +110,11 @@ class LeaveBalances {
         var pages = transaction.execute(tx -> book.open());
         for (var id : transaction.execute(tx -> people.allEmployeeIds())) {
             try {
-                added += transaction.execute(tx -> leavePeople.open(id, pages).map(this::credit).orElse(0));
+                added += transaction.execute(tx -> leavePeople.open(id, pages).map(person -> {
+                    var lines = credit(person);
+                    compOffs.remind(person);
+                    return lines;
+                }).orElse(0));
             } catch (RuntimeException e) {
                 LOG.error("Leave credits failed for employee {}", id, e);
             }
@@ -149,7 +155,7 @@ class LeaveBalances {
                 }
             }
         }
-        return added + close(person);
+        return added + close(person) + compOffs.bringUpToDate(person);
     }
 
     /** Makes the lines of a request agree with its days: nothing until it is approved, and nothing for loss of pay. */
@@ -175,6 +181,12 @@ class LeaveBalances {
             }
         }
         close(person);
+    }
+
+    /** Work on a day off changed: what it earns is worked out again at once. */
+    void workChanged(UUID employeeId) {
+        turn.take(employeeId);
+        leavePeople.open(employeeId).filter(p -> p.yearOn(p.today()).isPresent()).ifPresent(compOffs::bringUpToDate);
     }
 
     // ----- the end of a leave year -----
@@ -227,6 +239,11 @@ class LeaveBalances {
                     add(new LeaveBalanceLine(person.id(), type.getId(), place.year(), place.date(), place.kind(), entry.getValue(), null), null);
                     added++;
                 }
+            }
+        }
+        for (var type : person.types()) {
+            if (CompOffs.is(type) && all.containsKey(type.getId())) {
+                added += compOffs.expire(person, type);
             }
         }
         return added;
@@ -384,7 +401,7 @@ class LeaveBalances {
         var cases = year.equals(CASES);
         return found.stream().filter(d -> d.getDays().signum() > 0 && !d.getRequestId().equals(without)).filter(d -> {
             var request = byId.get(d.getRequestId());
-            return request.getLeaveTypeId().equals(type.getId()) && ofCases(person, type, d.getLeaveDate()) == cases
+            return request.getLeaveTypeId().equals(type.getId()) && outsideYears(person, type, d.getLeaveDate()) == cases
                     && (status == null ? request.isLive() : request.getStatus() == status);
         }).map(d -> new Move(d.getLeaveDate(), d.getDays())).toList();
     }
@@ -415,9 +432,13 @@ class LeaveBalances {
         return person.ruleOn(type, day).filter(r -> r.credit() == LeaveRule.Credit.PER_CASE).isPresent();
     }
 
-    /** The balance a day of this kind of leave is taken from: that of its leave year, or the one of the cases. */
+    private boolean outsideYears(LeavePeople.Person person, LeaveType type, LocalDate day) {
+        return CompOffs.is(type) || ofCases(person, type, day);
+    }
+
+    /** The balance a day of this kind of leave is taken from: that of its leave year, or the one that has no year. */
     Optional<LeaveCredits.Period> periodOf(LeavePeople.Person person, LeaveType type, LocalDate day) {
-        return ofCases(person, type, day) ? Optional.of(CASES) : person.yearOn(day);
+        return outsideYears(person, type, day) ? Optional.of(CASES) : person.yearOn(day);
     }
 
     /**
