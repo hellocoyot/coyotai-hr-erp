@@ -451,8 +451,7 @@ class DayCalculatorTest {
     // ----- half a day of leave (step 2.6) -----
 
     private static DayCalculator.Result half(WorkDay d, boolean first, List<Entry> punches) {
-        var other = DayCalculator.besideHalfLeave(d, first);
-        return DayCalculator.withHalfLeave(DayCalculator.otherHalf(DayCalculator.calculate(other, true, punches, true, OT), first));
+        return DayCalculator.withHalfLeave(DayCalculator.calculateBesideLeave(d, first, true, punches, true, OT, false));
     }
 
     @Test
@@ -475,11 +474,56 @@ class DayCalculatorTest {
     }
 
     @Test
-    void workDuringHalfADayOfLeaveEarnsNoOvertime() {
+    void eitherHalfOfLeaveEarnsOvertimeOnlyForWorkAfterTheWholeShift() {
         var office = day(Kind.WORKING, false, OFFICE);
+        // Work during the leave earns none, in either half.
         assertThat(half(office, false, List.of(in(9, 0), out(18, 0))).overtimeMinutes()).isZero();
-        // After the normal end of the day it does, as on any other day.
+        assertThat(half(office, true, List.of(in(9, 0), out(18, 0))).overtimeMinutes()).isZero();
+        // After the normal end of the day it does, the same for both.
         assertThat(half(office, true, List.of(in(13, 30), out(20, 0))).overtimeMinutes()).isEqualTo(120);
+        assertThat(half(office, false, List.of(in(9, 0), out(20, 0))).overtimeMinutes()).isEqualTo(120);
+        // Away for the leave and back in the evening: only the time punched in, not the time since the shift's end.
+        assertThat(half(office, false, List.of(in(9, 0), out(13, 30), in(19, 0), out(20, 30))).overtimeMinutes()).isEqualTo(90);
+        assertThat(half(office, false, List.of(in(9, 0), out(13, 30), in(16, 0), out(19, 0))).overtimeMinutes()).isEqualTo(60);
+        // Two punch-ins in a row: a forgotten punch-out never becomes overtime.
+        assertThat(half(office, false, List.of(in(9, 0), in(19, 0), out(20, 30))).overtimeMinutes()).isEqualTo(90);
+    }
+
+    @Test
+    void theCompanysOvertimeRulesHoldBesideLeaveToo() {
+        var office = day(Kind.WORKING, false, OFFICE);
+        for (var first : List.of(true, false)) {
+            var start = first ? in(13, 30) : in(9, 0);
+            var tooLittle = half(office, first, List.of(start, out(18, OT.minMinutes() - 1)));
+            assertThat(tooLittle.overtimeMinutes()).isZero();
+            var long_ = half(office, first, List.of(start, new Entry(false, MONDAY.atTime(18, 0).plusMinutes(OT.dailyLimitMinutes() + 40))));
+            assertThat(long_.overtimeMinutes()).isEqualTo(OT.dailyLimitMinutes());
+            assertThat(long_.overLimitMinutes()).isEqualTo(40);
+            // An hour late is made up first.
+            var late = half(office, first, List.of(first ? in(14, 30) : in(10, 0), out(20, 30)));
+            assertThat(late.lateMinutes()).isEqualTo(60);
+            assertThat(late.overtimeMinutes()).isEqualTo(90);
+        }
+    }
+
+    @Test
+    void besideLeaveWithFlexibleHoursOvertimeBeginsAfterAWholeDay() {
+        var d = day(Kind.WORKING, false, FLEX);
+        for (var first : List.of(true, false)) {
+            assertThat(half(d, first, List.of(in(9, 0), out(17, 0))).overtimeMinutes()).isZero();
+            // Four hours, a pause and three more: seven hours are no more than a whole day.
+            assertThat(half(d, first, List.of(in(8, 0), out(12, 0), in(18, 0), out(21, 0))).overtimeMinutes()).isZero();
+            assertThat(half(d, first, List.of(in(8, 0), out(20, 0))).overtimeMinutes())
+                    .isEqualTo(calc(d, List.of(in(8, 0), out(20, 0)), true).overtimeMinutes()).isPositive();
+        }
+    }
+
+    @Test
+    void besideSecondHalfLeaveOnANightShiftOvertimeBeginsInTheMorning() {
+        var night = day(Kind.WORKING, false, NIGHT); // 22:00 to 06:00
+        var r = half(night, false, List.of(in(22, 0), new Entry(false, MONDAY.plusDays(1).atTime(7, 0))));
+        assertThat(r.overtimeMinutes()).isEqualTo(60);
+        assertThat(half(night, false, List.of(in(22, 0), new Entry(false, MONDAY.plusDays(1).atTime(5, 0)))).overtimeMinutes()).isZero();
     }
 
     @Test

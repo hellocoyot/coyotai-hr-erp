@@ -163,12 +163,11 @@ public class DailyAttendance {
             var extras = around.extra(day.date()) ? sharedOut(around, day, entries, rule, zones) : null;
             var away = isEmployed ? onLeave.get(day.date()) : null;
             var halfAway = away != null && !away.wholeDay() && day.kind() == WorkCalendar.Kind.WORKING;
-            var toWork = halfAway ? DayCalculator.besideHalfLeave(day, away.firstHalf()) : day;
-            var result = extras == null ? DayCalculator.calculate(toWork, isEmployed, entries, closed, rule, credited.contains(day.date()))
-                    : extras.own(toWork, isEmployed, closed, rule, credited.contains(day.date()));
-            if (halfAway) {
-                result = DayCalculator.otherHalf(result, away.firstHalf());
-            }
+            var credit = credited.contains(day.date());
+            java.util.function.Function<List<Entry>, DayCalculator.Result> ownShift = own -> halfAway
+                    ? DayCalculator.calculateBesideLeave(day, away.firstHalf(), isEmployed, own, closed, rule, credit)
+                    : DayCalculator.calculate(day, isEmployed, own, closed, rule, credit);
+            var result = extras == null ? ownShift.apply(entries) : extras.own(ownShift, isEmployed, closed);
             if (!day.punchNeeded()) {
                 result = DayCalculator.withoutPunching(result, day.kind(), closed);
             }
@@ -524,8 +523,8 @@ public class DailyAttendance {
     private record SharedOut(Duty.Shares shares, java.time.LocalDateTime cameFrom, java.time.LocalDateTime wentTo) {
 
         /** The person's own shift. The day shows its real first in and last out, and is not finished before its extra shifts are. */
-        DayCalculator.Result own(WorkCalendar.WorkDay day, boolean employed, boolean closed, OvertimeRule rule, boolean credit) {
-            var r = DayCalculator.calculate(day, employed, shares.own().entries(), closed, rule, credit);
+        DayCalculator.Result own(java.util.function.Function<List<Entry>, DayCalculator.Result> ownShift, boolean employed, boolean closed) {
+            var r = ownShift.apply(shares.own().entries());
             if (!employed) {
                 return r;
             }

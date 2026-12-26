@@ -10,8 +10,8 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 2: Attendance + Leave** in progress. Steps 2.1 to 2.5 done; the extra step 1.13 (own-record rule) done; step 2.6 (leave in daily use): part 1 of 3 built, waiting for the owner to try it |
-| **Next step** | Owner restarts the backend and tries part 1 of step 2.6 (item 55); then part 2 (HR's screens, opening balances, adjustments, maternity and paternity days) and part 3 (comp off, optional holidays, calendar, year end). The year end is needed before leave years that begin on 1 January 2027 can carry days over |
-| **Blocked by** | Nothing; waiting for the owner to try part 1 of step 2.6 (item 55) |
+| **Next step** | Owner restarts the backend and tries part 1 of step 2.6; Claude builds part 2 (HR's screens, opening balances, adjustments, maternity and paternity days) and part 3 (comp off, optional holidays, calendar, year end). The year end is needed before leave years that begin on 1 January 2027 can carry days over |
+| **Blocked by** | Nothing |
 
 ## Phases
 
@@ -119,7 +119,8 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 52 | **Excused late arrival and overtime.** Someone comes at 10:00 because of duty outside, the manager approves "Do not count this day against me", and the person stays until 20:00. The Late mark goes away, but the late hour is still taken off the overtime (1 hour instead of 2). Should an approved excuse also give the full overtime? Until then they can ask for a punch at 09:00 instead. Claude suggests: yes | Before the pilot (pay depends on it) | ✅ Answered 2026-12-25: two choices, "late mark only" or "late mark and credit for the missed time" (R3, section 9 of the working-time plan). Built the same day, for late and early; the approver picks |
 | 53 | Check the **draft** work-from-home spec ([docs/specs/work-from-home.md](docs/specs/work-from-home.md)): three types (sometimes, fixed days, always), suggested values, 21 questions. Nothing is built, and it is not in PLAN.md until the owner says yes to building it | Not blocking; see item 36 | ⏸ Saved for later (owner, 2026-12-26); the 21 questions are not answered yet |
 | 54 | Answer the 20 questions in the 2.6 spec ([docs/specs/2.6-leave-in-daily-use.md](docs/specs/2.6-leave-in-daily-use.md)); "go with your suggestions" is enough | Step 2.6 | ✅ Answered 2026-12-26: every suggestion accepted, with the comp off reminder and "who else is away" |
-| 55 | Try part 1 of step 2.6, and confirm: with first-half leave, work after the shift end earns overtime; with second-half leave it earns none | Part 2 of step 2.6 | ⏳ Open |
+| 55 | Overtime beside half a day of leave | Part 2 of step 2.6 | ✅ Answered 2026-12-26: the same for both halves, under the usual rules and approval; hours covered by leave are never overtime |
+| 56 | One person is both the reporting manager and the HR manager of a request. Today they approve twice (tested). Should their first approval count for both steps? This would hold for every kind of request, not only leave | Before the pilot | ⏳ Open |
 | 45 | Which Indian states the pilot clients work in, and a labour-law consultant or CA to confirm the leave numbers for those states | Before the pilot | ⏳ Open (not blocking) |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
@@ -263,6 +264,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-26 | **Work from home is built later**, no date set. The draft spec `docs/specs/work-from-home.md` is kept; its 20 questions are answered before building (item 53) | Owner's choice |
 | 2026-12-26 | **Leave and work from home never overlap:** no approved leave and approved work from home for the same time; half a day of each is allowed when they are different halves. Not built. Step 2.6 must record which half a half-day leave is | Owner's rule; the last sentence is Claude's note |
 | 2026-12-26 | **Step 2.6 (leave in daily use): all 20 suggestions accepted**, including two extras that are not in the requirements: a reminder 7 days before a comp off expires, and showing the approver who else is away. Leave by the hour is not built. Built in three parts, the owner tries each | Owner |
+| 2026-12-26 | **Overtime beside half a day of leave: the same for first and second half**, under the company's usual overtime rules and approval. It starts where the whole shift ends (flexible hours: after a whole day's hours) and counts only time punched in; hours covered by leave are never overtime | Owner's decision |
 
 ## Development machine (checked 2026-12-16)
 
@@ -439,3 +441,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-26 | Owner asked whether work from home exists (no) and how companies would set it up, also for people who always work from home. Wrote the draft spec `docs/specs/work-from-home.md` at their request, with 20 questions (item 53). Documents only: no code changed, no tests run, PLAN.md unchanged |
 | 2026-12-26 | Pushed local `main` to GitHub at the owner's request (48 commits, up to d986c07). Owner said step 2.5 is done. Wrote the draft spec of step 2.6 (leave in daily use) with 20 questions (item 54). Documents only: no code changed, no tests run |
 | 2026-12-26 | Built part 1 of step 2.6: My leave, approval, cancelling, balances, leave in attendance and in the month lock. New database file `V202612261100__leave_requests.sql`: restart the backend. The browser check found and fixed a blank page after cancelling a whole leave. 562 server tests, 312 screen tests, lint and build pass. The browser tests for sign-in, leave (new), leave set-up, approvals, corrections, shifts, punching and reports pass on a separate copy of the sample data, now deleted; the other browser tests were not run |
+| 2026-12-26 | Overtime now follows the same rule beside both halves of leave (5 new tests, 567 server tests pass). Checked that one person in both approval steps decides twice (item 56). Started part 2 of step 2.6 |

@@ -220,6 +220,26 @@ class LeaveRequestsApiTest extends IntegrationTest {
         assertThat(lines("Casual leave").getFirst()).containsEntry("kind", "TAKEN").containsEntry("days", -4.0);
     }
 
+    /** The engine never leaves a step out: one person in both steps decides twice, once for each. */
+    @Test
+    void whoIsBothReportingManagerAndHrManagerDecidesTwice() throws Exception {
+        TenantContext.runAs(new TenantContext.Scope(admin.id(), company, Set.of(ai.coyot.hr.tenancy.application.Permission.ROLES_MANAGE), true), () -> {
+            roleService.assign(companies.membershipIdOf(mgr.id()).orElseThrow(),
+                    List.of(new ai.coyot.hr.access.application.RoleService.Assignment(ai.coyot.hr.access.domain.BuiltinRole.HR_MANAGER, null,
+                            ai.coyot.hr.access.domain.ScopeType.COMPANY, List.of())));
+            return null;
+        });
+        var id = asked(ask(casual, "2026-11-05", "2026-11-05"));
+        var approval = (String) request(id).get("approvalRequestId");
+        approve(mgr, approval).andExpect(status().is2xxSuccessful());
+        assertThat(request(id)).containsEntry("status", "WAITING");
+        assertThat(inbox(mgr)).containsExactly(approval);
+        assertThat(inbox(hr)).as("any other HR manager may take the second step").containsExactly(approval);
+        approve(mgr, approval).andExpect(status().is2xxSuccessful());
+        assertThat(request(id)).containsEntry("status", "APPROVED");
+        assertThat(kind("Casual leave")).containsEntry("taken", 1.0);
+    }
+
     @Test
     void theApproverSeesWhoElseIsAwayButNotWhichLeave() throws Exception {
         var ravi = person(false);
@@ -463,6 +483,29 @@ class LeaveRequestsApiTest extends IntegrationTest {
         assertThat(JsonPath.<List<Object>>read(totals, row + "present")).containsExactly(0);
         assertThat(JsonPath.<List<Object>>read(totals, row + "halfDays")).containsExactly(2);
         assertThat(JsonPath.<List<Object>>read(totals, row + "absent")).containsExactly(0.5);
+    }
+
+    @Test
+    void overtimeBesideEitherHalfOfLeaveGoesThroughTheSameApproval() throws Exception {
+        takes(half(casual, "2026-11-05", "FIRST"));
+        takes(half(casual, "2026-11-06", "SECOND"));
+        takes(half(casual, "2026-11-07", "SECOND"));
+        at(LocalDate.of(2026, 11, 9), 12);
+        punches("2026-11-05", "13:30", "20:00");
+        punches("2026-11-06", "09:00", "20:00");
+        punches("2026-11-07", "09:00", "18:00"); // worked through the leave: no overtime
+        for (var date : List.of("2026-11-05", "2026-11-06")) {
+            var day = day(ashaId, LocalDate.parse(date));
+            assertThat(JsonPath.<Integer>read(day, "$.overtimeMinutes")).as(date).isEqualTo(120);
+            assertThat(JsonPath.<String>read(day, "$.overtimeStatus")).as(date).isEqualTo("PENDING");
+        }
+        assertThat(JsonPath.<Integer>read(day(ashaId, LocalDate.of(2026, 11, 7)), "$.overtimeMinutes")).isZero();
+        var waiting = JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[?(@.type=='attendance.overtime')].id");
+        assertThat(waiting).hasSize(2);
+        for (var id : waiting) {
+            approve(mgr, id).andExpect(status().is2xxSuccessful());
+        }
+        assertThat(JsonPath.<String>read(day(ashaId, LocalDate.of(2026, 11, 6)), "$.overtimeStatus")).isEqualTo("APPROVED");
     }
 
     @Test

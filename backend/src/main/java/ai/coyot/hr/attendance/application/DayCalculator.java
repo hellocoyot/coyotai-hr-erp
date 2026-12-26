@@ -187,13 +187,53 @@ final class DayCalculator {
     }
 
     /**
-     * The result of the half that was to be worked, before {@link #adjust}: only its full hours count. Work done during
-     * the leave earns no overtime.
+     * The half that was to be worked on a day with half a day of leave, before {@link #adjust}: only its full hours count.
+     * Overtime follows the company's usual rule for both halves (owner's decision, 2026-12-26): it starts where the whole
+     * shift ends, so the hours covered by the leave are never overtime, and only time punched in counts.
      */
-    static Result otherHalf(Result r, boolean firstHalfOnLeave) {
+    static Result calculateBesideLeave(WorkDay day, boolean firstHalfOnLeave, boolean employed, List<Entry> entries, boolean closed,
+            OvertimeRule rule, boolean credit) {
+        var r = calculate(besideHalfLeave(day, firstHalfOnLeave), employed, entries, closed, rule, credit);
+        var beyond = day.halfDayOff() ? r.overtimeMinutes() + r.overLimitMinutes() : overtimeBesideLeave(day, r, entries, credit, rule);
+        var counted = Math.min(beyond, rule.dailyLimitMinutes());
         return new Result(r.status() == Status.HALF_DAY ? Status.ABSENT : r.status(), r.workedMinutes(), r.lateMinutes(),
-                r.earlyMinutes(), firstHalfOnLeave ? r.overtimeMinutes() : 0, r.workedOnOffDay(), r.firstIn(), r.lastOut(),
-                r.creditMinutes(), firstHalfOnLeave ? r.overLimitMinutes() : 0);
+                r.earlyMinutes(), counted, r.workedOnOffDay(), r.firstIn(), r.lastOut(), r.creditMinutes(), beyond - counted);
+    }
+
+    /** The overtime on a day with half a day of leave, before the daily limit; {@code day} is the whole day, not the half. */
+    private static int overtimeBesideLeave(WorkDay day, Result r, List<Entry> entries, boolean credit, OvertimeRule rule) {
+        var shift = day.shift();
+        var decided = r.status() == Status.PRESENT || r.status() == Status.HALF_DAY || r.status() == Status.ABSENT;
+        if (shift == null || r.lastOut() == null || !decided) {
+            return 0;
+        }
+        int raw;
+        if (shift.flexible()) { // no hours of its own, so it begins after the hours of a whole day
+            var present = (int) present(entries, null).toMinutes();
+            raw = present - breakMinutes(shift, present) - shift.fullDayMinutes();
+        } else {
+            var makeUp = credit || day.date().isBefore(OVERTIME_AFTER_NORMAL_HOURS) ? 0 : r.lateMinutes();
+            raw = (int) present(entries, shiftEnd(day, shift)).toMinutes() - makeUp;
+        }
+        return raw <= 0 || raw < rule.minMinutes() ? 0 : raw;
+    }
+
+    /** The time between each punch-in and the punch-out after it, counted from {@code since}. The time in between is not work. */
+    private static Duration present(List<Entry> entries, LocalDateTime since) {
+        var total = Duration.ZERO;
+        LocalDateTime in = null;
+        for (var e : entries.stream().sorted(java.util.Comparator.comparing(Entry::at)).toList()) {
+            if (e.in()) {
+                in = e.at();
+            } else if (in != null) {
+                var from = since != null && in.isBefore(since) ? since : in;
+                if (e.at().isAfter(from)) {
+                    total = total.plus(Duration.between(from, e.at()));
+                }
+                in = null;
+            }
+        }
+        return total;
     }
 
     /**
