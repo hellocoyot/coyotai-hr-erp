@@ -471,6 +471,33 @@
       "beside-locked": "It follows on a shift in a locked month. Open that month first.",
       "not-for-hr": "This extra shift does not wait for HR.",
       "not-employed": "This person has no job on this day."
+    },
+    "leave": {
+      "type": "You cannot take this kind of leave on these days.",
+      "dates": "Choose the first and the last day. The last day cannot be before the first.",
+      "too-long": "One request can cover up to {{value}} days.",
+      "reason": "Write a reason of 3 to 500 letters.",
+      "no-days": "These are all days off, so no leave is needed.",
+      "half-days": "This kind of leave is for whole days only.",
+      "min-days": "Take at least {{days}} of this leave at a time.",
+      "max-days": "This leave can be at most {{days}} at a time. Leave right before or after it counts too.",
+      "notice": "Ask for this leave at least {{days}} before it begins.",
+      "too-late_zero": "This leave must be asked for before it begins, or on its first day.",
+      "too-late_one": "This leave can be asked for up to {{count}} day after it ends.",
+      "too-late_other": "This leave can be asked for up to {{count}} days after it ends.",
+      "not-yet": "You can use this leave from {{value}}.",
+      "balance": "There are not enough days for {{value}}. Leave you have already asked for is counted too.",
+      "overlap": "You already have leave on {{value}}.",
+      "by-hr": "HR gives these days. Please ask HR.",
+      "not-employed": "You were not employed on one of these days.",
+      "no-job": "Your job details are missing. Please ask HR.",
+      "no-record": "There is no employee record for you in this company.",
+      "decided": "This has already been decided.",
+      "not-sent-back": "Only a request that was sent back can be changed.",
+      "not-approved": "This leave is not approved, so there is nothing to cancel.",
+      "cancel-days": "There is no leave to cancel on these days.",
+      "cancel-open": "You have already asked to cancel days of this leave.",
+      "document-closed": "The document cannot be changed any more."
     }
   },
   "company": {
@@ -819,7 +846,8 @@
     "myAttendance": "My attendance",
     "attendance": "Attendance",
     "time": "Time and attendance",
-    "admin": "Administration"
+    "admin": "Administration",
+    "myLeave": "My leave"
   },
   "modules": {
     "dashboard": "HR dashboard",
@@ -1177,7 +1205,9 @@
       "openAttendance": "Open My attendance",
       "list": "Requests you sent",
       "youSent": "You sent it",
-      "sentOn": "Sent {{date}}"
+      "sentOn": "Sent {{date}}",
+      "changeLeave": "To change it, open this request on My leave and send it again.",
+      "openLeave": "Open My leave"
     }
   },
   "import": {
@@ -2318,7 +2348,7 @@
     "attendance": {
       "previous": "Previous month",
       "next": "Next month",
-      "legend": "P present · H half day · A absent · WO weekly off · HOL holiday · ? missing punch · – no shift · … day not over",
+      "legend": "P present · H half day · A absent · WO weekly off · HOL holiday · ? missing punch · – no shift · L leave · UL unpaid leave · … day not over",
       "status": {
         "PRESENT": "Present",
         "HALF_DAY": "Half day",
@@ -2328,7 +2358,9 @@
         "MISSING_PUNCH": "Missing punch",
         "NO_SHIFT": "No shift",
         "NOT_EMPLOYED": "Not employed",
-        "IN_PROGRESS": "Day not over"
+        "IN_PROGRESS": "Day not over",
+        "ON_LEAVE": "On leave",
+        "UNPAID_LEAVE": "Unpaid leave"
       },
       "late": "Late {{time}}",
       "early": "Left early {{time}}",
@@ -2361,7 +2393,8 @@
         "half": "Half days",
         "absent": "Absent",
         "late": "Days late",
-        "overtime": "Overtime (approved)"
+        "overtime": "Overtime (approved)",
+        "leave": "Leave"
       },
       "hr": {
         "title": "Attendance",
@@ -2384,7 +2417,8 @@
           "check": "To check",
           "date": "Day",
           "status": "Status",
-          "times": "In and out"
+          "times": "In and out",
+          "leave": "Leave"
         },
         "missing_one": "{{count}} missing punch",
         "missing_other": "{{count}} missing punches",
@@ -2489,7 +2523,10 @@
       "credit": "Credit {{time}}",
       "requestWaiting": "Request waiting",
       "overLimit": "{{time}} over the overtime limit, not counted",
-      "longDuty": "Long duty: {{time}}"
+      "longDuty": "Long duty: {{time}}",
+      "halfLeave": "Half day of leave",
+      "halfUnpaidLeave": "Half day of unpaid leave",
+      "workedOnLeave": "Worked on leave"
     },
     "correction": {
       "title": "Ask for a correction",
@@ -2803,6 +2840,93 @@
       "encashLimit": "Pay out at most",
       "encashOnExit": "Pay out on leaving",
       "compOffValidDays": "Lapses after (days)"
+    },
+    "mine": {
+      "title": "My leave",
+      "about": "Your balances and the leave you asked for.",
+      "ask": "Ask for leave",
+      "balances": "Balances",
+      "left": "left",
+      "taken": "{{days}} taken",
+      "waiting": "{{days}} waiting",
+      "toCome": "{{days}} still to come this year",
+      "usableFrom": "You can use it from {{date}}",
+      "noKinds": "No leave policy covers you yet. Please ask HR.",
+      "requests": "Leave you asked for",
+      "none": "You have not asked for any leave yet.",
+      "status": {
+        "WAITING": "Waiting",
+        "SENT_BACK": "Sent back to you",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "WITHDRAWN": "Withdrawn",
+        "CANCELLED": "Cancelled"
+      },
+      "part": {
+        "FULL": "Whole day",
+        "FIRST": "First half",
+        "SECOND": "Second half"
+      },
+      "half": {
+        "FIRST": "first half",
+        "SECOND": "second half"
+      },
+      "kind": "Kind of leave",
+      "choose": "Choose",
+      "from": "First day",
+      "to": "Last day",
+      "howMuch": "How much of the day",
+      "startsAt": "The first day",
+      "endsAt": "The last day",
+      "fromMiddle": "Only the second half",
+      "untilMiddle": "Only the first half",
+      "reason": "Reason",
+      "send": "Send for approval",
+      "sendAgain": "Send again",
+      "sent": "Your leave request was sent.",
+      "sentWithoutFile": "Your leave request was sent, but the document was not saved. Open the request to add it.",
+      "takes": "This takes {{days}}.",
+      "takesOff": "Days off in between count too.",
+      "leaves": "{{days}} left afterwards.",
+      "leavesYear": "{{days}} left afterwards in the leave year from {{date}}.",
+      "unpaid": "You are not paid for these days.",
+      "documentNeeded": "A document, for example a medical certificate, is needed. You can also add it later.",
+      "days": "Days",
+      "dates": "Dates",
+      "document": "Document",
+      "given": "Given",
+      "missing": "Document missing",
+      "notGiven": "Not given",
+      "addDocument": "Choose a document",
+      "replaceDocument": "Replace the document",
+      "openDocument": "Open the document",
+      "documentSaved": "The document was saved.",
+      "documentHint": "PDF, PNG, JPEG or WebP, up to 10 MB. Your manager only sees that you gave it.",
+      "progress": "See who decides",
+      "change": "Change and send again",
+      "withdraw": "Withdraw",
+      "withdrawn": "The request was withdrawn.",
+      "cancel": "Cancel leave",
+      "cancelTitle": "Which days do you want to cancel?",
+      "cancelNow": "This is done at once, and the people who approved it are told.",
+      "cancelAsk": "The leave has begun, so your reporting manager decides.",
+      "cancelSend": "Cancel these days",
+      "cancelReason": "Why?",
+      "cancelled": "The days were cancelled.",
+      "cancelAsked": "Your manager was asked to cancel these days.",
+      "cancelWaiting": "You asked to cancel {{dates}}. Your reporting manager has not decided yet.",
+      "cancelRejected": "Your manager did not agree to cancel {{dates}}.",
+      "keepLeave": "Keep the leave",
+      "kept": "You no longer ask to cancel.",
+      "back": "Back",
+      "lines": {
+        "title": "{{name}}: this year",
+        "none": "Nothing yet this year.",
+        "CREDIT": "Added",
+        "TAKEN": "Leave taken",
+        "RETURNED": "Given back"
+      },
+      "yearOf": "Leave year {{from}} to {{to}}"
     }
   }
 }

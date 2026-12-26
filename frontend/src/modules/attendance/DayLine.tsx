@@ -11,6 +11,8 @@ export function DayBadges({ day }: { day: DayView }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant={statusLook[day.status].variant}>{t(`time.attendance.status.${day.status}`)}</Badge>
+      {[day.paidLeaveDays, day.unpaidLeaveDays].map((days, i) => days === 0.5 && <Badge key={i} variant="info">{t(i === 0 ? 'time.attendance.halfLeave' : 'time.attendance.halfUnpaidLeave')}</Badge>)}
+      {(day.status === 'ON_LEAVE' || day.status === 'UNPAID_LEAVE') && day.workedMinutes > 0 && <Badge variant="warning">{t('time.attendance.workedOnLeave')}</Badge>}
       {day.lateMinutes > 0 && <Badge variant="warning">{t('time.attendance.late', { time: minutesText(day.lateMinutes) })}</Badge>}
       {day.earlyMinutes > 0 && <Badge variant="warning">{t('time.attendance.early', { time: minutesText(day.earlyMinutes) })}</Badge>}
       {day.workedOnOffDay && <Badge variant={day.dayOffStatus === 'PENDING' ? 'warning' : 'outline'}>{t(`time.attendance.workedOff.${day.dayOffStatus}`)}</Badge>}

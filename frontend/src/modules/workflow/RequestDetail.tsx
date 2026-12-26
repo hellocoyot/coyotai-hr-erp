@@ -230,6 +230,15 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
         </div>
       )}
 
+      {own && request.status === 'SENT_BACK' && request.type === 'leave.request' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-info-soft px-4 py-3 text-sm text-info">
+          <p className="min-w-0">{t('approvals.mine.changeLeave')}</p>
+          <Button asChild size="sm" variant="outline" className="text-foreground">
+            <Link to="/me/leave">{t('approvals.mine.openLeave')}</Link>
+          </Button>
+        </div>
+      )}
+
       {choice && (
         <p className="rounded-xl border bg-muted/60 px-4 py-3.5 text-sm">
           <span className="block text-muted-foreground">{t('approvals.chosen')}</span>

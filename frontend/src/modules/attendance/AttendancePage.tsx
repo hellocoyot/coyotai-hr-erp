@@ -26,7 +26,7 @@ import { DayBadges, DayTimes } from './DayLine'
 import { ExtraShiftsButton } from './ExtraShiftsSheet'
 import { PersonSearch } from '../employee/PersonSearch'
 import { SetupWarnings } from './SetupWarnings'
-import { currentMonth, type DayView, minutesText, monthRange, moveMonth } from './attendanceValues'
+import { currentMonth, type DayView, leaveDays, minutesText, monthRange, moveMonth } from './attendanceValues'
 
 const PAGE = 25
 
@@ -105,6 +105,7 @@ export function AttendancePage() {
     { key: 'present', head: col('present'), number: true, cell: (p) => <Count value={p.present} /> },
     { key: 'half', head: col('half'), number: true, cell: (p) => <Count value={p.halfDays} /> },
     { key: 'absent', head: col('absent'), number: true, cell: (p) => <Count value={p.absent} className="text-danger" /> },
+    { key: 'leave', head: col('leave'), number: true, cell: (p) => <Count value={leaveDays(p)} /> },
     { key: 'off', head: col('off'), number: true, cell: (p) => <Count value={p.weeklyOffs + p.holidays} /> },
     { key: 'late', head: col('late'), number: true, cell: (p) => <Count value={p.lateDays} className="text-warning" /> },
     { key: 'worked', head: col('worked'), number: true, cell: (p) => <Count value={p.workedMinutes} text={minutesText(p.workedMinutes)} /> },

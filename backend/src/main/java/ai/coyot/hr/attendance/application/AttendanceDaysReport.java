@@ -76,7 +76,9 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Column("extraStatus", "Extra shift approval", Type.TEXT, false),
                 new Column("longDuty", "Long duty (hours)", Type.NUMBER, false),
                 new Column("workedOff", "Worked on a day off", Type.TEXT, false),
-                new Column("dayOffStatus", "Day off approval", Type.TEXT, false));
+                new Column("dayOffStatus", "Day off approval", Type.TEXT, false),
+                new Column("paidLeave", "Leave (days)", Type.NUMBER, false),
+                new Column("unpaidLeave", "Unpaid leave (days)", Type.NUMBER, false));
     }
 
     @Override
@@ -133,6 +135,8 @@ class AttendanceDaysReport implements ReportDefinition {
             row.put("longDuty", Math.round(d.longDutyMinutes() / 6.0) / 10.0);
             row.put("workedOff", d.workedOnOffDay() ? "Yes" : "");
             row.put("dayOffStatus", label(d.dayOffStatus()));
+            row.put("paidLeave", d.paidLeaveDays().doubleValue());
+            row.put("unpaidLeave", d.unpaidLeaveDays().doubleValue());
             out.add(row);
         }
         return out;
@@ -172,6 +176,8 @@ class AttendanceDaysReport implements ReportDefinition {
             case NO_SHIFT -> "No shift";
             case NOT_EMPLOYED -> "Not employed";
             case IN_PROGRESS -> "In progress";
+            case ON_LEAVE -> "On leave";
+            case UNPAID_LEAVE -> "Unpaid leave";
         };
     }
 }

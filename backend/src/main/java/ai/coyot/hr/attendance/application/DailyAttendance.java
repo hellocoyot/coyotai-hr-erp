@@ -68,12 +68,15 @@ public class DailyAttendance {
     private final JdbcTemplate jdbc;
     private final PunchDating dating;
     private final ExtraShiftRepository extraShifts;
+    private final org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave;
 
     DailyAttendance(WorkCalendar calendar, PunchRepository punches, AttendanceDayRepository days,
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
             CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc,
-            PunchDating dating, ExtraShiftRepository extraShifts) {
+            PunchDating dating, ExtraShiftRepository extraShifts,
+            org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave) {
+        this.leave = leave;
         this.extraShifts = extraShifts;
         this.dating = dating;
         this.jdbc = jdbc;
@@ -126,6 +129,7 @@ public class DailyAttendance {
                 .forEach(e -> extraRows.computeIfAbsent(e.getWorkDate(), k -> new ArrayList<>()).add(e));
         var around = new Around(employeeId, worked, byDay, extraRows.keySet());
         var longest = longestDuties(around, from, to, zones);
+        var onLeave = leave.stream().findFirst().map(l -> l.approved(employeeId, from, to)).orElse(Map.of());
         var breaks = modules.breaksOf(TenantContext.current().tenantId(), "attendance");
         for (var day : worked) {
             var dayRules = rulesByDay.apply(day.date());
@@ -140,7 +144,7 @@ public class DailyAttendance {
             var isEmployed = employed.contains(day.date());
             if (zone == null) {
                 if (existing != null && existing.getStatus() != AttendanceDay.Status.NOT_EMPLOYED) {
-                    write(existing, DayCalculator.calculate(day, false, List.of(), true, rule), day, now, dayRules, null, false, 0);
+                    write(existing, DayCalculator.calculate(day, false, List.of(), true, rule), day, now, dayRules, null, false, 0, null);
                     written++;
                 }
                 forget(extraRows.get(day.date()));
@@ -157,8 +161,14 @@ public class DailyAttendance {
             }
             var closed = closed(day, zone, now) && !stillIn(around, day, punched, now.atZone(zone).toLocalDateTime());
             var extras = around.extra(day.date()) ? sharedOut(around, day, entries, rule, zones) : null;
-            var result = extras == null ? DayCalculator.calculate(day, isEmployed, entries, closed, rule, credited.contains(day.date()))
-                    : extras.own(day, isEmployed, closed, rule, credited.contains(day.date()));
+            var away = isEmployed ? onLeave.get(day.date()) : null;
+            var halfAway = away != null && !away.wholeDay() && day.kind() == WorkCalendar.Kind.WORKING;
+            var toWork = halfAway ? DayCalculator.besideHalfLeave(day, away.firstHalf()) : day;
+            var result = extras == null ? DayCalculator.calculate(toWork, isEmployed, entries, closed, rule, credited.contains(day.date()))
+                    : extras.own(toWork, isEmployed, closed, rule, credited.contains(day.date()));
+            if (halfAway) {
+                result = DayCalculator.otherHalf(result, away.firstHalf());
+            }
             if (!day.punchNeeded()) {
                 result = DayCalculator.withoutPunching(result, day.kind(), closed);
             }
@@ -191,9 +201,14 @@ public class DailyAttendance {
                 row.setMarkedAbsentReason(null); // the punches were put right
             }
             result = DayCalculator.adjust(result, day.kind(), row.getMarkedAbsentReason() != null, regularized.get(day.date()));
+            if (halfAway) {
+                result = DayCalculator.withHalfLeave(result);
+            } else if (away != null && away.wholeDay()) {
+                result = DayCalculator.onLeave(result, away.paid().signum() > 0);
+            }
             var duty = longest.getOrDefault(day.date(), 0);
             var tooLong = isEmployed && dayRules.longDutyMinutes() > 0 && duty > dayRules.longDutyMinutes() ? duty : 0;
-            if (write(row, result, day, now, dayRules, zone, closed, tooLong)) {
+            if (write(row, result, day, now, dayRules, zone, closed, tooLong, away)) {
                 written++;
             }
             if (isEmployed && !day.extras().isEmpty()) {
@@ -204,6 +219,20 @@ public class DailyAttendance {
         requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.OPEN && c.getApprovalRequestId() != null)
                 .forEach(c -> approvals.refresh(c.getApprovalRequestId(), payload.of(c)));
         return written;
+    }
+
+    /** One task at a time for one person, until the transaction ends. For the leave module, which takes the same turn. */
+    public void oneAtATime(UUID employeeId) {
+        PunchDating.oneAtATime(jdbc, employeeId);
+    }
+
+    /** Leave was approved or given back on these days: those that have come are worked out again. */
+    @Transactional
+    public void leaveChanged(UUID employeeId, LocalDate from, LocalDate to) {
+        var last = to.isAfter(lastDay()) ? lastDay() : to;
+        if (!from.isAfter(last)) {
+            recalculate(employeeId, from, last);
+        }
     }
 
     /** A punch of this day was added or cancelled: the punches after it may now count for another day. */
@@ -353,7 +382,9 @@ public class DailyAttendance {
 
     /** Saves the result when anything changed, and sends what now needs approval. Returns whether it did. */
     private boolean write(AttendanceDay row, DayCalculator.Result r, WorkCalendar.WorkDay day, Instant now,
-            AttendanceRules.DayRules rules, ZoneId zone, boolean closed, int longDuty) {
+            AttendanceRules.DayRules rules, ZoneId zone, boolean closed, int longDuty, LeaveOnDays.DayLeave away) {
+        var paidLeave = away == null ? java.math.BigDecimal.ZERO : away.paid();
+        var unpaidLeave = away == null ? java.math.BigDecimal.ZERO : away.unpaid();
         var status = AttendanceDay.Status.valueOf(r.status().name());
         var shiftId = day.shift() == null ? null : day.shift().id();
         var firstIn = r.firstIn() == null || zone == null ? null : r.firstIn().atZone(zone).toInstant();
@@ -366,6 +397,7 @@ public class DailyAttendance {
                 && row.getLateMinutes() == r.lateMinutes() && row.getEarlyMinutes() == r.earlyMinutes()
                 && row.getCreditMinutes() == r.creditMinutes()
                 && row.getOverLimitMinutes() == r.overLimitMinutes() && row.getLongDutyMinutes() == longDuty
+                && row.getPaidLeaveDays().compareTo(paidLeave) == 0 && row.getUnpaidLeaveDays().compareTo(unpaidLeave) == 0
                 && row.isWorkedOnOffDay() == r.workedOnOffDay() && sameOvertime && sameDayOff
                 && java.util.Objects.equals(row.getLocationId(), day.locationId())
                 && java.util.Objects.equals(row.getShiftId(), shiftId)
@@ -395,6 +427,8 @@ public class DailyAttendance {
         row.setOverLimitMinutes(r.overLimitMinutes());
         row.setLongDutyMinutes(longDuty);
         row.setWorkedOnOffDay(r.workedOnOffDay());
+        row.setPaidLeaveDays(paidLeave);
+        row.setUnpaidLeaveDays(unpaidLeave);
         row.setFirstIn(firstIn);
         row.setLastOut(lastOut);
         row.setCalculatedAt(now);

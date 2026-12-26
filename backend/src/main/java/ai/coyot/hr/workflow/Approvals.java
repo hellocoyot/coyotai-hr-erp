@@ -153,12 +153,15 @@ public class Approvals {
     private final ApplicationEventPublisher events;
     private final ObjectProvider<OrgChart> orgChart;
     private final ObjectProvider<ApprovalChoices> choices;
+    private final ObjectProvider<ApprovalFacts> facts;
     private final Clock clock;
 
     Approvals(JdbcTemplate jdbc, TransactionTemplate transaction, ApprovalChains chains,
             ApprovalDelegations delegations, RoleLookup roles, CompanyService company, UserDirectory users,
             Notifications notifications, AuditLog audit, ApplicationEventPublisher events,
-            ObjectProvider<OrgChart> orgChart, ObjectProvider<ApprovalChoices> choices, Clock clock) {
+            ObjectProvider<OrgChart> orgChart, ObjectProvider<ApprovalChoices> choices,
+            ObjectProvider<ApprovalFacts> facts, Clock clock) {
+        this.facts = facts;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.chains = chains;
@@ -461,7 +464,7 @@ public class Approvals {
             var type = chains.type(req.type());
             var editable = type.startable();
             var view = views(List.of(req), acting, me).get(0);
-            return new Detail(view, req.payload(),
+            return new Detail(view, shown(req, me),
                     steps.stream().map(s -> stepView(s, names, roleNames)).toList(),
                     eventRows.stream().map(e -> new EventView((Instant) e[0], e[1] == null ? null : names.get(e[1]),
                             (String) e[2], (String) e[3])).toList(),
@@ -469,6 +472,23 @@ public class Approvals {
                     req.requesterId().equals(me) && req.status().equals("SENT_BACK") && editable, editable,
                     choices(req), req.choice());
         });
+    }
+
+    /** What the request was sent with and, while it is open, what its module says about it now. */
+    private Map<String, String> shown(Req req, UUID me) {
+        var out = new java.util.LinkedHashMap<>(req.payload());
+        if (req.status().equals("PENDING") || req.status().equals("SENT_BACK")) {
+            facts.stream().filter(f -> f.type().equals(req.type()))
+                    .forEach(f -> out.putAll(f.facts(req.subjectRef(), req.requesterId().equals(me))));
+        }
+        return out;
+    }
+
+    /** Everyone who approved a step of this request. */
+    public List<UUID> approversOf(UUID id) {
+        return transaction.execute(tx -> jdbc.queryForList(
+                "select distinct actor_id from approval_events where request_id = ? and action = 'APPROVED' and actor_id is not null",
+                UUID.class, id));
     }
 
     /** The people of the company, for choosing a stand-in or a named approver. */

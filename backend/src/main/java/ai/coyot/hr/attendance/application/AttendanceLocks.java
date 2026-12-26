@@ -61,11 +61,13 @@ public class AttendanceLocks {
     private final ExtraShiftRepository extraShifts;
     /** Asked for late: the calculation itself asks this class whether a month is locked. */
     private final ObjectProvider<DailyAttendance> daily;
+    private final ObjectProvider<LeaveOnDays> leave;
 
     AttendanceLocks(AttendanceLockRepository locks, PeopleLookup people, OrganizationLookup organization,
             AuditLog audit, TransactionTemplate transaction, Clock clock, AttendanceDayRepository days,
             AttendanceCorrectionRepository corrections, ObjectProvider<DailyAttendance> daily,
-            ExtraShiftRepository extraShifts) {
+            ExtraShiftRepository extraShifts, ObjectProvider<LeaveOnDays> leave) {
+        this.leave = leave;
         this.extraShifts = extraShifts;
         this.days = days;
         this.corrections = corrections;
@@ -87,7 +89,8 @@ public class AttendanceLocks {
                 .map(OrganizationLookup.Branch::legalEntityId);
     }
 
-    boolean isLockedFor(UUID employeeId, LocalDate day) {
+    /** Whether the month is locked for the legal company the person belonged to on that day. For other modules too. */
+    public boolean isLockedFor(UUID employeeId, LocalDate day) {
         return legalEntityOn(employeeId, day).map(e -> isLocked(e, day)).orElse(false);
     }
 
@@ -217,6 +220,7 @@ public class AttendanceLocks {
                 .forEach(d -> waiting.add(Map.entry(d.getEmployeeId(), d.getWorkDate())));
         extra.stream().filter(e -> e.getApprovalStatus() == AttendanceDay.OvertimeStatus.PENDING)
                 .forEach(e -> waiting.add(Map.entry(e.getEmployeeId(), e.getWorkDate())));
+        leave.ifAvailable(l -> l.waiting(start, end).forEach(w -> waiting.add(Map.entry(w.employeeId(), w.date()))));
         waiting.removeIf(w -> legalEntityOn(w.getKey(), w.getValue()).filter(legalEntityId::equals).isEmpty());
         if (!waiting.isEmpty()) {
             throw new AttendanceException("lock.waiting", named(waiting));

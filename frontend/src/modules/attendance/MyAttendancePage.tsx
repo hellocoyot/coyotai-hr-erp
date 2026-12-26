@@ -13,7 +13,7 @@ import { Segments } from '../../components/Tabs'
 import { useWide } from '../../components/useWide'
 import { formatDate, type TimeFormat } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
-import { calendarWeeks, currentMonth, minutesText, monthRange, moveMonth, statusLook, type Cell, type DayView } from './attendanceValues'
+import { calendarWeeks, currentMonth, dayTotals, minutesText, monthRange, moveMonth, statusLook, type Cell, type DayView } from './attendanceValues'
 import { CorrectionForm } from './CorrectionForm'
 import { DayBadges, DayTimes } from './DayLine'
 import { extraName } from './extraShifts'
@@ -59,7 +59,7 @@ export function MyAttendancePage() {
     },
   })
   const rows = (days.data ?? []).filter((d) => d.status !== 'NOT_EMPLOYED')
-  const count = (status: string) => rows.filter((d) => d.status === status).length
+  const total = dayTotals(rows)
   const overtime = rows.filter((d) => d.overtimeStatus === 'APPROVED').reduce((sum, d) => sum + d.overtimeMinutes, 0)
   const monthName = (style: 'long' | 'short') => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: style, year: 'numeric' })
   const fullDate = (date: string) => `${weekdayText(date)} ${formatDate(date, dateFormat)}`
@@ -138,12 +138,13 @@ export function MyAttendancePage() {
           {days.isSuccess && (
             <>
               {/* The lines between the totals are the background showing through, so they fit any number of rows. */}
-              <dl className="grid grid-cols-6 gap-px border-y bg-border sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.45fr)]">
-                <Total label={t('time.attendance.summary.present')} value={String(count('PRESENT'))} look="bg-success" />
-                <Total label={t('time.attendance.summary.half')} value={String(count('HALF_DAY'))} look="bg-warning" />
-                <Total label={t('time.attendance.summary.absent')} value={String(count('ABSENT'))} look="bg-danger" />
-                <Total half label={t('time.attendance.summary.late')} value={String(rows.filter((d) => d.lateMinutes > 0).length)} look="bg-highlight" />
-                <Total half label={t('time.attendance.summary.overtime')} value={minutesText(overtime)} look="bg-info" />
+              <dl className={`grid grid-cols-6 gap-px border-y bg-border ${total.leave > 0 ? 'sm:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.45fr)]' : 'sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.45fr)]'}`}>
+                <Total label={t('time.attendance.summary.present')} value={String(total.present)} look="bg-success" />
+                <Total label={t('time.attendance.summary.half')} value={String(total.half)} look="bg-warning" />
+                <Total label={t('time.attendance.summary.absent')} value={String(total.absent)} look="bg-danger" />
+                {total.leave > 0 && <Total label={t('time.attendance.summary.leave')} value={String(total.leave)} look="bg-info" />}
+                <Total half={total.leave === 0} label={t('time.attendance.summary.late')} value={String(rows.filter((d) => d.lateMinutes > 0).length)} look="bg-highlight" />
+                <Total half={total.leave === 0} label={t('time.attendance.summary.overtime')} value={minutesText(overtime)} look="bg-primary" />
               </dl>
               {view === 'calendar' && (
                 <div className="p-2 sm:p-4">

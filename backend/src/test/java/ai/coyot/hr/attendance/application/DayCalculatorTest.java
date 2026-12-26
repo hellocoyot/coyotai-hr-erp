@@ -447,4 +447,60 @@ class DayCalculatorTest {
                 new Entry(false, MONDAY.plusDays(1).atTime(4, 0))), true);
         assertThat(early.earlyMinutes()).isEqualTo(120);
     }
+
+    // ----- half a day of leave (step 2.6) -----
+
+    private static DayCalculator.Result half(WorkDay d, boolean first, List<Entry> punches) {
+        var other = DayCalculator.besideHalfLeave(d, first);
+        return DayCalculator.withHalfLeave(DayCalculator.otherHalf(DayCalculator.calculate(other, true, punches, true, OT), first));
+    }
+
+    @Test
+    void halfADayOfLeaveSplitsTheShiftInTheMiddle() {
+        var office = day(Kind.WORKING, false, OFFICE);
+        assertThat(DayCalculator.besideHalfLeave(office, true).shift().startTime()).isEqualTo(LocalTime.of(13, 30));
+        assertThat(DayCalculator.besideHalfLeave(office, false).shift().endTime()).isEqualTo(LocalTime.of(13, 30));
+        // 13:30 to 18:00 less half the break is half of the 8 hours.
+        var afternoon = half(office, true, List.of(in(13, 30), out(18, 0)));
+        assertThat(afternoon.status()).isEqualTo(Status.PRESENT);
+        assertThat(afternoon.workedMinutes()).isEqualTo(240);
+        assertThat(afternoon.lateMinutes()).isZero();
+        assertThat(half(office, true, List.of(in(13, 45), out(18, 15))).lateMinutes()).isEqualTo(15);
+        var morning = half(office, false, List.of(in(9, 0), out(13, 30)));
+        assertThat(morning.status()).isEqualTo(Status.PRESENT);
+        assertThat(morning.earlyMinutes()).isZero();
+        // The other half was not worked, or too short: the leave alone makes it a half day.
+        assertThat(half(office, false, List.of()).status()).isEqualTo(Status.HALF_DAY);
+        assertThat(half(office, false, List.of(in(9, 0), out(12, 0))).status()).isEqualTo(Status.HALF_DAY);
+    }
+
+    @Test
+    void workDuringHalfADayOfLeaveEarnsNoOvertime() {
+        var office = day(Kind.WORKING, false, OFFICE);
+        assertThat(half(office, false, List.of(in(9, 0), out(18, 0))).overtimeMinutes()).isZero();
+        // After the normal end of the day it does, as on any other day.
+        assertThat(half(office, true, List.of(in(13, 30), out(20, 0))).overtimeMinutes()).isEqualTo(120);
+    }
+
+    @Test
+    void halfANightShiftMayBeginAfterMidnight() {
+        var night = day(Kind.WORKING, false, NIGHT); // 22:00 to 06:00, middle 02:00 on Tuesday
+        var second = DayCalculator.besideHalfLeave(night, true);
+        assertThat(second.date()).isEqualTo(MONDAY.plusDays(1));
+        assertThat(second.shift().startTime()).isEqualTo(LocalTime.of(2, 0));
+        var r = half(night, true, List.of(new Entry(true, MONDAY.plusDays(1).atTime(2, 0)), new Entry(false, MONDAY.plusDays(1).atTime(6, 0))));
+        assertThat(r.status()).isEqualTo(Status.PRESENT);
+        assertThat(r.lateMinutes()).isZero();
+        assertThat(half(night, false, List.of(in(22, 0), new Entry(false, MONDAY.plusDays(1).atTime(2, 0)))).status()).isEqualTo(Status.PRESENT);
+    }
+
+    @Test
+    void aWholeDayOfLeaveStaysLeaveWhateverWasPunched() {
+        var worked = calc(day(Kind.WORKING, false, OFFICE), List.of(in(9, 0), out(21, 0)), true);
+        var r = DayCalculator.onLeave(worked, true);
+        assertThat(r.status()).isEqualTo(Status.ON_LEAVE);
+        assertThat(r.workedMinutes()).isEqualTo(worked.workedMinutes());
+        assertThat(r.overtimeMinutes()).isZero();
+        assertThat(DayCalculator.onLeave(worked, false).status()).isEqualTo(Status.UNPAID_LEAVE);
+    }
 }

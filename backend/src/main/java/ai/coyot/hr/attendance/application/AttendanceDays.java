@@ -7,6 +7,7 @@ import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository;
 import ai.coyot.hr.audit.AuditLog;
 import ai.coyot.hr.workflow.Approvals;
+import java.math.BigDecimal;
 import java.time.Clock;
 import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
 import ai.coyot.hr.attendance.infrastructure.ShiftRepository;
@@ -80,7 +81,10 @@ public class AttendanceDays {
             /** The length of a duty that began on this day, when it was longer than the company's warning; else 0. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyMinutes,
             /** The extra shifts of the day; their hours are not in the worked minutes above. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ExtraShiftService.View> extraShifts) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ExtraShiftService.View> extraShifts,
+            /** Approved leave on the day: 0, 0.5 or 1 of each. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal paidLeaveDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unpaidLeaveDays) {
     }
 
     @Schema(name = "AttendanceDayPage")
@@ -97,7 +101,8 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String employeeName,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int present,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int halfDays,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int absent,
+            /** With half a day for a day of half leave whose other half was not worked. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal absent,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int weeklyOffs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int holidays,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int missingPunch,
@@ -115,7 +120,9 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int extraOvertimeApprovedMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int extraShiftsPending,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overLimitMinutes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyDays) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal paidLeaveDays,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unpaidLeaveDays) {
     }
 
     private final AttendanceDayRepository days;
@@ -398,20 +405,29 @@ public class AttendanceDays {
                     d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d),
                     d.getDayOffStatus(), dayOffForHr(d), punchNeeded.containsKey(d.getEmployeeId())
                             && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate()), d.getCreditMinutes(),
-                    d.getOverLimitMinutes(), d.getLongDutyMinutes(), extraByDay.getOrDefault(key, List.of())));
+                    d.getOverLimitMinutes(), d.getLongDutyMinutes(), extraByDay.getOrDefault(key, List.of()),
+                    d.getPaidLeaveDays(), d.getUnpaidLeaveDays()));
         }
         return out;
     }
 
     private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows, List<ExtraShift> extras) {
-        int present = 0, half = 0, absent = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
+        int present = 0, half = 0, absentHalves = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
                 workedOff = 0, worked = 0, otApproved = 0, otPending = 0, workedOffPending = 0, overLimit = 0, longDuty = 0, extraOvertime = 0, extraPending = 0;
         var extraShifts = 0.0;
         for (var d : rows) {
+            // Half a day of leave is in the leave days; here only what became of the other half.
+            var halfLeave = d.getPaidLeaveDays().add(d.getUnpaidLeaveDays()).signum() > 0;
             switch (d.getStatus()) {
-                case PRESENT -> present++;
-                case HALF_DAY -> half++;
-                case ABSENT -> absent++;
+                case PRESENT -> {
+                    present += halfLeave ? 0 : 1;
+                    half += halfLeave ? 1 : 0;
+                }
+                case HALF_DAY -> {
+                    half += halfLeave ? 0 : 1;
+                    absentHalves += halfLeave ? 1 : 0;
+                }
+                case ABSENT -> absentHalves += 2;
                 case WEEKLY_OFF -> off++;
                 case HOLIDAY -> holiday++;
                 case MISSING_PUNCH -> missing++;
@@ -442,7 +458,9 @@ public class AttendanceDays {
             }
         }
         return new Totals(id, label == null ? "" : label.number(), label == null ? "" : label.name(), present, half,
-                absent, off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending,
-                workedOffPending, extraShifts, extraOvertime, extraPending, overLimit, longDuty);
+                absentHalves % 2 == 0 ? BigDecimal.valueOf(absentHalves / 2) : BigDecimal.valueOf(absentHalves * 5L, 1), off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending,
+                workedOffPending, extraShifts, extraOvertime, extraPending, overLimit, longDuty,
+                rows.stream().map(AttendanceDay::getPaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add),
+                rows.stream().map(AttendanceDay::getUnpaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 }

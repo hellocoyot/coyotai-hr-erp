@@ -1,0 +1,48 @@
+package ai.coyot.hr.leave.domain;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/** One line of a balance. Lines are only added (the database refuses anything else); a balance is their sum. */
+@Entity
+@Table(name = "leave_balance_lines")
+public class LeaveBalanceLine extends LeaveRecord {
+
+    public enum Kind { CREDIT, TAKEN, RETURNED }
+
+    private UUID employeeId;
+    private UUID leaveTypeId;
+    private LocalDate yearStart;
+    private LocalDate lineDate;
+    @Enumerated(EnumType.STRING)
+    private Kind kind;
+    private BigDecimal days;
+    private UUID requestId;
+
+    protected LeaveBalanceLine() {
+    }
+
+    public LeaveBalanceLine(UUID employeeId, UUID leaveTypeId, LocalDate yearStart, LocalDate lineDate, Kind kind,
+            BigDecimal days, UUID requestId) {
+        this.employeeId = employeeId;
+        this.leaveTypeId = leaveTypeId;
+        this.yearStart = yearStart;
+        this.lineDate = lineDate;
+        this.kind = kind;
+        this.days = days;
+        this.requestId = requestId;
+    }
+
+    public UUID getEmployeeId() { return employeeId; }
+    public UUID getLeaveTypeId() { return leaveTypeId; }
+    public LocalDate getYearStart() { return yearStart; }
+    public LocalDate getLineDate() { return lineDate; }
+    public Kind getKind() { return kind; }
+    public BigDecimal getDays() { return days; }
+    public UUID getRequestId() { return requestId; }
+}

@@ -23,7 +23,8 @@ import java.util.List;
  */
 final class DayCalculator {
 
-    enum Status { PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, MISSING_PUNCH, NO_SHIFT, NOT_EMPLOYED, IN_PROGRESS }
+    enum Status { PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, MISSING_PUNCH, NO_SHIFT, NOT_EMPLOYED, IN_PROGRESS,
+        ON_LEAVE, UNPAID_LEAVE }
 
     /** A punch on the branch's clock. */
     record Entry(boolean in, LocalDateTime at) {
@@ -152,6 +153,67 @@ final class DayCalculator {
         }
         return r.status() != Status.MISSING_PUNCH ? r
                 : new Result(kind == Kind.WEEKLY_OFF ? Status.WEEKLY_OFF : Status.HOLIDAY, 0, 0, 0, 0, false, r.firstIn(), r.lastOut());
+    }
+
+    // ----- leave -----
+
+    /**
+     * The part of the day that is left to work beside half a day of leave: the shift is cut in the middle, and the
+     * hours for a full day, for a half day and the break are halved. So coming for the other half on time is the whole
+     * of what is expected. A day without a shift, or with half of it off already, stays as it is.
+     */
+    static WorkDay besideHalfLeave(WorkDay day, boolean firstHalfOnLeave) {
+        var s = day.shift();
+        if (s == null || day.kind() != Kind.WORKING || day.halfDayOff()) {
+            return day;
+        }
+        if (s.flexible()) {
+            return with(day, day.date(), new ShiftRules(s.id(), s.name(), true, null, null, false, s.breakMinutes() / 2,
+                    s.fullDayMinutes() / 2, s.halfDayMinutes() / 2, s.lateGraceMinutes(), s.earlyGraceMinutes()));
+        }
+        var start = day.date().atTime(s.startTime());
+        var end = shiftEnd(day, s);
+        var middle = start.plusMinutes(Duration.between(start, end).toMinutes() / 2);
+        var from = firstHalfOnLeave ? middle : start;
+        var to = firstHalfOnLeave ? end : middle;
+        return with(day, from.toLocalDate(), new ShiftRules(s.id(), s.name(), false, from.toLocalTime(), to.toLocalTime(),
+                to.toLocalDate().isAfter(from.toLocalDate()), s.breakMinutes() / 2, s.fullDayMinutes() / 2,
+                s.halfDayMinutes() / 2, s.lateGraceMinutes(), s.earlyGraceMinutes()));
+    }
+
+    private static WorkDay with(WorkDay day, LocalDate date, ShiftRules shift) {
+        return new WorkDay(date, day.kind(), day.halfDayOff(), day.holidayName(), day.optionalHolidayName(), day.locationId(),
+                day.shiftSource(), shift, day.punchNeeded(), day.extras());
+    }
+
+    /**
+     * The result of the half that was to be worked, before {@link #adjust}: only its full hours count. Work done during
+     * the leave earns no overtime.
+     */
+    static Result otherHalf(Result r, boolean firstHalfOnLeave) {
+        return new Result(r.status() == Status.HALF_DAY ? Status.ABSENT : r.status(), r.workedMinutes(), r.lateMinutes(),
+                r.earlyMinutes(), firstHalfOnLeave ? r.overtimeMinutes() : 0, r.workedOnOffDay(), r.firstIn(), r.lastOut(),
+                r.creditMinutes(), firstHalfOnLeave ? r.overLimitMinutes() : 0);
+    }
+
+    /**
+     * The day with half a day of leave, after {@link #adjust}: with the other half worked it is a full day, else the
+     * leave makes it a half day.
+     */
+    static Result withHalfLeave(Result r) {
+        var status = switch (r.status()) {
+            case ABSENT -> Status.HALF_DAY;
+            case HALF_DAY -> Status.PRESENT; // an approver counted the other half as worked
+            default -> r.status();
+        };
+        return new Result(status, r.workedMinutes(), r.lateMinutes(), r.earlyMinutes(), r.overtimeMinutes(), r.workedOnOffDay(),
+                r.firstIn(), r.lastOut(), r.creditMinutes(), r.overLimitMinutes());
+    }
+
+    /** A whole day of leave stays leave whatever was punched. The hours are shown, and earn nothing. */
+    static Result onLeave(Result r, boolean paid) {
+        return r.status() == Status.NOT_EMPLOYED ? r
+                : new Result(paid ? Status.ON_LEAVE : Status.UNPAID_LEAVE, r.workedMinutes(), 0, 0, 0, false, r.firstIn(), r.lastOut());
     }
 
     /** What may be laid over the plain result: HR's Absent mark, or an approved regularization. */

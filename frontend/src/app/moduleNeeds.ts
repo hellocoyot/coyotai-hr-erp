@@ -21,6 +21,7 @@ export const screenNeeds: Record<string, ModuleNeed> = {
   '/me/announcements': ['self_service'],
   '/me/punch': ['attendance'], // punching works without self-service
   '/me/attendance': ['attendance', 'self_service'],
+  '/me/leave': ['leave', 'self_service'],
   '/me/time': [['attendance', 'leave'], 'self_service'],
   '/setup/shifts': ['attendance'],
   '/setup/holidays': [['attendance', 'leave']],

@@ -59,7 +59,7 @@ const SCREENS: [string, string[]][] = [
   ['letters', ['/people/letters', '/me/letters']],
   ['policies', ['/me/policies']],
   ['reports', ['/reports']],
-  ['self_service', ['/me/profile', '/me/documents', '/me/letters', '/me/policies', '/me/announcements', '/me/attendance', '/me/time']],
+  ['self_service', ['/me/profile', '/me/documents', '/me/letters', '/me/policies', '/me/announcements', '/me/attendance', '/me/leave', '/me/time']],
 ]
 
 test('with every module on, every screen is in the menu', async () => {
@@ -80,7 +80,7 @@ test('the menu is in sections, in a fixed order', async () => {
     ['People', 'HR dashboard', 'Employees', 'Letters'],
     ['Time and attendance', 'Attendance', 'Punches'],
     ['Administration', 'Reports', 'Setup'],
-    ['Me', 'My profile', 'Punch in and out', 'My attendance', 'Holidays and time', 'My requests', 'My documents', 'My letters', 'Policies', 'Announcements'],
+    ['Me', 'My profile', 'Punch in and out', 'My attendance', 'My leave', 'Holidays and time', 'My requests', 'My documents', 'My letters', 'Policies', 'Announcements'],
   ])
 })
 
@@ -119,7 +119,7 @@ test.each(SCREENS)('with %s off, its addresses open the Home page and ask the se
   for (const path of screens) {
     const asked = open(path, without(module))
     expect(await screen.findByRole('heading', { name: 'Welcome, Asha Nair' })).toBeDefined()
-    expect(asked.filter((p) => /punches|\/me\/(attendance|corrections|time|documents|letters|change)|dashboard|\/reports|policies|announcements|\/letters/.test(p))).toEqual([])
+    expect(asked.filter((p) => /punches|\/me\/(attendance|corrections|leave|time|documents|letters|change)|dashboard|\/reports|policies|announcements|\/letters/.test(p))).toEqual([])
     cleanup()
   }
 })

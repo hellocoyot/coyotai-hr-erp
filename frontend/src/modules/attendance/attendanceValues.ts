@@ -48,6 +48,22 @@ export function calendarWeeks(month: string, days: DayView[]): Cell[][] {
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
 }
 
+/** Days that count as leave, paid or not: 0, 0.5 or 1 for each day. */
+export const leaveDays = (d: Pick<DayView, 'paidLeaveDays' | 'unpaidLeaveDays'>) => d.paidLeaveDays + d.unpaidLeaveDays
+
+/** The totals of a month as the server counts them: half a day of leave is in the leave, and only the other half here. */
+export function dayTotals(days: DayView[]) {
+  const total = { present: 0, half: 0, absent: 0, leave: 0 }
+  for (const d of days) {
+    const leave = leaveDays(d)
+    total.leave += leave
+    if (d.status === 'PRESENT') total[leave > 0 ? 'half' : 'present'] += 1
+    if (d.status === 'HALF_DAY') total[leave > 0 ? 'absent' : 'half'] += leave > 0 ? 0.5 : 1
+    if (d.status === 'ABSENT') total.absent += 1
+  }
+  return total
+}
+
 /** How a status looks: one short letter group for the calendar, and a badge style. */
 export const statusLook: Record<DayStatus, { short: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'destructive' | 'outline' }> = {
   PRESENT: { short: 'P', variant: 'success' },
@@ -59,4 +75,6 @@ export const statusLook: Record<DayStatus, { short: string; variant: 'success' |
   NO_SHIFT: { short: '–', variant: 'outline' },
   NOT_EMPLOYED: { short: '', variant: 'outline' },
   IN_PROGRESS: { short: '…', variant: 'secondary' },
+  ON_LEAVE: { short: 'L', variant: 'info' },
+  UNPAID_LEAVE: { short: 'UL', variant: 'warning' },
 }

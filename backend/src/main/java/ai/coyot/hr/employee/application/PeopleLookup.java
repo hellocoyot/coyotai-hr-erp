@@ -230,6 +230,13 @@ public class PeopleLookup {
         return myEmployeeId().map(jobService::directReports).orElse(List.of());
     }
 
+    /** The others who have the same reporting manager today; empty when the person has none. No permission check. */
+    public List<UUID> teammates(UUID employeeId) {
+        return jobs.applying(List.of(employeeId), LocalDate.now(java.time.ZoneOffset.UTC)).stream().findFirst()
+                .map(ai.coyot.hr.employee.domain.EmployeeJob::getReportingManagerId)
+                .map(jobService::directReports).orElse(List.of()).stream().filter(id -> !id.equals(employeeId)).toList();
+    }
+
     /**
      * The people {@code permission} reaches for these filters (a role limited to a branch or department reaches only
      * those), by name, at most {@code most} of them. Needs the permission.

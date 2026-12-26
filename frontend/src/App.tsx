@@ -26,6 +26,7 @@ import { TeamPage as MyTeamPage } from './modules/employee/TeamPage'
 import { DashboardPage } from './modules/dashboard/DashboardPage'
 import { HomePage } from './modules/system/HomePage'
 import { MyTimePage } from './modules/attendance/MyTimePage'
+import { MyLeavePage } from './modules/leave/MyLeavePage'
 import { PunchPage } from './modules/attendance/PunchPage'
 import { PunchesPage } from './modules/attendance/PunchesPage'
 import { AttendancePage } from './modules/attendance/AttendancePage'
@@ -75,6 +76,7 @@ export default function App() {
       {signedIn && <Route path="/me/letters" element={moduleScreen('/me/letters', <MyLettersPage />)} />}
       {signedIn && <Route path="/me/policies" element={moduleScreen('/me/policies', <PoliciesPage />)} />}
       {signedIn && <Route path="/me/announcements" element={moduleScreen('/me/announcements', <AnnouncementsPage />)} />}
+      {signedIn && <Route path="/me/leave" element={moduleScreen('/me/leave', <MyLeavePage />)} />}
       {signedIn && <Route path="/me/time" element={moduleScreen('/me/time', <MyTimePage />)} />}
       {signedIn && <Route path="/me/punch" element={moduleScreen('/me/punch', <PunchPage />)} />}
       {signedIn && <Route path="/me/attendance" element={moduleScreen('/me/attendance', <MyAttendancePage />)} />}

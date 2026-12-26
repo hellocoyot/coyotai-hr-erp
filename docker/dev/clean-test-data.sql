@@ -11,9 +11,9 @@ delete from membership_roles where membership_id in (select id from test_members
 delete from role_permissions where role_id in (select id from test_roles);
 delete from roles where id in (select id from test_roles);
 delete from memberships where id in (select id from test_memberships);
--- Their attendance requests, and the messages about those requests or sent to them.
-create temp table test_attendance_requests as select id from approval_requests where requester_id in (select id from test_users) and type like 'attendance.%';
-delete from notifications where user_id in (select id from test_users) or (title like 'Attendance%' and (title ~ 'E2E[0-9]+' or body ~ 'E2E[0-9]+'));
+-- Their attendance and leave requests, and the messages about those requests or sent to them.
+create temp table test_attendance_requests as select id from approval_requests where requester_id in (select id from test_users) and (type like 'attendance.%' or type like 'leave.%');
+delete from notifications where user_id in (select id from test_users) or title ~ 'E2E[0-9]+' or body ~ 'E2E[0-9]+';
 delete from notification_preferences where user_id in (select id from test_users);
 delete from approval_events where request_id in (select id from test_attendance_requests);
 delete from approval_steps where request_id in (select id from test_attendance_requests);
@@ -67,6 +67,13 @@ delete from audit_events where entity_id in (select id from test_punches union a
    or (entity_type = 'Punching rules' and at > now() - interval '30 minutes');
 
 -- Steps 2.3 and 2.4: calculated days, alerts and attendance requests of the test employees (and of HR-added punches).
+-- Step 2.6: leave the test employees asked for, and their balances.
+delete from audit_events where entity_id in (select id from leave_requests where employee_id in (select id from test_employees)
+  union all select id from leave_cancellations where employee_id in (select id from test_employees));
+delete from leave_balance_lines where employee_id in (select id from test_employees);
+delete from leave_cancellations where employee_id in (select id from test_employees);
+delete from leave_request_days where employee_id in (select id from test_employees);
+delete from leave_requests where employee_id in (select id from test_employees);
 delete from attendance_correction_lines where correction_id in (select id from attendance_corrections where employee_id in (select id from test_employees));
 delete from attendance_corrections where employee_id in (select id from test_employees);
 delete from attendance_days where employee_id in (select id from test_employees);

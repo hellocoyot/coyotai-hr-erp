@@ -68,10 +68,12 @@ public class PersonalTimeService {
     private final DailyAttendance daily;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     PersonalTimeService(EmployeeWeeklyOffsRepository weeklyOffs, EmployeePunchingRepository punching, PersonalTime personal,
             PeopleLookup people, OrganizationLookup organization, AttendanceLocks locks, DailyAttendance daily,
-            TransactionTemplate transaction, Clock clock) {
+            TransactionTemplate transaction, Clock clock, org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.weeklyOffs = weeklyOffs;
         this.punching = punching;
         this.personal = personal;
@@ -117,6 +119,7 @@ public class PersonalTimeService {
             row.setRules(offs == null ? null : offs.stream().map(o -> new Rule(o.dayOfWeek(), o.weeks(), o.halfDay())).toList());
             row.touch(by, clock.instant());
             weeklyOffs.saveAndFlush(row);
+            events.publishEvent(new PersonCalendarChanged(employeeId, validFrom)); // leave counts its days again
             daily.calendarChangedFrom(employeeId, validFrom);
         });
     }

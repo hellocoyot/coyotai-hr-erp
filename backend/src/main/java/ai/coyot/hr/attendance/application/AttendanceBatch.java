@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Service;
@@ -51,10 +52,13 @@ public class AttendanceBatch {
     private final Notifications notifications;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final ObjectProvider<LeaveOnDays> leave;
 
     AttendanceBatch(PeopleLookup people, DailyAttendance daily, AttendanceDayRepository days, PunchRepository punches,
             AttendanceAlertSentRepository sent, WorkCalendar calendar, AttendanceRules rules,
-            OrganizationLookup organization, Notifications notifications, TransactionTemplate transaction, Clock clock) {
+            OrganizationLookup organization, Notifications notifications, TransactionTemplate transaction, Clock clock,
+            ObjectProvider<LeaveOnDays> leave) {
+        this.leave = leave;
         this.people = people;
         this.daily = daily;
         this.days = days;
@@ -141,6 +145,7 @@ public class AttendanceBatch {
         var to = utc.plusDays(1);
         var employed = people.employedDays(employeeId, from, to);
         var all = calendar.days(employeeId, from.minusDays(1), to.plusDays(1));
+        var onLeave = leave.stream().findFirst().map(l -> l.approved(employeeId, from, to)).orElse(Map.of());
         for (var i = 1; i < all.size() - 1; i++) {
             var day = all.get(i);
             var extra = Duty.last(Duty.extras(day));
@@ -171,7 +176,9 @@ public class AttendanceBatch {
                 end = Duty.last(Duty.expected(all.get(i + 1))).end().atZone(zone).toInstant();
             }
             var dueIn = start.plus(Duration.ofMinutes(inMinutes));
-            if (working && !now.isBefore(dueIn) && now.isBefore(ownEnd) && mine.isEmpty() && !stayedIn
+            // Nobody is asked to punch in for a morning, or a whole day, of leave.
+            var away = onLeave.containsKey(day.date()) && onLeave.get(day.date()).firstHalf();
+            if (working && !away && !now.isBefore(dueIn) && now.isBefore(ownEnd) && mine.isEmpty() && !stayedIn
                     && !sent.existsByEmployeeIdAndWorkDateAndKind(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_IN)) {
                 remember(employeeId, day.date(), AttendanceAlertSent.Kind.MISSING_IN);
                 notifications.send(new Notice(user.get(), "attendance.missing-in",

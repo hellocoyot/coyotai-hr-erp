@@ -1,4 +1,4 @@
-import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck, CalendarDays, LogIn, Clock, CalendarCheck } from 'lucide-react'
+import { LayoutDashboard, Files, Activity, ChartColumn, CircleCheckBig, Settings2, UserCog, Timer, Building2, Package, ScrollText, House, type LucideIcon, Contact, UsersRound, UserRound, FolderOpen, BookOpen, Megaphone, ClipboardList, FileCheck, CalendarDays, LogIn, Clock, CalendarCheck, Plane } from 'lucide-react'
 
 /** The menu: the day's work first, then the person's own pages, which are many and would push the rest off the screen. An item shows only when the person holds its permission and its modules are on (see moduleNeeds.ts). */
 export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; platformAdminOnly?: boolean; needsCompany?: boolean; anyPermission?: string[]; badge?: 'approvals'; needsTeam?: boolean; needsEmployee?: boolean; prefix?: boolean; orTeam?: boolean; needsSetup?: boolean }
@@ -39,6 +39,7 @@ export const navGroups: { label?: string; platform?: boolean; items: NavItem[] }
       { to: '/me/profile', label: 'nav.myProfile', icon: UserRound, needsCompany: true, needsEmployee: true },
       { to: '/me/punch', label: 'nav.myPunch', icon: LogIn, needsCompany: true, needsEmployee: true },
       { to: '/me/attendance', label: 'nav.myAttendance', icon: CalendarCheck, needsCompany: true, needsEmployee: true },
+      { to: '/me/leave', label: 'nav.myLeave', icon: Plane, needsCompany: true, needsEmployee: true },
       { to: '/me/time', label: 'nav.myTime', icon: CalendarDays, needsCompany: true, needsEmployee: true },
       { to: '/me/requests', prefix: true, label: 'nav.myRequests', icon: ClipboardList, needsCompany: true, needsEmployee: true },
       { to: '/me/documents', label: 'nav.myDocuments', icon: FolderOpen, needsCompany: true, needsEmployee: true },

@@ -2,6 +2,7 @@ package ai.coyot.hr.attendance.domain;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -11,7 +12,8 @@ import java.util.UUID;
 @Table(name = "attendance_days")
 public class AttendanceDay extends TimeRecord {
 
-    public enum Status { PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, MISSING_PUNCH, NO_SHIFT, NOT_EMPLOYED, IN_PROGRESS }
+    public enum Status { PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, MISSING_PUNCH, NO_SHIFT, NOT_EMPLOYED, IN_PROGRESS,
+        ON_LEAVE, UNPAID_LEAVE }
 
     public enum OvertimeStatus { NONE, PENDING, APPROVED, REJECTED }
 
@@ -39,6 +41,9 @@ public class AttendanceDay extends TimeRecord {
     @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
     private OvertimeStatus dayOffStatus = OvertimeStatus.NONE;
     private UUID dayOffRequestId;
+    /** Approved leave on this day: 0, 0.5 or 1 of each. */
+    private BigDecimal paidLeaveDays = BigDecimal.ZERO;
+    private BigDecimal unpaidLeaveDays = BigDecimal.ZERO;
     private Instant firstIn;
     private Instant lastOut;
     private Instant calculatedAt;
@@ -84,6 +89,10 @@ public class AttendanceDay extends TimeRecord {
     public void setDayOffStatus(OvertimeStatus v) { dayOffStatus = v; }
     public UUID getDayOffRequestId() { return dayOffRequestId; }
     public void setDayOffRequestId(UUID v) { dayOffRequestId = v; }
+    public BigDecimal getPaidLeaveDays() { return paidLeaveDays; }
+    public void setPaidLeaveDays(BigDecimal v) { paidLeaveDays = v; }
+    public BigDecimal getUnpaidLeaveDays() { return unpaidLeaveDays; }
+    public void setUnpaidLeaveDays(BigDecimal v) { unpaidLeaveDays = v; }
     public Instant getFirstIn() { return firstIn; }
     public void setFirstIn(Instant v) { firstIn = v; }
     public Instant getLastOut() { return lastOut; }
