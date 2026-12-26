@@ -13,6 +13,7 @@ import java.util.UUID;
 public class Department extends OrganizationRecord {
 
     private UUID parentId;
+    private UUID headEmployeeId;
 
     /**
      * True if putting {@code department} under {@code parent} would make it its own ancestor.
@@ -27,6 +28,15 @@ public class Department extends OrganizationRecord {
             }
         }
         return false;
+    }
+
+    /** The employee who leads the department, or null. Used by the approval step "The department head". */
+    public UUID getHeadEmployeeId() {
+        return headEmployeeId;
+    }
+
+    public void setHeadEmployeeId(UUID headEmployeeId) {
+        this.headEmployeeId = headEmployeeId;
     }
 
     public UUID getParentId() {

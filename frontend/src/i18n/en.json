@@ -11,7 +11,9 @@
     "newPassword": "New password",
     "showPassword": "Show password",
     "required": "Please fill this in.",
-    "email_invalid": "Enter a valid email address."
+    "email_invalid": "Enter a valid email address.",
+    "all": "All",
+    "chosen": "{{number}} chosen"
   },
   "signIn": {
     "title": "Sign in",
@@ -77,7 +79,8 @@
       "changed": "Someone changed this in the meantime. Close it, open it again and repeat your change."
     },
     "department": {
-      "loop": "A department cannot be part of its own sub-department."
+      "loop": "A department cannot be part of its own sub-department.",
+      "head": "Choose someone who works in your company today as the head."
     },
     "gps": {
       "incomplete": "Enter both latitude and longitude, or neither."
@@ -171,7 +174,11 @@
       "step": "Check the steps.",
       "role": "Choose a role for each role step.",
       "person": "Choose a person from this company for each person step.",
-      "condition": "Check the condition: choose the field, how to compare, and a number."
+      "condition": "Check the condition: choose the field, how to compare, and a number.",
+      "who": "Tick at least one branch, department or kind.",
+      "who-unknown": "Something ticked here is no longer in your company. Close this, open it again and choose again.",
+      "changed": "Someone changed these steps in the meantime. Close this, open it again and repeat your change.",
+      "groups": "There can be at most 50 different steps for one kind of request."
     },
     "import": {
       "empty": "The file has no rows to import.",
@@ -685,7 +692,11 @@
     "department": {
       "parent": "Part of",
       "none": "Not part of another",
-      "under": "Part of {{name}}"
+      "under": "Part of {{name}}",
+      "head": "Head of the department",
+      "headHint": "Approves requests when a step in Approval chains goes to the department head.",
+      "noHead": "Nobody",
+      "ledBy": "Head: {{name}}"
     },
     "day": {
       "1": "Monday",
@@ -1123,10 +1134,12 @@
     "resolve": {
       "manager.missing": "no reporting manager found",
       "head.missing": "no department head found",
+      "head.self": "the person is the department head",
       "org.unavailable": "reporting lines are not set up yet",
       "person.unavailable": "the chosen person is not available",
       "role.empty": "no one else holds that role",
-      "roleEmpty": "no one else holds the {{role}} role"
+      "roleEmpty": "no one else holds the {{role}} role",
+      "roleElsewhere": "no one with the {{role}} role covers this person's branch or department"
     },
     "yourDecision": "Your decision",
     "chosen": "Decision",
@@ -1184,7 +1197,7 @@
     },
     "chain": {
       "title": "Approval chains",
-      "about": "Choose who approves each kind of request, step by step. A step can apply only to some requests.",
+      "about": "Choose who approves each kind of request, step by step. A branch, a department or a kind of leave can have different steps.",
       "default": "Using the standard chain.",
       "custom": "Using your own chain.",
       "who": "Who decides",
@@ -1212,7 +1225,24 @@
       "saved": "Chain saved",
       "reset": "Back to the standard chain",
       "note": "Requests already under way keep the steps they started with.",
-      "some": "only for some requests"
+      "some": "only for some requests",
+      "roleHint": "Goes to the people with this role who cover the employee's branch, legal company or department. You choose that in Users and access. If nobody covers it, the Company admins decide.",
+      "group": {
+        "title": "Different steps for some people",
+        "hint": "The first line that fits is used. If none fits, the steps above are used.",
+        "add": "Add different steps",
+        "new": "Different steps: {{name}}",
+        "for": "For {{who}}",
+        "who": "Who these steps are for",
+        "whoHint": "Leave a list as it is to include all. If you use more than one list, all of them must fit. Tick sub-departments too if you want them.",
+        "branches": "Branches",
+        "departments": "Departments",
+        "kinds": "Kinds of leave",
+        "remove": "Remove these steps",
+        "removed": "Different steps removed",
+        "earlier": "Use earlier",
+        "later": "Use later"
+      }
     },
     "mine": {
       "about": "The requests you sent and how each one stands. The latest is on top.",
@@ -2773,7 +2803,6 @@
       "activeHint": "When off, its people get the next policy that fits them.",
       "who": "Who it is for",
       "whoHint": "Everyone in the legal company, unless you choose below. A person must fit every list you choose from.",
-      "chosen": "{{number}} chosen",
       "list": {
         "branchIds": "Branches",
         "employmentTypeIds": "Employment types",

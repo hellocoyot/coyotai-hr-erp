@@ -76,6 +76,20 @@ class ApprovalController {
     record ChainBody(@NotNull List<@Valid StepBody> steps) {
     }
 
+    /** Different steps for some requests: an empty list means all, and at least one list must not be empty. */
+    record GroupBody(@NotNull @Size(max = 500) List<@NotNull UUID> branchIds,
+            @NotNull @Size(max = 500) List<@NotNull UUID> departmentIds,
+            @NotNull @Size(max = 100) List<@NotBlank @Size(max = 60) String> kindIds,
+            @NotNull List<@Valid StepBody> steps) {
+        ApprovalChains.For who() {
+            return new ApprovalChains.For(branchIds.stream().distinct().toList(),
+                    departmentIds.stream().distinct().toList(), kindIds.stream().distinct().toList());
+        }
+    }
+
+    record GroupOrder(@NotNull @Size(max = 100) List<@NotNull UUID> ids) {
+    }
+
     private final Approvals approvals;
     private final ApprovalChains chains;
     private final ApprovalDelegations delegations;
@@ -210,8 +224,41 @@ class ApprovalController {
     @PutMapping("/chains/{type}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveChain(@PathVariable String type, @Valid @RequestBody ChainBody body) {
-        chains.save(type, body.steps().stream().map(s -> new StepDef(s.kind(), s.builtin(), s.roleId(), s.userId(),
-                s.conditionField(), s.conditionOp(), s.conditionValue())).toList());
+        chains.save(type, defs(body.steps()));
+    }
+
+    @GetMapping("/chains/places")
+    ApprovalChains.PlaceChoices chainPlaces() {
+        return chains.places();
+    }
+
+    @PostMapping("/chains/{type}/groups")
+    @ResponseStatus(HttpStatus.CREATED)
+    Created addGroup(@PathVariable String type, @Valid @RequestBody GroupBody body) {
+        return new Created(chains.saveGroup(type, null, body.who(), defs(body.steps())));
+    }
+
+    @PutMapping("/chains/{type}/groups/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changeGroup(@PathVariable String type, @PathVariable UUID id, @Valid @RequestBody GroupBody body) {
+        chains.saveGroup(type, id, body.who(), defs(body.steps()));
+    }
+
+    @DeleteMapping("/chains/{type}/groups/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeGroup(@PathVariable String type, @PathVariable UUID id) {
+        chains.removeGroup(type, id);
+    }
+
+    @PutMapping("/chains/{type}/group-order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void orderGroups(@PathVariable String type, @Valid @RequestBody GroupOrder body) {
+        chains.orderGroups(type, body.ids());
+    }
+
+    private static List<StepDef> defs(List<StepBody> steps) {
+        return steps.stream().map(s -> new StepDef(s.kind(), s.builtin(), s.roleId(), s.userId(), s.conditionField(),
+                s.conditionOp(), s.conditionValue())).toList();
     }
 
     @DeleteMapping("/chains/{type}")

@@ -1,5 +1,6 @@
 package ai.coyot.hr.workflow;
 
+import ai.coyot.hr.access.application.RoleLookup;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,5 +12,9 @@ public interface OrgChart {
 
     Optional<UUID> reportingManager(UUID userId);
 
+    /** The head of the person's department; may be the person themselves. */
     Optional<UUID> departmentHead(UUID userId);
+
+    /** Where the person works today; empty when they have no job in the company. */
+    Optional<RoleLookup.Place> place(UUID userId);
 }

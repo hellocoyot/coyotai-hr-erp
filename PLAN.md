@@ -237,6 +237,7 @@ Most of your 20 modules repeat the same few patterns. Each pattern is built once
 ### 4.1 Approval workflow engine — Phase 0
 - Approval chains set per company and per request type, for example your leave chain: **Employee → Reporting Manager → HR → Final approval (if required)**.
 - Steps can be: reporting manager, manager's manager, department head, a role (e.g. HR) or a named person.
+- **(added, owner's yes 2026-12-26)** a role step goes only to the holders who cover the requester's branch, legal company or department; different steps for a branch, a department or a kind of leave.
 - Conditions, e.g. "leave longer than 3 days also needs HR".
 - Approve, reject or send back with comments; full history kept.
 - Reminders and escalation when a step waits too long; delegation when an approver is away.

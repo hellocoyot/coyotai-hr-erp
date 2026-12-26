@@ -181,6 +181,7 @@ where summary ~ '(Kochi|Sunrise|Nursing|Coordinator) [0-9]{6}'
 -- Employees the browser test adds ("E2E123456 Tester"), their ID numbers and bank accounts, and its custom field.
 delete from employee_identifiers where employee_id in (select id from test_employees);
 delete from employee_bank_accounts where employee_id in (select id from test_employees);
+update departments set head_employee_id = null where head_employee_id in (select id from test_employees);
 delete from employees where id in (select id from test_employees);
 delete from custom_fields where name ~ '^Shirt size [0-9]+$';
 

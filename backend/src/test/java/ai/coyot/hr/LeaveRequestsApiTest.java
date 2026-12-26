@@ -1045,6 +1045,250 @@ class LeaveRequestsApiTest extends IntegrationTest {
         assertThat(JsonPath.<List<String>>read(again, "$.issues[*].code")).containsExactly("leave-opening-exists");
     }
 
+    // ----- who approves: department head, HR of the branch, different steps -----
+
+    private static final String CHAINS = "/api/v1/approvals/chains/leave.request";
+    private static final String MANAGER = "{\"kind\":\"REPORTING_MANAGER\"}";
+    private static final String HEAD = "{\"kind\":\"DEPARTMENT_HEAD\"}";
+    private static final String HR = "{\"kind\":\"ROLE\",\"builtin\":\"HR_MANAGER\"}";
+    private static final ai.coyot.hr.access.domain.BuiltinRole HR_ROLE = ai.coyot.hr.access.domain.BuiltinRole.HR_MANAGER;
+    private static final ai.coyot.hr.access.domain.ScopeType BRANCHES = ai.coyot.hr.access.domain.ScopeType.BRANCHES;
+
+    private void standard(String... steps) throws Exception {
+        send(admin, put(CHAINS), "{\"steps\":[" + String.join(",", steps) + "]}").andExpect(status().isNoContent());
+    }
+
+    private static String group(String branches, String departments, String kinds, String... steps) {
+        return "{\"branchIds\":[" + branches + "],\"departmentIds\":[" + departments + "],\"kindIds\":[" + kinds + "],\"steps\":["
+                + String.join(",", steps) + "]}";
+    }
+
+    private static String q(String id) {
+        return "\"" + id + "\"";
+    }
+
+    private void head(String departmentId, String name, String employeeId) throws Exception {
+        var version = JsonPath.<List<Integer>>read(read(admin, ORG + "/departments"), "$.items[?(@.id=='" + departmentId + "')].version").getFirst();
+        send(admin, put(ORG + "/departments/" + departmentId), "{\"name\":\"" + name + "\",\"headId\":"
+                + (employeeId == null ? "null" : q(employeeId)) + ",\"version\":" + version + "}").andExpect(status().isOk());
+    }
+
+    private Person staff(String name, String branch, String manager) throws Exception {
+        var who = person(false);
+        var id = employee(name);
+        job(id, branch, "2026-01-01", "ACTIVE", manager);
+        link(id, who);
+        return who;
+    }
+
+    private String approval(String requestId) throws Exception {
+        return (String) request(requestId).get("approvalRequestId");
+    }
+
+    private List<String> kindsOfSteps(Person who, String approval) throws Exception {
+        return JsonPath.read(read(who, APPROVALS + approval), "$.steps[*].kind");
+    }
+
+    private String note(String approval) throws Exception {
+        return JsonPath.read(read(admin, APPROVALS + approval), "$.request.waitingOn.resolveNote");
+    }
+
+    @Test
+    void leaveGoesToTheManagerThenTheDepartmentHeadThenOnlyTheHrOfTheBranch() throws Exception {
+        var calicut = branch("Calicut", INDIA, entity);
+        var hema = person(false);
+        var hemaId = employee("Hema");
+        job(hemaId, calicut, "2026-01-01", "ACTIVE", null);
+        link(hemaId, hema);
+        head(department, "Care", hemaId);
+        assertThat(JsonPath.<List<String>>read(read(admin, ORG + "/departments"), "$.items[*].headName")).containsExactly("Hema Test");
+        var hrCalicut = person(false);
+        give(hr, HR_ROLE, BRANCHES, List.of(UUID.fromString(kochi)));
+        give(hrCalicut, HR_ROLE, BRANCHES, List.of(UUID.fromString(calicut)));
+        standard(MANAGER, HEAD, HR);
+
+        var approval = approval(asked(ask(casual, "2026-11-05", "2026-11-05")));
+        assertThat(inbox(mgr)).containsExactly(approval);
+        assertThat(inbox(hema)).isEmpty();
+        approve(mgr, approval).andExpect(status().is2xxSuccessful());
+        assertThat(inbox(hema)).containsExactly(approval);
+        assertThat(inbox(hr)).isEmpty();
+        approve(hema, approval).andExpect(status().is2xxSuccessful());
+        assertThat(inbox(hr)).containsExactly(approval);
+        assertThat(told(hr, "approval.requested")).isEqualTo(1);
+        // The HR manager of the other branch is not asked, not told, cannot open it and cannot decide it.
+        assertThat(inbox(hrCalicut)).isEmpty();
+        assertThat(told(hrCalicut, "approval.requested")).isZero();
+        mvc.perform(get(APPROVALS + approval).cookie(hrCalicut.session())).andExpect(status().isNotFound());
+        approve(hrCalicut, approval).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("approval.not-allowed"));
+        // Someone who moves to the other branch while it waits is decided there.
+        job(ashaId, calicut, "2026-11-02", "ACTIVE", mgrId);
+        assertThat(inbox(hr)).isEmpty();
+        assertThat(inbox(hrCalicut)).containsExactly(approval);
+        approve(hrCalicut, approval).andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<String>read(read(asha, APPROVALS + approval), "$.request.status")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void hrOfTheWholeCompanyCoversEveryoneAndLimitsByDepartmentAndLegalCompanyCountToo() throws Exception {
+        var whole = person(false);
+        give(whole, HR_ROLE, ai.coyot.hr.access.domain.ScopeType.COMPANY, List.of());
+        give(hr, HR_ROLE, ai.coyot.hr.access.domain.ScopeType.DEPARTMENTS, List.of(UUID.fromString(department)));
+        var ofEntity = person(false);
+        give(ofEntity, HR_ROLE, ai.coyot.hr.access.domain.ScopeType.LEGAL_ENTITIES, List.of(UUID.fromString(entity)));
+        var elsewhere = person(false);
+        give(elsewhere, HR_ROLE, ai.coyot.hr.access.domain.ScopeType.DEPARTMENTS,
+                List.of(UUID.fromString(created(ORG + "/departments", "{\"name\":\"Accounts\"}"))));
+        standard(HR);
+        var approval = approval(asked(ask(casual, "2026-11-05", "2026-11-05")));
+        for (var who : List.of(whole, hr, ofEntity)) {
+            assertThat(inbox(who)).containsExactly(approval);
+        }
+        assertThat(inbox(elsewhere)).isEmpty();
+        approve(whole, approval).andExpect(status().is2xxSuccessful());
+        assertThat(inbox(hr)).isEmpty();
+    }
+
+    @Test
+    void withNobodyForTheBranchOrNoHeadTheCompanyAdminsDecideAndTheHistorySaysWhy() throws Exception {
+        give(hr, HR_ROLE, BRANCHES, List.of(UUID.fromString(branch("Calicut", INDIA, entity))));
+        standard(HR);
+        var first = approval(asked(ask(casual, "2026-11-05", "2026-11-05")));
+        assertThat(inbox(hr)).isEmpty();
+        assertThat(inbox(admin)).contains(first);
+        assertThat(note(first)).isEqualTo("role.elsewhere:b:HR_MANAGER");
+        standard(HEAD);
+        var second = approval(asked(ask(casual, "2026-11-06", "2026-11-06")));
+        assertThat(note(second)).isEqualTo("head.missing");
+        // The head's own request goes to the Company admins.
+        head(department, "Care", ashaId);
+        var third = approval(asked(ask(casual, "2026-11-09", "2026-11-09")));
+        assertThat(note(third)).isEqualTo("head.self");
+        assertThat(inbox(asha)).isEmpty();
+        // A head who has no sign-in cannot decide.
+        var none = employee("Nila");
+        job(none, kochi, "2026-01-01", "ACTIVE", null);
+        head(department, "Care", none);
+        assertThat(note(approval(asked(ask(casual, "2026-11-10", "2026-11-10"))))).isEqualTo("head.missing");
+    }
+
+    @Test
+    void aHeadWhoIsAlsoTheManagerApprovesOnce() throws Exception {
+        head(department, "Care", mgrId);
+        standard(MANAGER, HEAD);
+        var approval = approval(asked(ask(casual, "2026-11-05", "2026-11-05")));
+        approve(mgr, approval).andExpect(status().is2xxSuccessful());
+        assertThat(JsonPath.<String>read(read(asha, APPROVALS + approval), "$.request.status")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void theHeadOfADepartmentWorksInThisCompany() throws Exception {
+        var version = "\"version\":0}";
+        refused(admin, put(ORG + "/departments/" + department), "{\"name\":\"Care\",\"headId\":" + q(UUID.randomUUID().toString()) + "," + version, "department.head");
+        var left = employee("Lata");
+        job(left, kochi, "2026-01-01", "ACTIVE", null);
+        job(left, kochi, "2026-06-01", "EXITED", null);
+        refused(admin, put(ORG + "/departments/" + department), "{\"name\":\"Care\",\"headId\":" + q(left) + "," + version, "department.head");
+        // An employee of another company is not found, so not accepted.
+        var other = companies.createCompany("Other " + UUID.randomUUID(), null);
+        var mine = company;
+        company = other;
+        var otherAdmin = person(true);
+        company = mine;
+        var made = JsonPath.<String>read(send(otherAdmin, post(ORG + "/departments"), "{\"name\":\"X\"}").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        refused(otherAdmin, put(ORG + "/departments/" + made), "{\"name\":\"X\",\"headId\":" + q(mgrId) + "," + version, "department.head");
+        // Taking the head away again.
+        head(department, "Care", mgrId);
+        head(department, "Care", null);
+        assertThat(JsonPath.<List<String>>read(read(admin, ORG + "/departments"), "$.items[*].headId")).containsOnlyNulls();
+    }
+
+    @Test
+    void aGroupAndAKindOfLeaveCanHaveTheirOwnStepsAndTheFirstThatFitsIsUsed() throws Exception {
+        var sick = type("Sick leave");
+        rule(sick, "MONTHLY", "12", "");
+        var care = department;
+        department = created(ORG + "/departments", "{\"name\":\"Accounts\"}");
+        var ravi = staff("Ravi", kochi, mgrId);
+        department = care;
+        standard(MANAGER);
+        var nursing = created(CHAINS + "/groups", group("", q(care), "", MANAGER, HEAD, HR));
+        var sickOnly = created(CHAINS + "/groups", group("", "", q(sick), MANAGER, "{\"kind\":\"COMPANY_ADMINS\"}"));
+
+        var three = List.of("REPORTING_MANAGER", "DEPARTMENT_HEAD", "ROLE");
+        var two = List.of("REPORTING_MANAGER", "COMPANY_ADMINS");
+        assertThat(kindsOfSteps(asha, approval(asked(ask(casual, "2026-11-05", "2026-11-05"))))).isEqualTo(three);
+        assertThat(kindsOfSteps(asha, approval(asked(ask(sick, "2026-11-06", "2026-11-06"))))).as("the first row fits").isEqualTo(three);
+        askedBy(ravi, ask(casual, "2026-11-05", "2026-11-05"));
+        askedBy(ravi, ask(sick, "2026-11-06", "2026-11-06"));
+        var ravis = JsonPath.<List<String>>read(read(ravi, LEAVE + "/requests"), "$[?(@.from=='2026-11-05')].approvalRequestId").getFirst();
+        assertThat(kindsOfSteps(ravi, ravis)).as("the standard").containsExactly("REPORTING_MANAGER");
+        ravis = JsonPath.<List<String>>read(read(ravi, LEAVE + "/requests"), "$[?(@.from=='2026-11-06')].approvalRequestId").getFirst();
+        assertThat(kindsOfSteps(ravi, ravis)).isEqualTo(two);
+
+        // With the sick leave row on top, a nurse's sick leave follows it too.
+        send(admin, put(CHAINS + "/group-order"), "{\"ids\":[" + q(sickOnly) + "," + q(nursing) + "]}").andExpect(status().isNoContent());
+        assertThat(JsonPath.<List<String>>read(read(admin, "/api/v1/approvals/chains"), "$[?(@.type=='leave.request')].groups[*].id"))
+                .containsExactly(sickOnly, nursing);
+        var approval = approval(asked(ask(sick, "2026-11-09", "2026-11-09")));
+        assertThat(kindsOfSteps(asha, approval)).isEqualTo(two);
+
+        // Sent back and changed to casual leave: the steps are chosen again.
+        send(mgr, post(APPROVALS + approval + "/send-back"), "{\"note\":\"Not sick\"}").andExpect(status().is2xxSuccessful());
+        var id = JsonPath.<List<String>>read(read(asha, LEAVE + "/requests"), "$[?(@.approvalRequestId=='" + approval + "')].id").getFirst();
+        send(asha, put(LEAVE + "/requests/" + id), ask(casual, "2026-11-09", "2026-11-09")).andExpect(status().is2xxSuccessful());
+        assertThat(kindsOfSteps(asha, approval)).isEqualTo(three);
+
+        // Removed, the request under way keeps its steps and the next one follows the standard.
+        send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(CHAINS + "/groups/" + nursing), "")
+                .andExpect(status().isNoContent());
+        assertThat(kindsOfSteps(asha, approval)).isEqualTo(three);
+        assertThat(kindsOfSteps(asha, approval(asked(ask(casual, "2026-11-10", "2026-11-10"))))).containsExactly("REPORTING_MANAGER");
+    }
+
+    @Test
+    void cancellingLeaveCanAlsoHaveStepsForAKindAndABranch() throws Exception {
+        var groups = "/api/v1/approvals/chains/leave.cancellation/groups";
+        created(groups, group(q(branch("Calicut", INDIA, entity)), "", q(casual), HR));
+        var fits = created(groups, group(q(kochi), "", q(casual), MANAGER, HR));
+        var id = taken("2026-11-02", "2026-11-03"); // has begun, so cancelling asks
+        assertThat(cancelled(id, "2026-11-03", "2026-11-03")).isFalse();
+        var approval = inbox(mgr).getFirst();
+        assertThat(kindsOfSteps(mgr, approval)).containsExactly("REPORTING_MANAGER", "ROLE");
+        send(admin, put(groups + "/" + fits), group("", q(department), "", HR)).andExpect(status().isNoContent());
+        assertThat(JsonPath.<List<String>>read(read(admin, "/api/v1/approvals/chains"),
+                "$[?(@.type=='leave.cancellation')].groups[1].departmentIds[*]")).containsExactly(department);
+    }
+
+    @Test
+    void differentStepsAreCheckedAndBelongToOneCompany() throws Exception {
+        refused(admin, post(CHAINS + "/groups"), group("", "", "", MANAGER), "chain.who");
+        refused(admin, post(CHAINS + "/groups"), group("", q(kochi), "", MANAGER), "chain.who-unknown");
+        refused(admin, post(CHAINS + "/groups"), group("", "", q("nope"), MANAGER), "chain.who-unknown");
+        refused(admin, post(CHAINS + "/groups"), group(q(kochi), "", ""), "chain.empty");
+        refused(admin, post("/api/v1/approvals/chains/general.request/groups"), group("", "", q(casual), MANAGER), "chain.who-unknown");
+        send(asha, post(CHAINS + "/groups"), group(q(kochi), "", "", MANAGER)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/approvals/chains/places").cookie(asha.session())).andExpect(status().isForbidden());
+        assertThat(JsonPath.<List<String>>read(read(admin, "/api/v1/approvals/chains/places"), "$.branches[*].name")).containsExactly("Kochi");
+        var id = created(CHAINS + "/groups", group(q(kochi), "", "", MANAGER));
+        refused(admin, put(CHAINS + "/group-order"), "{\"ids\":[]}", "chain.changed");
+        // Putting the standard steps back leaves the different ones alone.
+        standard(HR);
+        send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(CHAINS), "").andExpect(status().isNoContent());
+        assertThat(JsonPath.<List<String>>read(read(admin, "/api/v1/approvals/chains"), "$[?(@.type=='leave.request')].groups[*].id")).containsExactly(id);
+
+        var mine = company;
+        company = companies.createCompany("Other " + UUID.randomUUID(), null);
+        var otherAdmin = person(true);
+        company = mine;
+        assertThat(JsonPath.<List<String>>read(read(otherAdmin, "/api/v1/approvals/chains"), "$[*].groups[*].id")).isEmpty();
+        refused(otherAdmin, put(CHAINS + "/groups/" + id), group("", "", q(UUID.randomUUID().toString()), MANAGER), "chain.who-unknown");
+        refused(otherAdmin, post(CHAINS + "/groups"), group(q(kochi), "", "", MANAGER), "chain.who-unknown");
+        refused(otherAdmin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(CHAINS + "/groups/" + id), "", "chain.changed");
+        assertThat(kindsOfSteps(asha, approval(asked(ask(casual, "2026-11-05", "2026-11-05"))))).containsExactly("REPORTING_MANAGER");
+    }
+
     // ----- other people and other companies -----
 
     @Test

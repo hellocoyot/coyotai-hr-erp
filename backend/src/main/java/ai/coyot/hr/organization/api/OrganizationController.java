@@ -76,7 +76,7 @@ class OrganizationController {
         }
     }
 
-    record DepartmentRequest(@NotBlank @Size(max = 100) String name, UUID parentId, Long version) {
+    record DepartmentRequest(@NotBlank @Size(max = 100) String name, UUID parentId, UUID headId, Long version) {
     }
 
     record ListRequest(@NotBlank @Size(max = 100) String name, @Min(0) @Max(100000) int sortOrder, Long version) {
@@ -172,12 +172,12 @@ class OrganizationController {
     @PostMapping("/departments")
     @ResponseStatus(HttpStatus.CREATED)
     Saved addDepartment(@Valid @RequestBody DepartmentRequest body) {
-        return new Saved(departments.save(null, null, body.name(), body.parentId()));
+        return new Saved(departments.save(null, null, body.name(), body.parentId(), body.headId()));
     }
 
     @PutMapping("/departments/{id}")
     Saved changeDepartment(@PathVariable UUID id, @Valid @RequestBody DepartmentRequest body) {
-        return new Saved(departments.save(id, body.version(), body.name(), body.parentId()));
+        return new Saved(departments.save(id, body.version(), body.name(), body.parentId(), body.headId()));
     }
 
     @PostMapping("/departments/{id}/active")

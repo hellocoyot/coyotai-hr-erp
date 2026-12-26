@@ -2,6 +2,7 @@ package ai.coyot.hr.workflow;
 
 import ai.coyot.hr.access.application.RoleLookup;
 import ai.coyot.hr.identity.application.UserDirectory;
+import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.CompanyService;
 import ai.coyot.hr.tenancy.application.Permission;
 import ai.coyot.hr.tenancy.application.TenantContext;
@@ -12,8 +13,12 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -23,6 +28,7 @@ public class ApprovalChains {
 
     static final Set<String> OPERATORS = Set.of("GT", "GTE", "LT", "LTE", "EQ", "NE");
     static final int MAX_STEPS = 10;
+    static final int MAX_GROUPS = 50;
 
     @Schema(name = "ApprovalStepSetting")
     public record StepSetting(
@@ -43,7 +49,37 @@ public class ApprovalChains {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String label,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean customised,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> conditionFields,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<StepSetting> steps,
+            /** The kinds the requests are split into, such as the kinds of leave; empty for most. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ApprovalKinds.Kind> kinds,
+            /** Different steps for some requests; the first that fits is used, otherwise {@code steps}. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<GroupSetting> groups) {
+    }
+
+    @Schema(name = "ApprovalGroupSetting")
+    public record GroupSetting(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<UUID> branchIds,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<UUID> departmentIds,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> kindIds,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<StepSetting> steps) {
+    }
+
+    /** Who and what different steps are for. An empty list means all. */
+    public record For(List<UUID> branches, List<UUID> departments, List<String> kinds) {
+    }
+
+    @Schema(name = "ApprovalPlace")
+    public record PlaceChoice(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean active) {
+    }
+
+    @Schema(name = "ApprovalPlaces")
+    public record PlaceChoices(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PlaceChoice> branches,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PlaceChoice> departments) {
     }
 
     private final Map<String, ApprovalType> types = new LinkedHashMap<>();
@@ -51,11 +87,18 @@ public class ApprovalChains {
     private final RoleLookup roles;
     private final CompanyService company;
     private final UserDirectory users;
+    private final OrganizationLookup organization;
+    private final ObjectProvider<ApprovalKinds> kinds;
+    private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     ApprovalChains(List<ApprovalType> registered, ApprovalChainRepository chains, RoleLookup roles,
-            CompanyService company, UserDirectory users, TransactionTemplate transaction, Clock clock) {
+            CompanyService company, UserDirectory users, OrganizationLookup organization,
+            ObjectProvider<ApprovalKinds> kinds, JdbcTemplate jdbc, TransactionTemplate transaction, Clock clock) {
+        this.organization = organization;
+        this.kinds = kinds;
+        this.jdbc = jdbc;
         registered.stream().sorted(Comparator.comparing(ApprovalType::code)).forEach(t -> types.put(t.code(), t));
         if (types.size() != registered.size()) {
             throw new IllegalStateException("Two approval types share a code");
@@ -89,10 +132,31 @@ public class ApprovalChains {
         return List.copyOf(types.values());
     }
 
-    /** The chain in force for the current company: its own, or the type's default. */
-    List<StepDef> effective(String type) {
-        var kind = type(type);
-        return transaction.execute(tx -> chains.findByType(type).map(ApprovalChain::defs).orElse(kind.defaultSteps()));
+    /**
+     * The steps for one request of the current company: the first of its different steps that fit where the requester
+     * works and the kind of request, otherwise the company's standard steps, otherwise the type's default.
+     */
+    List<StepDef> effective(String type, Optional<RoleLookup.Place> place, String subjectRef) {
+        var known = type(type);
+        return transaction.execute(tx -> {
+            var own = chains.findByTypeOrderByPositionAscIdAsc(type);
+            var special = own.stream().filter(c -> c.getPosition() > 0).toList();
+            if (!special.isEmpty()) {
+                var kind = subjectRef == null ? null
+                        : kindsOf(type).flatMap(k -> k.kindOf(type, subjectRef)).orElse(null);
+                var found = special.stream().filter(c -> c.fits(place.map(RoleLookup.Place::branch).orElse(null),
+                        place.map(RoleLookup.Place::department).orElse(null), kind)).findFirst();
+                if (found.isPresent()) {
+                    return found.get().defs();
+                }
+            }
+            return own.stream().filter(c -> c.getPosition() == 0).findFirst().map(ApprovalChain::defs)
+                    .orElse(known.defaultSteps());
+        });
+    }
+
+    private Optional<ApprovalKinds> kindsOf(String type) {
+        return kinds.stream().filter(k -> k.types().contains(type)).findFirst();
     }
 
     // ----- settings screen (workflow.manage) -----
@@ -100,10 +164,94 @@ public class ApprovalChains {
     public List<ChainSetting> settings() {
         TenantContext.require(Permission.WORKFLOW_MANAGE);
         return transaction.execute(tx -> {
-            var custom = new java.util.HashMap<String, List<StepDef>>();
-            chains.findAll().forEach(c -> custom.put(c.getType(), c.defs()));
-            return types.values().stream().map(t -> setting(t, custom.get(t.code()))).toList();
+            var own = chains.findAll().stream().sorted(Comparator.comparing(ApprovalChain::getPosition)
+                    .thenComparing(ApprovalChain::getId)).collect(Collectors.groupingBy(ApprovalChain::getType));
+            return types.values().stream().map(t -> setting(t, own.getOrDefault(t.code(), List.of()))).toList();
         });
+    }
+
+    /** The branches and departments that different steps can be for. */
+    public PlaceChoices places() {
+        TenantContext.require(Permission.WORKFLOW_MANAGE);
+        return new PlaceChoices(choices(organization.branchesByName()), choices(organization.departmentsByName()));
+    }
+
+    private static List<PlaceChoice> choices(Map<String, OrganizationLookup.Entry> found) {
+        return found.values().stream().map(e -> new PlaceChoice(e.id(), e.name(), e.active()))
+                .sorted(Comparator.comparing(PlaceChoice::name, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
+    /** Adds different steps for some requests, after the ones that are there, or changes them ({@code id}). */
+    public UUID saveGroup(String type, UUID id, For who, List<StepDef> steps) {
+        var scope = TenantContext.require(Permission.WORKFLOW_MANAGE);
+        var kind = type(type);
+        validate(kind, steps);
+        return transaction.execute(tx -> {
+            oneAtATime(type);
+            validate(kind, who);
+            var groups = groups(type);
+            if (id == null && groups.size() >= MAX_GROUPS) {
+                throw new WorkflowException("chain.groups");
+            }
+            var chain = id == null ? new ApprovalChain(type, groups.isEmpty() ? 1 : groups.getLast().getPosition() + 1)
+                    : group(groups, id);
+            chain.setFor(who.branches(), who.departments(), who.kinds());
+            chain.write(steps, scope.userId(), clock.instant());
+            return chains.saveAndFlush(chain).getId();
+        });
+    }
+
+    /** Requests already under way keep the steps they started with. */
+    public void removeGroup(String type, UUID id) {
+        TenantContext.require(Permission.WORKFLOW_MANAGE);
+        type(type);
+        transaction.executeWithoutResult(tx -> {
+            oneAtATime(type);
+            chains.delete(group(groups(type), id));
+        });
+    }
+
+    /** Puts the different steps in this order; {@code ids} must name each of them once. */
+    public void orderGroups(String type, List<UUID> ids) {
+        TenantContext.require(Permission.WORKFLOW_MANAGE);
+        type(type);
+        transaction.executeWithoutResult(tx -> {
+            oneAtATime(type);
+            var groups = groups(type);
+            if (ids.size() != groups.size() || !Set.copyOf(ids).equals(groups.stream().map(ApprovalChain::getId)
+                    .collect(Collectors.toSet()))) {
+                throw new WorkflowException("chain.changed");
+            }
+            groups.forEach(g -> g.setPosition(ids.indexOf(g.getId()) + 1));
+            chains.saveAllAndFlush(groups);
+        });
+    }
+
+    private List<ApprovalChain> groups(String type) {
+        return chains.findByTypeOrderByPositionAscIdAsc(type).stream().filter(c -> c.getPosition() > 0).toList();
+    }
+
+    private static ApprovalChain group(List<ApprovalChain> groups, UUID id) {
+        return groups.stream().filter(g -> g.getId().equals(id)).findFirst()
+                .orElseThrow(() -> new WorkflowException("chain.changed"));
+    }
+
+    /** One change of the different steps at a time per company and kind of request, or two could take the same place. */
+    private void oneAtATime(String type) {
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext(?))",
+                "approval-chains:" + TenantContext.current().tenantId() + ":" + type);
+    }
+
+    private void validate(ApprovalType type, For who) {
+        if (who.branches().isEmpty() && who.departments().isEmpty() && who.kinds().isEmpty()) {
+            throw new WorkflowException("chain.who");
+        }
+        var known = kindsOf(type.code()).map(k -> k.all().stream().map(ApprovalKinds.Kind::id).collect(Collectors.toSet()))
+                .orElse(Set.of());
+        if (!organization.hasAllBranches(Set.copyOf(who.branches()))
+                || !organization.hasAllDepartments(Set.copyOf(who.departments())) || !known.containsAll(who.kinds())) {
+            throw new WorkflowException("chain.who-unknown");
+        }
     }
 
     public void save(String type, List<StepDef> steps) {
@@ -111,7 +259,7 @@ public class ApprovalChains {
         var kind = type(type);
         validate(kind, steps);
         transaction.executeWithoutResult(tx -> {
-            var chain = chains.findByType(type).orElseGet(() -> new ApprovalChain(type));
+            var chain = chains.findByTypeAndPosition(type, 0).orElseGet(() -> new ApprovalChain(type));
             chain.write(steps, scope.userId(), clock.instant());
             chains.saveAndFlush(chain);
         });
@@ -121,7 +269,7 @@ public class ApprovalChains {
     public void reset(String type) {
         TenantContext.require(Permission.WORKFLOW_MANAGE);
         type(type);
-        transaction.executeWithoutResult(tx -> chains.findByType(type).ifPresent(chains::delete));
+        transaction.executeWithoutResult(tx -> chains.findByTypeAndPosition(type, 0).ifPresent(chains::delete));
     }
 
     private void validate(ApprovalType type, List<StepDef> steps) {
@@ -175,17 +323,25 @@ public class ApprovalChains {
         }
     }
 
-    private ChainSetting setting(ApprovalType type, List<StepDef> custom) {
-        var defs = custom == null ? type.defaultSteps() : custom;
+    /** @param own the company's chains of this type in order: its standard steps, if any, and its different steps */
+    private ChainSetting setting(ApprovalType type, List<ApprovalChain> own) {
+        var standard = own.stream().filter(c -> c.getPosition() == 0).findFirst();
+        return new ChainSetting(type.code(), type.label(), standard.isPresent(), type.conditionFields(),
+                steps(standard.map(ApprovalChain::defs).orElse(type.defaultSteps())),
+                kindsOf(type.code()).map(ApprovalKinds::all).orElse(List.of()),
+                own.stream().filter(c -> c.getPosition() > 0).map(c -> new GroupSetting(c.getId(), c.branches(),
+                        c.departments(), c.kinds(), steps(c.defs()))).toList());
+    }
+
+    private List<StepSetting> steps(List<StepDef> defs) {
         var roleNames = new java.util.HashMap<UUID, String>();
         roles.choices().stream().filter(c -> c.roleId() != null).forEach(c -> roleNames.put(c.roleId(), c.name()));
         var userIds = defs.stream().map(StepDef::userId).filter(java.util.Objects::nonNull).toList();
         var names = userIds.isEmpty() ? Map.<UUID, UserDirectory.Person>of() : users.byId(userIds);
-        var steps = defs.stream().map(d -> new StepSetting(d.kind(), d.builtin(), d.roleId(),
+        return defs.stream().map(d -> new StepSetting(d.kind(), d.builtin(), d.roleId(),
                 d.roleId() == null ? null : roleNames.get(d.roleId()), d.userId(),
                 d.userId() == null || names.get(d.userId()) == null ? null : names.get(d.userId()).fullName(),
                 d.conditionField(), d.conditionOp(), d.conditionValue())).toList();
-        return new ChainSetting(type.code(), type.label(), custom != null, type.conditionFields(), steps);
     }
 
     /** Does this step apply to a request with this payload? A missing or non-matching-type value counts as "yes". */

@@ -46,7 +46,16 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Nursing ${stamp}`)
   await save()
-  await expect(page.getByRole('listitem').filter({ hasText: `Nursing ${stamp}` })).toBeVisible()
+  const nursing = page.getByRole('listitem').filter({ hasText: `Nursing ${stamp}` })
+  await expect(nursing).toBeVisible()
+  // The head of the department, for the approval step that goes to the head.
+  await nursing.getByRole('button', { name: 'Change' }).click()
+  await page.getByLabel('Head of the department').click()
+  await page.getByRole('listbox').getByRole('option').first().click()
+  await page.waitForTimeout(400)
+  await shot('4b-department-head')
+  await save()
+  await expect(nursing).toContainText('Head: ')
   await add()
   await page.getByLabel('Name', { exact: true }).fill(`Nursing ${stamp}`)
   await save()
@@ -59,7 +68,7 @@ test('set up a legal company, a branch and a department', async ({ page }) => {
 
   // The audit log recorded what was just done, with who did it.
   await goTo(page, 'Audit log')
-  const entry = page.getByRole('listitem').filter({ hasText: `Department \u201cNursing ${stamp}\u201d` })
+  const entry = page.getByRole('listitem').filter({ hasText: `Department \u201cNursing ${stamp}\u201d` }).last()
   await expect(entry).toContainText('Added')
   await expect(entry).toContainText('admin@example.test')
   await shot('15-audit-log')

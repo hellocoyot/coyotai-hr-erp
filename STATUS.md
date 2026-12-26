@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Current phase** | **Phase 2: Attendance + Leave** in progress. Steps 2.1 to 2.5 done; the extra step 1.13 (own-record rule) done; step 2.6 (leave in daily use): parts 1 and 2 of 3 and the year end built, waiting for the owner to try them |
-| **Next step** | Owner answers the 9 questions about comp off, optional holidays and the calendar (item 60) and tries parts 1 and 2 of step 2.6 and the year end. Then Claude builds comp off first |
+| **Next step** | Owner tries the new approvals (item 61), answers the 9 questions about comp off, optional holidays and the calendar (item 60), and tries parts 1 and 2 of step 2.6 and the year end. Then Claude builds comp off first |
 | **Blocked by** | Nothing |
 
 ## Phases
@@ -125,6 +125,7 @@ Key: ⏳ Not started · 🔄 In progress · ✅ Done · ⛔ Blocked
 | 58 | Year end, days a person wants paid out: Claude allows it only for leave the policy pays out (at year end or on leaving), and lets HR go above the policy's own pay-out limit. Is that right? | Before the first real year end | Open |
 | 59 | Someone moves to a legal company with another leave year (for example January and April): what happens to the days left? Now nothing is carried between the two | Before a client has such a case | Open |
 | 60 | Answer the 9 questions in [docs/specs/2.6-part-3-comp-off-optional-holidays-calendar.md](docs/specs/2.6-part-3-comp-off-optional-holidays-calendar.md); "go with your suggestions" is enough | Rest of step 2.6 | Open |
+| 61 | Try the new approvals: a head for each department (Setup → Departments), HR limited to a branch (Setup → Users and access), different steps (Setup → Approval chains). Spec: [2.6b](docs/specs/2.6b-approvals-for-every-company.md) | Extra to step 2.6 | Open |
 | 45 | Which Indian states the pilot clients work in, and a labour-law consultant or CA to confirm the leave numbers for those states | Before the pilot | ⏳ Open (not blocking) |
 | 4 | Current letter formats (Word/PDF) | Phase 1 | ⏳ |
 | 5 | 1–2 pilot client companies | Phase 2 | ⏳ |
@@ -275,6 +276,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-26 | **Overtime beside half a day of leave: the same for first and second half**, under the company's usual overtime rules and approval. It starts where the whole shift ends (flexible hours: after a whole day's hours) and counts only time punched in; hours covered by leave are never overtime | Owner's decision |
 | 2026-12-26 | The leave year end is built before the rest of part 3 | Owner's choice |
 | 2026-12-26 | Technical choices in the year end (Claude's): it is worked out from all other lines each time and only differences are added; waiting leave counts as used; days HR takes away count against expiring carried days first; the year end of everyone is a panel on People → Leave, for `leave.view` | Claude |
+| 2026-12-26 | Approvals for every company (owner: "Build all four"): each department can have a head; a role step goes only to the holders whose role covers the requester's branch, legal company or department (whole-company holders cover everyone); a branch, a department or a kind of leave can have different steps, the first that fits is used. Nobody found: the Company admins. Comp off waits. Details chosen by Claude are marked in spec 2.6b | Owner's choice, after comparing with other HR systems |
 
 ## Development machine (checked 2026-12-16)
 
@@ -456,3 +458,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-26 | Built the owner's answers to items 56 and 57: one approval for both steps, and HR cancelling leave that employees asked for. New database file `V202612261800__leave_cancelled_by_hr.sql`: restart the backend. 582 server tests, 324 screen tests, lint and build pass. The browser tests for sign-in, HR leave and leave pass, and both rules were checked in the browser, on a copy of the sample data, now deleted; the other browser tests were not run. Part 3 waits until the owner has tested part 2 |
 | 2026-12-26 | Built the leave year end: carry forward with expiry, lapse, days paid out, minus carried, preview, HR's days to pay out, year-end list. New database file `V202612261900__leave_year_end.sql` (one table, new line kinds): restart the backend. 598 server tests, 326 screen tests, lint and build pass. The browser tests for sign-in, HR leave and leave pass on a copy of the sample data, now deleted; the other browser tests were not run. The leave browser test now opens its own request instead of the first one |
 | 2026-12-26 | Backend restarted with the year end. Wrote the draft spec for the rest of step 2.6 (comp off, optional holidays, leave calendar) with 9 questions (item 60). Documents only: no code changed, no tests run |
+| 2026-12-26 | Built the four approval improvements (spec 2.6b): migration `V202612262100` (department head; order, branches, departments and kinds on approval chains), `ApprovalKinds` for modules that split their requests, new parts of Setup → Departments and Setup → Approval chains. 606 server tests and 328 screen tests pass, lint and types pass; browser tests approvals, setup, time-setup, login, leave, leave-hr and leave-setup pass on a copy (the other browser tests were not run). The owner's running backend has not been restarted with it yet |

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { Button, Field, SelectField } from '../../components/Form'
+import { PickList } from '../../components/PickList'
 import { useJobChoices } from '../employee/useJobChoices'
 import { type Audience, EVERYONE, type LeavePolicy, type LeaveSettings, Refused, refusedText } from './leaveValues'
 
@@ -160,26 +161,5 @@ function WhoFor({ entity, who, change }: { entity: string; who: Audience; change
         )
       })}
     </fieldset>
-  )
-}
-
-/** A list that opens on a tap (already open when something is chosen), with a tick box for each item. */
-function PickList({ title, items, chosen, change }: { title: string; items: { id: string; name: string }[]; chosen: string[]; change: (ids: string[]) => void }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(chosen.length > 0)
-  return (
-    <details className="rounded-lg border px-3 py-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer text-sm">
-        {title}: <span className="text-muted-foreground">{chosen.length === 0 ? t('leave.history.all') : t('leave.policy.chosen', { number: chosen.length })}</span>
-      </summary>
-      <div className="flex flex-col gap-2 pt-3">
-        {items.map((i) => (
-          <label key={i.id} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={chosen.includes(i.id)} onChange={(e) => change(e.target.checked ? [...chosen, i.id] : chosen.filter((id) => id !== i.id))} />
-            {i.name}
-          </label>
-        ))}
-      </div>
-    </details>
   )
 }

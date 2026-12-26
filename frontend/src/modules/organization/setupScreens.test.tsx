@@ -39,10 +39,11 @@ function show(page: React.ReactNode, replies: Record<string, unknown>) {
 test('approval chains are one list with who decides, and one opens to be changed', async () => {
   const sent = show(<ChainsPage />, {
     '/api/v1/approvals/chains': [
-      { type: 'general.request', label: 'General request', customised: false, conditionFields: [], steps: [{ kind: 'REPORTING_MANAGER' }] },
-      { type: 'leave.request', label: 'Leave', customised: true, conditionFields: ['days'], steps: [{ kind: 'REPORTING_MANAGER' }, { kind: 'ROLE', builtin: 'HR_MANAGER', conditionField: 'days', conditionOp: 'GT', conditionValue: '3' }] },
+      { type: 'general.request', label: 'General request', customised: false, conditionFields: [], steps: [{ kind: 'REPORTING_MANAGER' }], kinds: [], groups: [] },
+      { type: 'leave.request', label: 'Leave', customised: true, conditionFields: ['days'], steps: [{ kind: 'REPORTING_MANAGER' }, { kind: 'ROLE', builtin: 'HR_MANAGER', conditionField: 'days', conditionOp: 'GT', conditionValue: '3' }], kinds: [], groups: [] },
     ],
     '/api/v1/approvals/chains/roles': [{ builtin: 'HR_MANAGER', name: 'HR manager' }],
+    '/api/v1/approvals/chains/places': { branches: [], departments: [] },
     '/api/v1/approvals/people': [],
   })
   const leave = (await screen.findByRole('heading', { name: 'Leave' })).closest('li')!
@@ -57,6 +58,47 @@ test('approval chains are one list with who decides, and one opens to be changed
   fireEvent.click(form.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: '/api/v1/approvals/chains/general.request', body: { steps: [{ kind: 'COMPANY_ADMINS' }] } }]))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('different steps for a department or a kind of leave are added, put in order and taken away', async () => {
+  const group = (id: string, departmentIds: string[], kindIds: string[]) => ({ id, branchIds: [], departmentIds, kindIds, steps: [{ kind: 'DEPARTMENT_HEAD' }] })
+  const sent = show(<ChainsPage />, {
+    '/api/v1/approvals/chains': [
+      {
+        type: 'leave.request', label: 'Leave', customised: false, conditionFields: [], steps: [{ kind: 'REPORTING_MANAGER' }],
+        kinds: [{ id: 'k1', name: 'Sick leave', active: true }, { id: 'k2', name: 'Old leave', active: false }],
+        groups: [group('g1', ['d1'], []), group('g2', [], ['k1'])],
+      },
+    ],
+    '/api/v1/approvals/chains/roles': [],
+    '/api/v1/approvals/chains/places': { branches: [{ id: 'b1', name: 'Kochi', active: true }], departments: [{ id: 'd1', name: 'Nursing', active: true }] },
+    '/api/v1/approvals/people': [],
+  })
+  expect(await screen.findByText('For Nursing')).toBeDefined()
+  expect(screen.getByText('For Sick leave')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Use earlier: Sick leave' }))
+  await waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: '/api/v1/approvals/chains/leave.request/group-order', body: { ids: ['g2', 'g1'] } }]))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add different steps: Leave' }))
+  let form = within(screen.getByRole('dialog', { name: 'Different steps: Leave' }))
+  expect(form.queryByLabelText('Old leave')).toBeNull()
+  fireEvent.click(form.getByLabelText('Kochi'))
+  fireEvent.click(form.getByLabelText('Sick leave'))
+  fireEvent.click(form.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(sent[1]).toEqual({
+      method: 'POST',
+      path: '/api/v1/approvals/chains/leave.request/groups',
+      body: { branchIds: ['b1'], departmentIds: [], kindIds: ['k1'], steps: [{ kind: 'REPORTING_MANAGER' }] },
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  fireEvent.click(screen.getByRole('button', { name: 'Change: Leave, Nursing' }))
+  form = within(screen.getByRole('dialog', { name: 'Different steps: Leave' }))
+  expect((form.getByLabelText('Nursing') as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(form.getByRole('button', { name: 'Remove these steps' }))
+  await waitFor(() => expect(sent[2]).toMatchObject({ method: 'DELETE', path: '/api/v1/approvals/chains/leave.request/groups/g1' }))
 })
 
 test('notification messages are one list, and the original wording is offered only where it was changed', async () => {

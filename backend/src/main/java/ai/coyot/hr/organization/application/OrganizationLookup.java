@@ -155,6 +155,11 @@ public class OrganizationLookup {
         return active(departments, id);
     }
 
+    /** The employee who leads this department, if one is set. */
+    public Optional<UUID> departmentHead(UUID id) {
+        return departments.findById(id).map(d -> d.getHeadEmployeeId());
+    }
+
     public Optional<Boolean> gradeActive(UUID id) {
         return active(grades, id);
     }

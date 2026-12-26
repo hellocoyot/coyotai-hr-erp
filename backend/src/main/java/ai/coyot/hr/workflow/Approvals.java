@@ -543,7 +543,7 @@ public class Approvals {
 
     /** Starts (or restarts) a request: builds this round's steps and activates the first. */
     private void start(Req req, boolean firstStepMustHaveSomeone) {
-        var defs = chains.effective(req.type()).stream().filter(d -> ApprovalChains.applies(d, req.payload())).toList();
+        var defs = chains.effective(req.type(), place(req.requesterId()), req.subjectRef()).stream().filter(d -> ApprovalChains.applies(d, req.payload())).toList();
         if (defs.isEmpty()) {
             event(req.id(), null, null, "AUTO_APPROVED", null);
             finish(req, "APPROVED", null, null);
@@ -631,32 +631,38 @@ public class Approvals {
             case PERSON -> step.assignee() != null && active.contains(step.assignee())
                     ? new Resolution(step.assignee(), null, null, false, null) : toAdmins("person.unavailable");
             case ROLE -> {
-                var holders = new HashSet<>(roles.holders(step.builtin(), step.roleId()));
+                var holders = new HashSet<>(roles.holdersFor(step.builtin(), step.roleId(), place(requester)));
                 holders.retainAll(active);
-                yield holders.isEmpty() ? toAdmins(emptyRoleNote(step))
+                var elsewhere = new HashSet<>(roles.holders(step.builtin(), step.roleId()));
+                elsewhere.retainAll(active);
+                yield holders.isEmpty() ? toAdmins(emptyRoleNote(step, elsewhere.isEmpty() ? "role.empty" : "role.elsewhere"))
                         : new Resolution(null, step.builtin(), step.roleId(), false, null);
             }
             case REPORTING_MANAGER -> person(manager(requester), active, "manager.missing");
             case MANAGERS_MANAGER -> person(manager(requester).flatMap(this::manager), active, "manager.missing");
-            case DEPARTMENT_HEAD -> person(chart().flatMap(c -> c.departmentHead(requester)), active, "head.missing");
+            case DEPARTMENT_HEAD -> {
+                var head = chart().flatMap(c -> c.departmentHead(requester));
+                yield person(head, active, head.filter(requester::equals).isPresent() ? "head.self" : "head.missing");
+            }
             case COMPANY_ADMINS -> new Resolution(null, null, null, true, null);
         };
     }
 
     /**
      * Says which role had no one to decide (apart from the requester), so the screen can write "no one else holds the
-     * HR manager role". {@code b:} is a ready-made role, {@code c:} a role the company made.
+     * HR manager role". {@code b:} is a ready-made role, {@code c:} a role the company made. With the code
+     * {@code role.elsewhere} people hold the role, but only for other parts of the company.
      */
-    private String emptyRoleNote(Step step) {
+    private String emptyRoleNote(Step step, String code) {
         if (step.builtin() != null) {
-            return "role.empty:b:" + step.builtin();
+            return code + ":b:" + step.builtin();
         }
         var name = step.roleId() == null ? null : roleNames().get(step.roleId());
         if (name == null) {
-            return "role.empty";
+            return code;
         }
         var cut = name.length() > 100 ? name.substring(0, 100) : name;
-        return "role.empty:c:" + cut;
+        return code + ":c:" + cut;
     }
 
     private Resolution person(Optional<UUID> found, Set<UUID> active, String missing) {
@@ -672,6 +678,10 @@ public class Approvals {
         return Optional.ofNullable(orgChart.getIfAvailable());
     }
 
+    private Optional<RoleLookup.Place> place(UUID of) {
+        return chart().flatMap(c -> c.place(of));
+    }
+
     private Optional<UUID> manager(UUID of) {
         return chart().flatMap(c -> c.reportingManager(of));
     }
@@ -683,7 +693,7 @@ public class Approvals {
             out.add(step.assignee());
         }
         if (step.builtin() != null || step.roleId() != null) {
-            out.addAll(roles.holders(step.builtin(), step.roleId()));
+            out.addAll(roles.holdersFor(step.builtin(), step.roleId(), place(req.requesterId())));
         }
         if (step.anyAdmin() || step.escalatedAt() != null) {
             out.addAll(roles.companyAdmins());
@@ -747,8 +757,7 @@ public class Approvals {
             return false;
         }
         return user.equals(step.assignee())
-                || (step.builtin() != null && held.builtins().contains(step.builtin()))
-                || (step.roleId() != null && held.roleIds().contains(step.roleId()))
+                || held.holds(step.builtin(), step.roleId(), () -> place(req.requesterId()))
                 || ((step.anyAdmin() || step.escalatedAt() != null) && held.companyAdmin());
     }
 

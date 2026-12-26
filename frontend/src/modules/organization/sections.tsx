@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { api } from '../../api/client'
@@ -8,7 +9,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ExportButton } from '../dataio/ExportButton'
 import { ImportButton } from '../dataio/ImportButton'
 import { PageHeader } from '../../components/PageHeader'
-import { type FieldSpec, RecordPanel } from './RecordPanel'
+import { PersonSearch } from '../employee/PersonSearch'
+import { type FieldSpec, type FormValues, RecordPanel } from './RecordPanel'
 import { WeeklyOffFields } from './WeeklyOffFields'
 import { formToOffs, offsToForm } from './weeklyOffs'
 
@@ -219,6 +221,27 @@ export function Branches() {
   )
 }
 
+/** Who leads the department: decides when an approval step goes to the department head. */
+function HeadField({ form }: { form: UseFormReturn<FormValues> }) {
+  const { t } = useTranslation()
+  const [headId, headName] = useWatch({ control: form.control, name: ['headId', 'headName'] })
+  return (
+    <div className="flex flex-col gap-1.5">
+      <PersonSearch
+        label={t('setup.department.head')}
+        value={headId}
+        valueLabel={headName}
+        emptyLabel={t('setup.department.noHead')}
+        onChange={(id, name) => {
+          form.setValue('headId', id)
+          form.setValue('headName', name)
+        }}
+      />
+      <p className="text-xs text-muted-foreground">{t('setup.department.headHint')}</p>
+    </div>
+  )
+}
+
 export function Departments() {
   const { t } = useTranslation()
   const all = useQuery({
@@ -243,9 +266,12 @@ export function Departments() {
         </>
       }
       list={() => api.GET('/api/v1/organization/departments')}
-      describe={(d) => (d.parentId ? t('setup.department.under', { name: nameOf(d.parentId) }) : '')}
-      blank={{ name: '', parentId: '' }}
-      toForm={(d) => ({ name: d.name, parentId: d.parentId ?? '' })}
+      describe={(d) =>
+        [d.parentId && t('setup.department.under', { name: nameOf(d.parentId) }), d.headName && t('setup.department.ledBy', { name: d.headName })].filter(Boolean).join(' · ')
+      }
+      blank={{ name: '', parentId: '', headId: '', headName: '' }}
+      toForm={(d) => ({ name: d.name, parentId: d.parentId ?? '', headId: d.headId ?? '', headName: d.headName ?? '' })}
+      extra={(form) => <HeadField form={form} />}
       fields={(_, editing) => [
         { name: 'name', label: t('setup.name'), required: true },
         {
@@ -259,7 +285,7 @@ export function Departments() {
         },
       ]}
       save={(item, v) => {
-        const body = { name: v.name, parentId: optional(v.parentId), version: item?.version }
+        const body = { name: v.name, parentId: optional(v.parentId), headId: optional(v.headId), version: item?.version }
         return item
           ? api.PUT('/api/v1/organization/departments/{id}', { params: { path: { id: item.id } }, body })
           : api.POST('/api/v1/organization/departments', { body })

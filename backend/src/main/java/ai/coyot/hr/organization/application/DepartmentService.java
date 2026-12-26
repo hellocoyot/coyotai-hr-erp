@@ -20,14 +20,18 @@ public class DepartmentService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean active,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
-            UUID parentId) {
+            UUID parentId,
+            UUID headId,
+            String headName) {
     }
 
     private final DepartmentRepository departments;
     private final Records records;
     private final JdbcTemplate jdbc;
+    private final StaffNames staff;
 
-    DepartmentService(DepartmentRepository departments, Records records, JdbcTemplate jdbc) {
+    DepartmentService(DepartmentRepository departments, Records records, JdbcTemplate jdbc, StaffNames staff) {
+        this.staff = staff;
         this.departments = departments;
         this.records = records;
         this.jdbc = jdbc;
@@ -35,11 +39,17 @@ public class DepartmentService {
 
     public Paged<View> list(int page, int size) {
         return records.page(departments, Sort.by(Sort.Order.asc("name").ignoreCase()), page, size,
-                found -> found.stream().map(d -> new View(d.getId(), d.getVersion(), d.isActive(), d.getName(),
-                        d.getParentId())).toList());
+                found -> {
+                    var heads = staff.names(found.stream().map(Department::getHeadEmployeeId).filter(Objects::nonNull)
+                            .distinct().toList());
+                    return found.stream().map(d -> new View(d.getId(), d.getVersion(), d.isActive(), d.getName(),
+                            d.getParentId(), d.getHeadEmployeeId(),
+                            d.getHeadEmployeeId() == null ? null : heads.get(d.getHeadEmployeeId()))).toList();
+                });
     }
 
-    public UUID save(UUID id, Long version, String name, UUID parentId) {
+    /** @param headId the employee who leads it, or null; someone new must work in the company today */
+    public UUID save(UUID id, Long version, String name, UUID parentId, UUID headId) {
         return records.save(departments, id, version, Department::new, department -> {
             if (parentId != null) {
                 // One move at a time per company, or two moves together could make a loop.
@@ -54,6 +64,10 @@ public class DepartmentService {
             }
             department.setName(Objects.requireNonNull(name));
             department.setParentId(parentId);
+            if (headId != null && !headId.equals(department.getHeadEmployeeId()) && !staff.works(headId)) {
+                throw new OrganizationException("department.head");
+            }
+            department.setHeadEmployeeId(headId);
         }, saved -> {
         });
     }

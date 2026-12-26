@@ -19,3 +19,8 @@ test('older notes without a role name, and the other reasons, still read well', 
   expect(resolveText(t, 'role.empty')).toBe('no one else holds that role')
   expect(resolveText(t, 'manager.missing')).toBe('no reporting manager found')
 })
+
+test('a step whose role is held only for other parts of the company says so', () => {
+  expect(resolveText(t, 'role.elsewhere:b:HR_MANAGER')).toBe("no one with the HR manager role covers this person's branch or department")
+  expect(resolveText(t, 'head.self')).toBe('the person is the department head')
+})

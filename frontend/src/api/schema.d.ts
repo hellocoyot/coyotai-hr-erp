@@ -740,6 +740,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/chains/{type}/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeGroup"];
+        post?: never;
+        delete: operations["removeGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/chains/{type}/group-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["orderGroups"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/announcements/{id}": {
         parameters: {
             query?: never;
@@ -2372,6 +2404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/chains/{type}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/announcements": {
         parameters: {
             query?: never;
@@ -3700,6 +3748,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/chains/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chainPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/announcements/{id}/readers": {
         parameters: {
             query?: never;
@@ -3968,6 +4032,8 @@ export interface components {
             name: string;
             /** Format: uuid */
             parentId?: string;
+            /** Format: uuid */
+            headId?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -4320,6 +4386,15 @@ export interface components {
             conditionField?: string;
             conditionOp?: string;
             conditionValue?: string;
+        };
+        GroupBody: {
+            branchIds: string[];
+            departmentIds: string[];
+            kindIds: string[];
+            steps: components["schemas"]["StepBody"][];
+        };
+        GroupOrder: {
+            ids: string[];
         };
         RoleRequest: {
             name: string;
@@ -5098,6 +5173,9 @@ export interface components {
             name: string;
             /** Format: uuid */
             parentId?: string;
+            /** Format: uuid */
+            headId?: string;
+            headName?: string;
         };
         PagedDepartmentView: {
             items: components["schemas"]["DepartmentView"][];
@@ -6391,6 +6469,21 @@ export interface components {
             customised: boolean;
             conditionFields: string[];
             steps: components["schemas"]["ApprovalStepSetting"][];
+            kinds: components["schemas"]["ApprovalKind"][];
+            groups: components["schemas"]["ApprovalGroupSetting"][];
+        };
+        ApprovalGroupSetting: {
+            /** Format: uuid */
+            id: string;
+            branchIds: string[];
+            departmentIds: string[];
+            kindIds: string[];
+            steps: components["schemas"]["ApprovalStepSetting"][];
+        };
+        ApprovalKind: {
+            id: string;
+            name: string;
+            active: boolean;
         };
         ApprovalStepSetting: {
             /** @enum {string} */
@@ -6411,6 +6504,16 @@ export interface components {
             /** Format: uuid */
             roleId?: string;
             name: string;
+        };
+        ApprovalPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            active: boolean;
+        };
+        ApprovalPlaces: {
+            branches: components["schemas"]["ApprovalPlace"][];
+            departments: components["schemas"]["ApprovalPlace"][];
         };
         AnnouncementView: {
             /** Format: uuid */
@@ -7876,6 +7979,76 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changeGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orderGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupOrder"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -11182,6 +11355,32 @@ export interface operations {
             };
         };
     };
+    addGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Created"];
+                };
+            };
+        };
+    };
     list_8: {
         parameters: {
             query?: never;
@@ -13120,6 +13319,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RoleChoice"][];
+                };
+            };
+        };
+    };
+    chainPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalPlaces"];
                 };
             };
         };

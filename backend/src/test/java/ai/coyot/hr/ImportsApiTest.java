@@ -65,7 +65,7 @@ class ImportsApiTest extends IntegrationTest {
                 public Map<String, String> example() { return Map.of(); }
                 public void check(List<Row> rows, Issues issues) { }
                 public Result apply(List<Row> rows, List<Issue> notes) {
-                    departments.save(null, null, "Saved then undone", null);
+                    departments.save(null, null, "Saved then undone", null, null);
                     throw new IllegalStateException("boom");
                 }
             };
@@ -339,7 +339,7 @@ class ImportsApiTest extends IntegrationTest {
     void theFileIsCheckedAgainWhenAppliedSoChangesInBetweenAreRespected() throws Exception {
         var checked = upload(adminA, "departments", xlsx(List.of("Department"), List.of("Ward"), List.of("Lab"))).andReturn()
                 .getResponse().getContentAsString();
-        asUser(adminA2, companyA, () -> departments.save(null, null, "Ward", null)); // someone adds it meanwhile
+        asUser(adminA2, companyA, () -> departments.save(null, null, "Ward", null, null)); // someone adds it meanwhile
         apply(adminA, JsonPath.read(checked, "$.id")).andExpect(jsonPath("$.added").value(1))
                 .andExpect(jsonPath("$.skipped").value(1));
         assertThat(departmentNames(companyA)).containsExactlyInAnyOrder("Ward", "Lab");
