@@ -263,10 +263,10 @@ class LeaveRequestsApiTest extends LeaveApiSupport {
         var approval = (String) mine.get("approvalRequestId");
         var payload = JsonPath.<Map<String, String>>read(read(mgr, APPROVALS + approval), "$.payload");
         assertThat(payload).containsEntry("Leave", "Casual leave").containsEntry("Days", "4")
-                .containsEntry("Balance after this leave", "7 days").containsEntry("Also away", "Nobody else in the team")
+                .containsEntry("Balance after this leave", "7 days").doesNotContainKey("Also away")
                 .containsEntry("Dates", "Thu 5 Nov 2026 to Mon 9 Nov 2026");
         assertThat(JsonPath.<Map<String, String>>read(read(asha, APPROVALS + approval), "$.payload"))
-                .doesNotContainKey("Also away").containsKey("Balance after this leave");
+                .containsKey("Balance after this leave");
         approve(mgr, approval).andExpect(status().is2xxSuccessful());
         assertThat(request(id).get("status")).isEqualTo("WAITING");
         approve(hr, approval).andExpect(status().is2xxSuccessful());
@@ -287,19 +287,6 @@ class LeaveRequestsApiTest extends LeaveApiSupport {
         assertThat(inbox(hr)).isEmpty();
         assertThat(JsonPath.<List<String>>read(read(asha, APPROVALS + approval), "$.steps[*].status")).containsExactly("APPROVED", "APPROVED");
         assertThat(kind("Casual leave")).containsEntry("taken", 1.0);
-    }
-
-    @Test
-    void theApproverSeesWhoElseIsAwayButNotWhichLeave() throws Exception {
-        var ravi = person(false);
-        var raviId = employee("Ravi");
-        job(raviId, kochi, "2026-01-01", "ACTIVE", mgrId);
-        link(raviId, ravi);
-        var his = askedBy(ravi, ask(casual, "2026-11-06", "2026-11-07"));
-        approveAll(JsonPath.<List<String>>read(read(ravi, LEAVE + "/requests"), "$[?(@.id=='" + his + "')].approvalRequestId").getFirst());
-        var id = asked(ask(casual, "2026-11-05", "2026-11-06"));
-        var also = JsonPath.<Map<String, String>>read(read(mgr, APPROVALS + request(id).get("approvalRequestId")), "$.payload").get("Also away");
-        assertThat(also).isEqualTo("Ravi Test (6 Nov)").doesNotContain("Casual");
     }
 
     @Test

@@ -30,8 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Who is away in a month. Managers see their direct reports and HR the people their role reaches, with the kind of
- * leave and also leave that still waits. Everyone else sees only the names in their own department at their own branch.
- * The reason and the certificate are never part of it.
+ * leave and also leave that still waits. The reason and the certificate are never part of it.
+ * Employees do not see who else is away (owner's decision, 2026-12-29).
  */
 @Service
 public class LeaveCalendar {
@@ -64,31 +64,6 @@ public class LeaveCalendar {
             /** The person looking has direct reports, so "my team" is a choice. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasTeam,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Day> days) {
-    }
-
-    @Schema(name = "AwayColleague")
-    public record Colleague(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
-            /** Half of the day only. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean half) {
-    }
-
-    @Schema(name = "AwayDay")
-    public record AwayDay(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate date,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean weeklyOff,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean half,
-            String holiday,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Colleague> people) {
-    }
-
-    @Schema(name = "AwayMonth")
-    public record AwayMonth(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate month,
-            /** Empty: the person has no department, so there are no colleagues to show. */
-            String department,
-            String branch,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<AwayDay> days) {
     }
 
     private final TeamLeaveService team;
@@ -127,32 +102,11 @@ public class LeaveCalendar {
                 visible = java.util.Optional.of(visible.map(ids -> reports.stream().filter(ids::contains).collect(Collectors.toSet())).orElse(reports));
             }
             var ids = visible.orElse(null);
-            var byDay = away(first, true);
+            var byDay = away(first);
             byDay.values().forEach(rows -> rows.removeIf(a -> ids != null && !ids.contains(a.employeeId())));
             var marks = marks(branch == null ? myBranch() : branch, first);
             return new Month(first, marks.name(), !reports.isEmpty(), marks.days().stream()
                     .map(d -> new Day(d.date(), d.weeklyOff(), d.half(), d.holidayName(), byDay.getOrDefault(d.date(), List.of()))).toList());
-        });
-    }
-
-    /** For everyone: the colleagues of the own department at the own branch, by name only and without waiting leave. */
-    public AwayMonth colleagues(LocalDate month) {
-        var first = first(month);
-        var me = people.myEmployeeId().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return transaction.execute(tx -> {
-            var mine = people.placementOn(me, organization.today(clock.instant())).filter(p -> !p.exited());
-            var branch = mine.map(PeopleLookup.Placement::branchId).orElse(null);
-            var department = mine.map(PeopleLookup.Placement::departmentId).orElse(null);
-            var marks = marks(branch, first);
-            Map<LocalDate, List<Away>> byDay = department == null || branch == null ? Map.of() : away(first, false);
-            return new AwayMonth(first, department == null ? null : organization.departmentNames(List.of(department)).get(department),
-                    marks.name(), marks.days().stream().map(d -> new AwayDay(d.date(), d.weeklyOff(), d.half(), d.holidayName(),
-                            byDay.getOrDefault(d.date(), List.of()).stream()
-                                    .filter(a -> !a.employeeId().equals(me) && people.placementOn(a.employeeId(), d.date())
-                                            .filter(p -> branch.equals(p.branchId()) && department.equals(p.departmentId())).isPresent())
-                                    .collect(Collectors.groupingBy(Away::employeeId, java.util.LinkedHashMap::new, Collectors.toList()))
-                                    .values().stream().map(rows -> new Colleague(rows.getFirst().name(),
-                                            rows.size() == 1 && rows.getFirst().part() != LeavePart.FULL)).toList())).toList());
         });
     }
 
@@ -177,11 +131,11 @@ public class LeaveCalendar {
     }
 
     /** Everybody who is away, by day and name. Days of leave that fall on a day off are no days away. */
-    private Map<LocalDate, List<Away>> away(LocalDate first, boolean withWaiting) {
+    private Map<LocalDate, List<Away>> away(LocalDate first) {
         var last = first.plusMonths(1).minusDays(1);
         var found = days.findByLeaveDateBetweenAndCancelledFalse(first, last).stream().filter(d -> d.getDays().signum() > 0).toList();
         var live = requests.findAllById(found.stream().map(LeaveRequestDay::getRequestId).distinct().toList()).stream()
-                .filter(r -> r.getStatus() == LeaveRequest.Status.APPROVED || withWaiting && r.isLive())
+                .filter(r -> r.getStatus() == LeaveRequest.Status.APPROVED || r.isLive())
                 .collect(Collectors.toMap(LeaveRequest::getId, r -> r));
         var names = types.findAll().stream().collect(Collectors.toMap(LeaveType::getId, LeaveType::getName));
         var picked = picks.between(first, last);

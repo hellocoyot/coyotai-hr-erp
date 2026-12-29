@@ -3149,10 +3149,7 @@
       "nobodyMonth": "Nobody is away this month.",
       "away_one": "{{count}} person away",
       "away_other": "{{count}} people away",
-      "more": "+{{count}} more",
-      "whoIsAway": "Who is away",
-      "awayAbout": "{{department}}, {{branch}}. Approved leave only.",
-      "noDepartment": "You are not in a department, so there are no colleagues to show."
+      "more": "+{{count}} more"
     }
   }
 }

@@ -3028,22 +3028,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/leave/away": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["away"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/me/documents/{id}/file": {
         parameters: {
             query?: never;
@@ -5559,25 +5543,6 @@ export interface components {
             note?: string;
             /** Format: date */
             usableUntil?: string;
-        };
-        AwayColleague: {
-            name: string;
-            half: boolean;
-        };
-        AwayDay: {
-            /** Format: date */
-            date: string;
-            weeklyOff: boolean;
-            half: boolean;
-            holiday?: string;
-            people: components["schemas"]["AwayColleague"][];
-        };
-        AwayMonth: {
-            /** Format: date */
-            month: string;
-            department?: string;
-            branch?: string;
-            days: components["schemas"]["AwayDay"][];
         };
         DocumentFileVersion: {
             /** Format: uuid */
@@ -12560,28 +12525,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LeaveBalanceLineView"][];
-                };
-            };
-        };
-    };
-    away: {
-        parameters: {
-            query?: {
-                month?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AwayMonth"];
                 };
             };
         };

@@ -186,16 +186,12 @@ class OptionalHolidaysApiTest extends LeaveApiSupport {
     // ----- the calendar -----
 
     @Test
-    void managersAndHrSeeKindsAndWaitingLeaveColleaguesOnlyNames() throws Exception {
+    void managersAndHrSeeKindsAndWaitingLeaveEmployeesHaveNoCalendar() throws Exception {
         var bela = person(false);
         var belaId = employee("Bela"); // same department and branch as Asha, another manager
         job(belaId, kochi, "2026-01-01", "ACTIVE", null);
         link(belaId, bela);
         var goa = branch("Goa", INDIA, entity);
-        var chitra = person(false);
-        var chitraId = employee("Chitra"); // same department, another branch
-        job(chitraId, goa, "2026-01-01", "ACTIVE", null);
-        link(chitraId, chitra);
         taken("2026-11-06", "2026-11-09"); // Friday to Monday; the Sunday is a day off
         takes(half(casual, "2026-11-12", "FIRST"));
         asked(ask(casual, "2026-11-20", "2026-11-20")); // waits
@@ -224,16 +220,6 @@ class OptionalHolidaysApiTest extends LeaveApiSupport {
         assertThat(JsonPath.<List<Object>>read(read(hr, "/api/v1/leave-calendar" + month + "&team=true"), "$.days[*].people[*]")).isEmpty();
         // Someone who manages nobody has no such page.
         send(bela, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/leave-calendar" + month), "").andExpect(status().isForbidden());
-
-        var away = JsonPath.parse(read(bela, LEAVE + "/away" + month));
-        assertThat(away.<String>read("$.department")).isEqualTo("Care");
-        assertThat(away.<List<List<Map<String, Object>>>>read("$.days[*].people").stream().filter(p -> !p.isEmpty()).count())
-                .as("6, 7, 9 leave, 10 optional holiday, 12 half; not the waiting day").isEqualTo(5);
-        assertThat(away.<Map<String, Object>>read("$.days[5].people[0]")).isEqualTo(Map.of("name", "Asha Test", "half", false));
-        assertThat(away.<Map<String, Object>>read("$.days[9].people[0]")).isEqualTo(Map.of("name", "Asha Test", "half", false));
-        assertThat(away.<Map<String, Object>>read("$.days[11].people[0]")).isEqualTo(Map.of("name", "Asha Test", "half", true));
-        assertThat(JsonPath.<List<Object>>read(read(chitra, LEAVE + "/away" + month), "$.days[*].people[*]")).as("another branch").isEmpty();
-        assertThat(JsonPath.<List<Object>>read(read(asha, LEAVE + "/away" + month), "$.days[*].people[*]")).as("not oneself").isEmpty();
     }
 
     // ----- helpers -----

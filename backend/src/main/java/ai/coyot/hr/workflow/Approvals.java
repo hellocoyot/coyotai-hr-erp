@@ -461,7 +461,7 @@ public class Approvals {
             var type = chains.type(req.type());
             var editable = type.startable();
             var view = views(List.of(req), acting, me).get(0);
-            return new Detail(view, shown(req, me),
+            return new Detail(view, shown(req),
                     steps.stream().map(s -> stepView(s, names, roleNames)).toList(),
                     eventRows.stream().map(e -> new EventView((Instant) e[0], e[1] == null ? null : names.get(e[1]),
                             (String) e[2], (String) e[3])).toList(),
@@ -472,11 +472,11 @@ public class Approvals {
     }
 
     /** What the request was sent with and, while it is open, what its module says about it now. */
-    private Map<String, String> shown(Req req, UUID me) {
+    private Map<String, String> shown(Req req) {
         var out = new java.util.LinkedHashMap<>(req.payload());
         if (req.status().equals("PENDING") || req.status().equals("SENT_BACK")) {
             facts.stream().filter(f -> f.type().equals(req.type()))
-                    .forEach(f -> out.putAll(f.facts(req.subjectRef(), req.requesterId().equals(me))));
+                    .forEach(f -> out.putAll(f.facts(req.subjectRef())));
         }
         return out;
     }

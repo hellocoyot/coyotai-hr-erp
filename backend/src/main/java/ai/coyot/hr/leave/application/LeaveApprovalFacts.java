@@ -1,34 +1,26 @@
 package ai.coyot.hr.leave.application;
 
-import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.leave.domain.LeaveRequest;
-import ai.coyot.hr.leave.domain.LeaveRequestDay;
 import ai.coyot.hr.leave.domain.LeaveType;
 import ai.coyot.hr.leave.infrastructure.LeaveRequestDayRepository;
 import ai.coyot.hr.leave.infrastructure.LeaveRequestRepository;
 import ai.coyot.hr.leave.infrastructure.LeaveTypeRepository;
 import ai.coyot.hr.workflow.ApprovalFacts;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * What an approver sees beside a leave request, as it is now: the balance that stays, whether the document was given,
- * and who else in the same team is away. Never what kind of leave the others have.
+ * What an approver sees beside a leave request, as it is now: the balance that stays and whether the document
+ * was given. Not who else is away (owner's decision, 2026-12-29).
  */
 @Component
 class LeaveApprovalFacts implements ApprovalFacts {
-
-    private static final int MOST_NAMES = 10;
-    private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 
     private final LeaveRequestRepository requests;
     private final LeaveRequestDayRepository days;
@@ -36,17 +28,15 @@ class LeaveApprovalFacts implements ApprovalFacts {
     private final LeaveBalances balances;
     private final CompOffs compOffs;
     private final LeavePeople leavePeople;
-    private final PeopleLookup people;
 
     LeaveApprovalFacts(LeaveRequestRepository requests, LeaveRequestDayRepository days, LeaveTypeRepository types,
-            LeaveBalances balances, CompOffs compOffs, LeavePeople leavePeople, PeopleLookup people) {
+            LeaveBalances balances, CompOffs compOffs, LeavePeople leavePeople) {
         this.requests = requests;
         this.days = days;
         this.types = types;
         this.balances = balances;
         this.compOffs = compOffs;
         this.leavePeople = leavePeople;
-        this.people = people;
     }
 
     @Override
@@ -55,7 +45,7 @@ class LeaveApprovalFacts implements ApprovalFacts {
     }
 
     @Override
-    public Map<String, String> facts(String subjectRef, boolean own) {
+    public Map<String, String> facts(String subjectRef) {
         var out = new LinkedHashMap<String, String>();
         requests.findById(UUID.fromString(subjectRef)).filter(r -> r.getStatus() == LeaveRequest.Status.OPEN).ifPresent(request -> {
             var type = types.findById(request.getLeaveTypeId()).orElseThrow();
@@ -69,9 +59,6 @@ class LeaveApprovalFacts implements ApprovalFacts {
                 out.put("Document", "Given");
             } else if (request.isDocumentNeeded()) {
                 out.put("Document", "Missing");
-            }
-            if (!own) {
-                out.put("Also away", alsoAway(request));
             }
         });
         return out;
@@ -90,25 +77,5 @@ class LeaveApprovalFacts implements ApprovalFacts {
                         + (last.size() > 1 ? " (year from " + LeaveTexts.DATE.format(year.start()) + ")" : "");
             }).collect(Collectors.joining(", "));
         }).filter(text -> !text.isEmpty());
-    }
-
-    private String alsoAway(LeaveRequest request) {
-        var team = people.teammates(request.getEmployeeId());
-        var found = days.findByLeaveDateBetweenAndCancelledFalse(request.getFromDate(), request.getToDate()).stream()
-                .filter(d -> d.getDays().signum() > 0 && team.contains(d.getEmployeeId())).toList();
-        var approved = requests.findAllById(found.stream().map(LeaveRequestDay::getRequestId).distinct().toList()).stream()
-                .filter(r -> r.getStatus() == LeaveRequest.Status.APPROVED).map(LeaveRequest::getId).collect(Collectors.toSet());
-        var dates = new LinkedHashMap<UUID, TreeSet<LocalDate>>();
-        found.stream().filter(d -> approved.contains(d.getRequestId()))
-                .forEach(d -> dates.computeIfAbsent(d.getEmployeeId(), k -> new TreeSet<>()).add(d.getLeaveDate()));
-        if (dates.isEmpty()) {
-            return "Nobody else in the team";
-        }
-        var names = people.labels(dates.keySet());
-        var text = dates.entrySet().stream().limit(MOST_NAMES).map(e -> names.get(e.getKey()).name() + " ("
-                + (e.getValue().size() == 1 ? SHORT.format(e.getValue().first())
-                        : SHORT.format(e.getValue().first()) + "–" + SHORT.format(e.getValue().last())) + ")")
-                .collect(Collectors.joining(", "));
-        return dates.size() > MOST_NAMES ? text + " and " + (dates.size() - MOST_NAMES) + " more" : text;
     }
 }

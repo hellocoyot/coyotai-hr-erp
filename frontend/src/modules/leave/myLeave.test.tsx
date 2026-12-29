@@ -194,18 +194,3 @@ test('a comp off shows what is still to use and until when', async () => {
   expect(await sheet.findByText('Not used in time')).toBeDefined()
   expect(sheet.getByText('Can be used up to 21/01/2027')).toBeDefined()
 })
-
-test('who is away shows colleagues by day, by name only', async () => {
-  const quiet = { weeklyOff: false, half: false, people: [] }
-  show(page([], {
-    [`GET ${ME}/away`]: { month: '2026-12-01', department: 'Nursing', branch: 'Kochi', days: [
-      { ...quiet, date: '2026-12-01' },
-      { ...quiet, date: '2026-12-02', people: [{ name: 'Bela Das', half: true }, { name: 'Chitra Rao', half: false }] },
-      { ...quiet, date: '2026-12-25', holiday: 'Christmas' },
-    ] },
-  }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Who is away' }))
-  const sheet = within(await screen.findByRole('dialog', { name: 'Who is away' }))
-  expect(await sheet.findByText('Nursing, Kochi. Approved leave only.')).toBeDefined()
-  expect(sheet.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Wed 02/12/2026Bela Das · Half dayChitra Rao', 'Fri 25/12/2026Christmas'])
-})
