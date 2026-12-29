@@ -112,7 +112,7 @@ public class SetupCheck {
         return out;
     }
 
-    /** The people who need to punch and have neither a shift of their own nor a branch default today. */
+    /** The people who have neither a shift of their own nor a branch default today. */
     private List<UUID> withoutShift(Map<UUID, UUID> branchOf, LocalDate today) {
         var own = new HashMap<UUID, EmployeeShift>();
         employeeShifts.findAll().stream().filter(s -> !s.getValidFrom().isAfter(today))
@@ -120,11 +120,7 @@ public class SetupCheck {
         var usual = new HashMap<UUID, LocationDefaultShift>();
         defaults.findAll().stream().filter(d -> !d.getValidFrom().isAfter(today))
                 .sorted(Comparator.comparing(LocationDefaultShift::getValidFrom)).forEach(d -> usual.put(d.getLocationId(), d));
-        var punchNeeded = personal.punchNeeded(branchOf.keySet());
         return branchOf.entrySet().stream().filter(e -> {
-            if (punchNeeded.containsKey(e.getKey()) && !punchNeeded.get(e.getKey()).test(today)) {
-                return false;
-            }
             var mine = own.get(e.getKey());
             var branch = usual.get(e.getValue());
             return (mine == null || mine.getShiftId() == null) && (branch == null || branch.getShiftId() == null);

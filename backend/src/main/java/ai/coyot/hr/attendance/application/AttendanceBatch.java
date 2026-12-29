@@ -153,7 +153,7 @@ public class AttendanceBatch {
             // On a weekly off or holiday only the punch-out reminder applies, and only to someone who punched in.
             var working = day.kind() == WorkCalendar.Kind.WORKING;
             if (shift == null || shift.flexible() || day.halfDayOff() || !employed.contains(day.date())
-                    || day.locationId() == null || !day.punchNeeded()) {
+                    || day.locationId() == null) {
                 continue;
             }
             var zone = zone(day.locationId());

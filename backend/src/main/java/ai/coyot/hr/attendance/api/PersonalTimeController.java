@@ -14,16 +14,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A person's own weekly offs, and whether they need to punch. */
+/** A person's own weekly offs. */
 @RestController
 @RequestMapping("/api/v1/employees/{employeeId}/working-time")
 class PersonalTimeController {
 
     /** {@code weeklyOffs} left out: the person follows the branch's weekly offs from that date. */
     record PersonWeeklyOffsRequest(List<PersonalTimeService.Off> weeklyOffs, @NotNull LocalDate validFrom) {
-    }
-
-    record PersonPunchingRequest(boolean punchNeeded, @NotNull LocalDate validFrom) {
     }
 
     private final PersonalTimeService service;
@@ -41,11 +38,5 @@ class PersonalTimeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setWeeklyOffs(@PathVariable UUID employeeId, @RequestBody PersonWeeklyOffsRequest body) {
         service.setWeeklyOffs(employeeId, body.weeklyOffs(), body.validFrom());
-    }
-
-    @PutMapping("/punching")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void setPunching(@PathVariable UUID employeeId, @RequestBody PersonPunchingRequest body) {
-        service.setPunchNeeded(employeeId, body.punchNeeded(), body.validFrom());
     }
 }

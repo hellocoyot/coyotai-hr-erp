@@ -245,10 +245,6 @@ class DayCalculatorTest {
         assertThat(night.status()).isEqualTo(Status.PRESENT);
         assertThat(night.creditMinutes()).isEqualTo(60);
         assertThat(night.overtimeMinutes()).isEqualTo(60);
-        // Someone who need not punch has nothing to excuse.
-        var free = DayCalculator.withoutPunching(DayCalculator.calculate(day(Kind.WORKING, false, OFFICE), true,
-                List.of(in(10, 0), out(18, 0)), true, OT, true), Kind.WORKING, true);
-        assertThat(free.creditMinutes()).isZero();
     }
 
     @Test

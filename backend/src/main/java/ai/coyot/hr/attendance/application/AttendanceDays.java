@@ -72,8 +72,6 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AttendanceDay.OvertimeStatus dayOffStatus,
             /** Work on a day off that waits for HR here, for the same reason as overtime. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean dayOffForHr,
-            /** The person does not need to punch, so a working day without punches counts as Present. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNotNeeded,
             /** Missed time credited by the approver of an excuse; not part of the worked minutes. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int creditMinutes,
             /** Overtime worked beyond the daily limit; not counted. */
@@ -134,7 +132,6 @@ public class AttendanceDays {
     private final TransactionTemplate transaction;
     private final AttendanceCorrectionRepository corrections;
     private final AttendanceLocks locks;
-    private final PersonalTime personal;
     private final Approvals approvals;
     private final ExtraShiftService extras;
     private final ExtraShiftRepository extraRows;
@@ -144,10 +141,9 @@ public class AttendanceDays {
     AttendanceDays(AttendanceDayRepository days, ShiftRepository shifts, PunchService punches, DailyAttendance daily,
             PeopleLookup people, OrganizationLookup organization, TransactionTemplate transaction,
             AttendanceCorrectionRepository corrections, AttendanceLocks locks, Approvals approvals, AuditLog audit,
-            PersonalTime personal, ExtraShiftService extras, ExtraShiftRepository extraRows, Clock clock) {
+            ExtraShiftService extras, ExtraShiftRepository extraRows, Clock clock) {
         this.extras = extras;
         this.extraRows = extraRows;
-        this.personal = personal;
         this.corrections = corrections;
         this.locks = locks;
         this.approvals = approvals;
@@ -394,7 +390,6 @@ public class AttendanceDays {
                     .filter(c -> c.getEffect() != null)
                     .forEach(c -> effects.put(c.getEmployeeId() + " " + c.getWorkDate(), c.getEffect().name()));
         }
-        var punchNeeded = personal.punchNeeded(labels.keySet());
         var extraByDay = extras.byDay(rows);
         for (var d : rows) {
             var key = d.getEmployeeId() + " " + d.getWorkDate();
@@ -406,8 +401,7 @@ public class AttendanceDays {
                     d.getLateMinutes(), d.getEarlyMinutes(), d.getOvertimeMinutes(), d.getOvertimeStatus(),
                     d.isWorkedOnOffDay(), d.getFirstIn(), d.getLastOut(), place == null ? null : place.timeZone(),
                     d.getMarkedAbsentReason() != null, effects.get(key), waiting.contains(key), overtimeForHr(d),
-                    d.getDayOffStatus(), dayOffForHr(d), punchNeeded.containsKey(d.getEmployeeId())
-                            && !punchNeeded.get(d.getEmployeeId()).test(d.getWorkDate()), d.getCreditMinutes(),
+                    d.getDayOffStatus(), dayOffForHr(d), d.getCreditMinutes(),
                     d.getOverLimitMinutes(), d.getLongDutyMinutes(), extraByDay.getOrDefault(key, List.of()),
                     d.getPaidLeaveDays(), d.getUnpaidLeaveDays()));
         }

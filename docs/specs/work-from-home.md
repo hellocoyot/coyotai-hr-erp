@@ -156,7 +156,7 @@ Each has my suggestion. "Go with your suggestions" is enough.
 7. **Half days** allowed? *Suggest: yes.*
 8. **Asking late.** One day before, no past days? *Suggest: yes. Each company can allow the same day or past days.*
 9. **Who approves?** *Suggest: the reporting manager only; a company can add HR.*
-10. **Punching at home** needed, for all three types? *Suggest: yes. For one person HR can already set "Does not need to punch".*
+10. **Punching at home** needed, for all three types? *Suggest: yes. ("Does not need to punch" is removed in step 2.6c, owner 2026-12-29.)*
 11. **Checks skipped at home:** location, office network and "phones only", all three? *Suggest: yes, otherwise some people cannot punch at home.*
 12. **Location at home:** not asked for and not kept? *Suggest: yes, for privacy.*
 13. **Overtime on days asked for** does not count? *Suggest: yes, a company can change it.*

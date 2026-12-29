@@ -304,10 +304,12 @@ export function RequestDetail({ id, own = false }: { id: string; own?: boolean }
               <Check aria-hidden />
               {t('approvals.approve')}
             </Button>
-            <Button className="max-sm:flex-1" variant="outline" disabled={busy} onClick={() => act.mutate('send-back')}>
-              <Undo2 aria-hidden />
-              {t('approvals.sendBack')}
-            </Button>
+            {detail.data.canSendBack && (
+              <Button className="max-sm:flex-1" variant="outline" disabled={busy} onClick={() => act.mutate('send-back')}>
+                <Undo2 aria-hidden />
+                {t('approvals.sendBack')}
+              </Button>
+            )}
             <Button className="max-sm:flex-1" variant="destructive" disabled={busy} onClick={() => act.mutate('reject')}>
               <X aria-hidden />
               {t('approvals.reject')}

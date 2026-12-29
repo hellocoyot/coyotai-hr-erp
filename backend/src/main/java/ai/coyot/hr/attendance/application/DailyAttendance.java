@@ -171,9 +171,6 @@ public class DailyAttendance {
                     ? DayCalculator.calculateBesideLeave(day, away.firstHalf(), isEmployed, own, closed, rule, credit)
                     : DayCalculator.calculate(day, isEmployed, own, closed, rule, credit);
             var result = extras == null ? ownShift.apply(entries) : extras.own(ownShift, isEmployed, closed);
-            if (!day.punchNeeded()) {
-                result = DayCalculator.withoutPunching(result, day.kind(), closed);
-            }
             if (!isEmployed) {
                 forget(extraRows.get(day.date()));
             }
@@ -316,15 +313,6 @@ public class DailyAttendance {
     @Transactional
     public void recalculateFrom(UUID employeeId, LocalDate from) {
         stretch(employeeId, from).ifPresent(start -> recalculate(employeeId, start, lastDay()));
-    }
-
-    /** The same, also for someone who has no calculated days yet. */
-    @Transactional
-    public void calculateFrom(UUID employeeId, LocalDate from) {
-        var to = lastDay();
-        if (!from.isAfter(to)) {
-            recalculate(employeeId, from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from, to);
-        }
     }
 
     /** The same after a change of shift, branch or weekly offs: the punches may count for other days now. */
@@ -610,8 +598,7 @@ public class DailyAttendance {
         var left = Math.max(0, rules.overtimeDailyLimitMinutes() - own.getOvertimeMinutes());
         for (var extra : day.extras()) {
             var row = rows.stream().filter(e -> e.getId().equals(extra.id())).findFirst().orElseThrow();
-            var r = day.punchNeeded() ? shared.extra(day, extra, closed, rule)
-                    : DayCalculator.extraWithoutPunching(day.date(), extra.shift(), closed, rule);
+            var r = shared.extra(day, extra, closed, rule);
             var asOvertime = rules.extraShiftCounts() == ExtraShift.CountsAs.OVERTIME;
             var overtime = asOvertime ? r.overtimeMinutes() : 0;
             var counted = rules.extraShiftLimited() ? Math.min(overtime, left) : overtime;
@@ -772,19 +759,19 @@ public class DailyAttendance {
         @Bean
         ApprovalType overtime() {
             return new ApprovalType(OVERTIME_TYPE, "Overtime", false, List.of(),
-                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)));
+                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)), true);
         }
 
         @Bean
         ApprovalType extraShift() {
             return new ApprovalType(EXTRA_SHIFT_TYPE, "Extra shift", false, List.of(),
-                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)));
+                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)), true);
         }
 
         @Bean
         ApprovalType dayOffWork() {
             return new ApprovalType(DAY_OFF_TYPE, "Work on a day off", false, List.of(),
-                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)));
+                    List.of(StepDef.of(StepKind.REPORTING_MANAGER)), true);
         }
     }
 }

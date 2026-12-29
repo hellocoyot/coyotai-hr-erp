@@ -136,7 +136,7 @@ test('the shift card says where the shift comes from and only shows the change b
 })
 
 const workingTime = (over: object = {}) => ({
-  weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }], ownWeeklyOffs: false, weeklyOffHistory: [], punchNeeded: true, punchingHistory: [], canChange: true, ...over,
+  weeklyOffs: [{ dayOfWeek: 7, weeks: [1, 2, 3, 4, 5], halfDay: false }], ownWeeklyOffs: false, weeklyOffHistory: [], canChange: true, ...over,
 })
 
 test('HR gives a person weekly offs of their own from a date, or the branch\'s again', async () => {
@@ -161,21 +161,6 @@ test('HR gives a person weekly offs of their own from a date, or the branch\'s a
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(again.some((c) => c.method === 'PUT')).toBe(true))
   expect(again.find((c) => c.method === 'PUT')?.body).not.toHaveProperty('weeklyOffs')
-})
-
-test('HR says that a person does not need to punch; others only see it', async () => {
-  const path = '/api/v1/employees/e1/working-time'
-  const calls = show(<PersonalTimeCards employeeId="e1" name="Asha Nair" />, { [path]: workingTime(), [`PUT ${path}/punching`]: new Response(null, { status: 204 }) })
-  expect(await screen.findByText('Needs to punch')).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Change punching' }))
-  fireEvent.click(await screen.findByRole('checkbox', { name: /Does not need to punch/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
-  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ punchNeeded: false })
-  cleanup()
-  show(<PersonalTimeCards employeeId="e1" name="Asha Nair" />, { [path]: workingTime({ punchNeeded: false, canChange: false }) })
-  expect(await screen.findByText('Does not need to punch')).toBeDefined()
-  expect(screen.queryByRole('button')).toBeNull()
 })
 
 test('the shift card is left out for a person who may not see shifts', async () => {

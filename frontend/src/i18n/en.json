@@ -2269,16 +2269,6 @@
         "which": "Which weekly offs count",
         "change": "Change weekly offs",
         "changeTitle": "Weekly offs for {{name}}"
-      },
-      "punch": {
-        "title": "Punching",
-        "needed": "Needs to punch",
-        "neededAbout": "Days are worked out from the punches",
-        "free": "Does not need to punch",
-        "freeAbout": "Working days count as present",
-        "hint": "For directors and owners. Every working day counts as present, without late marks and without overtime. Weekly offs and holidays stay days off.",
-        "change": "Change punching",
-        "changeTitle": "Punching for {{name}}"
       }
     },
     "my": {
@@ -2588,7 +2578,6 @@
         "running": "Not ended yet"
       },
       "markedAbsent": "Marked absent by HR",
-      "punchNotNeeded": "No punch needed",
       "regularized": "Regularized",
       "credit": "Credit {{time}}",
       "requestWaiting": "Request waiting",

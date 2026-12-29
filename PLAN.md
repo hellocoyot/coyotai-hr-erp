@@ -439,6 +439,7 @@ On their **own** record everyone except a Company admin acts as an ordinary empl
 - Late arrival tracking · Early departure tracking
 - Missing punch-in alerts · Missing punch-out alerts
 - Overtime calculation (rules per company: minimum minutes, rates, approval needed or not)
+  - **Owner's decision 2026-12-29:** overtime counts only when it was asked for before the work; replaces the automatic overtime once step 2.6c is built.
 - **(added)** Month-end attendance lock before payroll
 
 #### 2.4 Corrections — module 5
@@ -465,6 +466,23 @@ Attendance regularization · Attendance correction requests (through the approva
 - **(added)** Year-end processing: carry forward, lapse, encashment
 - **(added)** HR balance adjustments with a reason (audited)
 - Loss-of-pay days passed on to payroll (Phase 3)
+
+#### 2.6c Planned overtime, extra shifts and work on days off — (added, owner's request 2026-12-29; not in the requirements)
+Spec: `docs/specs/2.6c-planned-extra-work.md`. The manager asks before the work, the employee accepts or declines, the app compares the plan with the punches, the manager confirms. No extra work of any kind counts without this. Parts 1 to 6 are built together (owner, 2026-12-29):
+
+| Part | Work | Priority |
+|---|---|---|
+| 1 | Fix requests that get stuck when withdrawn or sent back; tell employees when an extra shift is added or removed | Essential |
+| 2 | Remove "Does not need to punch": everyone follows a fixed shift or flexible hours | Essential |
+| 3 | People without a shift: reminders to HR, give a shift from the list, comp off no longer missed | Essential |
+| 4 | Planned overtime; late arrival kept separate (company setting); automatic overtime ends | Essential |
+| 5 | Extra shifts with an answer from the employee, a change option and a reason | Essential |
+| 6 | Work on weekly offs and holidays asked for before the day, each with its own benefit | Essential |
+| 7 | Limits per week, month and quarter; warnings for short rest and many nights in a row | Later (owner, 2026-12-29) |
+| 8 | Payroll admin reads the approved totals; the shift form warns when a few minutes late would cost half a day | Later, before payroll |
+
+- **Not now:** unplanned overtime (owner decides later), one punch a day, employees asking for overtime, a supervisor role, different overtime rules per branch.
+- **Before payroll (Phase 3), with a labour-law consultant:** overtime inside long shifts (after 8 hours a day or a weekly limit), the overtime rate, limits per state, and extra time nobody asked for.
 
 #### 2.7 Employee Self-Service, part 2 — module 20
 View attendance · Request attendance corrections · Apply for leave · View leave balance · View company holidays · **(added)** punch in/out · **(added)** team calendar and approvals for managers

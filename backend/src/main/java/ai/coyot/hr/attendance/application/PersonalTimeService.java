@@ -1,8 +1,6 @@
 package ai.coyot.hr.attendance.application;
 
-import ai.coyot.hr.attendance.domain.EmployeePunching;
 import ai.coyot.hr.attendance.domain.EmployeeWeeklyOffs;
-import ai.coyot.hr.attendance.infrastructure.EmployeePunchingRepository;
 import ai.coyot.hr.attendance.infrastructure.EmployeeWeeklyOffsRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
@@ -21,7 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * What HR sets for one person instead of the branch, always from a date: their own weekly offs (shops, hospitals,
- * security), and that they do not need to punch (directors, owners). Same rights as giving someone a shift.
+ * security). Same rights as giving someone a shift.
  */
 @Service
 public class PersonalTimeService {
@@ -42,25 +40,16 @@ public class PersonalTimeService {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Off> weeklyOffs) {
     }
 
-    @Schema(name = "PersonPunchingLine")
-    public record PunchLine(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate validFrom,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNeeded) {
-    }
-
     @Schema(name = "PersonWorkingTime")
     public record View(
             /** Today's weekly offs, their own or the branch's. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Off> weeklyOffs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean ownWeeklyOffs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<OffLine> weeklyOffHistory,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean punchNeeded,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PunchLine> punchingHistory,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canChange) {
     }
 
     private final EmployeeWeeklyOffsRepository weeklyOffs;
-    private final EmployeePunchingRepository punching;
     private final PersonalTime personal;
     private final PeopleLookup people;
     private final OrganizationLookup organization;
@@ -70,12 +59,11 @@ public class PersonalTimeService {
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
 
-    PersonalTimeService(EmployeeWeeklyOffsRepository weeklyOffs, EmployeePunchingRepository punching, PersonalTime personal,
+    PersonalTimeService(EmployeeWeeklyOffsRepository weeklyOffs, PersonalTime personal,
             PeopleLookup people, OrganizationLookup organization, AttendanceLocks locks, DailyAttendance daily,
             TransactionTemplate transaction, Clock clock, org.springframework.context.ApplicationEventPublisher events) {
         this.events = events;
         this.weeklyOffs = weeklyOffs;
-        this.punching = punching;
         this.personal = personal;
         this.people = people;
         this.organization = organization;
@@ -99,9 +87,6 @@ public class PersonalTimeService {
             return new View(offs(now), own != null,
                     weeklyOffs.findByEmployeeIdOrderByValidFromAsc(employeeId).stream().map(r -> new OffLine(r.getValidFrom(),
                             r.getRules() != null, offs(r.getRules() == null ? List.of() : r.getRules()))).toList(),
-                    personal.punchNeeded(employeeId).test(today),
-                    punching.findByEmployeeIdOrderByValidFromAsc(employeeId).stream()
-                            .map(r -> new PunchLine(r.getValidFrom(), r.isPunchNeeded())).toList(),
                     canChange);
         });
     }
@@ -121,19 +106,6 @@ public class PersonalTimeService {
             weeklyOffs.saveAndFlush(row);
             events.publishEvent(new PersonCalendarChanged(employeeId, validFrom)); // leave counts its days again
             daily.calendarChangedFrom(employeeId, validFrom);
-        });
-    }
-
-    /** Whether a person needs to punch, from a date. Without punching, every working day counts as Present. */
-    public void setPunchNeeded(UUID employeeId, boolean needed, LocalDate validFrom) {
-        change(employeeId, validFrom, by -> {
-            var row = punching.findByEmployeeIdAndValidFrom(employeeId, validFrom)
-                    .orElseGet(() -> new EmployeePunching(employeeId, validFrom));
-            row.setPunchNeeded(needed);
-            row.touch(by, clock.instant());
-            punching.saveAndFlush(row);
-            // Someone who never punched may have no days yet: they start on this date.
-            daily.calculateFrom(employeeId, validFrom);
         });
     }
 

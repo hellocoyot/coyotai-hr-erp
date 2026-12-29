@@ -56,15 +56,15 @@ public class WorkCalendar {
     /**
      * One day of one person. {@code halfDayOff}: a working day whose half is a weekly off. {@code holidayName}: a
      * public holiday, or an optional one that the person picked (also when the day is a whole weekly off). {@code optionalHolidayName}: an optional
-     * holiday that anyone may pick. {@code punchNeeded}: false when the person counts as present without punching.
+     * holiday that anyone may pick.
      */
     public record WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
-            UUID locationId, ShiftSource shiftSource, ShiftRules shift, boolean punchNeeded, List<Extra> extras) {
+            UUID locationId, ShiftSource shiftSource, ShiftRules shift, List<Extra> extras) {
 
-        /** Someone who needs to punch and has no extra shift, as almost everyone. */
+        /** Someone with no extra shift, as almost everyone. */
         public WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
                 UUID locationId, ShiftSource shiftSource, ShiftRules shift) {
-            this(date, kind, halfDayOff, holidayName, optionalHolidayName, locationId, shiftSource, shift, true, List.of());
+            this(date, kind, halfDayOff, holidayName, optionalHolidayName, locationId, shiftSource, shift, List.of());
         }
     }
 
@@ -114,7 +114,6 @@ public class WorkCalendar {
             defaultShift.put(branch, defaults.findByLocationIdOrderByValidFromAsc(branch));
         }
         var ownOffs = personal.weeklyOffs(employeeId);
-        var punchNeeded = personal.punchNeeded(employeeId);
         var own = employeeShifts.findByEmployeeIdOrderByValidFromAsc(employeeId);
         var shiftsById = new HashMap<UUID, Shift>();
         shifts.findAll().forEach(s -> shiftsById.put(s.getId(), s));
@@ -157,7 +156,7 @@ public class WorkCalendar {
             }
             out.add(new WorkDay(date, kind, halfOff, holidayName, optionalName, branch, source,
                     rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date),
-                    punchNeeded.test(date), extrasOn(extras.get(date), date, shiftsById, versionsByShift)));
+                    extrasOn(extras.get(date), date, shiftsById, versionsByShift)));
         }
         return out;
     }

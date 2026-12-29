@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarOff, Fingerprint, type LucideIcon, Pencil } from 'lucide-react'
+import { CalendarOff, type LucideIcon, Pencil } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { Button as PlainButton } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { api, errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
-import { Button, CheckField, Field, SelectField } from '../../components/Form'
+import { Button, Field, SelectField } from '../../components/Form'
 import { SectionCard } from '../../components/SectionCard'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
@@ -18,7 +18,7 @@ import { formToOffs, offsText, offsToForm } from '../organization/weeklyOffs'
 
 type Time = components['schemas']['PersonWorkingTime']
 
-/** On an employee's Job tab: their weekly offs (their own or the branch's) and whether they need to punch, each with its history. */
+/** On an employee's Job tab: their weekly offs (their own or the branch's) with their history. */
 export function PersonalTimeCards({ employeeId, name }: { employeeId: string; name: string }) {
   const { t } = useTranslation()
   const dateFormat = useCompanySettings().data?.dateFormat ?? 'DAY_MONTH_YEAR'
@@ -32,7 +32,7 @@ export function PersonalTimeCards({ employeeId, name }: { employeeId: string; na
   })
   // As with the shift: whoever may not see it simply gets no card.
   if (!time.isSuccess) return null
-  const { weeklyOffs, ownWeeklyOffs, weeklyOffHistory, punchNeeded, punchingHistory, canChange } = time.data
+  const { weeklyOffs, ownWeeklyOffs, weeklyOffHistory, canChange } = time.data
   const since = (date: string, what: string) => t('time.card.line', { date: formatDate(date, dateFormat), shift: what })
   return (
     <>
@@ -45,16 +45,6 @@ export function PersonalTimeCards({ employeeId, name }: { employeeId: string; na
         change={canChange && t('time.own.offs.change')}
         sheetTitle={t('time.own.offs.changeTitle', { name })}
         form={(close) => <WeeklyOffsForm employeeId={employeeId} time={time.data} close={close} />}
-      />
-      <PersonalCard
-        icon={Fingerprint}
-        title={t('time.own.punch.title')}
-        about={t(punchNeeded ? 'time.own.punch.neededAbout' : 'time.own.punch.freeAbout')}
-        value={t(punchNeeded ? 'time.own.punch.needed' : 'time.own.punch.free')}
-        history={punchingHistory.map((h) => since(h.validFrom, t(h.punchNeeded ? 'time.own.punch.needed' : 'time.own.punch.free')))}
-        change={canChange && t('time.own.punch.change')}
-        sheetTitle={t('time.own.punch.changeTitle', { name })}
-        form={(close) => <PunchingForm employeeId={employeeId} time={time.data} close={close} />}
       />
     </>
   )
@@ -158,21 +148,6 @@ function WeeklyOffsForm({ employeeId, time, close }: { employeeId: string; time:
         <option value="branch">{t('time.own.offs.branch')}</option>
       </SelectField>
       {own && <WeeklyOffFields form={form} />}
-      {rest}
-    </form>
-  )
-}
-
-function PunchingForm({ employeeId, time, close }: { employeeId: string; time: Time; close: () => void }) {
-  const { t } = useTranslation()
-  const [free, setFree] = useState(!time.punchNeeded)
-  const { submit, rest } = useChange(
-    (validFrom) => api.PUT('/api/v1/employees/{employeeId}/working-time/punching', { params: { path: { employeeId } }, body: { punchNeeded: !free, validFrom } }),
-    close,
-  )
-  return (
-    <form noValidate className="flex flex-col gap-5 px-5 pb-6" onSubmit={submit}>
-      <CheckField label={t('time.own.punch.free')} hint={t('time.own.punch.hint')} checked={free} onChange={(e) => setFree(e.target.checked)} />
       {rest}
     </form>
   )

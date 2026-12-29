@@ -112,6 +112,8 @@ public class Approvals {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<StepView> steps,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<EventView> events,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canCancel,
+            /** False for requests the app made itself, which can only be approved or rejected. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canSendBack,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canResubmit,
             /** True if the module that owns this kind of request lets the requester change and resend it here. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canEditHere,
@@ -267,6 +269,9 @@ public class Approvals {
             if (!canAct(step, req, acting)) {
                 throw new WorkflowException("approval.not-allowed");
             }
+            if (action.equals("SENT_BACK")) {
+                requireReturnable(req);
+            }
             if (action.equals("APPROVED")) {
                 var offered = choices(req);
                 if (offered.isEmpty() ? choice != null : choice == null || !offered.contains(choice)) {
@@ -319,11 +324,18 @@ public class Approvals {
             if (!req.requesterId().equals(me) || !(req.status().equals("PENDING") || req.status().equals("SENT_BACK"))) {
                 throw new WorkflowException("approval.not-allowed");
             }
+            requireReturnable(req);
             event(id, null, me, "CANCELLED", null);
             audit.record("UPDATE", "Approval request", id, "Cancelled “" + req.title() + "”");
             skipOpenSteps(req);
             finish(req, "CANCELLED", me, null);
         });
+    }
+
+    private void requireReturnable(Req req) {
+        if (chains.type(req.type()).decideOnly()) {
+            throw new WorkflowException("approval.decide-only");
+        }
     }
 
     /** The status (PENDING, SENT_BACK, APPROVED, ...) of each of these requests in the current company. */
@@ -465,7 +477,9 @@ public class Approvals {
                     steps.stream().map(s -> stepView(s, names, roleNames)).toList(),
                     eventRows.stream().map(e -> new EventView((Instant) e[0], e[1] == null ? null : names.get(e[1]),
                             (String) e[2], (String) e[3])).toList(),
-                    req.requesterId().equals(me) && (req.status().equals("PENDING") || req.status().equals("SENT_BACK")),
+                    !type.decideOnly() && req.requesterId().equals(me)
+                            && (req.status().equals("PENDING") || req.status().equals("SENT_BACK")),
+                    !type.decideOnly() && view.canDecide(),
                     req.requesterId().equals(me) && req.status().equals("SENT_BACK") && editable, editable,
                     choices(req), req.choice());
         });

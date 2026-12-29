@@ -36,7 +36,7 @@ class DutyTest {
     }
 
     private static WorkDay day(Kind kind, boolean half, ShiftRules own, ShiftRules... extras) {
-        return new WorkDay(MON, kind, half, null, null, UUID.randomUUID(), WorkCalendar.ShiftSource.OWN, own, true,
+        return new WorkDay(MON, kind, half, null, null, UUID.randomUUID(), WorkCalendar.ShiftSource.OWN, own,
                 java.util.Arrays.stream(extras).map(e -> new Extra(e.id(), e)).toList());
     }
 

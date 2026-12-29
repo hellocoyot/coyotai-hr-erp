@@ -139,22 +139,6 @@ final class DayCalculator {
         return new Result(status, worked, late, early, counted, false, firstIn, lastOut, credited - worked, beyond - counted);
     }
 
-    /**
-     * The result of someone who does not need to punch: once it is over, a working day is Present whatever was punched,
-     * never late, early, or with overtime. A weekly off or holiday stays one; punches that do not pair up are no problem.
-     */
-    static Result withoutPunching(Result r, Kind kind, boolean closed) {
-        if (r.status() == Status.NOT_EMPLOYED) {
-            return r;
-        }
-        if (kind == Kind.WORKING) {
-            return new Result(closed ? Status.PRESENT : Status.IN_PROGRESS, r.workedMinutes(), 0, 0, 0, false, r.firstIn(),
-                    r.lastOut());
-        }
-        return r.status() != Status.MISSING_PUNCH ? r
-                : new Result(kind == Kind.WEEKLY_OFF ? Status.WEEKLY_OFF : Status.HOLIDAY, 0, 0, 0, 0, false, r.firstIn(), r.lastOut());
-    }
-
     // ----- leave -----
 
     /**
@@ -183,7 +167,7 @@ final class DayCalculator {
 
     private static WorkDay with(WorkDay day, LocalDate date, ShiftRules shift) {
         return new WorkDay(date, day.kind(), day.halfDayOff(), day.holidayName(), day.optionalHolidayName(), day.locationId(),
-                day.shiftSource(), shift, day.punchNeeded(), day.extras());
+                day.shiftSource(), shift, day.extras());
     }
 
     /**
@@ -386,13 +370,6 @@ final class DayCalculator {
         var beyond = net(shift, in.isBefore(slot.start()) ? slot.start() : in, out);
         return new ExtraResult(ExtraState.WORKED, net(shift, in, out), beyond < rule.minMinutes() ? 0 : beyond,
                 asPlanned == Status.PRESENT, asPlanned == Status.HALF_DAY);
-    }
-
-    /** The extra shift of someone who does not need to punch: once it is over, it was worked as planned. */
-    static ExtraResult extraWithoutPunching(LocalDate date, ShiftRules shift, boolean closed, OvertimeRule rule) {
-        var slot = Duty.slot(date, null, shift);
-        return closed ? extra(date, shift, List.of(new Entry(true, slot.start()), new Entry(false, slot.end())), false, false, true, rule)
-                : new ExtraResult(ExtraState.PLANNED, 0, 0, false, false);
     }
 
     private static int net(ShiftRules shift, LocalDateTime from, LocalDateTime to) {

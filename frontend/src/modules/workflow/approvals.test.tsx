@@ -16,7 +16,7 @@ const request = (over: Record<string, unknown> = {}) => ({
   requesterId: 'u1', requesterName: 'Asha Nair', status: 'PENDING', createdAt: '2026-12-24T09:00:00Z', canDecide: true, ...over,
 })
 const step = (over: Record<string, unknown> = {}) => ({ position: 1, kind: 'COMPANY_ADMINS', status: 'PENDING', anyAdmin: true, escalated: false, ...over })
-const detail = (over: Record<string, unknown> = {}, steps = [step()]) => ({ request: request(over), payload: {}, steps, events: [], canCancel: false, canResubmit: false, canEditHere: false, choices: [] as string[] })
+const detail = (over: Record<string, unknown> = {}, steps = [step()]) => ({ request: request(over), payload: {}, steps, events: [], canCancel: false, canSendBack: true, canResubmit: false, canEditHere: false, choices: [] as string[] })
 
 function show(address: string, replies: Record<string, unknown>) {
   vi.stubGlobal(

@@ -580,22 +580,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/employees/{employeeId}/working-time/punching": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["setPunching"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/employees/{employeeId}/shifts": {
         parameters: {
             query?: never;
@@ -4366,11 +4350,6 @@ export interface components {
             /** Format: date */
             validFrom: string;
         };
-        PersonPunchingRequest: {
-            punchNeeded?: boolean;
-            /** Format: date */
-            validFrom: string;
-        };
         ShiftAssignRequest: {
             /** Format: uuid */
             shiftId?: string;
@@ -5682,7 +5661,6 @@ export interface components {
             /** @enum {string} */
             dayOffStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
             dayOffForHr: boolean;
-            punchNotNeeded: boolean;
             /** Format: int32 */
             creditMinutes: number;
             /** Format: int32 */
@@ -6164,11 +6142,6 @@ export interface components {
             salaryAccount: boolean;
             active: boolean;
         };
-        PersonPunchingLine: {
-            /** Format: date */
-            validFrom: string;
-            punchNeeded: boolean;
-        };
         PersonWeeklyOffLine: {
             /** Format: date */
             validFrom: string;
@@ -6179,8 +6152,6 @@ export interface components {
             weeklyOffs: components["schemas"]["PersonWeeklyOff"][];
             ownWeeklyOffs: boolean;
             weeklyOffHistory: components["schemas"]["PersonWeeklyOffLine"][];
-            punchNeeded: boolean;
-            punchingHistory: components["schemas"]["PersonPunchingLine"][];
             canChange: boolean;
         };
         PersonShiftLine: {
@@ -6530,6 +6501,7 @@ export interface components {
             steps: components["schemas"]["ApprovalStep"][];
             events: components["schemas"]["ApprovalEvent"][];
             canCancel: boolean;
+            canSendBack: boolean;
             canResubmit: boolean;
             canEditHere: boolean;
             choices: string[];
@@ -7797,30 +7769,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PersonWeeklyOffsRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    setPunching: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                employeeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PersonPunchingRequest"];
             };
         };
         responses: {
