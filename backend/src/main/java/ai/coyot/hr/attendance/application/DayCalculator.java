@@ -19,7 +19,8 @@ import java.util.List;
  * not pair up are a missing punch once the day is closed (before that: in progress).
  * Coming late or leaving early within the grace does not cost the full day; the worked time stays the real one.
  * Late and early marks exist only for fixed shifts on ordinary working days. Overtime starts once the shift's normal
- * hours have been worked, on a half-day weekly off once half of them have.
+ * hours have been worked, on a half-day weekly off once half of them have. From {@link #PLANNED_WORK_FROM} on there is no
+ * overtime here: only extra work that was asked for and accepted counts, see {@link #extra}.
  */
 final class DayCalculator {
 
@@ -56,6 +57,13 @@ final class DayCalculator {
      * 2026-12-25). Earlier days keep the old rule, also when calculated again.
      */
     static final LocalDate GRACE_KEEPS_FULL_DAY = LocalDate.of(2026, 12, 25);
+
+    /**
+     * From this day on, extra work of any kind counts only when it was asked for before and accepted (owner's decision,
+     * 2026-12-29). Earlier days keep the old rule, also when calculated again: overtime and work on a day off are found
+     * from the punches.
+     */
+    static final LocalDate PLANNED_WORK_FROM = LocalDate.of(2026, 12, 30);
 
     private DayCalculator() {
     }
@@ -188,7 +196,7 @@ final class DayCalculator {
     private static int overtimeBesideLeave(WorkDay day, Result r, List<Entry> entries, boolean credit, OvertimeRule rule) {
         var shift = day.shift();
         var decided = r.status() == Status.PRESENT || r.status() == Status.HALF_DAY || r.status() == Status.ABSENT;
-        if (shift == null || r.lastOut() == null || !decided) {
+        if (shift == null || r.lastOut() == null || !decided || !day.date().isBefore(PLANNED_WORK_FROM)) {
             return 0;
         }
         int raw;
@@ -326,6 +334,9 @@ final class DayCalculator {
             LocalDateTime lastOut, int worked, OvertimeRule rule) {
         var afterNormalHours = !day.date().isBefore(OVERTIME_AFTER_NORMAL_HOURS);
         int raw;
+        if (!day.date().isBefore(PLANNED_WORK_FROM)) {
+            return 0;
+        }
         if (day.halfDayOff()) { // it is not known which half is off, so only the hours can tell
             raw = afterNormalHours ? worked - normalMinutes(day, shift) / 2 : 0;
         } else if (shift.flexible()) {
@@ -339,27 +350,54 @@ final class DayCalculator {
         return raw <= 0 || raw < rule.minMinutes() ? 0 : raw;
     }
 
-    // ----- an extra shift -----
+    // ----- extra work -----
 
     enum ExtraState { PLANNED, IN_PROGRESS, WORKED, NOT_WORKED, MISSING_PUNCH }
 
-    /** {@code full}/{@code half}: how much of the shift was worked. {@code overtime}: its hours from the shift's start, before any limit. */
-    record ExtraResult(ExtraState state, int workedMinutes, int overtimeMinutes, boolean full, boolean half) {
+    /**
+     * {@code full}/{@code half}: how much of the shift was worked. {@code counted}: the hours inside the planned time.
+     * {@code overtime}: what of it may count as overtime, before any limit.
+     */
+    record ExtraResult(ExtraState state, int workedMinutes, int countedMinutes, int overtimeMinutes, boolean full, boolean half) {
+    }
+
+    /** What agreed extra work of any kind comes to, from the punches that are its share of the day. */
+    static ExtraResult extra(LocalDate date, WorkCalendar.Extra extra, List<Entry> entries, boolean stayedIn, boolean stayedOn,
+            boolean closed, OvertimeRule rule) {
+        var slot = Duty.slot(date, extra);
+        if (extra.kind() != ai.coyot.hr.attendance.domain.ExtraShift.Kind.OVERTIME) {
+            var dayOff = extra.kind() == ai.coyot.hr.attendance.domain.ExtraShift.Kind.DAY_OFF;
+            var r = extra(date, extra.shift(), entries, stayedIn, stayedOn, closed, rule, dayOff || !date.isBefore(PLANNED_WORK_FROM));
+            return !dayOff ? r
+                    : new ExtraResult(r.state(), r.workedMinutes(), r.countedMinutes(), 0, r.full(), r.half());
+        }
+        if (entries.isEmpty()) {
+            return new ExtraResult(closed ? ExtraState.NOT_WORKED : ExtraState.PLANNED, 0, 0, 0, false, false);
+        }
+        if (entries.getLast().in() || entries.stream().noneMatch(Entry::in)) {
+            return new ExtraResult(closed ? ExtraState.MISSING_PUNCH : ExtraState.IN_PROGRESS, 0, 0, 0, false, false);
+        }
+        var counted = Duty.inside(entries, slot.start(), slot.end());
+        return new ExtraResult(ExtraState.WORKED, Duty.inside(entries, LocalDateTime.MIN, LocalDateTime.MAX), counted,
+                counted < rule.minMinutes() ? 0 : counted, false, false);
     }
 
     /**
-     * What an extra shift comes to. The hours are the real ones, less the shift's break; coming early is no overtime.
+     * What an extra shift, or work on a day off, comes to. The hours are the real ones, less the shift's break; only
+     * those inside the planned time count. Before {@link #PLANNED_WORK_FROM} staying longer counted too.
      * Handing over costs nobody the full shift: someone who came straight from another shift ({@code stayedIn}), or went
      * straight on to one ({@code stayedOn}), is taken as having come and left on time for it.
+     *
+     * @param untilPlannedEnd staying longer than planned does not count
      */
-    static ExtraResult extra(LocalDate date, ShiftRules shift, List<Entry> entries, boolean stayedIn, boolean stayedOn,
-            boolean closed, OvertimeRule rule) {
+    private static ExtraResult extra(LocalDate date, ShiftRules shift, List<Entry> entries, boolean stayedIn, boolean stayedOn,
+            boolean closed, OvertimeRule rule, boolean untilPlannedEnd) {
         if (entries.isEmpty()) {
-            return new ExtraResult(closed ? ExtraState.NOT_WORKED : ExtraState.PLANNED, 0, 0, false, false);
+            return new ExtraResult(closed ? ExtraState.NOT_WORKED : ExtraState.PLANNED, 0, 0, 0, false, false);
         }
         var in = entries.stream().filter(Entry::in).map(Entry::at).findFirst().orElse(null);
         if (in == null || entries.getLast().in()) {
-            return new ExtraResult(closed ? ExtraState.MISSING_PUNCH : ExtraState.IN_PROGRESS, 0, 0, false, false);
+            return new ExtraResult(closed ? ExtraState.MISSING_PUNCH : ExtraState.IN_PROGRESS, 0, 0, 0, false, false);
         }
         var out = entries.getLast().at();
         var slot = Duty.slot(date, null, shift);
@@ -367,8 +405,9 @@ final class DayCalculator {
         var to = stayedOn && out.isBefore(slot.end()) ? slot.end() : out;
         var asPlanned = calculate(new WorkDay(date, Kind.WORKING, false, null, null, null, WorkCalendar.ShiftSource.OWN, shift), true,
                 List.of(new Entry(true, from), new Entry(false, to)), true, rule).status();
-        var beyond = net(shift, in.isBefore(slot.start()) ? slot.start() : in, out);
-        return new ExtraResult(ExtraState.WORKED, net(shift, in, out), beyond < rule.minMinutes() ? 0 : beyond,
+        var last = untilPlannedEnd && out.isAfter(slot.end()) ? slot.end() : out;
+        var beyond = net(shift, in.isBefore(slot.start()) ? slot.start() : in, last);
+        return new ExtraResult(ExtraState.WORKED, net(shift, in, out), beyond, beyond < rule.minMinutes() ? 0 : beyond,
                 asPlanned == Status.PRESENT, asPlanned == Status.HALF_DAY);
     }
 

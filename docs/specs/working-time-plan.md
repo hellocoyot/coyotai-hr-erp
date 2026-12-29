@@ -1,5 +1,7 @@
 # Working time, leave and holidays: the plan for every company
 
+> **Changed on 2026-12-29 by [step 2.6c](2.6c-planned-extra-work.md):** from 30 December 2026, overtime, extra shifts and work on days off count only when they were asked for before the work and accepted. What this document says about automatic overtime, late minutes made up first, extra shifts added after the work and "Does not need to punch" holds only for earlier days.
+
 Written 2026-12-25 at the owner's request. **The owner accepted it the same day. Section 7 shows what is built.**
 It covers six Setup screens, because together they decide a person's day and later their pay: **Shifts · Attendance rules · Punching rules · Holidays · Leave types · Leave policies** (and the weekly offs on **Branches**).
 

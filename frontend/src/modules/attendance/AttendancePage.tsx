@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { AlarmClockPlus, CalendarCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,10 +21,11 @@ import { useCompanySettings } from '../company/useCompanySettings'
 import { ExportButton } from '../dataio/ExportButton'
 import { PersonCell } from '../employee/PersonCell'
 import { useJobChoices } from '../employee/useJobChoices'
+import { useTeam } from '../employee/useTeam'
 import { useCan } from '../tenancy/useCompanies'
 import { DayActions } from './DayActions'
 import { DayBadges, DayTimes } from './DayLine'
-import { ExtraShiftsButton } from './ExtraShiftsSheet'
+import { NoShiftButton } from './NoShiftSheet'
 import { PersonSearch } from '../employee/PersonSearch'
 import { SetupWarnings } from './SetupWarnings'
 import { currentMonth, type DayView, leaveDays, minutesText, monthRange, moveMonth } from './attendanceValues'
@@ -33,7 +35,7 @@ const PAGE = 25
 type Totals = components['schemas']['AttendanceTotals']
 
 /** Something about the month that is worth a look. */
-const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.noShift > 0 || p.overtimePendingMinutes > 0 || p.extraShiftsPending > 0 || p.extraShiftsApproved > 0 || p.extraOvertimeApprovedMinutes > 0 || p.overLimitMinutes > 0 || p.longDutyDays > 0
+const hasNote = (p: Totals) => p.workedOffDays > 0 || p.missingPunch > 0 || p.noShift > 0 || p.overtimePendingMinutes > 0 || p.extraShiftsPending > 0 || p.extraShiftsApproved > 0 || p.extraOvertimeApprovedMinutes > 0 || p.dayOffExtraPayMinutes > 0 || p.overLimitMinutes > 0 || p.longDutyDays > 0
 
 /** A number in the table; nothing to see (zero) stays in the background. */
 function Count({ value, text, className = '' }: { value: number; text?: string; className?: string }) {
@@ -48,6 +50,8 @@ export function AttendancePage() {
   const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const timeFormat = settings.data?.timeFormat ?? 'H24'
   const canManage = useCan('attendance.manage')
+  const canAssign = useCan('attendance.assign')
+  const team = useTeam(!canAssign)
   const choices = useJobChoices()
   const [month, setMonth] = useState(currentMonth)
   const [view, setView] = useState<'totals' | 'days'>('totals')
@@ -126,6 +130,7 @@ export function AttendancePage() {
             {p.overLimitMinutes > 0 && <Badge variant="outline">{t('time.attendance.overLimit', { time: minutesText(p.overLimitMinutes) })}</Badge>}
             {p.extraShiftsApproved > 0 && <Badge variant="outline">{t('time.attendance.hr.extraShifts', { count: p.extraShiftsApproved })}</Badge>}
             {p.extraOvertimeApprovedMinutes > 0 && <Badge variant="outline">{t('time.attendance.hr.extraOvertime', { time: minutesText(p.extraOvertimeApprovedMinutes) })}</Badge>}
+            {p.dayOffExtraPayMinutes > 0 && <Badge variant="outline">{t('time.attendance.hr.dayOffPay', { time: minutesText(p.dayOffExtraPayMinutes) })}</Badge>}
             {p.workedOffDays > 0 && <Badge variant="outline">{t('time.attendance.hr.workedOff', { count: p.workedOffDays })}</Badge>}
           </div>
         ),
@@ -154,7 +159,15 @@ export function AttendancePage() {
         description={t('time.attendance.hr.about')}
         action={
           <div className="flex flex-wrap gap-2">
-            <ExtraShiftsButton />
+            <NoShiftButton />
+            {(canAssign || !!team.data?.length) && (
+              <Button asChild variant="outline">
+                <Link to="/people/extra-work?ask=1">
+                  <AlarmClockPlus aria-hidden />
+                  {t('time.extra.ask')}
+                </Link>
+              </Button>
+            )}
             {/* The file holds what the page shows: the totals of the month, or its days. */}
             <ExportButton
               report={view === 'totals' ? 'attendance-totals' : 'attendance-days'}

@@ -1,9 +1,5 @@
 package ai.coyot.hr.attendance.application;
 
-import ai.coyot.hr.attendance.domain.EmployeeShift;
-import ai.coyot.hr.attendance.domain.LocationDefaultShift;
-import ai.coyot.hr.attendance.infrastructure.EmployeeShiftRepository;
-import ai.coyot.hr.attendance.infrastructure.LocationDefaultShiftRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.tenancy.application.Permission;
@@ -51,20 +47,18 @@ public class SetupCheck {
     private final PeopleLookup people;
     private final OrganizationLookup organization;
     private final HolidayService holidays;
-    private final EmployeeShiftRepository employeeShifts;
-    private final LocationDefaultShiftRepository defaults;
+    private final NoShift noShift;
     private final PersonalTime personal;
     private final Clock clock;
 
     SetupCheck(PeopleLookup people, OrganizationLookup organization, HolidayService holidays,
-            EmployeeShiftRepository employeeShifts, LocationDefaultShiftRepository defaults, PersonalTime personal,
+            NoShift noShift, PersonalTime personal,
             Clock clock) {
         this.personal = personal;
         this.people = people;
         this.organization = organization;
         this.holidays = holidays;
-        this.employeeShifts = employeeShifts;
-        this.defaults = defaults;
+        this.noShift = noShift;
         this.clock = clock;
     }
 
@@ -82,7 +76,7 @@ public class SetupCheck {
         var branches = branchOf.values().stream().distinct().toList();
         var out = new ArrayList<Problem>();
 
-        var withoutShift = withoutShift(branchOf, today);
+        var withoutShift = noShift.withoutShift(today);
         if (!withoutShift.isEmpty()) {
             var where = names(withoutShift.stream().map(branchOf::get).distinct().toList(), branchNames);
             out.add(new Problem(Kind.NO_SHIFT, where.size(), first(where), null, withoutShift.size()));
@@ -110,21 +104,6 @@ public class SetupCheck {
             out.add(new Problem(Kind.NO_MANAGER, noManager.size(), first(labels), null, null));
         }
         return out;
-    }
-
-    /** The people who have neither a shift of their own nor a branch default today. */
-    private List<UUID> withoutShift(Map<UUID, UUID> branchOf, LocalDate today) {
-        var own = new HashMap<UUID, EmployeeShift>();
-        employeeShifts.findAll().stream().filter(s -> !s.getValidFrom().isAfter(today))
-                .sorted(Comparator.comparing(EmployeeShift::getValidFrom)).forEach(s -> own.put(s.getEmployeeId(), s));
-        var usual = new HashMap<UUID, LocationDefaultShift>();
-        defaults.findAll().stream().filter(d -> !d.getValidFrom().isAfter(today))
-                .sorted(Comparator.comparing(LocationDefaultShift::getValidFrom)).forEach(d -> usual.put(d.getLocationId(), d));
-        return branchOf.entrySet().stream().filter(e -> {
-            var mine = own.get(e.getKey());
-            var branch = usual.get(e.getValue());
-            return (mine == null || mine.getShiftId() == null) && (branch == null || branch.getShiftId() == null);
-        }).map(Map.Entry::getKey).toList();
     }
 
     private static List<String> names(Collection<UUID> ids, Map<UUID, String> byId) {

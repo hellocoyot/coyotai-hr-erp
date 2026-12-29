@@ -46,9 +46,11 @@ final class AttendanceJobs {
     static class Alerts implements Job {
 
         private final AttendanceBatch batch;
+        private final ExtraWork extraWork;
 
-        Alerts(AttendanceBatch batch) {
+        Alerts(AttendanceBatch batch, ExtraWork extraWork) {
             this.batch = batch;
+            this.extraWork = extraWork;
         }
 
         @Override
@@ -58,7 +60,7 @@ final class AttendanceJobs {
 
         @Override
         public String description() {
-            return "Tells people who have not punched in, or have not punched out, after their shift time.";
+            return "Tells people who have not punched in, or have not punched out, after their shift time, and closes requests for extra work that nobody answered.";
         }
 
         @Override
@@ -69,8 +71,43 @@ final class AttendanceJobs {
         @Override
         public void run(JobContext context) {
             var sent = new int[1];
-            context.forEachCompany("attendance", company -> sent[0] += batch.sendAlerts());
+            context.forEachCompany("attendance", company -> {
+                sent[0] += batch.sendAlerts();
+                extraWork.closeUnanswered();
+            });
             context.note("Sent " + sent[0] + " alerts");
+        }
+    }
+
+    @Component
+    static class PeopleWithoutShift implements Job {
+
+        private final NoShift noShift;
+
+        PeopleWithoutShift(NoShift noShift) {
+            this.noShift = noShift;
+        }
+
+        @Override
+        public String name() {
+            return "attendance.no-shift";
+        }
+
+        @Override
+        public String description() {
+            return "Tells HR who has no shift, every Monday and three days before the month ends.";
+        }
+
+        @Override
+        public String cron() {
+            return "0 20 4 * * *";
+        }
+
+        @Override
+        public void run(JobContext context) {
+            var told = new int[1];
+            context.forEachCompany("attendance", company -> told[0] += noShift.remind());
+            context.note("Told " + told[0] + " people");
         }
     }
 }

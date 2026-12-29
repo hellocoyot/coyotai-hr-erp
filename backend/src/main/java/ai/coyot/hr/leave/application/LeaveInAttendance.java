@@ -32,14 +32,16 @@ class LeaveInAttendance implements LeaveOnDays {
     private final LeaveCancellationRepository cancellations;
     private final LeaveTypeRepository types;
     private final ModuleLookup modules;
+    private final LeavePeople people;
 
     LeaveInAttendance(LeaveRequestRepository requests, LeaveRequestDayRepository days,
-            LeaveCancellationRepository cancellations, LeaveTypeRepository types, ModuleLookup modules) {
+            LeaveCancellationRepository cancellations, LeaveTypeRepository types, ModuleLookup modules, LeavePeople people) {
         this.requests = requests;
         this.days = days;
         this.cancellations = cancellations;
         this.types = types;
         this.modules = modules;
+        this.people = people;
     }
 
     @Override
@@ -81,6 +83,13 @@ class LeaveInAttendance implements LeaveOnDays {
                     .forEach(d -> out.add(new Waiting(d.getEmployeeId(), d.getLeaveDate())));
         }
         return out;
+    }
+
+    @Override
+    public boolean givesCompOff(UUID employeeId, LocalDate day) {
+        return modules.enabledFor(TenantContext.current().tenantId()).contains("leave")
+                && people.open(employeeId).filter(p -> p.types().stream()
+                        .anyMatch(t -> t.getKind() == LeaveType.Kind.COMP_OFF && t.isActive() && p.ruleOn(t, day).isPresent())).isPresent();
     }
 
     private static BigDecimal sum(List<LeaveRequestDay> rows) {

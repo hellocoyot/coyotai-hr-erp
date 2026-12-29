@@ -23,6 +23,12 @@ public class OvertimeVersion extends TimeRecord {
     private ExtraShift.CountsAs extraShiftCounts;
     private boolean extraShiftLimited;
     private int longDutyMinutes;
+    private boolean extraWorkAnswer = true;
+    private boolean overtimeLateFirst;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private ExtraShift.Benefit weeklyOffBenefit = ExtraShift.Benefit.COMP_OFF;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private ExtraShift.Benefit holidayBenefit = ExtraShift.Benefit.COMP_OFF;
 
     protected OvertimeVersion() {
     }
@@ -42,6 +48,19 @@ public class OvertimeVersion extends TimeRecord {
         extraShiftCounts = s.getExtraShiftCounts();
         extraShiftLimited = s.isExtraShiftLimited();
         longDutyMinutes = s.getLongDutyMinutes();
+        extraWorkAnswer = s.isExtraWorkAnswer();
+        overtimeLateFirst = s.isOvertimeLateFirst();
+        weeklyOffBenefit = s.getWeeklyOffBenefit();
+        holidayBenefit = s.getHolidayBenefit();
+    }
+
+    /** Whether these are the same rules, from whatever day. */
+    public boolean sameRules(OvertimeVersion o) {
+        return overtimeMinMinutes == o.overtimeMinMinutes && overtimeDailyLimitMinutes == o.overtimeDailyLimitMinutes
+                && overtimeNeedsApproval == o.overtimeNeedsApproval && overtimeRateWorking.compareTo(o.overtimeRateWorking) == 0
+                && dayOffNeedsApproval == o.dayOffNeedsApproval && extraShifts == o.extraShifts && extraShiftCounts == o.extraShiftCounts
+                && extraShiftLimited == o.extraShiftLimited && longDutyMinutes == o.longDutyMinutes && extraWorkAnswer == o.extraWorkAnswer
+                && overtimeLateFirst == o.overtimeLateFirst && weeklyOffBenefit == o.weeklyOffBenefit && holidayBenefit == o.holidayBenefit;
     }
 
     public LocalDate getValidFrom() { return validFrom; }
@@ -53,4 +72,8 @@ public class OvertimeVersion extends TimeRecord {
     public ExtraShift.CountsAs getExtraShiftCounts() { return extraShiftCounts; }
     public boolean isExtraShiftLimited() { return extraShiftLimited; }
     public int getLongDutyMinutes() { return longDutyMinutes; }
+    public boolean isExtraWorkAnswer() { return extraWorkAnswer; }
+    public boolean isOvertimeLateFirst() { return overtimeLateFirst; }
+    public ExtraShift.Benefit getWeeklyOffBenefit() { return weeklyOffBenefit; }
+    public ExtraShift.Benefit getHolidayBenefit() { return holidayBenefit; }
 }

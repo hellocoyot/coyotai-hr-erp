@@ -71,9 +71,9 @@ class AttendanceDaysReport implements ReportDefinition {
                 new Column("overtime", "Overtime (minutes)", Type.NUMBER, true),
                 new Column("overLimit", "Overtime over the limit (minutes)", Type.NUMBER, false),
                 new Column("overtimeStatus", "Overtime approval", Type.TEXT, false),
-                new Column("extraShift", "Extra shift", Type.TEXT, false),
-                new Column("extraWorked", "Extra shift worked (hours)", Type.NUMBER, false),
-                new Column("extraStatus", "Extra shift approval", Type.TEXT, false),
+                new Column("extraShift", "Extra work", Type.TEXT, false),
+                new Column("extraWorked", "Extra work worked (hours)", Type.NUMBER, false),
+                new Column("extraStatus", "Extra work approval", Type.TEXT, false),
                 new Column("longDuty", "Long duty (hours)", Type.NUMBER, false),
                 new Column("workedOff", "Worked on a day off", Type.TEXT, false),
                 new Column("dayOffStatus", "Day off approval", Type.TEXT, false),
@@ -125,11 +125,15 @@ class AttendanceDaysReport implements ReportDefinition {
             row.put("late", d.lateMinutes());
             row.put("early", d.earlyMinutes());
             row.put("credit", d.creditMinutes());
-            row.put("overtime", d.overtimeMinutes());
-            row.put("overtimeStatus", d.overtimeMinutes() == 0 ? "" : label(d.overtimeStatus()));
-            row.put("overLimit", d.overLimitMinutes() + d.extraShifts().stream().mapToInt(ExtraShiftService.View::overLimitMinutes).sum());
-            row.put("extraShift", joined(d, e -> e.shift().name()));
-            row.put("extraWorked", Math.round(d.extraShifts().stream().mapToInt(ExtraShiftService.View::workedMinutes).sum() / 6.0) / 10.0);
+            // Overtime that was asked for stands beside the overtime found from the punches on earlier days.
+            var planned = d.extraWork().stream().filter(e -> e.kind() == ai.coyot.hr.attendance.domain.ExtraShift.Kind.OVERTIME).toList();
+            row.put("overtime", d.overtimeMinutes() + planned.stream().mapToInt(ExtraWorkViews.View::overtimeMinutes).sum());
+            row.put("overtimeStatus", java.util.stream.Stream.concat(d.overtimeMinutes() == 0 ? java.util.stream.Stream.<String>empty()
+                    : java.util.stream.Stream.of(label(d.overtimeStatus())), planned.stream().map(e -> label(e.approvalStatus())))
+                    .filter(t -> !t.isEmpty()).distinct().collect(java.util.stream.Collectors.joining(", ")));
+            row.put("overLimit", d.overLimitMinutes() + d.extraWork().stream().mapToInt(ExtraWorkViews.View::overLimitMinutes).sum());
+            row.put("extraShift", joined(d, AttendanceDaysReport::kind));
+            row.put("extraWorked", Math.round(d.extraWork().stream().mapToInt(ExtraWorkViews.View::workedMinutes).sum() / 6.0) / 10.0);
             row.put("extraStatus", joined(d, e -> e.approvalStatus() == ai.coyot.hr.attendance.domain.AttendanceDay.OvertimeStatus.NONE
                     ? label(e.state()) : label(e.approvalStatus())));
             row.put("longDuty", Math.round(d.longDutyMinutes() / 6.0) / 10.0);
@@ -142,8 +146,8 @@ class AttendanceDaysReport implements ReportDefinition {
         return out;
     }
 
-    private static String joined(AttendanceDays.View day, java.util.function.Function<ExtraShiftService.View, String> text) {
-        return day.extraShifts().stream().map(text).collect(java.util.stream.Collectors.joining(", "));
+    private static String joined(AttendanceDays.View day, java.util.function.Function<ExtraWorkViews.View, String> text) {
+        return day.extraWork().stream().map(text).collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static String label(ai.coyot.hr.attendance.domain.ExtraShift.State s) {
@@ -153,6 +157,15 @@ class AttendanceDaysReport implements ReportDefinition {
             case WORKED -> "Worked";
             case NOT_WORKED -> "Not worked";
             case MISSING_PUNCH -> "Missing punch";
+            case DAY_CHANGED -> "Day changed";
+        };
+    }
+
+    private static String kind(ExtraWorkViews.View e) {
+        return switch (e.kind()) {
+            case OVERTIME -> "Overtime";
+            case DAY_OFF -> "Work on a day off";
+            case EXTRA_SHIFT -> "Extra shift" + (e.shiftName() == null ? "" : " " + e.shiftName());
         };
     }
 

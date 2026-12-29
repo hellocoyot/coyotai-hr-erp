@@ -43,91 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The hours people are paid on, as they really happen: live punches and the hourly job on a clock the test sets, for
  * branches on both sides of UTC. Own context, because of the clock.
  */
-@org.springframework.test.context.TestPropertySource(properties = "test.own-context=working-hours")
-class WorkingHoursTest extends IntegrationTest {
-
-    /** A clock that stands where the test puts it. */
-    static final class TestClock extends Clock {
-        volatile Instant now = Instant.now();
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return Clock.fixed(now, zone);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    }
-
-    @TestConfiguration
-    static class Clocks {
-        @Bean
-        @Primary
-        TestClock testClock() {
-            return new TestClock();
-        }
-    }
-
-    record Person(UUID id, Cookie session) {
-    }
-
-    static final String PASSWORD = "violet-harbour-42";
-    static final String ORG = "/api/v1/organization";
-    static final String PUNCHES = "/api/v1/punches";
-    static final LocalDate MONDAY = LocalDate.of(2026, 11, 2);
-    /** A Monday after 25 December 2026, when a punch-out after midnight began to close the evening before. */
-    static final LocalDate LATER = LocalDate.of(2026, 12, 28);
-    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
-    static final ZoneId SYDNEY = ZoneId.of("Australia/Sydney");
-    static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
-
-    @Autowired TestClock clock;
-    @Autowired MockMvc mvc;
-    @Autowired CompanyService companies;
-    @Autowired UserRepository users;
-    @Autowired EmployeeRepository employees;
-    @Autowired PasswordEncoder encoder;
-    @Autowired TransactionTemplate transaction;
-    @Autowired AttendanceBatch batch;
-    @Autowired ai.coyot.hr.attendance.application.DaysOffWorked daysOffWorked;
-    @Autowired ai.coyot.hr.attendance.infrastructure.EmployeeWeeklyOffsRepository ownOffRows;
-    @Autowired ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository extraRows;
-
-    UUID company;
-    Person admin;
-    Person asha;
-    Person mgr;
-    String entity;
-    String department;
-    String nurse;
-    String permanent;
-    String ashaId;
-    String mgrId;
-
-    @BeforeEach
-    void setUp() throws Exception {
-        clock.now = Instant.now();
-        company = companies.createCompany("Hours " + UUID.randomUUID(), null);
-        admin = person(true);
-        asha = person(false);
-        mgr = person(false);
-        entity = entity("Hours Pvt");
-        department = created(ORG + "/departments", "{\"name\":\"Care\"}");
-        nurse = created(ORG + "/lists/designations", "{\"name\":\"Nurse\",\"sortOrder\":1}");
-        permanent = JsonPath.<List<String>>read(read(admin, ORG + "/lists/employment_types"),
-                "$.items[?(@.name=='Permanent')].id").get(0);
-        mgrId = employee("Mira");
-        ashaId = employee("Asha");
-        link(mgrId, mgr);
-        link(ashaId, asha);
-    }
+class WorkingHoursTest extends WorkingHoursSupport {
 
     // ----- overtime of a normal day -----
 
@@ -261,7 +177,8 @@ class WorkingHoursTest extends IntegrationTest {
                 + "\",\"version\":" + version + ",\"weeklyOffs\":[{\"dayOfWeek\":6,\"weeks\":[1,2,3,4,5],\"halfDay\":true},"
                 + "{\"dayOfWeek\":7,\"weeks\":[1,2,3,4,5],\"halfDay\":false}],\"weeklyOffsFrom\":\"2026-01-01\"}").andExpect(status().is2xxSuccessful());
         job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
-        var saturday = LATER.plusDays(5);
+        var saturday = LATER.minusDays(2);
+        var asked = LATER.plusDays(5); // from 30 December on, overtime must have been asked for
         var oldLate = LocalDate.of(2026, 12, 24);
         var oldSaturday = LocalDate.of(2026, 12, 19);
         clock.now = LATER.plusDays(10).atTime(12, 0).atZone(INDIA).toInstant();
@@ -271,7 +188,7 @@ class WorkingHoursTest extends IntegrationTest {
         }
         hrPunch(ashaId, "IN", LATER.plusDays(1), "10:00"); // only the hours of a normal day
         hrPunch(ashaId, "OUT", LATER.plusDays(1), "19:00");
-        for (var date : List.of(saturday, oldSaturday)) {
+        for (var date : List.of(saturday, oldSaturday, asked)) {
             hrPunch(ashaId, "IN", date, "09:00");
             hrPunch(ashaId, "OUT", date, "18:00");
         }
@@ -282,7 +199,9 @@ class WorkingHoursTest extends IntegrationTest {
         assertThat(JsonPath.<String>read(day(ashaId, saturday), "$.overtimeStatus")).isEqualTo("PENDING");
         // Both wait for the manager, the half Saturday like any other day; the earlier days keep their result.
         assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].title").toString())
-                .contains("Mon 28 Dec 2026: 1h 00m", "Sat 2 Jan 2027: 4h 00m");
+                .contains("Mon 28 Dec 2026: 1h 00m", "Sat 26 Dec 2026: 4h 00m").doesNotContain("Sat 2 Jan");
+        assertThat(overtimeOf(asked)).isZero();
+        assertThat(JsonPath.<Integer>read(day(ashaId, asked), "$.workedMinutes")).isEqualTo(480);
         send(admin, post("/api/v1/attendance/recalculate"), "{\"employeeId\":\"" + ashaId + "\",\"from\":\"" + oldSaturday
                 + "\",\"to\":\"" + oldLate + "\"}").andExpect(status().is2xxSuccessful());
         assertThat(overtimeOf(oldLate)).isEqualTo(120);
@@ -377,10 +296,6 @@ class WorkingHoursTest extends IntegrationTest {
     private String otherShift(String name, String start, String end, int full) throws Exception {
         return created("/api/v1/shifts", shiftJson(start, end, 30, full, 225, null)
                 .replace("\"Shift\"", "\"" + name + "\"").replace("\"S\"", "\"" + name + "\""));
-    }
-
-    private ResultActions give(String shift, LocalDate from) throws Exception {
-        return send(admin, put("/api/v1/employees/" + ashaId + "/shifts"), "{\"shiftId\":\"" + shift + "\",\"validFrom\":\"" + from + "\"}");
     }
 
     @Test
@@ -599,12 +514,6 @@ class WorkingHoursTest extends IntegrationTest {
         return JsonPath.read(day(ashaId, date), "$.dayOffStatus");
     }
 
-    /** The minutes of each day off that earn something. */
-    private List<Integer> earning() {
-        return asCompany(() -> daysOffWorked.between(UUID.fromString(ashaId), LocalDate.of(2026, 11, 1), LATER).stream()
-                .map(w -> w.workedMinutes()).toList());
-    }
-
     private String waitingDayOff() throws Exception {
         var ids = JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[?(@.type=='attendance.dayoff')].id");
         assertThat(ids).hasSize(1);
@@ -737,17 +646,8 @@ class WorkingHoursTest extends IntegrationTest {
     private static final String EVERY = "\"weeks\":[1,2,3,4,5]";
     private static final String WEDNESDAYS = "[{\"dayOfWeek\":3," + EVERY + ",\"halfDay\":false}]";
 
-    private ResultActions ownOffs(Person who, String employeeId, String pattern, LocalDate from) throws Exception {
-        return send(who, put("/api/v1/employees/" + employeeId + "/working-time/weekly-offs"),
-                "{\"weeklyOffs\":" + pattern + ",\"validFrom\":\"" + from + "\"}");
-    }
-
     private String workingTime(String employeeId) throws Exception {
         return read(admin, "/api/v1/employees/" + employeeId + "/working-time");
-    }
-
-    private String statusOf(LocalDate date) throws Exception {
-        return JsonPath.read(day(ashaId, date), "$.status");
     }
 
     private void calculate(LocalDate from, LocalDate to) throws Exception {
@@ -769,9 +669,10 @@ class WorkingHoursTest extends IntegrationTest {
         clock.now = LATER.plusDays(7).atTime(12, 0).atZone(INDIA).toInstant();
         calculate(LATER, LATER.plusDays(6));
         assertThat(statusOf(LATER.plusDays(6))).isEqualTo("ABSENT"); // her Sundays are working days now
-        // Work on her own day off goes to her manager like any other day off.
+        // From this day on, work on a day off that nobody asked for is only recorded.
         worked(ashaId, wednesday, "18:00");
-        assertThat(dayOffStatus(wednesday)).isEqualTo("PENDING");
+        assertThat(dayOffStatus(wednesday)).isEqualTo("NONE");
+        assertThat(JsonPath.<Boolean>read(day(ashaId, wednesday), "$.workedOnOffDay")).isTrue();
         var view = workingTime(ashaId);
         assertThat(JsonPath.<Boolean>read(view, "$.ownWeeklyOffs")).isTrue();
         assertThat(JsonPath.<List<Integer>>read(view, "$.weeklyOffs[*].dayOfWeek")).containsExactly(3);
@@ -848,10 +749,6 @@ class WorkingHoursTest extends IntegrationTest {
         return JsonPath.<List<String>>read(inbox, "$.items[?(@.type=='attendance.correction')].id").getFirst();
     }
 
-    private ResultActions approve(Person who, String request, String body) throws Exception {
-        return send(who, post("/api/v1/approvals/" + request + "/approve"), body);
-    }
-
     private void isDay(LocalDate date, String status, int worked, int credit, int overtime) throws Exception {
         var row = day(ashaId, date);
         assertThat(JsonPath.<String>read(row, "$.status")).isEqualTo(status);
@@ -923,80 +820,6 @@ class WorkingHoursTest extends IntegrationTest {
 
     // ----- extra shifts, hours over the limit and long duty (rules R1, R2 and R4) -----
 
-    private static final LocalDate TUESDAY = LATER.plusDays(1);
-    private static final String EXTRAS = "/api/v1/attendance/extra-shifts";
-
-    private void rules(String more, LocalDate from) throws Exception {
-        var version = JsonPath.<Integer>read(read(admin, "/api/v1/attendance/rules"), "$.version");
-        tryRules(more, from, version).andExpect(status().is2xxSuccessful());
-    }
-
-    private ResultActions tryRules(String more, LocalDate from, int version) throws Exception {
-        return send(admin, put("/api/v1/attendance/rules"), "{\"overtimeMinMinutes\":30,\"overtimeDailyLimitMinutes\":240,"
-                + "\"overtimeNeedsApproval\":true,\"overtimeRateWorking\":1.5,\"missingInAlertMinutes\":30,\"missingOutAlertMinutes\":60,"
-                + "\"version\":" + version + ",\"rulesFrom\":\"" + from + "\"" + more + "}");
-    }
-
-    /** A hospital with three shifts of 8 hours and no break; Asha has the morning, the evening or the night. */
-    private Map<String, String> hospital(String own) throws Exception {
-        clock.now = LATER.minusDays(3).atTime(12, 0).atZone(INDIA).toInstant();
-        var kochi = branch("Kochi", INDIA, entity);
-        var out = new java.util.HashMap<String, String>();
-        out.put("office", shift(kochi, "09:00", "18:00", 60, 480, 240));
-        out.put("morning", free("Morning", "06:00", "14:00"));
-        out.put("evening", free("Evening", "14:00", "22:00"));
-        out.put("night", free("Night", "22:00", "06:00"));
-        job(ashaId, kochi, "2026-01-01", "ACTIVE", mgrId);
-        give(out.get(own), LocalDate.of(2026, 1, 1)).andExpect(status().is2xxSuccessful());
-        rules(",\"extraShifts\":true", LocalDate.of(2026, 12, 25));
-        return out;
-    }
-
-    private String free(String name, String start, String end) throws Exception {
-        return created("/api/v1/shifts", "{\"name\":\"" + name + "\",\"code\":\"" + name + "\",\"flexible\":false,\"startTime\":\"" + start
-                + "\",\"endTime\":\"" + end + "\",\"breakMinutes\":0,\"fullDayMinutes\":480,\"halfDayMinutes\":240,\"lateGraceMinutes\":10,"
-                + "\"earlyGraceMinutes\":10}");
-    }
-
-    private ResultActions extra(Person who, LocalDate date, String shift) throws Exception {
-        return send(who, post(EXTRAS), "{\"employeeId\":\"" + ashaId + "\",\"date\":\"" + date + "\",\"shiftId\":\"" + shift + "\"}");
-    }
-
-    private String added(LocalDate date, String shift) throws Exception {
-        return JsonPath.read(extra(mgr, date, shift).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
-    }
-
-    /** Punches as "I14:00" or "O06:00", each "+" one day after Monday; then the morning of the day after the last one. */
-    private void works(String... punches) throws Exception {
-        var last = LATER;
-        for (var text : punches) {
-            var later = text.lastIndexOf('+') + 1;
-            last = LATER.plusDays(later);
-            punch(asha, text.charAt(later) == 'I' ? "IN" : "OUT", last.atTime(LocalTime.parse(text.substring(later + 1))), INDIA);
-        }
-        everyHour(last.plusDays(1).atTime(11, 10), last.plusDays(1).atTime(12, 10), INDIA);
-    }
-
-    /** The own shift: status, worked and overtime. */
-    private void own(LocalDate date, String status, int worked, int overtime) throws Exception {
-        var day = day(ashaId, date);
-        assertThat(List.of(JsonPath.<String>read(day, "$.status"), JsonPath.<Integer>read(day, "$.workedMinutes"),
-                JsonPath.<Integer>read(day, "$.overtimeMinutes"))).as(day).isEqualTo(List.of(status, worked, overtime));
-    }
-
-    /** An extra shift of the day: state, part, worked, overtime and approval. */
-    private void extraIs(LocalDate date, int index, String state, String part, int worked, int overtime, String approval) throws Exception {
-        var day = day(ashaId, date);
-        var e = "$.extraShifts[" + index + "].";
-        assertThat(List.of(JsonPath.<String>read(day, e + "state"), JsonPath.<String>read(day, e + "part"), JsonPath.<Integer>read(day, e + "workedMinutes"),
-                JsonPath.<Integer>read(day, e + "overtimeMinutes"), JsonPath.<String>read(day, e + "approvalStatus"))).as(day)
-                .isEqualTo(List.of(state, part, worked, overtime, approval));
-    }
-
-    private int longDuty(LocalDate date) throws Exception {
-        return JsonPath.read(day(ashaId, date), "$.longDutyMinutes");
-    }
-
     @Test
     void theHoursOverTheOvertimeLimitAreShownAndNotCounted() throws Exception {
         hospital("morning");
@@ -1012,7 +835,7 @@ class WorkingHoursTest extends IntegrationTest {
     void anEveningNurseWhoStaysForTheNightHasBothShifts() throws Exception {
         var shifts = hospital("evening");
         var id = added(LATER, shifts.get("night"));
-        assertThat(JsonPath.<List<String>>read(read(asha, "/api/v1/me/attendance/extra-shifts"), "$[*].id")).containsExactly(id);
+        assertThat(JsonPath.<List<String>>read(read(asha, "/api/v1/me/attendance/extra-work"), "$[*].id")).containsExactly(id);
         punch(asha, "IN", LATER.atTime(14, 0), INDIA);
         everyHour(LATER.atTime(14, 10), TUESDAY.atTime(5, 10), INDIA);
         assertThat(statusOf(LATER)).isEqualTo("IN_PROGRESS");
@@ -1039,17 +862,13 @@ class WorkingHoursTest extends IntegrationTest {
     }
 
     @Test
-    void anExtraShiftAddedAfterwardsPutsThePunchesRightAndRemovingItTakesItBack() throws Exception {
+    void anExtraShiftCannotBeAskedForAfterTheWork() throws Exception {
         var shifts = hospital("evening");
         works("I14:00", "+O06:00");
         own(LATER, "MISSING_PUNCH", 0, 0);
-        var id = added(LATER, shifts.get("night"));
-        own(LATER, "PRESENT", 480, 0);
-        extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
-        send(mgr, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(status().isNoContent());
+        extra(mgr, LATER, shifts.get("night")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("extra.past"));
         own(LATER, "MISSING_PUNCH", 0, 0);
-        assertThat(JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].id")).isEmpty();
-        assertThat(JsonPath.<List<String>>read(day(ashaId, LATER), "$.extraShifts")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(day(ashaId, LATER), "$.extraWork")).isEmpty();
     }
 
     @Test
@@ -1079,13 +898,13 @@ class WorkingHoursTest extends IntegrationTest {
         var shifts = hospital("morning");
         added(LATER, shifts.get("evening"));
         added(LATER, shifts.get("night"));
+        extra(mgr, LATER, shifts.get("office")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("extra.too-many"));
         works("I06:00", "+O06:05");
         own(LATER, "PRESENT", 480, 0);
         extraIs(LATER, 0, "WORKED", "FULL", 480, 480, "PENDING");
         extraIs(LATER, 1, "WORKED", "FULL", 485, 485, "PENDING");
         assertThat(longDuty(LATER)).isEqualTo(1445);
         assertThat(statusOf(TUESDAY)).isEqualTo("ABSENT"); // the next morning was not worked
-        extra(mgr, LATER, shifts.get("office")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("extra.too-many"));
     }
 
     @Test
@@ -1185,7 +1004,7 @@ class WorkingHoursTest extends IntegrationTest {
         works("I14:00", "+O06:00");
         rules(",\"extraShiftLimited\":true", LocalDate.of(2026, 12, 25));
         extraIs(LATER, 0, "WORKED", "FULL", 480, 240, "PENDING");
-        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.extraShifts[0].overLimitMinutes")).isEqualTo(240);
+        assertThat(JsonPath.<Integer>read(day(ashaId, LATER), "$.extraWork[0].overLimitMinutes")).isEqualTo(240);
         rules(",\"extraShiftCounts\":\"SECOND_SHIFT\"", LocalDate.of(2026, 12, 25));
         extraIs(LATER, 0, "WORKED", "FULL", 480, 0, "PENDING");
         var inbox = read(mgr, "/api/v1/approvals/inbox");
@@ -1196,7 +1015,7 @@ class WorkingHoursTest extends IntegrationTest {
         rules(",\"extraShiftCounts\":\"OVERTIME\"", TUESDAY);
         extraIs(LATER, 0, "WORKED", "FULL", 480, 0, "APPROVED");
         // Switching off is refused while a later extra shift stands.
-        added(TUESDAY, shifts.get("night"));
+        added(TUESDAY.plusDays(5), shifts.get("night"));
         var version = JsonPath.<Integer>read(read(admin, "/api/v1/attendance/rules"), "$.version");
         tryRules(",\"extraShifts\":false", TUESDAY, version).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("rules.extra-in-use"));
     }
@@ -1277,17 +1096,17 @@ class WorkingHoursTest extends IntegrationTest {
     @Test
     void extraShiftsAreCheckedAndProtected() throws Exception {
         var shifts = hospital("evening");
-        extra(asha, LATER, shifts.get("night")).andExpect(status().isForbidden());
+        extra(asha, LATER, shifts.get("night")).andExpect(jsonPath("$.code").value("extra.own"));
         extra(mgr, LATER, shifts.get("office")).andExpect(jsonPath("$.code").value("extra.overlap"));
         extra(mgr, LATER, shifts.get("evening")).andExpect(jsonPath("$.code").value("extra.overlap"));
         extra(mgr, LocalDate.of(2026, 12, 24), shifts.get("night")).andExpect(jsonPath("$.code").value("extra.date"));
         extra(mgr, LATER, UUID.randomUUID().toString()).andExpect(jsonPath("$.code").value("shift.unknown"));
         var idle = employee("Nobody");
-        send(admin, post(EXTRAS), "{\"employeeId\":\"" + idle + "\",\"date\":\"" + LATER + "\",\"shiftId\":\"" + shifts.get("night") + "\"}")
+        send(admin, post(EXTRAS), extraBody(idle, LATER, shifts.get("night")))
                 .andExpect(jsonPath("$.code").value("extra.not-employed"));
         var id = added(LATER, shifts.get("night"));
         extra(admin, LATER, shifts.get("night")).andExpect(jsonPath("$.code").value("extra.twice"));
-        send(asha, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(status().isForbidden());
+        send(asha, post(EXTRAS + "/" + id + "/cancel"), "{}").andExpect(jsonPath("$.code").value("extra.own"));
         send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":true}").andExpect(jsonPath("$.code").value("extra.not-for-hr"));
         rules(",\"extraShifts\":false", LATER.plusDays(30));
         extra(mgr, LATER.plusDays(31), shifts.get("night")).andExpect(jsonPath("$.code").value("extra.off"));
@@ -1296,7 +1115,7 @@ class WorkingHoursTest extends IntegrationTest {
         company = companies.createCompany("Other " + UUID.randomUUID(), null);
         var stranger = person(true);
         assertThat(JsonPath.<List<String>>read(read(stranger, EXTRAS), "$.items[*].id")).isEmpty();
-        send(stranger, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(status().isNotFound());
+        send(stranger, post(EXTRAS + "/" + id + "/cancel"), "{}").andExpect(status().isNotFound());
         send(stranger, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":true}").andExpect(status().isNotFound());
         extra(stranger, LATER, shifts.get("night")).andExpect(status().is4xxClientError());
         assertThat(asCompany(() -> extraRows.findAll())).isEmpty();
@@ -1317,9 +1136,9 @@ class WorkingHoursTest extends IntegrationTest {
         lock("2026-12-01").andExpect(jsonPath("$.code").value("lock.waiting"));
         approve(mgr, JsonPath.read(read(mgr, "/api/v1/approvals/inbox"), "$.items[0].id"), "{}").andExpect(status().is2xxSuccessful());
         lock("2026-12-01").andExpect(status().isNoContent());
-        send(mgr, post(EXTRAS + "/" + id + "/remove"), "{}").andExpect(jsonPath("$.code").value("month.locked"));
+        send(mgr, post(EXTRAS + "/" + id + "/cancel"), "{}").andExpect(jsonPath("$.code").value("extra.begun"));
         extra(mgr, TUESDAY, shifts.get("night")).andExpect(jsonPath("$.code").value("month.locked"));
-        extra(mgr, LocalDate.of(2027, 1, 1), shifts.get("night")).andExpect(status().isCreated());
+        extra(mgr, LocalDate.of(2027, 1, 25), shifts.get("night")).andExpect(status().isCreated());
     }
 
     @Test
@@ -1327,16 +1146,18 @@ class WorkingHoursTest extends IntegrationTest {
         var shifts = hospital("evening");
         var ravi = employee("Ravi");
         job(ravi, JsonPath.<List<String>>read(read(admin, ORG + "/branches"), "$.items[*].id").get(0), "2026-01-01", "ACTIVE", mgrId);
-        var body = "{\"employeeId\":\"" + ravi + "\",\"date\":\"" + LATER + "\",\"shiftId\":\"" + shifts.get("night") + "\"}";
+        var body = extraBody(ravi, LATER, shifts.get("night"));
         var id = JsonPath.<String>read(send(mgr, post(EXTRAS), body).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // Without a sign-in the manager writes the answer down.
+        send(mgr, post(EXTRAS + "/" + id + "/answer"), "{\"accept\":true}").andExpect(status().isNoContent());
         clock.now = TUESDAY.atTime(12, 10).atZone(INDIA).toInstant();
         hrPunch(ravi, "IN", LATER, "22:00");
         hrPunch(ravi, "OUT", TUESDAY, "06:00");
-        var e = JsonPath.<List<Map<String, Object>>>read(day(ravi, LATER), "$.extraShifts").getFirst();
+        var e = JsonPath.<List<Map<String, Object>>>read(day(ravi, LATER), "$.extraWork").getFirst();
         assertThat(e).containsEntry("state", "WORKED").containsEntry("workedMinutes", 480).containsEntry("forHr", true);
-        send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":false}").andExpect(jsonPath("$.code").value("punch.reason"));
+        send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":false}").andExpect(jsonPath("$.code").value("extra.reason"));
         send(admin, post(EXTRAS + "/" + id + "/decide"), "{\"approve\":true}").andExpect(status().isNoContent());
-        assertThat(JsonPath.<String>read(day(ravi, LATER), "$.extraShifts[0].approvalStatus")).isEqualTo("APPROVED");
+        assertThat(JsonPath.<String>read(day(ravi, LATER), "$.extraWork[0].approvalStatus")).isEqualTo("APPROVED");
     }
 
     // ----- two punches at the same moment -----
@@ -1356,128 +1177,5 @@ class WorkingHoursTest extends IntegrationTest {
                 assertThat(both.get(1).get()).isEqualTo(201);
             }
         }
-    }
-
-    // ----- helpers -----
-
-    /** The hourly job, at ten past every hour of the branch's clock. */
-    private void everyHour(LocalDateTime from, LocalDateTime to, ZoneId zone) {
-        for (var at = from; !at.isAfter(to); at = at.plusHours(1)) {
-            clock.now = at.atZone(zone).toInstant();
-            asCompany(batch::calculateClosedDays);
-        }
-    }
-
-    private void punch(Person who, String kind, LocalDateTime at, ZoneId zone) throws Exception {
-        clock.now = at.atZone(zone).toInstant();
-        tryPunch(who, kind).andExpect(status().isCreated());
-    }
-
-    private ResultActions tryPunch(Person who, String kind) throws Exception {
-        return mvc.perform(post("/api/v1/me/punches").cookie(who.session()).with(csrf())
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) Mobile")
-                .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"" + kind + "\"}"));
-    }
-
-    private void hrPunch(String employeeId, String kind, LocalDate date, String time) throws Exception {
-        created(PUNCHES, "{\"employeeId\":\"" + employeeId + "\",\"kind\":\"" + kind + "\",\"date\":\"" + date
-                + "\",\"time\":\"" + time + "\",\"reason\":\"Phone died\"}");
-    }
-
-    private String day(String employeeId, LocalDate day) throws Exception {
-        var page = read(admin, "/api/v1/attendance/days?from=" + day + "&to=" + day + "&employeeId=" + employeeId);
-        assertThat(JsonPath.<Integer>read(page, "$.total")).isEqualTo(1);
-        return JsonPath.parse((Object) JsonPath.read(page, "$.items[0]")).jsonString();
-    }
-
-    private int absent() throws Exception {
-        var t = read(admin, "/api/v1/attendance/totals?from=" + MONDAY + "&to=" + MONDAY.plusDays(2));
-        return JsonPath.<List<Integer>>read(t, "$[?(@.employeeId=='" + ashaId + "')].absent").get(0);
-    }
-
-    private ResultActions lock() throws Exception {
-        return lock("2026-11-01");
-    }
-
-    private ResultActions lock(String month) throws Exception {
-        return send(admin, post("/api/v1/attendance/months/lock"), "{\"legalEntityId\":\"" + entity + "\",\"month\":\"" + month + "\"}");
-    }
-
-    private String entity(String name) throws Exception {
-        return created(ORG + "/legal-entities", "{\"name\":\"" + name + "\",\"countryCode\":\"IN\",\"currency\":\"INR\","
-                + "\"fiscalYearStartMonth\":4,\"registrations\":{\"PAN\":\"AAAAA0000A\",\"TAN\":\"\"}}");
-    }
-
-    private String branch(String name, ZoneId zone, String legalEntity) throws Exception {
-        return created(ORG + "/branches", "{\"name\":\"" + name + "\",\"legalEntityId\":\"" + legalEntity + "\",\"timeZone\":\""
-                + zone + "\",\"weeklyOffs\":[]}");
-    }
-
-    /** A shift that is the branch's default. */
-    private String shift(String branch, String start, String end, int rest, int full, int half) throws Exception {
-        var id = created("/api/v1/shifts", shiftJson(start, end, rest, full, half, null));
-        send(admin, put("/api/v1/shifts/branch-defaults/" + branch), "{\"shiftId\":\"" + id + "\"}").andExpect(status().isNoContent());
-        return id;
-    }
-
-    private static String shiftJson(String start, String end, int rest, int full, int half, Integer version) {
-        return "{\"name\":\"Shift\",\"code\":\"S\",\"flexible\":false,\"startTime\":\"" + start + "\",\"endTime\":\"" + end
-                + "\",\"breakMinutes\":" + rest + ",\"fullDayMinutes\":" + full + ",\"halfDayMinutes\":" + half
-                + ",\"lateGraceMinutes\":10,\"earlyGraceMinutes\":10" + (version == null ? "" : ",\"version\":" + version) + "}";
-    }
-
-    private String employee(String first) throws Exception {
-        return created("/api/v1/employees", "{\"firstName\":\"" + first + "\",\"lastName\":\"Test\","
-                + "\"dateOfBirth\":\"1991-05-05\",\"gender\":\"FEMALE\",\"contactNumber\":\"+91 98765 43210\"}");
-    }
-
-    private void job(String employeeId, String branch, String from, String employment, String manager) throws Exception {
-        var joined = from.compareTo("2026-01-01") > 0 && !"EXITED".equals(employment) && first(employeeId) ? from : "2026-01-01";
-        send(admin, post("/api/v1/employees/" + employeeId + "/job"), "{\"effectiveFrom\":\"" + from + "\",\"dateOfJoining\":\""
-                + joined + "\",\"designationId\":\"" + nurse + "\",\"departmentId\":\"" + department + "\",\"locationId\":\""
-                + branch + "\",\"employmentTypeId\":\"" + permanent + "\",\"employmentStatus\":\"" + employment + "\""
-                + (manager == null ? "" : ",\"reportingManagerId\":\"" + manager + "\"") + "}").andExpect(status().isNoContent());
-    }
-
-    private boolean first(String employeeId) {
-        return asCompany(() -> employees.findById(UUID.fromString(employeeId)).orElseThrow().getDateOfJoining() == null);
-    }
-
-    private void link(String employeeId, Person who) {
-        asCompany(() -> {
-            var employee = employees.findById(UUID.fromString(employeeId)).orElseThrow();
-            employee.setUserId(who.id());
-            employee.touch(who.id(), Instant.now());
-            return employees.saveAndFlush(employee).getId();
-        });
-    }
-
-    private String read(Person who, String path) throws Exception {
-        return mvc.perform(get(path).cookie(who.session())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private String created(String path, String body) throws Exception {
-        return JsonPath.read(send(admin, post(path), body).andExpect(status().isCreated()).andReturn().getResponse()
-                .getContentAsString(), "$.id");
-    }
-
-    private ResultActions send(Person who, MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.cookie(who.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
-    private <T> T asCompany(java.util.function.Supplier<T> work) {
-        return TenantContext.runAs(new TenantContext.Scope(null, company), work::get);
-    }
-
-    private Person person(boolean companyAdmin) throws Exception {
-        var email = "w" + UUID.randomUUID() + "@example.test";
-        var user = User.invited(email, "Test Person", false, Instant.now());
-        user.setPassword(encoder.encode(PASSWORD), Instant.now());
-        var saved = users.save(user);
-        companies.addMember(company, saved.getId(), companyAdmin, null);
-        var cookie = mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
-                .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
-        return new Person(saved.getId(), cookie);
     }
 }

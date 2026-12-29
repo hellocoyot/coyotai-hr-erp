@@ -1,6 +1,7 @@
 package ai.coyot.hr.attendance.application;
 
 import ai.coyot.hr.attendance.domain.EmployeeShift;
+import ai.coyot.hr.attendance.domain.ExtraShift;
 import ai.coyot.hr.attendance.domain.LocationDefaultShift;
 import ai.coyot.hr.attendance.domain.Shift;
 import ai.coyot.hr.attendance.domain.ShiftVersion;
@@ -14,6 +15,7 @@ import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
 import ai.coyot.hr.organization.application.WeeklyOffHistory;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,8 +51,15 @@ public class WorkCalendar {
             int earlyGraceMinutes) {
     }
 
-    /** An extra shift that starts on the day, beside the person's own shift. */
-    public record Extra(UUID id, ShiftRules shift) {
+    /**
+     * Extra work somebody agreed to, beside their own shift. {@code start} and {@code end}: the planned time; empty for
+     * an extra shift that follows the hours of its shift. {@code shift}: the hours, break and grace it is judged by.
+     */
+    public record Extra(UUID id, ShiftRules shift, ExtraShift.Kind kind, LocalDateTime start, LocalDateTime end) {
+
+        public Extra(UUID id, ShiftRules shift) {
+            this(id, shift, ExtraShift.Kind.EXTRA_SHIFT, null, null);
+        }
     }
 
     /**
@@ -61,7 +70,7 @@ public class WorkCalendar {
     public record WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
             UUID locationId, ShiftSource shiftSource, ShiftRules shift, List<Extra> extras) {
 
-        /** Someone with no extra shift, as almost everyone. */
+        /** Someone with no extra work, as almost everyone. */
         public WorkDay(LocalDate date, Kind kind, boolean halfDayOff, String holidayName, String optionalHolidayName,
                 UUID locationId, ShiftSource shiftSource, ShiftRules shift) {
             this(date, kind, halfDayOff, holidayName, optionalHolidayName, locationId, shiftSource, shift, List.of());
@@ -121,8 +130,8 @@ public class WorkCalendar {
         versions.findAll(org.springframework.data.domain.Sort.by("validFrom"))
                 .forEach(v -> versionsByShift.computeIfAbsent(v.getShiftId(), k -> new ArrayList<>()).add(v));
 
-        var extras = new HashMap<LocalDate, List<ai.coyot.hr.attendance.domain.ExtraShift>>();
-        extraShifts.findByEmployeeIdAndWorkDateBetweenAndRemovedFalse(employeeId, from, to)
+        var extras = new HashMap<LocalDate, List<ExtraShift>>();
+        extraShifts.agreed(employeeId, from, to)
                 .forEach(e -> extras.computeIfAbsent(e.getWorkDate(), k -> new ArrayList<>()).add(e));
         var picked = picks.findByEmployeeIdAndActiveTrueAndHolidayDateBetween(employeeId, from, to).stream()
                 .map(p -> p.getHolidayDate()).collect(java.util.stream.Collectors.toSet());
@@ -154,9 +163,10 @@ public class WorkCalendar {
                 shift = shiftsById.get(defaultOn(defaultShift.get(branch), date));
                 source = ShiftSource.BRANCH_DEFAULT;
             }
-            out.add(new WorkDay(date, kind, halfOff, holidayName, optionalName, branch, source,
-                    rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date),
-                    extrasOn(extras.get(date), date, shiftsById, versionsByShift)));
+            var ownRules = rules(shift, shift == null ? null : versionsByShift.get(shift.getId()), date);
+            var plain = new WorkDay(date, kind, halfOff, holidayName, optionalName, branch, source, ownRules);
+            out.add(!extras.containsKey(date) ? plain : new WorkDay(date, kind, halfOff, holidayName, optionalName, branch,
+                    source, ownRules, extrasOn(extras.get(date), plain, shiftsById, versionsByShift)));
         }
         return out;
     }
@@ -177,13 +187,87 @@ public class WorkCalendar {
         }).toList();
     }
 
-    /** A shift changed to flexible hours since has no start or end to share the punches by: it is left out. */
-    private static List<Extra> extrasOn(List<ai.coyot.hr.attendance.domain.ExtraShift> rows, LocalDate date,
-            Map<UUID, Shift> shifts, Map<UUID, List<ShiftVersion>> versions) {
-        return rows == null ? List.of() : rows.stream()
-                .map(e -> new Extra(e.getId(), rules(shifts.get(e.getShiftId()), versions.get(e.getShiftId()), date)))
-                .filter(e -> e.shift() != null && !e.shift().flexible())
-                .sorted(java.util.Comparator.comparing(e -> e.shift().startTime())).toList();
+    /** The hours of a shift on a date; empty when there is no such shift. */
+    java.util.Optional<ShiftRules> shiftOn(UUID shiftId, LocalDate date) {
+        return shifts.findById(shiftId).map(s -> rules(s, versions.findByShiftIdOrderByValidFromAsc(shiftId), date));
+    }
+
+    /** The day as it would be with this extra work agreed too; empty when the work does not fit the day (any more). */
+    java.util.Optional<WorkDay> with(WorkDay day, ExtraShift row, UUID id) {
+        var rules = new HashMap<UUID, List<ShiftVersion>>();
+        var shift = new HashMap<UUID, Shift>();
+        if (row.getShiftId() != null) {
+            shifts.findById(row.getShiftId()).ifPresent(s -> shift.put(s.getId(), s));
+            rules.put(row.getShiftId(), versions.findByShiftIdOrderByValidFromAsc(row.getShiftId()));
+        }
+        return extrasOn(List.of(row), day, shift, rules).stream().findFirst().map(e -> {
+            var all = new ArrayList<>(day.extras().stream().filter(o -> !id.equals(o.id())).toList());
+            all.add(new Extra(id, e.shift(), e.kind(), e.start(), e.end()));
+            return new WorkDay(day.date(), day.kind(), day.halfDayOff(), day.holidayName(), day.optionalHolidayName(),
+                    day.locationId(), day.shiftSource(), day.shift(), all);
+        });
+    }
+
+    /** The agreed extra work of a day, by start. What no longer fits the day is left out. */
+    private static List<Extra> extrasOn(List<ExtraShift> rows, WorkDay day, Map<UUID, Shift> shifts, Map<UUID, List<ShiftVersion>> versions) {
+        return rows.stream().map(e -> switch (e.getKind()) {
+            case EXTRA_SHIFT -> extraShift(e, rules(shifts.get(e.getShiftId()), versions.get(e.getShiftId()), day.date()));
+            case OVERTIME -> overtime(e, day);
+            case DAY_OFF -> dayOff(e, day);
+        }).filter(java.util.Objects::nonNull).sorted(java.util.Comparator.comparing(e -> e.start() != null ? e.start()
+                : day.date().atTime(e.shift().startTime()))).toList();
+    }
+
+    /** The hours the person agreed to stay, also when the shift gets other hours later. */
+    private static Extra extraShift(ExtraShift e, ShiftRules shift) {
+        if (shift == null) {
+            return null;
+        }
+        if (e.getStartsAt() == null) { // from before the hours were kept: it follows its shift, unless that has no hours any more
+            return shift.flexible() ? null : new Extra(e.getId(), shift);
+        }
+        return new Extra(e.getId(), at(shift, shift.name(), e.getStartsAt(), e.getEndsAt()), e.getKind(), e.getStartsAt(), e.getEndsAt());
+    }
+
+    /**
+     * Overtime never covers the person's own shift: when the shift got other hours since, only the longer part of the
+     * plan outside it is left. On a half-day weekly off nobody knows which half is worked, so there the whole plan stays.
+     */
+    private static Extra overtime(ExtraShift e, WorkDay day) {
+        var from = e.getStartsAt();
+        var to = e.getEndsAt();
+        var own = day.shift();
+        if (own != null && !own.flexible() && day.kind() == Kind.WORKING && !day.halfDayOff()) {
+            var start = day.date().atTime(own.startTime());
+            var end = (own.crossesMidnight() ? day.date().plusDays(1) : day.date()).atTime(own.endTime());
+            if (from.isBefore(end) && to.isAfter(start)) {
+                var before = java.time.Duration.between(from, start);
+                var after = java.time.Duration.between(end, to);
+                if (!before.isPositive() && !after.isPositive()) {
+                    return null;
+                }
+                if (before.compareTo(after) > 0) {
+                    to = start;
+                } else {
+                    from = end;
+                }
+            }
+        }
+        var minutes = (int) java.time.Duration.between(from, to).toMinutes();
+        return new Extra(e.getId(), new ShiftRules(null, "Overtime", false, from.toLocalTime(), to.toLocalTime(),
+                to.toLocalDate().isAfter(from.toLocalDate()), 0, minutes, minutes / 2, 0, 0), e.getKind(), from, to);
+    }
+
+    /** Work on a day off is judged by the person's own shift. The day may be a working day now, or have no shift. */
+    private static Extra dayOff(ExtraShift e, WorkDay day) {
+        return day.kind() == Kind.WORKING || day.shift() == null ? null
+                : new Extra(e.getId(), at(day.shift(), day.shift().name(), e.getStartsAt(), e.getEndsAt()), e.getKind(), e.getStartsAt(), e.getEndsAt());
+    }
+
+    /** The shift's rules with other hours. */
+    private static ShiftRules at(ShiftRules s, String name, LocalDateTime from, LocalDateTime to) {
+        return new ShiftRules(s.id(), name, false, from.toLocalTime(), to.toLocalTime(), to.toLocalDate().isAfter(from.toLocalDate()),
+                s.breakMinutes(), s.fullDayMinutes(), s.halfDayMinutes(), s.lateGraceMinutes(), s.earlyGraceMinutes());
     }
 
     private static UUID defaultOn(List<LocationDefaultShift> history, LocalDate date) {

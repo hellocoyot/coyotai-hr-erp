@@ -1,7 +1,9 @@
 package ai.coyot.hr.attendance.application;
 
 import ai.coyot.hr.attendance.domain.AttendanceDay;
+import ai.coyot.hr.attendance.domain.ExtraShift;
 import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
+import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
 import ai.coyot.hr.organization.application.OrganizationLookup;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -24,17 +26,19 @@ public class DaysOffWorked {
     }
 
     private final AttendanceDayRepository days;
+    private final ExtraShiftRepository extraWork;
     private final WorkCalendar calendar;
     private final AttendanceRules rules;
     private final OrganizationLookup organization;
     private final Clock clock;
 
-    DaysOffWorked(AttendanceDayRepository days, WorkCalendar calendar, AttendanceRules rules,
+    DaysOffWorked(AttendanceDayRepository days, ExtraShiftRepository extraWork, WorkCalendar calendar, AttendanceRules rules,
             OrganizationLookup organization, Clock clock) {
         this.organization = organization;
         this.clock = clock;
         this.rules = rules;
         this.days = days;
+        this.extraWork = extraWork;
         this.calendar = calendar;
     }
 
@@ -43,19 +47,36 @@ public class DaysOffWorked {
         var ruleOf = rules.byDay();
         var found = days.findByEmployeeIdAndWorkedOnOffDayTrueAndWorkDateBetweenOrderByWorkDateAsc(employeeId, from, to).stream()
                 .filter(d -> d.getDayOffStatus() == AttendanceDay.OvertimeStatus.APPROVED
-                        // Not sent for approval: it needs none, or the day is not over yet.
+                        // Not sent for approval: it needs none, or the day is not over yet. Later work must have been asked for.
                         || (d.getDayOffStatus() == AttendanceDay.OvertimeStatus.NONE
+                                && d.getWorkDate().isBefore(DayCalculator.PLANNED_WORK_FROM)
                                 && !ruleOf.apply(d.getWorkDate()).dayOffNeedsApproval())).toList();
-        var shifts = calendarOf(employeeId, found.stream().map(AttendanceDay::getWorkDate).toList());
-        var out = new ArrayList<Worked>();
+        var asked = extraWork.agreed(employeeId, from, to).stream().filter(e -> e.getKind() == ExtraShift.Kind.DAY_OFF
+                && e.getApprovalStatus() == AttendanceDay.OvertimeStatus.APPROVED && e.getBenefit().compOff()).toList();
+        var shifts = calendarOf(employeeId, java.util.stream.Stream.concat(found.stream().map(AttendanceDay::getWorkDate),
+                asked.stream().map(ExtraShift::getWorkDate)).distinct().sorted().toList());
+        var minutes = new java.util.TreeMap<LocalDate, Integer>();
         for (var d : found) {
             var day = shifts.get(d.getWorkDate());
-            var shift = day.shift();
             // Until the day is over the person may still go on working.
-            if (shift != null && (d.getDayOffStatus() == AttendanceDay.OvertimeStatus.APPROVED || over(day))) {
-                out.add(new Worked(d.getWorkDate(), d.getWorkedMinutes(), shift.fullDayMinutes(), shift.halfDayMinutes()));
+            if (day.shift() != null && (d.getDayOffStatus() == AttendanceDay.OvertimeStatus.APPROVED || over(day))) {
+                minutes.merge(d.getWorkDate(), d.getWorkedMinutes(), Integer::sum);
             }
         }
+        for (var e : asked) {
+            var shift = shifts.get(e.getWorkDate()).shift();
+            if (shift != null) {
+                // Coming a little late within the grace does not cost the full day, as on a working day.
+                var least = e.getPart() == ExtraShift.Part.FULL ? shift.fullDayMinutes()
+                        : e.getPart() == ExtraShift.Part.HALF ? shift.halfDayMinutes() : 0;
+                minutes.merge(e.getWorkDate(), Math.max(least, e.getCountedMinutes()), Integer::sum);
+            }
+        }
+        var out = new ArrayList<Worked>();
+        minutes.forEach((date, worked) -> {
+            var shift = shifts.get(date).shift();
+            out.add(new Worked(date, worked, shift.fullDayMinutes(), shift.halfDayMinutes()));
+        });
         return out;
     }
 
@@ -77,7 +98,9 @@ public class DaysOffWorked {
     /** Whether somebody still has to decide about work on this day off. No permission check. */
     public boolean waits(UUID employeeId, LocalDate date) {
         return days.findByEmployeeIdAndWorkDate(employeeId, date)
-                .filter(d -> d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING).isPresent();
+                .filter(d -> d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING).isPresent()
+                || extraWork.agreed(employeeId, date, date).stream().anyMatch(e -> e.getKind() == ExtraShift.Kind.DAY_OFF
+                        && e.getBenefit().compOff() && e.getApprovalStatus() == AttendanceDay.OvertimeStatus.PENDING);
     }
 
     private boolean over(WorkCalendar.WorkDay day) {

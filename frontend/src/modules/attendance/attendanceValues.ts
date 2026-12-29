@@ -64,6 +64,11 @@ export function dayTotals(days: DayView[]) {
   return total
 }
 
+/** The approved overtime of a day: the automatic one of before planned extra work, and the overtime that was asked for. */
+export const approvedOvertime = (d: DayView) =>
+  (d.overtimeStatus === 'APPROVED' ? d.overtimeMinutes : 0) +
+  d.extraWork.filter((w) => w.kind === 'OVERTIME' && w.approvalStatus === 'APPROVED').reduce((sum, w) => sum + w.overtimeMinutes, 0)
+
 /** How a status looks: one short letter group for the calendar, and a badge style. */
 export const statusLook: Record<DayStatus, { short: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'destructive' | 'outline' }> = {
   PRESENT: { short: 'P', variant: 'success' },

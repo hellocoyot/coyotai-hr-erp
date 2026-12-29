@@ -62,7 +62,7 @@ class DutyTest {
     private static DayCalculator.ExtraResult extra(WorkDay day, String... punches) {
         var e = day.extras().getFirst();
         var share = Duty.share(day, punches(punches), 30).of(e.id());
-        return DayCalculator.extra(MON, e.shift(), share.entries(), share.stayedIn(), share.stayedOn(), true, RULE);
+        return DayCalculator.extra(MON, e, share.entries(), share.stayedIn(), share.stayedOn(), true, RULE);
     }
 
     @Test

@@ -3,7 +3,6 @@ package ai.coyot.hr.attendance.api;
 import ai.coyot.hr.attendance.application.AttendanceDays;
 import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.attendance.application.AttendanceRules;
-import ai.coyot.hr.attendance.application.ExtraShiftService;
 import ai.coyot.hr.attendance.application.SetupCheck;
 import ai.coyot.hr.attendance.domain.ExtraShift;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,17 +37,8 @@ class AttendanceController {
             @NotNull BigDecimal overtimeRateWorking,
             int missingInAlertMinutes, int missingOutAlertMinutes, Long version, Integer correctionMonthlyLimit,
             Boolean dayOffNeedsApproval, LocalDate rulesFrom, Boolean extraShifts, ExtraShift.CountsAs extraShiftCounts,
-            Boolean extraShiftLimited, Integer longDutyMinutes) {
-    }
-
-    record ExtraShiftRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull UUID shiftId, String note) {
-    }
-
-    record ExtraShiftDecision(boolean approve, String reason) {
-    }
-
-    @Schema(name = "ExtraShiftCreated")
-    record Created(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id) {
+            Boolean extraShiftLimited, Integer longDutyMinutes, Boolean extraWorkAnswer, Boolean overtimeLateFirst,
+            ExtraShift.Benefit weeklyOffBenefit, ExtraShift.Benefit holidayBenefit) {
     }
 
     record AbsentRequest(@NotNull UUID employeeId, @NotNull LocalDate date, @NotNull String reason) {
@@ -67,11 +57,8 @@ class AttendanceController {
     private final AttendanceRules rules;
     private final AttendanceLocks locks;
     private final SetupCheck setup;
-    private final ExtraShiftService extras;
 
-    AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks, SetupCheck setup,
-            ExtraShiftService extras) {
-        this.extras = extras;
+    AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks, SetupCheck setup) {
         this.setup = setup;
         this.days = days;
         this.rules = rules;
@@ -110,34 +97,6 @@ class AttendanceController {
         days.decideDayOff(body.employeeId(), body.date(), body.approve(), body.reason());
     }
 
-    @GetMapping("/attendance/extra-shifts")
-    ExtraShiftService.Overview extraShifts() {
-        return extras.overview();
-    }
-
-    @GetMapping("/me/attendance/extra-shifts")
-    List<ExtraShiftService.View> myExtraShifts() {
-        return extras.mine();
-    }
-
-    @PostMapping("/attendance/extra-shifts")
-    @ResponseStatus(HttpStatus.CREATED)
-    Created addExtraShift(@RequestBody ExtraShiftRequest body) {
-        return new Created(extras.add(body.employeeId(), body.date(), body.shiftId(), body.note()));
-    }
-
-    @PostMapping("/attendance/extra-shifts/{id}/remove")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void removeExtraShift(@PathVariable UUID id) {
-        extras.remove(id);
-    }
-
-    @PostMapping("/attendance/extra-shifts/{id}/decide")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void decideExtraShift(@PathVariable UUID id, @RequestBody ExtraShiftDecision body) {
-        extras.decide(id, body.approve(), body.reason());
-    }
-
     @GetMapping("/attendance/setup-check")
     List<SetupCheck.Problem> setupCheck() {
         return setup.problems();
@@ -166,7 +125,8 @@ class AttendanceController {
                 body.overtimeNeedsApproval(), body.overtimeRateWorking(),
                 body.missingInAlertMinutes(), body.missingOutAlertMinutes(), body.version(),
                 body.correctionMonthlyLimit(), body.dayOffNeedsApproval(), body.rulesFrom(), body.extraShifts(),
-                body.extraShiftCounts(), body.extraShiftLimited(), body.longDutyMinutes()));
+                body.extraShiftCounts(), body.extraShiftLimited(), body.longDutyMinutes(), body.extraWorkAnswer(),
+                body.overtimeLateFirst(), body.weeklyOffBenefit(), body.holidayBenefit()));
     }
 
     @GetMapping("/attendance/months")

@@ -439,7 +439,7 @@ On their **own** record everyone except a Company admin acts as an ordinary empl
 - Late arrival tracking · Early departure tracking
 - Missing punch-in alerts · Missing punch-out alerts
 - Overtime calculation (rules per company: minimum minutes, rates, approval needed or not)
-  - **Owner's decision 2026-12-29:** overtime counts only when it was asked for before the work; replaces the automatic overtime once step 2.6c is built.
+  - **Owner's decision 2026-12-29:** overtime counts only when it was asked for before the work; replaces the automatic overtime for days from 2026-12-30 (step 2.6c, built).
 - **(added)** Month-end attendance lock before payroll
 
 #### 2.4 Corrections — module 5
@@ -468,7 +468,7 @@ Attendance regularization · Attendance correction requests (through the approva
 - Loss-of-pay days passed on to payroll (Phase 3)
 
 #### 2.6c Planned overtime, extra shifts and work on days off — (added, owner's request 2026-12-29; not in the requirements)
-Spec: `docs/specs/2.6c-planned-extra-work.md`. The manager asks before the work, the employee accepts or declines, the app compares the plan with the punches, the manager confirms. No extra work of any kind counts without this. Parts 1 to 6 are built together (owner, 2026-12-29):
+Spec: `docs/specs/2.6c-planned-extra-work.md`. The manager asks before the work, the employee accepts or declines, the app compares the plan with the punches, the manager confirms. No extra work of any kind counts without this. Parts 1 to 6 are built (2026-12-29; the owner tries them next):
 
 | Part | Work | Priority |
 |---|---|---|

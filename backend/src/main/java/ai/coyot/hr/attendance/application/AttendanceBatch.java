@@ -166,8 +166,9 @@ public class AttendanceBatch {
             var mine = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(employeeId, day.date(), day.date())
                     .stream().filter(p -> !p.isCancelled()).toList();
             var ownEnd = end;
-            if (extra != null && extra.end().atZone(zone).toInstant().isAfter(end)) {
-                end = extra.end().atZone(zone).toInstant(); // the reminder waits for the end of the extra shift
+            // The reminder waits for the end of the extra work; on a day off only the work that was asked for has hours.
+            if (extra != null && (!working || extra.end().atZone(zone).toInstant().isAfter(end))) {
+                end = extra.end().atZone(zone).toInstant();
             }
             // Somebody may still be in from the day before, or stay on into the next day's shift: no reminder for that.
             var stayedIn = Duty.following(all.get(i - 1), day) != null && isIn(employeeId, day.date().minusDays(1));

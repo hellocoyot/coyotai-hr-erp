@@ -54,7 +54,7 @@ async function menu() {
 
 const SCREENS: [string, string[]][] = [
   ['dashboard', ['/people/dashboard']],
-  ['attendance', ['/people/punches', '/people/attendance', '/me/punch', '/me/attendance']],
+  ['attendance', ['/people/punches', '/people/attendance', '/people/extra-work', '/me/punch', '/me/attendance', '/me/extra-work']],
   ['leave', ['/people/leave', '/me/leave']],
   ['documents', ['/me/documents']],
   ['letters', ['/people/letters', '/me/letters']],
@@ -79,9 +79,9 @@ test('the menu is in sections, in a fixed order', async () => {
   expect(sections).toEqual([
     ['', 'Home', 'Approvals'],
     ['People', 'HR dashboard', 'Employees', 'Letters'],
-    ['Time and attendance', 'Attendance', 'Punches', 'Leave'],
+    ['Time and attendance', 'Attendance', 'Extra work', 'Punches', 'Leave'],
     ['Administration', 'Reports', 'Setup'],
-    ['Me', 'My profile', 'Punch in and out', 'My attendance', 'My leave', 'Holidays and time', 'My requests', 'My documents', 'My letters', 'Policies', 'Announcements'],
+    ['Me', 'My profile', 'Punch in and out', 'My attendance', 'My extra work', 'My leave', 'Holidays and time', 'My requests', 'My documents', 'My letters', 'Policies', 'Announcements'],
   ])
 })
 

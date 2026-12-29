@@ -38,4 +38,9 @@ public interface AttendanceDayRepository extends JpaRepository<AttendanceDay, UU
     Optional<AttendanceDay> findFirstByEmployeeIdOrderByWorkDateDesc(UUID employeeId);
 
     Optional<AttendanceDay> findFirstByEmployeeIdAndStatusOrderByWorkDateAsc(UUID employeeId, AttendanceDay.Status status);
+
+    List<AttendanceDay> findByStatusAndWorkDateBetween(AttendanceDay.Status status, LocalDate from, LocalDate to);
+
+    /** Work on a day off of someone who had no shift. */
+    List<AttendanceDay> findByWorkedOnOffDayTrueAndShiftIdIsNullAndWorkDateBetween(LocalDate from, LocalDate to);
 }

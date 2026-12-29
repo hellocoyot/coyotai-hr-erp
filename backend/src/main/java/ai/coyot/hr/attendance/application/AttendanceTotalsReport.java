@@ -70,6 +70,7 @@ class AttendanceTotalsReport implements ReportDefinition {
                 new Column("extraShifts", "Extra shifts", Type.NUMBER, false),
                 new Column("extraOvertime", "Extra shifts as overtime (hours)", Type.NUMBER, false),
                 new Column("extraWaiting", "Extra shifts waiting for approval", Type.NUMBER, false),
+                new Column("extraPay", "Work on days off for extra pay (hours)", Type.NUMBER, false),
                 new Column("longDuty", "Long duties (days)", Type.NUMBER, false),
                 new Column("paidLeave", "Leave (days)", Type.NUMBER, false),
                 new Column("unpaidLeave", "Unpaid leave (days)", Type.NUMBER, false));
@@ -120,6 +121,7 @@ class AttendanceTotalsReport implements ReportDefinition {
             row.put("extraShifts", t.extraShiftsApproved());
             row.put("extraOvertime", hours(t.extraOvertimeApprovedMinutes()));
             row.put("extraWaiting", t.extraShiftsPending());
+            row.put("extraPay", hours(t.dayOffExtraPayMinutes()));
             row.put("longDuty", t.longDutyDays());
             row.put("paidLeave", t.paidLeaveDays().doubleValue());
             row.put("unpaidLeave", t.unpaidLeaveDays().doubleValue());

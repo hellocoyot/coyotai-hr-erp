@@ -11,14 +11,14 @@ type Decision = 'absent' | 'approve' | 'reject'
 
 /**
  * What HR can do on one day of the list: mark a missing punch Absent with a reason, or decide the overtime, the work on a
- * day off or an extra shift of someone who has no sign-in (everyone else's goes to their manager as a request).
+ * day off or other extra work of someone who has no sign-in (everyone else's goes to their manager as a request).
  */
 export function DayActions({ day, canManage }: { day: DayView; canManage: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
-  const extra = day.extraShifts.find((e) => e.forHr)
+  const extra = day.extraWork.find((e) => e.forHr)
   const who = { employeeId: day.employeeId, date: day.date }
   const absent = day.status === 'MISSING_PUNCH'
   // One question at a time; the next one shows once this one is answered.
@@ -29,7 +29,7 @@ export function DayActions({ day, canManage }: { day: DayView; canManage: boolea
         decision === 'absent'
           ? await api.POST('/api/v1/attendance/days/absent', { body: { ...who, reason: reason.trim() } })
           : kind === 'extra'
-            ? await api.POST('/api/v1/attendance/extra-shifts/{id}/decide', {
+            ? await api.POST('/api/v1/attendance/extra-work/{id}/decide', {
                 params: { path: { id: extra!.id } },
                 body: { approve: decision === 'approve', reason: decision === 'reject' ? reason.trim() : undefined },
               })

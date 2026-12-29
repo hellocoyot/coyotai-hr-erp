@@ -203,7 +203,7 @@ public class AttendanceLocks {
         var end = YearMonth.from(start).atEndOfMonth();
         var calculated = days.findByWorkDateBetween(start, end);
         refuseWith("lock.missing-punch", AttendanceDay.Status.MISSING_PUNCH, calculated, legalEntityId);
-        var extra = extraShifts.findByWorkDateBetweenAndRemovedFalse(start, end);
+        var extra = extraShifts.agreed(start, end);
         var openExtra = extra.stream().filter(e -> e.getState() == ExtraShift.State.MISSING_PUNCH)
                 .map(e -> Map.entry(e.getEmployeeId(), e.getWorkDate()))
                 .filter(e -> legalEntityOn(e.getKey(), e.getValue()).filter(legalEntityId::equals).isPresent()).toList();
@@ -211,6 +211,14 @@ public class AttendanceLocks {
             throw new AttendanceException("lock.missing-punch", named(openExtra));
         }
         refuseWith("lock.no-shift", AttendanceDay.Status.NO_SHIFT, calculated, legalEntityId);
+        // Agreed work on a day off without a shift earns nothing yet: nothing says what a full day is.
+        var asked = extra.stream().filter(e -> e.getKind() == ExtraShift.Kind.DAY_OFF)
+                .map(e -> Map.entry(e.getEmployeeId(), e.getWorkDate())).collect(java.util.stream.Collectors.toSet());
+        var unjudged = calculated.stream().filter(d -> withoutShiftOnDayOff(d, asked)).map(d -> Map.entry(d.getEmployeeId(), d.getWorkDate()))
+                .filter(e -> legalEntityOn(e.getKey(), e.getValue()).filter(legalEntityId::equals).isPresent()).toList();
+        if (!unjudged.isEmpty()) {
+            throw new AttendanceException("lock.no-shift", named(unjudged));
+        }
         var waiting = new ArrayList<Map.Entry<UUID, LocalDate>>();
         corrections.findByStatusAndWorkDateBetween(AttendanceCorrection.Status.OPEN, start, end)
                 .forEach(c -> waiting.add(Map.entry(c.getEmployeeId(), c.getWorkDate())));
@@ -225,6 +233,11 @@ public class AttendanceLocks {
         if (!waiting.isEmpty()) {
             throw new AttendanceException("lock.waiting", named(waiting));
         }
+    }
+
+    static boolean withoutShiftOnDayOff(AttendanceDay d, java.util.Set<Map.Entry<UUID, LocalDate>> asked) {
+        return d.isWorkedOnOffDay() && d.getShiftId() == null && (d.getDayOffStatus() == AttendanceDay.OvertimeStatus.APPROVED
+                || asked.contains(Map.entry(d.getEmployeeId(), d.getWorkDate())));
     }
 
     private void refuseWith(String code, AttendanceDay.Status status, List<AttendanceDay> calculated, UUID legalEntityId) {

@@ -13,6 +13,7 @@ export const screenNeeds: Record<string, ModuleNeed> = {
   '/people/dashboard': ['dashboard'],
   '/people/punches': ['attendance'],
   '/people/attendance': ['attendance'],
+  '/people/extra-work': ['attendance'],
   '/people/leave': ['leave'],
   '/people/letters': ['letters'],
   '/me/profile': ['self_service'],
@@ -22,6 +23,7 @@ export const screenNeeds: Record<string, ModuleNeed> = {
   '/me/announcements': ['self_service'],
   '/me/punch': ['attendance'], // punching works without self-service
   '/me/attendance': ['attendance', 'self_service'],
+  '/me/extra-work': ['attendance'], // so does answering a request: without it the extra hours would not count
   '/me/leave': ['leave', 'self_service'],
   '/me/time': [['attendance', 'leave'], 'self_service'],
   '/setup/shifts': ['attendance'],

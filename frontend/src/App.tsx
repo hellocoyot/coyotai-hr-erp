@@ -32,7 +32,9 @@ import { PunchPage } from './modules/attendance/PunchPage'
 import { PunchesPage } from './modules/attendance/PunchesPage'
 import { TeamLeavePage } from './modules/leave/TeamLeavePage'
 import { AttendancePage } from './modules/attendance/AttendancePage'
+import { ExtraWorkPage } from './modules/attendance/ExtraWorkPage'
 import { MyAttendancePage } from './modules/attendance/MyAttendancePage'
+import { MyExtraWorkPage } from './modules/attendance/MyExtraWorkPage'
 import { AnnouncementsPage } from './modules/selfservice/AnnouncementsPage'
 import { MyDocumentsPage } from './modules/selfservice/MyDocumentsPage'
 import { MyLettersPage } from './modules/selfservice/MyLettersPage'
@@ -82,6 +84,8 @@ export default function App() {
       {signedIn && <Route path="/me/time" element={moduleScreen('/me/time', <MyTimePage />)} />}
       {signedIn && <Route path="/me/punch" element={moduleScreen('/me/punch', <PunchPage />)} />}
       {signedIn && <Route path="/me/attendance" element={moduleScreen('/me/attendance', <MyAttendancePage />)} />}
+      {signedIn && <Route path="/me/extra-work" element={moduleScreen('/me/extra-work', <MyExtraWorkPage />)} />}
+      {signedIn && <Route path="/people/extra-work" element={moduleScreen('/people/extra-work', <ExtraWorkPage />)} />}
       {signedIn && <Route path="/people/leave" element={moduleScreen('/people/leave', <TeamLeavePage />)} />}
       {signedIn && <Route path="/people/leave/calendar" element={moduleScreen('/people/leave', <LeaveCalendarPage />)} />}
       {signedIn && <Route path="/people/punches" element={moduleScreen('/people/punches', <PunchesPage />)} />}

@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import type { TimeFormat } from '../company/format'
 import { clockText } from './punchValues'
 import { minutesText, statusLook, type DayView } from './attendanceValues'
-import { extraText } from './extraShifts'
+import { extraText, statusLooks } from './extraWork'
 
 /** How the day counts, and what is special about it. */
 export function DayBadges({ day }: { day: DayView }) {
@@ -24,8 +24,8 @@ export function DayBadges({ day }: { day: DayView }) {
         <Badge variant="outline">{t(`time.attendance.overtime.${day.overtimeStatus}`, { time: minutesText(day.overtimeMinutes) })}</Badge>
       )}
       {day.overLimitMinutes > 0 && <Badge variant="outline">{t('time.attendance.overLimit', { time: minutesText(day.overLimitMinutes) })}</Badge>}
-      {day.extraShifts.map((extra) => (
-        <Badge key={extra.id} className="whitespace-normal" variant={extra.approvalStatus === 'PENDING' ? 'warning' : extra.state === 'MISSING_PUNCH' ? 'destructive' : 'outline'}>
+      {day.extraWork.map((extra) => (
+        <Badge key={extra.id} className="whitespace-normal" variant={statusLooks[extra.status]}>
           {extraText(t, extra)}
         </Badge>
       ))}

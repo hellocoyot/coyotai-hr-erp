@@ -49,6 +49,7 @@ final class ModulePaths {
             Map.entry("/api/v1/employees/{}/working-time", all("attendance")),
             Map.entry("/api/v1/me/punches", all("attendance")), // punching works without self-service
             Map.entry("/api/v1/me/attendance", all("attendance", "self_service")),
+            Map.entry("/api/v1/me/attendance/extra-work", all("attendance")), // answering a request works without it too
             Map.entry("/api/v1/me/corrections", all("attendance", "self_service")),
             Map.entry("/api/v1/holiday-calendars", new Need(List.of(Set.of("attendance", "leave")))),
             Map.entry("/api/v1/me/time",

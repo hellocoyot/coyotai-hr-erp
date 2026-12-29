@@ -740,6 +740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/extra-work/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["extraWorkDetail"];
+        put: operations["changeExtraWork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/chains/{type}": {
         parameters: {
             query?: never;
@@ -2212,23 +2228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/extra-shifts": {
+    "/api/v1/attendance/extra-work": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["extraShifts"];
+        get: operations["extraWork"];
         put?: never;
-        post: operations["addExtraShift"];
+        post: operations["askForExtraWork"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/extra-shifts/{id}/remove": {
+    "/api/v1/attendance/extra-work/{id}/decide": {
         parameters: {
             query?: never;
             header?: never;
@@ -2237,14 +2253,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["removeExtraShift"];
+        post: operations["decideExtraWork"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/extra-shifts/{id}/decide": {
+    "/api/v1/attendance/extra-work/{id}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -2253,7 +2269,39 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["decideExtraShift"];
+        post: operations["cancelExtraWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/extra-work/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerExtraWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/extra-work/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkExtraWork"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3092,14 +3140,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/attendance/extra-shifts": {
+    "/api/v1/me/attendance/extra-work": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["myExtraShifts"];
+        get: operations["myExtraWork"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3636,6 +3684,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/no-shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["withoutShift"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/months": {
         parameters: {
             query?: never;
@@ -3644,6 +3708,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["months"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/extra-work/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["extraWorkDay"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4430,6 +4510,31 @@ export interface components {
             extraShiftLimited?: boolean;
             /** Format: int32 */
             longDutyMinutes?: number;
+            extraWorkAnswer?: boolean;
+            overtimeLateFirst?: boolean;
+            /** @enum {string} */
+            weeklyOffBenefit?: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+            /** @enum {string} */
+            holidayBenefit?: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+        };
+        ExtraWorkRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: uuid */
+            employeeId: string;
+            /** @enum {string} */
+            kind: "EXTRA_SHIFT" | "OVERTIME" | "DAY_OFF";
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            shiftId?: string;
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
+            reason?: string;
         };
         ChainBody: {
             steps: components["schemas"]["StepBody"][];
@@ -4915,22 +5020,31 @@ export interface components {
             /** Format: date */
             month: string;
         };
-        ExtraShiftRequest: {
-            /** Format: uuid */
-            employeeId: string;
-            /** Format: date */
-            date: string;
-            /** Format: uuid */
-            shiftId: string;
-            note?: string;
-        };
-        ExtraShiftCreated: {
+        ExtraWorkCreated: {
             /** Format: uuid */
             id: string;
         };
-        ExtraShiftDecision: {
+        ExtraWorkDecision: {
             approve?: boolean;
             reason?: string;
+        };
+        ExtraWorkCancel: {
+            reason?: string;
+        };
+        ExtraWorkAnswer: {
+            accept?: boolean;
+            /** @enum {string} */
+            benefit?: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+            note?: string;
+        };
+        ExtraWorkCheck: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            benefit?: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+            warnings: ("OVER_DAILY_LIMIT" | "NO_COMP_OFF" | "NO_SIGN_IN" | "ANSWER_NOT_NEEDED")[];
         };
         DayDecision: {
             /** Format: uuid */
@@ -5667,38 +5781,46 @@ export interface components {
             overLimitMinutes: number;
             /** Format: int32 */
             longDutyMinutes: number;
-            extraShifts: components["schemas"]["ExtraShiftView"][];
+            extraWork: components["schemas"]["ExtraWorkView"][];
             paidLeaveDays: number;
             unpaidLeaveDays: number;
         };
-        ExtraShiftChoice: {
+        ExtraWorkView: {
             /** Format: uuid */
             id: string;
-            name: string;
-            /** Format: time-local */
-            startTime: string;
-            /** Format: time-local */
-            endTime: string;
-        };
-        ExtraShiftView: {
-            /** Format: uuid */
-            id: string;
+            /** Format: int64 */
+            version: number;
+            /** @enum {string} */
+            kind: "EXTRA_SHIFT" | "OVERTIME" | "DAY_OFF";
+            /** @enum {string} */
+            status: "WAITING" | "ACCEPTED" | "DECLINED" | "NO_ANSWER" | "CANCELLED" | "IN_PROGRESS" | "MISSING_PUNCH" | "NOT_WORKED" | "WORKED" | "TO_CONFIRM" | "CONFIRMED" | "REJECTED" | "DAY_CHANGED";
             /** Format: uuid */
             employeeId: string;
             employeeNumber: string;
             employeeName: string;
             /** Format: date */
             date: string;
-            shift: components["schemas"]["ExtraShiftChoice"];
-            note?: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            shiftId?: string;
+            shiftName?: string;
+            reason?: string;
             /** @enum {string} */
-            state: "PLANNED" | "IN_PROGRESS" | "WORKED" | "NOT_WORKED" | "MISSING_PUNCH";
+            benefit?: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+            answerNote?: string;
+            /** @enum {string} */
+            state: "PLANNED" | "IN_PROGRESS" | "WORKED" | "NOT_WORKED" | "MISSING_PUNCH" | "DAY_CHANGED";
             /** @enum {string} */
             countsAs: "OVERTIME" | "SECOND_SHIFT";
             /** @enum {string} */
             part: "NONE" | "HALF" | "FULL";
             /** Format: int32 */
             workedMinutes: number;
+            /** Format: int32 */
+            countedMinutes: number;
             /** Format: int32 */
             overtimeMinutes: number;
             /** Format: int32 */
@@ -6433,6 +6555,8 @@ export interface components {
             longDutyDays: number;
             paidLeaveDays: number;
             unpaidLeaveDays: number;
+            /** Format: int32 */
+            dayOffExtraPayMinutes: number;
         };
         AttendanceSetupProblem: {
             /** @enum {string} */
@@ -6467,6 +6591,22 @@ export interface components {
             extraShiftLimited: boolean;
             /** Format: int32 */
             longDutyMinutes: number;
+            extraWorkAnswer: boolean;
+            overtimeLateFirst: boolean;
+            /** @enum {string} */
+            weeklyOffBenefit: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+            /** @enum {string} */
+            holidayBenefit: "COMP_OFF" | "EXTRA_PAY" | "BOTH" | "EMPLOYEE_CHOOSES";
+        };
+        PersonWithoutShift: {
+            /** Format: uuid */
+            employeeId: string;
+            employeeNumber: string;
+            employeeName: string;
+            /** Format: date */
+            since: string;
+            /** Format: int32 */
+            days: number;
         };
         AttendanceLockList: {
             months: components["schemas"]["AttendanceMonth"][];
@@ -6481,11 +6621,61 @@ export interface components {
             locked: boolean;
             reason?: string;
         };
-        ExtraShiftOverview: {
-            enabled: boolean;
-            canAdd: boolean;
+        ExtraShiftChoice: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: time-local */
+            startTime: string;
+            /** Format: time-local */
+            endTime: string;
+        };
+        ExtraWorkPage: {
+            items: components["schemas"]["ExtraWorkView"][];
+            /** Format: int64 */
+            total: number;
+            canAsk: boolean;
+            extraShifts: boolean;
             shifts: components["schemas"]["ExtraShiftChoice"][];
-            items: components["schemas"]["ExtraShiftView"][];
+        };
+        ExtraWorkDetail: {
+            work: components["schemas"]["ExtraWorkView"];
+            askedBy?: string;
+            punches: components["schemas"]["ExtraWorkPunch"][];
+            timeZone?: string;
+            history: components["schemas"]["ExtraWorkEventView"][];
+            /** Format: uuid */
+            approvalRequestId?: string;
+            canChange: boolean;
+            canCancel: boolean;
+            canAnswer: boolean;
+            canDecide: boolean;
+        };
+        ExtraWorkEventView: {
+            /** @enum {string} */
+            action: "ASKED" | "CHANGED" | "ACCEPTED" | "DECLINED" | "NO_ANSWER" | "CANCELLED" | "CONFIRMED" | "REJECTED";
+            /** Format: date-time */
+            at: string;
+            by?: string;
+            details?: string;
+            note?: string;
+        };
+        ExtraWorkPunch: {
+            /** @enum {string} */
+            kind: "IN" | "OUT";
+            /** Format: date-time */
+            at: string;
+        };
+        ExtraWorkDay: {
+            /** @enum {string} */
+            kind: "WORKING" | "WEEKLY_OFF" | "HOLIDAY";
+            halfDayOff: boolean;
+            holidayName?: string;
+            shiftName?: string;
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
         };
         AttendanceDayPage: {
             items: components["schemas"]["AttendanceDayView"][];
@@ -8112,6 +8302,52 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RulesRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    extraWorkDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExtraWorkDetail"];
+                };
+            };
+        };
+    };
+    changeExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraWorkRequest"];
             };
         };
         responses: {
@@ -11196,9 +11432,16 @@ export interface operations {
             };
         };
     };
-    extraShifts: {
+    extraWork: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string;
+                to?: string;
+                kind?: "EXTRA_SHIFT" | "OVERTIME" | "DAY_OFF";
+                status?: "WAITING" | "ACCEPTED" | "DECLINED" | "NO_ANSWER" | "CANCELLED" | "IN_PROGRESS" | "MISSING_PUNCH" | "NOT_WORKED" | "WORKED" | "TO_CONFIRM" | "CONFIRMED" | "REJECTED" | "DAY_CHANGED";
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11211,12 +11454,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ExtraShiftOverview"];
+                    "*/*": components["schemas"]["ExtraWorkPage"];
                 };
             };
         };
     };
-    addExtraShift: {
+    askForExtraWork: {
         parameters: {
             query?: never;
             header?: never;
@@ -11225,7 +11468,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExtraShiftRequest"];
+                "application/json": components["schemas"]["ExtraWorkRequest"];
             };
         };
         responses: {
@@ -11235,32 +11478,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ExtraShiftCreated"];
+                    "*/*": components["schemas"]["ExtraWorkCreated"];
                 };
             };
         };
     };
-    removeExtraShift: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    decideExtraShift: {
+    decideExtraWork: {
         parameters: {
             query?: never;
             header?: never;
@@ -11271,7 +11494,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExtraShiftDecision"];
+                "application/json": components["schemas"]["ExtraWorkDecision"];
             };
         };
         responses: {
@@ -11281,6 +11504,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    cancelExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraWorkCancel"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    answerExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraWorkAnswer"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    checkExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraWorkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExtraWorkCheck"];
+                };
             };
         };
     };
@@ -12584,7 +12879,7 @@ export interface operations {
             };
         };
     };
-    myExtraShifts: {
+    myExtraWork: {
         parameters: {
             query?: never;
             header?: never;
@@ -12599,7 +12894,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ExtraShiftView"][];
+                    "*/*": components["schemas"]["ExtraWorkView"][];
                 };
             };
         };
@@ -13333,6 +13628,26 @@ export interface operations {
             };
         };
     };
+    withoutShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PersonWithoutShift"][];
+                };
+            };
+        };
+    };
     months: {
         parameters: {
             query: {
@@ -13351,6 +13666,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttendanceLockList"];
+                };
+            };
+        };
+    };
+    extraWorkDay: {
+        parameters: {
+            query: {
+                employeeId: string;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExtraWorkDay"];
                 };
             };
         };

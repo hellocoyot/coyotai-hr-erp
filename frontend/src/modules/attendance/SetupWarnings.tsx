@@ -21,6 +21,7 @@ export function SetupWarnings() {
   const canSetUp = useCan('attendance.setup')
   const canLeave = useCan('leave.setup')
   const leaveOn = useModulesOn('leave')
+  const canAssign = useCan('attendance.assign')
   const problems = useQuery({
     queryKey: ['attendance', 'setup-check'],
     enabled: canSetUp,
@@ -43,7 +44,7 @@ export function SetupWarnings() {
     p.count > p.names.length ? t('time.attendance.hr.setup.more', { names: p.names.join(', '), count: p.count - p.names.length }) : p.names.join(', ')
   const lines = (problems.data ?? []).map((p) => ({
     key: `${p.kind}-${p.year ?? ''}`,
-    to: WHERE[p.kind],
+    to: p.kind === 'NO_SHIFT' && canAssign ? '/people/attendance?noShift=1' : WHERE[p.kind],
     text: t(`time.attendance.hr.setup.${p.kind}`, { count: p.people ?? p.count, names: names(p), year: p.year }),
   }))
   if (coverage.data && coverage.data.withoutPolicy > 0) {

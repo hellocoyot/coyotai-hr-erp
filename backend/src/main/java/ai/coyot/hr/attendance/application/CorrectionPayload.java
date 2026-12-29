@@ -74,9 +74,9 @@ class CorrectionPayload {
         if (row.getEarlyMinutes() > 0) {
             text += ", left early " + row.getEarlyMinutes() + " min";
         }
-        var extra = extraShifts.findByEmployeeIdAndWorkDateBetweenAndRemovedFalse(employeeId, date, date).stream()
+        var extra = extraShifts.agreed(employeeId, date, date).stream()
                 .mapToInt(ai.coyot.hr.attendance.domain.ExtraShift::getWorkedMinutes).sum();
-        return extra > 0 ? text + ", extra shift " + DailyAttendance.hours(extra) : text;
+        return extra > 0 ? text + ", extra work " + DailyAttendance.hours(extra) : text;
     }
 
     private String punchesNow(UUID employeeId, LocalDate date) {

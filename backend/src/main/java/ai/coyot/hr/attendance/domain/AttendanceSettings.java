@@ -23,6 +23,14 @@ public class AttendanceSettings extends TimeRecord {
     private boolean extraShiftLimited;
     /** HR is warned of a duty longer than this; 0 means never. */
     private int longDutyMinutes = 720;
+    /** The employee must accept extra work; false: they only get a message. */
+    private boolean extraWorkAnswer = true;
+    /** Minutes late are taken off planned overtime; false: it counts in full. */
+    private boolean overtimeLateFirst;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private ExtraShift.Benefit weeklyOffBenefit = ExtraShift.Benefit.COMP_OFF;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private ExtraShift.Benefit holidayBenefit = ExtraShift.Benefit.COMP_OFF;
     private int missingInAlertMinutes = 30;
     private int missingOutAlertMinutes = 60;
     /** 0 means no limit. */
@@ -46,6 +54,14 @@ public class AttendanceSettings extends TimeRecord {
     public void setExtraShiftLimited(boolean v) { extraShiftLimited = v; }
     public int getLongDutyMinutes() { return longDutyMinutes; }
     public void setLongDutyMinutes(int v) { longDutyMinutes = v; }
+    public boolean isExtraWorkAnswer() { return extraWorkAnswer; }
+    public void setExtraWorkAnswer(boolean v) { extraWorkAnswer = v; }
+    public boolean isOvertimeLateFirst() { return overtimeLateFirst; }
+    public void setOvertimeLateFirst(boolean v) { overtimeLateFirst = v; }
+    public ExtraShift.Benefit getWeeklyOffBenefit() { return weeklyOffBenefit; }
+    public void setWeeklyOffBenefit(ExtraShift.Benefit v) { weeklyOffBenefit = v; }
+    public ExtraShift.Benefit getHolidayBenefit() { return holidayBenefit; }
+    public void setHolidayBenefit(ExtraShift.Benefit v) { holidayBenefit = v; }
     public int getMissingInAlertMinutes() { return missingInAlertMinutes; }
     public void setMissingInAlertMinutes(int v) { missingInAlertMinutes = v; }
     public int getMissingOutAlertMinutes() { return missingOutAlertMinutes; }

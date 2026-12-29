@@ -6,9 +6,11 @@ import ai.coyot.hr.attendance.domain.AttendanceCorrection;
 import ai.coyot.hr.attendance.domain.AttendanceDay;
 import ai.coyot.hr.attendance.domain.AttendanceDay.OvertimeStatus;
 import ai.coyot.hr.attendance.domain.ExtraShift;
+import ai.coyot.hr.attendance.domain.ExtraWorkEvent;
 import ai.coyot.hr.attendance.domain.Punch;
 import ai.coyot.hr.attendance.infrastructure.AttendanceDayRepository;
 import ai.coyot.hr.attendance.infrastructure.ExtraShiftRepository;
+import ai.coyot.hr.attendance.infrastructure.ExtraWorkEventRepository;
 import ai.coyot.hr.attendance.infrastructure.PunchRepository;
 import ai.coyot.hr.employee.application.PeopleLookup;
 import ai.coyot.hr.organization.application.OrganizationLookup;
@@ -42,7 +44,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Works out each person's days from their punches, shift and calendar, keeps the result, and asks for approval of
  * overtime and of work on a day off. The arithmetic itself is {@link DayCalculator}. Locked months are never touched.
- * Overtime is only counted, and both are only sent for approval, once the day is closed.
+ * Overtime is only counted, and both are only sent for approval, once the day is closed. From
+ * {@link DayCalculator#PLANNED_WORK_FROM} on only extra work that was asked for and accepted counts: see {@code writeExtras}.
  */
 @Service
 public class DailyAttendance {
@@ -68,6 +71,7 @@ public class DailyAttendance {
     private final JdbcTemplate jdbc;
     private final PunchDating dating;
     private final ExtraShiftRepository extraShifts;
+    private final ExtraWorkEventRepository history;
     private final org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave;
     private final org.springframework.context.ApplicationEventPublisher events;
 
@@ -75,12 +79,13 @@ public class DailyAttendance {
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
             CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc,
-            PunchDating dating, ExtraShiftRepository extraShifts,
+            PunchDating dating, ExtraShiftRepository extraShifts, ExtraWorkEventRepository history,
             org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave,
             org.springframework.context.ApplicationEventPublisher events) {
         this.events = events;
         this.leave = leave;
         this.extraShifts = extraShifts;
+        this.history = history;
         this.dating = dating;
         this.jdbc = jdbc;
         this.modules = modules;
@@ -128,7 +133,7 @@ public class DailyAttendance {
         var credited = requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.APPROVED && c.isCreditMissedTime())
                 .map(AttendanceCorrection::getWorkDate).collect(java.util.stream.Collectors.toSet());
         var extraRows = new HashMap<LocalDate, List<ExtraShift>>();
-        extraShifts.findByEmployeeIdAndWorkDateBetweenAndRemovedFalse(employeeId, from.minusDays(3), to.plusDays(3))
+        extraShifts.agreed(employeeId, from.minusDays(3), to.plusDays(3))
                 .forEach(e -> extraRows.computeIfAbsent(e.getWorkDate(), k -> new ArrayList<>()).add(e));
         var around = new Around(employeeId, worked, byDay, extraRows.keySet());
         var longest = longestDuties(around, from, to, zones);
@@ -163,8 +168,10 @@ public class DailyAttendance {
                 entries.add(new Entry(p.getKind() == Punch.Kind.IN, p.getPunchedAt().atZone(zone).toLocalDateTime()));
             }
             var closed = closed(day, zone, now) && !stillIn(around, day, punched, now.atZone(zone).toLocalDateTime());
-            var extras = around.extra(day.date()) ? sharedOut(around, day, entries, rule, zones) : null;
             var away = isEmployed ? onLeave.get(day.date()) : null;
+            var allAway = away != null && away.wholeDay();
+            // A whole day of leave wins: whatever was planned for it earns nothing.
+            var extras = around.extra(day.date()) && !allAway ? sharedOut(around, day, entries, rule, zones) : null;
             var halfAway = away != null && !away.wholeDay() && day.kind() == WorkCalendar.Kind.WORKING;
             var credit = credited.contains(day.date());
             java.util.function.Function<List<Entry>, DayCalculator.Result> ownShift = own -> halfAway
@@ -206,7 +213,7 @@ public class DailyAttendance {
             result = DayCalculator.adjust(result, day.kind(), row.getMarkedAbsentReason() != null, regularized.get(day.date()));
             if (halfAway) {
                 result = DayCalculator.withHalfLeave(result);
-            } else if (away != null && away.wholeDay()) {
+            } else if (allAway) {
                 result = DayCalculator.onLeave(result, away.paid().signum() > 0);
             }
             var duty = longest.getOrDefault(day.date(), 0);
@@ -214,8 +221,10 @@ public class DailyAttendance {
             if (write(row, result, day, now, dayRules, zone, closed, tooLong, away)) {
                 written++;
             }
-            if (isEmployed && !day.extras().isEmpty()) {
-                writeExtras(extraRows.getOrDefault(day.date(), List.of()), day, extras, row, rule, dayRules, closed, now);
+            if (isEmployed && extraRows.containsKey(day.date())) {
+                var excused = credit || regularized.get(day.date()) == DayCalculator.Override.REMOVE_MARKS
+                        || regularized.get(day.date()) == DayCalculator.Override.PRESENT;
+                writeExtras(extraRows.get(day.date()), day, extras, row, rule, dayRules, closed, now, excused, halfAway);
             }
         }
         // A waiting request shows its approver the day as it is now.
@@ -232,10 +241,15 @@ public class DailyAttendance {
     /** Leave was approved or given back on these days: those that have come are worked out again. */
     @Transactional
     public void leaveChanged(UUID employeeId, LocalDate from, LocalDate to) {
+        events.publishEvent(new LeaveOnPlannedWork(employeeId, from, to));
         var last = to.isAfter(lastDay()) ? lastDay() : to;
         if (!from.isAfter(last)) {
             recalculate(employeeId, from, last);
         }
+    }
+
+    /** Leave changed on these days: extra work that was planned on them and has not begun is cancelled. */
+    record LeaveOnPlannedWork(UUID employeeId, LocalDate from, LocalDate to) {
     }
 
     /** A punch of this day was added or cancelled: the punches after it may now count for another day. */
@@ -246,7 +260,7 @@ public class DailyAttendance {
         around(employeeId, moved);
     }
 
-    /** An extra shift was added or removed on this day: the punches near it may now count for another day. */
+    /** Extra work was agreed or cancelled on this day: the punches near it may now count for another day. */
     @Transactional
     public void shiftsChangedOn(UUID employeeId, LocalDate day) {
         var moved = dating.settle(employeeId, day.minusDays(1), day.plusDays(1));
@@ -302,7 +316,7 @@ public class DailyAttendance {
         var start = from.plusDays(MOST_DAYS).isBefore(to) ? to.minusDays(MOST_DAYS) : from;
         var count = 0;
         var ids = new java.util.LinkedHashSet<>(days.employeesWithShiftSince(shiftId, from));
-        extraShifts.findByShiftIdAndWorkDateGreaterThanEqualAndRemovedFalse(shiftId, from).forEach(e -> ids.add(e.getEmployeeId()));
+        extraShifts.agreedWithShift(shiftId, from).forEach(e -> ids.add(e.getEmployeeId()));
         for (var id : ids) {
             count += calendarChanged(id, start, to);
         }
@@ -385,7 +399,9 @@ public class DailyAttendance {
         var lastOut = r.lastOut() == null || zone == null ? null : r.lastOut().atZone(zone).toInstant();
         var sameOvertime = r.overtimeMinutes() == row.getOvertimeMinutes()
                 && (r.overtimeMinutes() == 0 || row.getOvertimeStatus() != OvertimeStatus.NONE);
-        var dayOffAsks = closed && r.workedOnOffDay() && rules.dayOffNeedsApproval();
+        // From this step on, work on a day off that nobody asked for is only recorded.
+        var dayOffAsks = closed && r.workedOnOffDay() && rules.dayOffNeedsApproval()
+                && day.date().isBefore(DayCalculator.PLANNED_WORK_FROM);
         var sameDayOff = sameDayOff(row, r, status, dayOffAsks);
         var unchanged = row.getId() != null && row.getStatus() == status && row.getWorkedMinutes() == r.workedMinutes()
                 && row.getLateMinutes() == r.lateMinutes() && row.getEarlyMinutes() == r.earlyMinutes()
@@ -462,6 +478,13 @@ public class DailyAttendance {
         events.publishEvent(new DayOffWorkChanged(day.getEmployeeId(), day.getWorkDate()));
     }
 
+    /** The same for work on a day off that was asked for. */
+    void dayOffWorkChanged(ExtraShift row) {
+        if (row.getKind() == ExtraShift.Kind.DAY_OFF) {
+            events.publishEvent(new DayOffWorkChanged(row.getEmployeeId(), row.getWorkDate()));
+        }
+    }
+
     private static Map<String, String> overtimeFacts(AttendanceDay day, String date, AttendanceRules.DayRules rules) {
         var facts = new java.util.LinkedHashMap<String, String>();
         facts.put("Date", date);
@@ -474,7 +497,7 @@ public class DailyAttendance {
         return facts;
     }
 
-    // ----- extra shifts and long duty (docs/specs/working-time-plan.md, R2 and R4) -----
+    // ----- extra work and long duty (docs/specs/2.6c-planned-extra-work.md; working-time-plan.md, R2 and R4) -----
 
     /** A person's days and punches, also just outside the stretch that is calculated. */
     private final class Around {
@@ -548,7 +571,7 @@ public class DailyAttendance {
 
         DayCalculator.ExtraResult extra(WorkCalendar.WorkDay day, WorkCalendar.Extra extra, boolean closed, OvertimeRule rule) {
             var share = shares.of(extra.id());
-            return DayCalculator.extra(day.date(), extra.shift(), share.entries(),
+            return DayCalculator.extra(day.date(), extra, share.entries(),
                     share.stayedIn() || cameFrom != null && cameFrom.equals(share.firstIn()),
                     share.stayedOn() || wentTo != null && wentTo.equals(share.lastOut()), closed, rule);
         }
@@ -592,60 +615,142 @@ public class DailyAttendance {
         return Duty.longest(all);
     }
 
-    /** Saves what each extra shift of the day came to, and asks for its approval once the day is over. */
+    /** Saves what the extra work of the day came to, and asks for its confirmation once the day is over. */
     private void writeExtras(List<ExtraShift> rows, WorkCalendar.WorkDay day, SharedOut shared, AttendanceDay own, OvertimeRule rule,
-            AttendanceRules.DayRules rules, boolean closed, Instant now) {
+            AttendanceRules.DayRules rules, boolean closed, Instant now, boolean excused, boolean halfAway) {
+        var agreed = shared == null ? List.<WorkCalendar.Extra>of() : day.extras();
+        for (var row : rows) {
+            if (agreed.stream().noneMatch(e -> e.id().equals(row.getId()))) {
+                withdrawn(row, ExtraShift.State.DAY_CHANGED); // leave, or no longer a day off
+            }
+        }
+        var toMakeUp = rules.overtimeLateFirst() && !excused ? toMakeUp(day, shared, own, halfAway) : 0;
         var left = Math.max(0, rules.overtimeDailyLimitMinutes() - own.getOvertimeMinutes());
-        for (var extra : day.extras()) {
+        // Overtime first: with a daily limit on extra shifts, those get what the overtime leaves.
+        for (var extra : agreed.stream().sorted(java.util.Comparator.comparing(e -> e.kind() != ExtraShift.Kind.OVERTIME)).toList()) {
             var row = rows.stream().filter(e -> e.getId().equals(extra.id())).findFirst().orElseThrow();
             var r = shared.extra(day, extra, closed, rule);
-            var asOvertime = rules.extraShiftCounts() == ExtraShift.CountsAs.OVERTIME;
-            var overtime = asOvertime ? r.overtimeMinutes() : 0;
-            var counted = rules.extraShiftLimited() ? Math.min(overtime, left) : overtime;
-            left -= rules.extraShiftLimited() ? counted : 0;
+            var kind = extra.kind();
+            var countsAs = kind == ExtraShift.Kind.EXTRA_SHIFT ? rules.extraShiftCounts() : ExtraShift.CountsAs.OVERTIME;
+            var overtime = countsAs == ExtraShift.CountsAs.OVERTIME ? r.overtimeMinutes() : 0;
+            var limited = kind == ExtraShift.Kind.EXTRA_SHIFT && rules.extraShiftLimited();
+            if (kind == ExtraShift.Kind.OVERTIME && toMakeUp > 0) {
+                var after = Math.max(0, overtime - toMakeUp);
+                toMakeUp -= overtime - after;
+                overtime = after < rule.minMinutes() ? 0 : after;
+            }
+            var counted = limited ? Math.min(overtime, left) : overtime;
+            left -= limited || kind == ExtraShift.Kind.OVERTIME ? Math.min(left, counted) : 0;
+            var over = overtime - counted;
             var state = ExtraShift.State.valueOf(r.state().name());
             var part = r.full() ? ExtraShift.Part.FULL : r.half() ? ExtraShift.Part.HALF : ExtraShift.Part.NONE;
-            var asks = closed && state == ExtraShift.State.WORKED;
+            // Without an hour that counts there is nothing to confirm.
+            var asks = closed && state == ExtraShift.State.WORKED && (kind != ExtraShift.Kind.OVERTIME || counted > 0);
+            var needed = switch (kind) {
+                case EXTRA_SHIFT -> true;
+                case OVERTIME -> rules.overtimeNeedsApproval();
+                case DAY_OFF -> rules.dayOffNeedsApproval();
+            };
             // A decision holds for the hours it was made for.
-            var sameHours = row.getWorkedMinutes() == r.workedMinutes();
-            var same = row.getState() == state && row.getCountsAs() == rules.extraShiftCounts() && row.getPart() == part && sameHours
-                    && row.getOvertimeMinutes() == counted && row.getOverLimitMinutes() == overtime - counted;
+            var sameHours = switch (kind) {
+                case EXTRA_SHIFT -> row.getWorkedMinutes() == r.workedMinutes();
+                case OVERTIME -> row.getOvertimeMinutes() == counted;
+                case DAY_OFF -> row.getCountedMinutes() == r.countedMinutes();
+            };
+            var same = row.getState() == state && row.getCountsAs() == countsAs && row.getPart() == part
+                    && row.getWorkedMinutes() == r.workedMinutes() && row.getCountedMinutes() == r.countedMinutes()
+                    && row.getOvertimeMinutes() == counted && row.getOverLimitMinutes() == over;
             var decided = switch (row.getApprovalStatus()) {
                 case NONE -> !asks;
-                case PENDING -> asks && same;
+                case PENDING -> asks && same && needed;
                 case APPROVED, REJECTED -> asks && sameHours;
             };
             if (same && decided) {
                 continue;
             }
-            row.found(state, rules.extraShiftCounts(), part, r.workedMinutes(), counted, overtime - counted);
+            row.found(state, countsAs, part, r.workedMinutes(), r.countedMinutes(), counted, over);
             if (!decided) {
                 cancelPending(row.getApprovalStatus(), row.getApprovalRequestId());
                 row.setApprovalRequestId(null);
-                row.setApprovalStatus(asks ? OvertimeStatus.PENDING : OvertimeStatus.NONE);
+                row.setApprovalStatus(!asks ? OvertimeStatus.NONE : needed ? OvertimeStatus.PENDING : OvertimeStatus.APPROVED);
             }
             row.touch(null, now);
             var user = people.userIdOf(row.getEmployeeId());
-            if (!decided && asks && user.isPresent()) { // without a sign-in, HR decides on the Attendance page
-                var date = DATE.format(row.getWorkDate());
-                row.setApprovalRequestId(approvals.submitFor(user.get(), new Approvals.Submission(EXTRA_SHIFT_TYPE,
-                        "Extra shift on " + date + ": " + extra.shift().name() + ", " + hours(row.getWorkedMinutes()), row.getNote(),
-                        row.getId().toString(), extraFacts(row, extra.shift(), own, date))));
+            if (!decided && asks && needed && user.isPresent()) { // without a sign-in, HR decides on the Extra work page
+                row.setApprovalRequestId(approvals.submitFor(user.get(), new Approvals.Submission(typeOf(kind),
+                        title(row, extra), row.getNote(), row.getId().toString(), extraFacts(row, extra, day, own, rules))));
             }
             extraShifts.saveAndFlush(row);
+            dayOffWorkChanged(row);
         }
     }
 
-    private static Map<String, String> extraFacts(ExtraShift row, WorkCalendar.ShiftRules shift, AttendanceDay own, String date) {
+    /** With "make up late time first": the minutes late, or the whole shift for someone who did not come for it at all. */
+    private static int toMakeUp(WorkCalendar.WorkDay day, SharedOut shared, AttendanceDay own, boolean halfAway) {
+        var shift = day.shift();
+        if (shared == null || day.kind() != WorkCalendar.Kind.WORKING || day.halfDayOff() || shift == null || shift.flexible()) {
+            return 0;
+        }
+        if (!shared.shares.own().entries().isEmpty()) {
+            return own.getLateMinutes();
+        }
+        var whole = Duty.slot(day.date(), null, shift);
+        var minutes = (int) java.time.Duration.between(whole.start(), whole.end()).toMinutes();
+        return halfAway ? minutes / 2 : minutes;
+    }
+
+    private static String typeOf(ExtraShift.Kind kind) {
+        return switch (kind) {
+            case EXTRA_SHIFT -> EXTRA_SHIFT_TYPE;
+            case OVERTIME -> OVERTIME_TYPE;
+            case DAY_OFF -> DAY_OFF_TYPE;
+        };
+    }
+
+    private static String title(ExtraShift row, WorkCalendar.Extra extra) {
+        var date = DATE.format(row.getWorkDate());
+        return switch (row.getKind()) {
+            case EXTRA_SHIFT -> "Extra shift on " + date + ": " + extra.shift().name() + ", " + hours(row.getWorkedMinutes());
+            case OVERTIME -> "Overtime on " + date + ": " + hours(row.getOvertimeMinutes());
+            case DAY_OFF -> "Work on a day off, " + date + ": " + hours(row.getCountedMinutes());
+        };
+    }
+
+    private static Map<String, String> extraFacts(ExtraShift row, WorkCalendar.Extra extra, WorkCalendar.WorkDay day, AttendanceDay own,
+            AttendanceRules.DayRules rules) {
         var facts = new java.util.LinkedHashMap<String, String>();
-        facts.put("Date", date);
-        facts.put("Extra shift", shift.name() + ", " + shift.startTime() + " to " + shift.endTime());
-        facts.put("Worked", hours(row.getWorkedMinutes()));
-        facts.put("Counts as", row.getCountsAs() == ExtraShift.CountsAs.OVERTIME ? hours(row.getOvertimeMinutes()) + " overtime"
-                : row.getPart() == ExtraShift.Part.FULL ? "One extra shift"
-                        : row.getPart() == ExtraShift.Part.HALF ? "Half an extra shift" : "Less than half a shift: the hours only");
-        if (row.getOverLimitMinutes() > 0) {
-            facts.put("Over the limit", hours(row.getOverLimitMinutes()) + " more, not counted");
+        facts.put("Date", DATE.format(row.getWorkDate()));
+        var slot = Duty.slot(row.getWorkDate(), extra);
+        var planned = planned(slot.start(), slot.end());
+        switch (row.getKind()) {
+            case EXTRA_SHIFT -> {
+                facts.put("Extra shift", extra.shift().name() + ", " + planned);
+                facts.put("Worked", hours(row.getWorkedMinutes()));
+                facts.put("Counts as", row.getCountsAs() == ExtraShift.CountsAs.OVERTIME ? hours(row.getOvertimeMinutes()) + " overtime"
+                        : row.getPart() == ExtraShift.Part.FULL ? "One extra shift"
+                                : row.getPart() == ExtraShift.Part.HALF ? "Half an extra shift" : "Less than half a shift: the hours only");
+                if (row.getOverLimitMinutes() > 0) {
+                    facts.put("Over the limit", hours(row.getOverLimitMinutes()) + " more, not counted");
+                }
+            }
+            case OVERTIME -> {
+                facts.put("Planned", planned);
+                facts.put("Worked in the planned time", hours(row.getCountedMinutes()));
+                facts.put("Overtime", hours(row.getOvertimeMinutes()));
+                if (own.getLateMinutes() > 0) {
+                    facts.put("Late that day", hours(own.getLateMinutes()) + (rules.overtimeLateFirst() ? ", made up first" : ""));
+                }
+            }
+            case DAY_OFF -> {
+                facts.put("Day off", day.kind() == WorkCalendar.Kind.HOLIDAY ? "Holiday" : "Weekly off");
+                facts.put("Planned", planned);
+                facts.put("Worked in the planned time", hours(row.getCountedMinutes()));
+                facts.put("Earns", switch (row.getBenefit()) {
+                    case COMP_OFF -> "Comp off";
+                    case EXTRA_PAY -> "Extra pay";
+                    case BOTH, EMPLOYEE_CHOOSES -> "Comp off and extra pay";
+                });
+            }
         }
         if (own.getLongDutyMinutes() > 0) {
             facts.put("Long duty", hours(own.getLongDutyMinutes()) + " in one go");
@@ -653,24 +758,30 @@ public class DailyAttendance {
         return facts;
     }
 
-    /** The extra shift was removed: nobody has to decide about it any more. */
-    void withdrawExtra(ExtraShift row) {
+    /** "18:00 to 20:00", with the day when it is not the same one. */
+    static String planned(java.time.LocalDateTime from, java.time.LocalDateTime to) {
+        var clock = DateTimeFormatter.ofPattern("HH:mm");
+        return clock.format(from) + " to " + clock.format(to) + (to.toLocalDate().equals(from.toLocalDate()) ? "" : " the next day");
+    }
+
+    /** Nobody has to decide about this extra work any more: it was cancelled, or its day has no result. */
+    private void withdrawn(ExtraShift row, ExtraShift.State state) {
+        if (row.getState() == state && row.getApprovalStatus() == OvertimeStatus.NONE) {
+            return;
+        }
         cancelPending(row.getApprovalStatus(), row.getApprovalRequestId());
         row.setApprovalStatus(OvertimeStatus.NONE);
         row.setApprovalRequestId(null);
+        row.found(state, row.getCountsAs(), ExtraShift.Part.NONE, 0, 0, 0, 0);
+        row.touch(null, clock.instant());
+        extraShifts.saveAndFlush(row);
+        dayOffWorkChanged(row);
     }
 
-    /** Extra shifts of a day that has no result, because the person was not employed or Attendance was switched off. */
+    /** Extra work of a day that has no result, because the person was not employed or Attendance was switched off. */
     private void forget(List<ExtraShift> rows) {
         if (rows != null) {
-            for (var row : rows) {
-                if (row.getState() != ExtraShift.State.PLANNED || row.getApprovalStatus() != OvertimeStatus.NONE) {
-                    withdrawExtra(row);
-                    row.found(ExtraShift.State.PLANNED, row.getCountsAs(), ExtraShift.Part.NONE, 0, 0, 0);
-                    row.touch(null, clock.instant());
-                    extraShifts.saveAndFlush(row);
-                }
-            }
+            rows.forEach(row -> withdrawn(row, ExtraShift.State.PLANNED));
         }
     }
 
@@ -704,7 +815,7 @@ public class DailyAttendance {
         }
     }
 
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.ENGLISH);
+    static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.ENGLISH);
 
     static String hours(int minutes) {
         return (minutes / 60) + "h " + String.format("%02d", minutes % 60) + "m";
@@ -718,7 +829,13 @@ public class DailyAttendance {
             return;
         }
         var status = event.outcome() == ApprovalFinished.Outcome.APPROVED ? OvertimeStatus.APPROVED : OvertimeStatus.REJECTED;
-        if (OVERTIME_TYPE.equals(event.type())) {
+        if (!List.of(OVERTIME_TYPE, DAY_OFF_TYPE, EXTRA_SHIFT_TYPE).contains(event.type())) {
+            return;
+        }
+        var planned = extraShifts.findByApprovalRequestId(event.requestId());
+        if (planned.isPresent()) {
+            decided(planned.get(), status, event.decidedBy(), null);
+        } else if (OVERTIME_TYPE.equals(event.type())) { // found from the punches, before extra work had to be asked for
             days.findByOvertimeRequestId(event.requestId()).ifPresent(day -> {
                 requireOpen(day);
                 day.setOvertimeStatus(status);
@@ -733,16 +850,23 @@ public class DailyAttendance {
                 days.saveAndFlush(day);
                 dayOffWorkChanged(day);
             });
-        } else if (EXTRA_SHIFT_TYPE.equals(event.type())) {
-            extraShifts.findByApprovalRequestId(event.requestId()).ifPresent(row -> {
-                if (locks.isLockedFor(row.getEmployeeId(), row.getWorkDate())) {
-                    throw new WorkflowException("month.locked");
-                }
-                row.setApprovalStatus(status);
-                row.touch(event.decidedBy(), clock.instant());
-                extraShifts.saveAndFlush(row);
-            });
         }
+    }
+
+    /** Extra work was confirmed or rejected, in the approval or by HR for someone without a sign-in. */
+    void decided(ExtraShift row, OvertimeStatus status, UUID by, String note) {
+        if (locks.isLockedFor(row.getEmployeeId(), row.getWorkDate())) {
+            throw new WorkflowException("month.locked");
+        }
+        row.setApprovalStatus(status);
+        row.touch(by, clock.instant());
+        extraShifts.saveAndFlush(row);
+        var line = new ExtraWorkEvent(row.getId(), status == OvertimeStatus.APPROVED ? ExtraWorkEvent.Action.CONFIRMED
+                : ExtraWorkEvent.Action.REJECTED, hours(row.getKind() == ExtraShift.Kind.OVERTIME ? row.getOvertimeMinutes()
+                        : row.getKind() == ExtraShift.Kind.DAY_OFF ? row.getCountedMinutes() : row.getWorkedMinutes()), note);
+        line.touch(by, clock.instant());
+        history.saveAndFlush(line);
+        dayOffWorkChanged(row);
     }
 
     private void requireOpen(AttendanceDay day) {

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRing, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, FilePen, Lock, LockOpen, Timer } from 'lucide-react'
+import { AlarmClockPlus, BellRing, CalendarClock, CalendarHeart, CalendarPlus, ChevronLeft, ChevronRight, FilePen, Lock, LockOpen, Timer } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
@@ -56,6 +57,10 @@ function RulesForm({ rules }: { rules: Rules }) {
   const [alertOut, setAlertOut] = useState(String(rules.missingOutAlertMinutes))
   const [requests, setRequests] = useState(String(rules.correctionMonthlyLimit))
   const [dayOffApproval, setDayOffApproval] = useState(rules.dayOffNeedsApproval)
+  const [answer, setAnswer] = useState(rules.extraWorkAnswer)
+  const [lateFirst, setLateFirst] = useState(rules.overtimeLateFirst)
+  const [weeklyOff, setWeeklyOff] = useState(rules.weeklyOffBenefit)
+  const [holiday, setHoliday] = useState(rules.holidayBenefit)
   const [extra, setExtra] = useState(rules.extraShifts)
   const [counts, setCounts] = useState(rules.extraShiftCounts)
   const [limited, setLimited] = useState(rules.extraShiftLimited)
@@ -81,6 +86,10 @@ function RulesForm({ rules }: { rules: Rules }) {
           missingOutAlertMinutes: whole(alertOut),
           version: rules.version,
           dayOffNeedsApproval: dayOffApproval,
+          extraWorkAnswer: answer,
+          overtimeLateFirst: lateFirst,
+          weeklyOffBenefit: weeklyOff,
+          holidayBenefit: holiday,
           extraShifts: extra,
           extraShiftCounts: counts,
           extraShiftLimited: limited,
@@ -100,6 +109,9 @@ function RulesForm({ rules }: { rules: Rules }) {
   })
   return (
     <div className="flex flex-col gap-5">
+      <SectionCard icon={AlarmClockPlus} title={t('time.attendance.rules.askTitle')} about={t('time.attendance.rules.askAbout')}>
+        <CheckField label={t('time.attendance.rules.answer')} hint={t('time.attendance.rules.answerHint')} checked={answer} onChange={(e) => setAnswer(e.target.checked)} />
+      </SectionCard>
       <SectionCard icon={Timer} title={t('time.attendance.rules.overtimeTitle')} about={t('time.attendance.rules.overtimeAbout')}>
         <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label={t('time.attendance.rules.min')} type="number" inputMode="numeric" min={0} max={600} value={min} onChange={(e) => setMin(e.target.value)} />
@@ -107,7 +119,16 @@ function RulesForm({ rules }: { rules: Rules }) {
           <Field label={t('time.attendance.rules.rateWorking')} type="number" inputMode="decimal" step="0.05" min={1} max={5} value={working} onChange={(e) => setWorking(e.target.value)} />
         </div>
         <p className="-mt-1.5 text-sm text-muted-foreground">{t('time.attendance.rules.rateHint')}</p>
+        <CheckField label={t('time.attendance.rules.lateFirst')} hint={t('time.attendance.rules.lateFirstHint')} checked={lateFirst} onChange={(e) => setLateFirst(e.target.checked)} />
         <CheckField label={t('time.attendance.rules.approval')} hint={t('time.attendance.rules.approvalHint')} checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+      </SectionCard>
+      <SectionCard icon={CalendarHeart} title={t('time.attendance.rules.dayOffTitle')} about={t('time.attendance.rules.dayOffAbout')}>
+        <div className="grid items-end gap-4 sm:grid-cols-2">
+          <BenefitField label={t('time.attendance.rules.weeklyOffBenefit')} value={weeklyOff} change={setWeeklyOff} />
+          <BenefitField label={t('time.attendance.rules.holidayBenefit')} value={holiday} change={setHoliday} />
+        </div>
+        {weeklyOff === 'EXTRA_PAY' && <p className="text-sm text-warning">{t('time.attendance.rules.payOnlyHint')}</p>}
+        <p className="text-sm text-muted-foreground">{t('time.attendance.rules.benefitHint')}</p>
         <CheckField label={t('time.attendance.rules.dayOffApproval')} hint={t('time.attendance.rules.dayOffApprovalHint')} checked={dayOffApproval} onChange={(e) => setDayOffApproval(e.target.checked)} />
       </SectionCard>
       <SectionCard icon={CalendarPlus} title={t('time.attendance.rules.extraTitle')} about={t('time.attendance.rules.extraAbout')}>
@@ -154,6 +175,20 @@ function RulesForm({ rules }: { rules: Rules }) {
   )
 }
 
+/** What work on a day off earns: the same four choices for weekly offs and for holidays. */
+function BenefitField({ label, value, change }: { label: string; value: Rules['weeklyOffBenefit']; change: (value: Rules['weeklyOffBenefit']) => void }) {
+  const { t } = useTranslation()
+  return (
+    <SelectField label={label} value={value} onChange={(e) => change(e.target.value as typeof value)}>
+      {(['COMP_OFF', 'EXTRA_PAY', 'BOTH', 'EMPLOYEE_CHOOSES'] as const).map((b) => (
+        <option key={b} value={b}>
+          {t(`time.extra.benefit.${b}`)}
+        </option>
+      ))}
+    </SelectField>
+  )
+}
+
 function MonthLocks() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -161,7 +196,9 @@ function MonthLocks() {
   const [unlocking, setUnlocking] = useState<Month>()
   const [reason, setReason] = useState('')
   const [problem, setProblem] = useState('')
+  const [noShift, setNoShift] = useState(false)
   const [blockers, setBlockers] = useState<string[]>([])
+  const canAssign = useCan('attendance.assign')
   const months = useQuery({
     queryKey: ['attendance-months', year],
     queryFn: async () => {
@@ -189,7 +226,10 @@ function MonthLocks() {
       toast.success(t(p.unlock ? 'time.attendance.lock.unlocked' : 'time.attendance.lock.locked'))
       await queryClient.invalidateQueries({ queryKey: ['attendance-months'] })
     },
-    onError: (error) => setProblem(t(`error.${error.message}`, t('error.unknown'))),
+    onError: (error) => {
+      setProblem(t(`error.${error.message}`, t('error.unknown')))
+      setNoShift(error.message === 'lock.no-shift')
+    },
   })
   const [today] = useState(() => new Date())
   const finished = (monthStart: string) => {
@@ -210,6 +250,11 @@ function MonthLocks() {
           {item}
         </span>
       ))}
+      {noShift && canAssign && (
+        <Link to="/people/attendance?noShift=1" className="mt-1.5 inline-block font-medium underline underline-offset-4">
+          {t('time.noShift.give')}
+        </Link>
+      )}
     </div>
   )
   return (

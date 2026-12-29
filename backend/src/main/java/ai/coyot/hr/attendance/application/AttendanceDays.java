@@ -78,8 +78,8 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overLimitMinutes,
             /** The length of a duty that began on this day, when it was longer than the company's warning; else 0. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyMinutes,
-            /** The extra shifts of the day; their hours are not in the worked minutes above. */
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ExtraShiftService.View> extraShifts,
+            /** The agreed extra work of the day; its hours are not in the worked minutes above. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ExtraWorkViews.View> extraWork,
             /** Approved leave on the day: 0, 0.5 or 1 of each. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal paidLeaveDays,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unpaidLeaveDays) {
@@ -120,7 +120,9 @@ public class AttendanceDays {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int overLimitMinutes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int longDutyDays,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal paidLeaveDays,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unpaidLeaveDays) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal unpaidLeaveDays,
+            /** Confirmed work on days off whose benefit is extra pay (or both), for payroll. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int dayOffExtraPayMinutes) {
     }
 
     private final AttendanceDayRepository days;
@@ -133,7 +135,7 @@ public class AttendanceDays {
     private final AttendanceCorrectionRepository corrections;
     private final AttendanceLocks locks;
     private final Approvals approvals;
-    private final ExtraShiftService extras;
+    private final ExtraWorkViews extras;
     private final ExtraShiftRepository extraRows;
     private final AuditLog audit;
     private final Clock clock;
@@ -141,7 +143,7 @@ public class AttendanceDays {
     AttendanceDays(AttendanceDayRepository days, ShiftRepository shifts, PunchService punches, DailyAttendance daily,
             PeopleLookup people, OrganizationLookup organization, TransactionTemplate transaction,
             AttendanceCorrectionRepository corrections, AttendanceLocks locks, Approvals approvals, AuditLog audit,
-            ExtraShiftService extras, ExtraShiftRepository extraRows, Clock clock) {
+            ExtraWorkViews extras, ExtraShiftRepository extraRows, Clock clock) {
         this.extras = extras;
         this.extraRows = extraRows;
         this.corrections = corrections;
@@ -204,7 +206,7 @@ public class AttendanceDays {
             var byPerson = new HashMap<UUID, List<AttendanceDay>>();
             rows.forEach(d -> byPerson.computeIfAbsent(d.getEmployeeId(), k -> new ArrayList<>()).add(d));
             var extraByPerson = new HashMap<UUID, List<ExtraShift>>();
-            extraRows.findByWorkDateBetweenAndRemovedFalse(from, to)
+            extraRows.agreed(from, to)
                     .forEach(e -> extraByPerson.computeIfAbsent(e.getEmployeeId(), k -> new ArrayList<>()).add(e));
             var out = new ArrayList<Totals>();
             for (var entry : byPerson.entrySet()) {
@@ -410,8 +412,10 @@ public class AttendanceDays {
 
     private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows, List<ExtraShift> extras) {
         int present = 0, half = 0, absentHalves = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
-                workedOff = 0, worked = 0, otApproved = 0, otPending = 0, workedOffPending = 0, overLimit = 0, longDuty = 0, extraOvertime = 0, extraPending = 0;
+                worked = 0, otApproved = 0, otPending = 0, overLimit = 0, longDuty = 0, extraOvertime = 0, extraPending = 0, extraPay = 0;
         var extraShifts = 0.0;
+        var offDays = new java.util.HashSet<LocalDate>();
+        var offDaysPending = new java.util.HashSet<LocalDate>();
         for (var d : rows) {
             // Half a day of leave is in the leave days; here only what became of the other half.
             var halfLeave = d.getPaidLeaveDays().add(d.getUnpaidLeaveDays()).signum() > 0;
@@ -433,8 +437,12 @@ public class AttendanceDays {
             }
             late += d.getLateMinutes() > 0 ? 1 : 0;
             early += d.getEarlyMinutes() > 0 ? 1 : 0;
-            workedOff += d.isWorkedOnOffDay() ? 1 : 0;
-            workedOffPending += d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING ? 1 : 0;
+            if (d.isWorkedOnOffDay()) {
+                offDays.add(d.getWorkDate());
+            }
+            if (d.getDayOffStatus() == AttendanceDay.OvertimeStatus.PENDING) {
+                offDaysPending.add(d.getWorkDate());
+            }
             worked += d.getWorkedMinutes();
             overLimit += d.getOverLimitMinutes();
             longDuty += d.getLongDutyMinutes() > 0 ? 1 : 0;
@@ -447,17 +455,34 @@ public class AttendanceDays {
         for (var e : extras) {
             worked += e.getWorkedMinutes();
             overLimit += e.getOverLimitMinutes();
-            extraPending += e.getApprovalStatus() == AttendanceDay.OvertimeStatus.PENDING ? 1 : 0;
-            if (e.getApprovalStatus() == AttendanceDay.OvertimeStatus.APPROVED) {
+            var approved = e.getApprovalStatus() == AttendanceDay.OvertimeStatus.APPROVED;
+            var pending = e.getApprovalStatus() == AttendanceDay.OvertimeStatus.PENDING;
+            if (e.getKind() == ExtraShift.Kind.OVERTIME) {
+                otApproved += approved ? e.getOvertimeMinutes() : 0;
+                otPending += pending ? e.getOvertimeMinutes() : 0;
+                continue;
+            }
+            if (e.getKind() == ExtraShift.Kind.DAY_OFF) {
+                extraPay += approved && e.getBenefit().extraPay() ? e.getCountedMinutes() : 0;
+                if (pending) {
+                    offDaysPending.add(e.getWorkDate());
+                }
+                if (e.getState() == ExtraShift.State.WORKED) {
+                    offDays.add(e.getWorkDate());
+                }
+                continue;
+            }
+            extraPending += pending ? 1 : 0;
+            if (approved) {
                 extraOvertime += e.getOvertimeMinutes();
                 extraShifts += e.getCountsAs() == ExtraShift.CountsAs.OVERTIME || e.getPart() == ExtraShift.Part.NONE ? 0
                         : e.getPart() == ExtraShift.Part.FULL ? 1 : 0.5;
             }
         }
         return new Totals(id, label == null ? "" : label.number(), label == null ? "" : label.name(), present, half,
-                absentHalves % 2 == 0 ? BigDecimal.valueOf(absentHalves / 2) : BigDecimal.valueOf(absentHalves * 5L, 1), off, holiday, missing, noShift, late, early, workedOff, worked, otApproved, otPending,
-                workedOffPending, extraShifts, extraOvertime, extraPending, overLimit, longDuty,
+                absentHalves % 2 == 0 ? BigDecimal.valueOf(absentHalves / 2) : BigDecimal.valueOf(absentHalves * 5L, 1), off, holiday, missing, noShift, late, early, offDays.size(), worked, otApproved, otPending,
+                offDaysPending.size(), extraShifts, extraOvertime, extraPending, overLimit, longDuty,
                 rows.stream().map(AttendanceDay::getPaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add),
-                rows.stream().map(AttendanceDay::getUnpaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add));
+                rows.stream().map(AttendanceDay::getUnpaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add), extraPay);
     }
 }

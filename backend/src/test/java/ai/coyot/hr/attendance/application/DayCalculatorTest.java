@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 /** Known-answer tests: each case is a worked example from docs/specs/2.3-daily-attendance.md. */
 class DayCalculatorTest {
 
-    static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
+    static final LocalDate MONDAY = LocalDate.of(2026, 12, 28);
     static final OvertimeRule OT = new OvertimeRule(30, 240);
     // 09:00-18:00, 60 min break, full day 8h, half day 4h, 10 min grace both ways
     static final ShiftRules OFFICE = new ShiftRules(UUID.randomUUID(), "Office", false, LocalTime.of(9, 0),

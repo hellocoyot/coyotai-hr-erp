@@ -72,7 +72,7 @@ class CompOffApiTest extends LeaveApiSupport {
     void theHoursOfTheShiftDecide() throws Exception {
         work(SUNDAY, "09:00", "12:59"); // 3:59
         work(SUNDAY.plusWeeks(1), "09:00", "13:00"); // 4:00
-        work(SUNDAY.plusWeeks(2), "09:00", "17:59"); // 7:59 after the break
+        work(SUNDAY.plusWeeks(2), "09:00", "17:49"); // 7:49 after the break, and more than the grace early
         work(SUNDAY.plusWeeks(3), "09:00", "18:00"); // 8:00
         while (!inbox(mgr).isEmpty()) {
             approveWork();
@@ -116,6 +116,7 @@ class CompOffApiTest extends LeaveApiSupport {
     void whereNoApprovalIsNeededTheDayIsEarnedOnceItIsOver() throws Exception {
         send(admin, put("/api/v1/attendance/rules"), read(admin, "/api/v1/attendance/rules").replace("\"dayOffNeedsApproval\":true", "\"dayOffNeedsApproval\":false"))
                 .andExpect(status().is2xxSuccessful());
+        agreed(SUNDAY);
         at(SUNDAY, 20);
         punches("2027-01-03", "09:00", "18:00");
         assertThat(shown()).as("the day is not over").isFalse();
@@ -257,6 +258,34 @@ class CompOffApiTest extends LeaveApiSupport {
         assertThat(inCompany(company, () -> reminderRows.findAll())).hasSize(1);
     }
 
+    @Test
+    void workNobodyAskedForEarnsNothing() throws Exception {
+        at(SUNDAY, 23);
+        punches("2027-01-03", "09:00", "18:00");
+        at(SUNDAY.plusDays(1), 6);
+        assertThat(inbox(mgr)).isEmpty();
+        assertThat(shown()).isFalse();
+        assertThat(JsonPath.<Integer>read(day(ashaId, SUNDAY), "$.workedMinutes")).as("the hours stay").isEqualTo(480);
+    }
+
+    @Test
+    void approvedLeaveCancelsTheExtraWorkPlannedOnItAndLeaveBlocksNewRequests() throws Exception {
+        send(hr, post(leaveOf(ashaId) + "/comp-off"), given("2026-12-13", "1", null)).andExpect(status().isNoContent());
+        var path = "/api/v1/attendance/extra-work";
+        var overtime = "{\"employeeId\":\"" + ashaId + "\",\"kind\":\"OVERTIME\",\"date\":\"2027-01-06\",\"startTime\":\"18:00\",\"endTime\":\"20:00\",\"reason\":\"Year end\"}";
+        var id = JsonPath.<String>read(send(mgr, post(path), overtime).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        send(asha, post(path + "/" + id + "/answer"), "{\"accept\":true}").andExpect(status().isNoContent());
+        takes(ask(off, "2027-01-06", "2027-01-06"));
+        assertThat(JsonPath.<String>read(read(asha, path + "/" + id), "$.work.status")).isEqualTo("CANCELLED");
+        assertThat(told(mgr, "attendance.extra-cancelled")).isEqualTo(1);
+        assertThat(told(asha, "attendance.extra-cancelled")).isEqualTo(1);
+        send(mgr, post(path), overtime).andExpect(status().isBadRequest());
+        // Comp off is in the policy, so asking for work on a Sunday warns about nothing.
+        var check = JsonPath.<List<String>>read(send(mgr, post(path + "/check"), overtime.replace("OVERTIME", "DAY_OFF").replace("2027-01-06", "2027-01-10"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.warnings");
+        assertThat(check).isEmpty();
+    }
+
     // ----- helpers -----
 
     private String given(String worked, String days, String until) {
@@ -264,8 +293,21 @@ class CompOffApiTest extends LeaveApiSupport {
                 + (until == null ? "" : ",\"until\":\"" + until + "\"") + ",\"reason\":\"Stock taking\"}";
     }
 
+    /** The manager asks Asha to work a normal shift on a day off, and she accepts. Before 30 December nobody had to ask. */
+    private void agreed(LocalDate date) throws Exception {
+        if (date.isBefore(LocalDate.of(2026, 12, 30))) {
+            return;
+        }
+        at(date, 7);
+        var id = JsonPath.<String>read(send(mgr, post("/api/v1/attendance/extra-work"), "{\"employeeId\":\"" + ashaId + "\",\"kind\":\"DAY_OFF\",\"date\":\""
+                + date + "\",\"startTime\":\"09:00\",\"endTime\":\"18:00\",\"reason\":\"Stock taking\"}").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        send(asha, post("/api/v1/attendance/extra-work/" + id + "/answer"), "{\"accept\":true}").andExpect(status().isNoContent());
+    }
+
     /** Asha works on a day; when it has come, it is over afterwards. */
     private void work(LocalDate date, String in, String out) throws Exception {
+        agreed(date);
         if (clock.now.atZone(INDIA).toLocalDate().isBefore(date.plusDays(1))) {
             at(date, 23);
         }

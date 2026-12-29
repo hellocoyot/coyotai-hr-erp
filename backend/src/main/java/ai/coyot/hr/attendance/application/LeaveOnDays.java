@@ -26,4 +26,9 @@ public interface LeaveOnDays {
 
     /** Leave requests, and wishes to cancel leave, that are not decided yet. */
     List<Waiting> waiting(LocalDate from, LocalDate to);
+
+    /** Whether the person's leave policy gives comp off for work on this day. */
+    default boolean givesCompOff(UUID employeeId, LocalDate day) {
+        return false;
+    }
 }

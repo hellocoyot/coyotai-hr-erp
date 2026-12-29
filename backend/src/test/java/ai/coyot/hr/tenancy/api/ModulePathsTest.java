@@ -42,6 +42,9 @@ class ModulePathsTest {
         assertThat(met("/api/v1/policies/{id}/file", "policies")).isTrue();
         assertThat(met("/api/v1/policies/mine", "policies")).isFalse();
         assertThat(met("/api/v1/policies/mine", "policies", "self_service")).isTrue();
+        // Somebody asked for extra work must be able to answer, also in a company without self-service.
+        assertThat(met("/api/v1/me/attendance", "attendance")).isFalse();
+        assertThat(met("/api/v1/me/attendance/extra-work", "attendance")).isTrue();
         assertThat(met("/api/v1/me/time", "leave", "self_service")).isTrue();
         assertThat(met("/api/v1/me/time", "leave", "attendance")).isFalse();
         assertThat(ModulePaths.needOf("/api/v1/letters-new")).isEmpty(); // only whole parts of a path match

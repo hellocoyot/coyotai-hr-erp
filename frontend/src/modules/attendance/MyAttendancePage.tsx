@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Hourglass, PencilLine } from 'lucide-react'
+import { AlarmClockPlus, CalendarDays, ChevronLeft, ChevronRight, Hourglass, PencilLine } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -11,14 +13,15 @@ import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { Segments } from '../../components/Tabs'
 import { useWide } from '../../components/useWide'
-import { formatDate, type TimeFormat } from '../company/format'
+import { type DateFormat, formatDate, type TimeFormat } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
-import { calendarWeeks, currentMonth, dayTotals, minutesText, monthRange, moveMonth, statusLook, type Cell, type DayView } from './attendanceValues'
+import { approvedOvertime, calendarWeeks, currentMonth, dayTotals, minutesText, monthRange, moveMonth, statusLook, type Cell, type DayView } from './attendanceValues'
 import { CorrectionForm } from './CorrectionForm'
 import { DayBadges, DayTimes } from './DayLine'
-import { extraName } from './extraShifts'
+import { kindText, planOf, statusLooks } from './extraWork'
 import { MyDay } from './MyDay'
 import { clockText, todayText, weekdayText } from './punchValues'
+import { useMyExtraWork } from './useMyExtraWork'
 
 /** A day in the month view takes the colours of its status. Ordinary days stay quiet, so the others stand out. */
 const CELL = {
@@ -60,7 +63,7 @@ export function MyAttendancePage() {
   })
   const rows = (days.data ?? []).filter((d) => d.status !== 'NOT_EMPLOYED')
   const total = dayTotals(rows)
-  const overtime = rows.filter((d) => d.overtimeStatus === 'APPROVED').reduce((sum, d) => sum + d.overtimeMinutes, 0)
+  const overtime = rows.reduce((sum, d) => sum + approvedOvertime(d), 0)
   const monthName = (style: 'long' | 'short') => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: style, year: 'numeric' })
   const fullDate = (date: string) => `${weekdayText(date)} ${formatDate(date, dateFormat)}`
 
@@ -99,7 +102,7 @@ export function MyAttendancePage() {
           )
         }
       />
-      <ComingExtraShifts date={fullDate} timeFormat={timeFormat} />
+      <ComingExtraWork timeFormat={timeFormat} dateFormat={dateFormat} />
       <div className={beside && chosen ? 'grid grid-cols-[minmax(0,1fr)_24rem] gap-5' : undefined}>
         <Card className="min-w-0 gap-0 overflow-hidden py-0">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-3 py-3 sm:px-5">
@@ -299,27 +302,23 @@ function DayList({ days, timeFormat, fullDate, open }: { days: DayView[]; timeFo
   )
 }
 
-/** The extra shifts somebody gave me that are still to come; nothing when there are none. */
-function ComingExtraShifts({ date, timeFormat }: { date: (date: string) => string; timeFormat: TimeFormat }) {
+/** Extra work I was asked to do and have not answered, or accepted and is still to come; nothing when there is none. */
+function ComingExtraWork({ timeFormat, dateFormat }: { timeFormat: TimeFormat; dateFormat: DateFormat }) {
   const { t } = useTranslation()
-  const extras = useQuery({
-    queryKey: ['me', 'attendance', 'extra-shifts'],
-    queryFn: async () => {
-      const { data, response } = await api.GET('/api/v1/me/attendance/extra-shifts')
-      if (!data) throw new Error(String(response.status))
-      return data
-    },
-  })
-  if (!extras.data?.length) return null
+  const work = useMyExtraWork().data?.filter((w) => w.status === 'WAITING' || w.status === 'ACCEPTED').reverse()
+  if (!work?.length) return null
   return (
     <Card className="flex-row items-start gap-3 px-4 py-3 text-sm sm:px-5">
-      <CalendarPlus aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-      <div>
+      <AlarmClockPlus aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div className="min-w-0">
         <h2 className="font-sans font-semibold">{t('time.extra.mine')}</h2>
-        <ul>
-          {extras.data.map((extra) => (
-            <li key={extra.id}>
-              {date(extra.date)} · {extraName(t, extra.shift, timeFormat)}
+        <ul className="mt-1 flex flex-col gap-1.5">
+          {work.map((w) => (
+            <li key={w.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Link to={`/me/extra-work?open=${w.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                {`${kindText(t, w)}, ${planOf(t, w, dateFormat, timeFormat)}`}
+              </Link>
+              <Badge variant={statusLooks[w.status]}>{t(`time.extra.status.${w.status}`)}</Badge>
             </li>
           ))}
         </ul>

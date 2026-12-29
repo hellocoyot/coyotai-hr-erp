@@ -4,6 +4,7 @@ import ai.coyot.hr.attendance.application.DayCalculator.Entry;
 import ai.coyot.hr.attendance.application.WorkCalendar.Kind;
 import ai.coyot.hr.attendance.application.WorkCalendar.ShiftRules;
 import ai.coyot.hr.attendance.application.WorkCalendar.WorkDay;
+import ai.coyot.hr.attendance.domain.ExtraShift;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,7 +16,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Days with extra shifts (docs/specs/working-time-plan.md, R4), as plain arithmetic with no database. A day is then a row
+ * Days with extra work (docs/specs/working-time-plan.md, R4, and 2.6c-planned-extra-work.md), as plain arithmetic with no
+ * database. Planned overtime and work on a day off are slots like an extra shift, with two differences: nobody comes "early
+ * for" them, since only the planned time counts; and on a day off nothing of the plan goes to the person's usual hours. A day is then a row
  * of {@link Slot}s: the person's own shift and their extra shifts, by start. The punches are shared out among them, so no
  * minute counts twice, also when somebody stays in from one shift into the next without punching.
  *
@@ -34,11 +37,24 @@ final class Duty {
     /** A pause shorter than this does not end a duty. */
     static final Duration REST = Duration.ofHours(2);
 
-    /** One shift on the clock; {@code extraId} is null for the person's own shift. */
-    record Slot(LocalDate day, UUID extraId, LocalDateTime start, LocalDateTime end) {
+    /** One shift on the clock; {@code extraId} and {@code kind} are null for the person's own shift. */
+    record Slot(LocalDate day, UUID extraId, LocalDateTime start, LocalDateTime end, ExtraShift.Kind kind) {
 
         boolean own() {
             return extraId == null;
+        }
+
+        boolean overtime() {
+            return kind == ExtraShift.Kind.OVERTIME;
+        }
+
+        /** Overtime or work on a day off: only the planned time counts. */
+        boolean planned() {
+            return overtime() || kind == ExtraShift.Kind.DAY_OFF;
+        }
+
+        boolean overlaps(Slot other) {
+            return start.isBefore(other.end) && end.isAfter(other.start);
         }
 
         /** How long before {@code next} a first punch-in is meant for that one; half of this shift when it is short. */
@@ -97,12 +113,16 @@ final class Duty {
 
     static Slot slot(LocalDate day, UUID extraId, ShiftRules shift) {
         return new Slot(day, extraId, day.atTime(shift.startTime()),
-                (shift.crossesMidnight() ? day.plusDays(1) : day).atTime(shift.endTime()));
+                (shift.crossesMidnight() ? day.plusDays(1) : day).atTime(shift.endTime()), extraId == null ? null : ExtraShift.Kind.EXTRA_SHIFT);
     }
 
-    /** The extra shifts of a day, by start. */
+    static Slot slot(LocalDate day, WorkCalendar.Extra extra) {
+        return extra.start() == null ? slot(day, extra.id(), extra.shift()) : new Slot(day, extra.id(), extra.start(), extra.end(), extra.kind());
+    }
+
+    /** The extra work of a day, by start. */
     static List<Slot> extras(WorkDay day) {
-        return day.extras().stream().map(e -> slot(day.date(), e.id(), e.shift())).sorted(Comparator.comparing(Slot::start)).toList();
+        return day.extras().stream().map(e -> slot(day.date(), e)).sorted(Comparator.comparing(Slot::start)).toList();
     }
 
     /** The shifts somebody is expected in: their own on a working day, and the extra ones. */
@@ -155,7 +175,8 @@ final class Duty {
     /**
      * @param entries the day's punches, oldest first, with a made-up one where the person stayed in from the day before or
      *     into the next day
-     * @param least an extra shift with fewer minutes than this was not worked: the time stays with the shift beside it
+     * @param least an extra shift, or overtime inside its planned time, with fewer minutes than this was not worked: the
+     *     time stays with the shift beside it
      */
     static Shares share(WorkDay day, List<Entry> entries, int least) {
         var sessions = sessions(entries);
@@ -163,14 +184,26 @@ final class Duty {
         while (true) {
             var shares = share(slots, sessions);
             var dayOff = day.kind() != Kind.WORKING;
-            var tooShort = slots.size() < 2 ? null : slots.stream().filter(s -> !s.own() || dayOff).filter(s -> {
+            var alone = slots.size() < 2;
+            var tooShort = slots.stream().filter(s -> s.planned() || !alone && (!s.own() || dayOff)).filter(s -> {
                 var share = shares.of(s.extraId());
-                return !share.entries().isEmpty() && !share.unfinished() && share.gross() < Math.max(1, least);
+                if (share.entries().isEmpty() || share.unfinished()) {
+                    return false;
+                }
+                return s.planned() ? inside(share.entries(), s.start(), s.end()) < (s.overtime() ? Math.max(1, least) : 1)
+                        : share.gross() < Math.max(1, least);
             }).findFirst().orElse(null);
             if (tooShort == null) {
                 return shares;
             }
             slots = slots.stream().filter(s -> s != tooShort).toList();
+            if (slots.isEmpty()) { // nobody came at the planned time: whatever was worked is just the day's
+                var all = new Part();
+                sessions.forEach(all::add);
+                var own = new HashMap<UUID, Share>();
+                own.put(null, new Share(List.copyOf(all.entries), false, false));
+                return new Shares(own);
+            }
         }
     }
 
@@ -179,7 +212,7 @@ final class Duty {
         var all = new ArrayList<>(extras);
         var fixed = day.shift() != null && !day.shift().flexible();
         var own = fixed ? slot(day.date(), null, day.shift()) : null;
-        var clash = own != null && extras.stream().anyMatch(e -> overlapsTooLong(own, e));
+        var clash = own != null && extras.stream().anyMatch(e -> e.planned() ? own.overlaps(e) : overlapsTooLong(own, e));
         if (own != null && !clash) {
             all.add(own);
         } else if (day.kind() == Kind.WORKING || !fixed) {
@@ -197,6 +230,15 @@ final class Duty {
         var first = extras.getFirst();
         var last = last(extras);
         var came = sessions.stream().map(Session::in).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        if (day.kind() == Kind.WORKING && extras.stream().allMatch(Slot::overtime)) {
+            // Beside overtime every other hour is the person's own work: the side of the plan with more of it.
+            var all = sessions.stream().filter(s -> s.in() != null && s.out() != null)
+                    .flatMap(s -> java.util.stream.Stream.of(new Entry(true, s.in()), new Entry(false, s.out()))).toList();
+            var before = came == null ? 0 : inside(all, came, first.start());
+            var after = inside(all, last.end(), last.end().plusDays(1));
+            return before > 0 && before >= after ? new Slot(day.date(), null, came, first.start(), null)
+                    : new Slot(day.date(), null, last.end(), last.end().plusDays(1), null);
+        }
         if (came != null && came.isBefore(first.start().minus(EARLY))) {
             // Who went out and came back shortly before the extra shift came back for it: the pause is not work.
             var end = first.start();
@@ -207,11 +249,28 @@ final class Duty {
                     break;
                 }
             }
-            return new Slot(day.date(), null, came, end);
+            return new Slot(day.date(), null, came, end, null);
         }
         var cameBack = sessions.stream().anyMatch(s -> s.in() != null && !s.in().isBefore(last.end()));
         return cameBack || day.kind() == Kind.WORKING && day.shift() != null
-                ? new Slot(day.date(), null, last.end(), last.end().plusDays(1)) : null;
+                ? new Slot(day.date(), null, last.end(), last.end().plusDays(1), null) : null;
+    }
+
+    /** The minutes somebody was in between two moments: the time between a punch-out and the next punch-in is not work. */
+    static int inside(List<Entry> entries, LocalDateTime start, LocalDateTime end) {
+        var total = Duration.ZERO;
+        LocalDateTime in = null;
+        for (var e : entries) {
+            if (e.in()) {
+                in = in == null ? e.at() : in;
+            } else if (in != null) {
+                var from = in.isBefore(start) ? start : in;
+                var to = e.at().isAfter(end) ? end : e.at();
+                total = to.isAfter(from) ? total.plus(Duration.between(from, to)) : total;
+                in = null;
+            }
+        }
+        return (int) total.toMinutes();
     }
 
     /** First in, last out: a second punch-in changes nothing, and a punch-out without a punch-in belongs to the time before it. */
@@ -268,7 +327,7 @@ final class Duty {
                 var early = !in.isBefore(b.start().minus(a.earlyFor()));
                 var intoNext = s.out() == null || s.out().isAfter(b.start());
                 if (!rest.isEmpty() || !in.isBefore(a.end()) && (intoNext || early || b.own() && !a.own())
-                        || mine.entries.isEmpty() && early && intoNext) {
+                        || mine.entries.isEmpty() && early && intoNext && !a.planned() && !b.planned()) {
                     rest.add(s);
                     continue;
                 }
