@@ -171,6 +171,20 @@ public class WorkCalendar {
         return out;
     }
 
+    /**
+     * Who of these people has half of this working day off. {@code branches}: the branch each of them works at that day.
+     * No permission check.
+     */
+    java.util.Set<UUID> withHalfDayOff(Map<UUID, UUID> branches, LocalDate date) {
+        var own = personal.weeklyOffs(branches.keySet());
+        var weekly = new HashMap<UUID, WeeklyOffHistory>();
+        return branches.entrySet().stream().filter(e -> {
+            var mine = own.apply(e.getKey(), date);
+            return WeeklyOffHistory.ruleFor(mine != null ? mine
+                    : weekly.computeIfAbsent(e.getValue(), organization::weeklyOffs).on(date), date).filter(WeeklyOffHistory.Rule::halfDay).isPresent();
+        }).map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet());
+    }
+
     /** One day of a branch, for a calendar. {@code half}: half of the day is a weekly off. */
     public record BranchDay(LocalDate date, boolean weeklyOff, boolean half, String holidayName) {
     }

@@ -30,54 +30,78 @@ function detail(widget: ListWidget, p: DashboardPerson, dateFormat: DateFormat, 
   return t(`dashboard.date.${widget}`, { date: day })
 }
 
-/** A list with how many there are and the first few names; "Show all" opens the whole list in a side panel. */
+/** One of the lists of part 1: people by a date of theirs. */
 export function ListCard({ widget, data, dateFormat }: { widget: ListWidget; data: DashboardList; dateFormat: DateFormat }) {
   const { t } = useTranslation()
+  const period = PERIOD[widget]
+  return (
+    <NamesCard
+      name={widget}
+      icon={ICONS[widget]}
+      note={period && t(`dashboard.period.${period}`)}
+      count={data.count}
+      people={data.items.map((p) => ({ id: p.employeeId, name: p.name, detail: detail(widget, p, dateFormat, t) }))}
+    />
+  )
+}
+
+type Props = {
+  /** The key of the title under "dashboard". */
+  name: string
+  icon: LucideIcon
+  /** A short line under the title: which days, or who counts. */
+  note?: string
+  count: number
+  people: { id: string; name: string; detail: string }[]
+}
+
+/** A list with how many there are and the first few names; "Show all" opens the whole list in a side panel. */
+export function NamesCard({ name, icon: Icon, note, count, people }: Props) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const Icon = ICONS[widget]
-  const people = (items: DashboardPerson[]) => (
+  const list = (items: Props['people']) => (
     <ul className="divide-y text-sm">
       {items.map((p) => (
-        <li key={p.employeeId} className="relative flex items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/40">
-          <Avatar id={p.employeeId} name={p.name} />
+        <li key={p.id} className="relative flex items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/40">
+          <Avatar id={p.id} name={p.name} />
           <p className="min-w-0 flex-1">
-            <Link className="font-semibold break-words after:absolute after:inset-0" to={`/people/employees/${p.employeeId}`}>
+            <Link className="font-semibold break-words after:absolute after:inset-0" to={`/people/employees/${p.id}`}>
               {p.name}
             </Link>
-            <span className="block text-muted-foreground">{detail(widget, p, dateFormat, t)}</span>
+            <span className="block text-muted-foreground">{p.detail}</span>
           </p>
         </li>
       ))}
     </ul>
   )
   return (
-    <Card className="gap-0 overflow-hidden py-0" data-testid={`card-${widget}`}>
+    <Card className="gap-0 overflow-hidden py-0" data-testid={`card-${name}`}>
       <div className="flex min-h-[4.75rem] items-center md:max-xl:min-h-[5.75rem] gap-3 border-b px-5 py-3">
         <Icon aria-hidden className="size-[1.125rem] shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
-          <h3 className="font-display text-[1.0625rem] leading-snug font-semibold text-balance">{t(`dashboard.${widget}`)}</h3>
-          {PERIOD[widget] && <p className="text-sm text-muted-foreground">{t(`dashboard.period.${PERIOD[widget]}`)}</p>}
+          <h3 className="font-display text-[1.0625rem] leading-snug font-semibold text-balance">{t(`dashboard.${name}`)}</h3>
+          {note && <p className="text-sm text-muted-foreground">{note}</p>}
         </div>
-        <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-sm font-semibold tabular-nums ${data.count ? 'bg-accent text-accent-foreground' : 'bg-secondary text-muted-foreground'}`}>
-          {data.count}
+        <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-sm font-semibold tabular-nums ${count ? 'bg-accent text-accent-foreground' : 'bg-secondary text-muted-foreground'}`}>
+          {count}
         </span>
       </div>
-      {data.items.length === 0 ? <p className="px-5 py-4 text-sm text-muted-foreground">{t('dashboard.nobody')}</p> : people(data.items.slice(0, PREVIEW))}
-      {data.count > PREVIEW && (
+      {people.length === 0 ? <p className="px-5 py-4 text-sm text-muted-foreground">{t('dashboard.nobody')}</p> : list(people.slice(0, PREVIEW))}
+      {count > PREVIEW && (
         <div className="mt-auto border-t px-2 py-1.5">
           <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-            {t('dashboard.showAll', { count: data.count })}
+            {t('dashboard.showAll', { count })}
           </Button>
         </div>
       )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
           <SheetHeader>
-            <SheetTitle>{t(`dashboard.${widget}`)}</SheetTitle>
+            <SheetTitle>{t(`dashboard.${name}`)}</SheetTitle>
           </SheetHeader>
           <div className="border-t pb-6">
-            {people(data.items)}
-            {data.count > data.items.length && <p className="px-5 pt-3 text-xs text-muted-foreground">{t('dashboard.firstOnly', { count: data.items.length })}</p>}
+            {list(people)}
+            {count > people.length && <p className="px-5 pt-3 text-xs text-muted-foreground">{t('dashboard.firstOnly', { count: people.length })}</p>}
           </div>
         </SheetContent>
       </Sheet>

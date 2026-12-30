@@ -46,10 +46,11 @@ class ModuleSwitchesApiTest extends IntegrationTest {
 
     /** Every screen's request, by the module that must be on. {@code #} is the person's employee id. */
     static final Map<String, List<String>> PATHS = Map.of(
-            "dashboard", List.of("/dashboard/hr"),
+            "dashboard", List.of("/dashboard/hr", "/dashboard/attendance", "/dashboard/leave"),
+            "leave", List.of("/dashboard/leave", "/leave-calendar", "/leave-types"),
             "attendance", List.of("/attendance/rules", "/attendance/days" + DAYS, "/punches" + DAYS, "/punch-rules",
                     "/punch-exemptions", "/shifts", "/employees/#/shifts", "/me/punches/today", "/me/punches" + DAYS,
-                    "/me/attendance" + DAYS, "/me/corrections" + DAYS),
+                    "/me/attendance" + DAYS, "/me/corrections" + DAYS, "/dashboard/attendance"),
             "documents", List.of("/document-types", "/employees/#/documents", "/me/documents", "/me/document-types"),
             "letters", List.of("/letters", "/letter-templates", "/letter-signing", "/employees/#/letters", "/me/letters"),
             "policies", List.of("/policies", "/policies/mine"),

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Building2, CircleCheck, FileClock, type LucideIcon, Network, UserCheck, UsersRound } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,6 +13,8 @@ import { useModulesOn } from '../tenancy/useCompanies'
 import { useJobChoices } from '../employee/useJobChoices'
 import { ListCard } from './ListCard'
 import { barPercent, type DashboardBar, filterQuery, LIST_GROUPS } from './dashboardValues'
+import { Section } from './Section'
+import { TimeCards } from './TimeCards'
 
 /** How many people are in each group: name, bar and number on one line, the longest bar being the largest group. */
 function Bars({ title, icon: Icon, bars }: { title: string; icon: LucideIcon; bars: DashboardBar[] }) {
@@ -37,19 +39,6 @@ function Bars({ title, icon: Icon, bars }: { title: string; icon: LucideIcon; ba
         ))}
       </ul>
     </Card>
-  )
-}
-
-/** A part of the dashboard under its own heading, with its boxes side by side where there is room. */
-function Section({ title, className, children }: { title: string; className: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-lg font-semibold">
-        {title}
-      </h2>
-      <div className={`grid gap-3 sm:gap-4 ${className}`}>{children}</div>
-    </section>
   )
 }
 
@@ -121,6 +110,7 @@ export function DashboardPage() {
               />
             )}
           </div>
+          <TimeCards legalEntityId={legalEntityId} branchId={branchId} dateFormat={dateFormat} timeFormat={settings.data?.timeFormat ?? 'H24'} />
           {LIST_GROUPS.map((group) => (
             <Section key={group.key} title={t(`dashboard.group.${group.key}`)} className="md:grid-cols-3">
               {group.widgets.map((w) => (

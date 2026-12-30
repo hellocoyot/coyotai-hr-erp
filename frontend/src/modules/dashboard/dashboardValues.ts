@@ -7,6 +7,7 @@ export type DashboardPerson = components['schemas']['DashboardPerson']
 export type DashboardList = components['schemas']['DashboardList']
 export type DashboardBar = components['schemas']['DashboardBar']
 export type HrDashboard = components['schemas']['HrDashboard']
+export type AttendanceMonth = components['schemas']['AttendanceDashboardMonth']
 
 export type ListWidget = 'newJoinings' | 'onProbation' | 'birthdays' | 'anniversaries' | 'renewals' | 'onNotice'
 

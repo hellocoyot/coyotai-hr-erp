@@ -68,15 +68,18 @@ class LeaveInAttendance implements LeaveOnDays {
     }
 
     @Override
+    public List<Waiting> undecided(LocalDate from, LocalDate to) {
+        return moduleOff() ? List.of() : asked(taking(from, to));
+    }
+
+    @Override
     public List<Waiting> waiting(LocalDate from, LocalDate to) {
         // With the module switched off nobody can see or finish these requests, so they hold nothing up.
-        if (!modules.enabledFor(TenantContext.current().tenantId()).contains("leave")) {
+        if (moduleOff()) {
             return List.of();
         }
-        var out = new ArrayList<Waiting>();
-        var found = days.findByLeaveDateBetweenAndCancelledFalse(from, to).stream().filter(d -> d.getDays().signum() > 0).toList();
-        var open = requests.findByStatus(LeaveRequest.Status.OPEN).stream().map(LeaveRequest::getId).collect(Collectors.toSet());
-        found.stream().filter(d -> open.contains(d.getRequestId())).forEach(d -> out.add(new Waiting(d.getEmployeeId(), d.getLeaveDate())));
+        var found = taking(from, to);
+        var out = new ArrayList<>(asked(found));
         for (var wish : cancellations.findByStatus(LeaveCancellation.Status.OPEN)) {
             found.stream().filter(d -> d.getRequestId().equals(wish.getRequestId())
                             && !d.getLeaveDate().isBefore(wish.getFromDate()) && !d.getLeaveDate().isAfter(wish.getToDate()))
@@ -90,6 +93,20 @@ class LeaveInAttendance implements LeaveOnDays {
         return modules.enabledFor(TenantContext.current().tenantId()).contains("leave")
                 && people.open(employeeId).filter(p -> p.types().stream()
                         .anyMatch(t -> t.getKind() == LeaveType.Kind.COMP_OFF && t.isActive() && p.ruleOn(t, day).isPresent())).isPresent();
+    }
+
+    private boolean moduleOff() {
+        return !modules.enabledFor(TenantContext.current().tenantId()).contains("leave");
+    }
+
+    /** The days that leave takes, or would take. */
+    private List<LeaveRequestDay> taking(LocalDate from, LocalDate to) {
+        return days.findByLeaveDateBetweenAndCancelledFalse(from, to).stream().filter(d -> d.getDays().signum() > 0).toList();
+    }
+
+    private List<Waiting> asked(List<LeaveRequestDay> found) {
+        var open = requests.findByStatus(LeaveRequest.Status.OPEN).stream().map(LeaveRequest::getId).collect(Collectors.toSet());
+        return found.stream().filter(d -> open.contains(d.getRequestId())).map(d -> new Waiting(d.getEmployeeId(), d.getLeaveDate())).toList();
     }
 
     private static BigDecimal sum(List<LeaveRequestDay> rows) {

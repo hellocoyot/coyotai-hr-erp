@@ -3540,6 +3540,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/hr": {
         parameters: {
             query?: never;
@@ -3548,6 +3564,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["hr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6359,6 +6391,23 @@ export interface components {
             sortOrder: number;
             mandatoryFor: string[];
         };
+        LeaveDashboard: {
+            /** Format: int64 */
+            count: number;
+            items: components["schemas"]["LeaveDashboardPerson"][];
+        };
+        LeaveDashboardPart: {
+            leaveType: string;
+            /** @enum {string} */
+            part: "FULL" | "FIRST" | "SECOND";
+        };
+        LeaveDashboardPerson: {
+            /** Format: uuid */
+            employeeId: string;
+            name: string;
+            employeeNumber: string;
+            leave: components["schemas"]["LeaveDashboardPart"][];
+        };
         DashboardBar: {
             /** Format: uuid */
             id: string;
@@ -6400,6 +6449,53 @@ export interface components {
             pendingApprovals: number;
             byDepartment: components["schemas"]["DashboardBar"][];
             byBranch: components["schemas"]["DashboardBar"][];
+        };
+        AttendanceDashboard: {
+            /** Format: int32 */
+            absentAfterMinutes: number;
+            absent: components["schemas"]["AttendanceDashboardList"];
+            late: components["schemas"]["AttendanceDashboardList"];
+            missingPunches: components["schemas"]["AttendanceDashboardList"];
+            month: components["schemas"]["AttendanceDashboardMonth"];
+        };
+        AttendanceDashboardList: {
+            /** Format: int64 */
+            count: number;
+            items: components["schemas"]["AttendanceDashboardPerson"][];
+        };
+        AttendanceDashboardMonth: {
+            /** Format: date */
+            month: string;
+            /** Format: date */
+            upTo?: string;
+            /** Format: int32 */
+            present: number;
+            /** Format: int32 */
+            halfDays: number;
+            absent: number;
+            leaveDays: number;
+            /** Format: int32 */
+            lateArrivals: number;
+            /** Format: int32 */
+            missingPunches: number;
+            /** Format: int32 */
+            overtimeMinutes: number;
+        };
+        AttendanceDashboardPerson: {
+            /** Format: uuid */
+            employeeId: string;
+            name: string;
+            employeeNumber: string;
+            shiftName?: string;
+            /** Format: time-local */
+            expectedAt?: string;
+            leaveWaiting?: boolean;
+            /** Format: int32 */
+            lateMinutes?: number;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date */
+            lastDay?: string;
         };
         CustomFieldView: {
             /** Format: uuid */
@@ -13433,6 +13529,29 @@ export interface operations {
             };
         };
     };
+    dashboard: {
+        parameters: {
+            query?: {
+                legalEntityId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LeaveDashboard"];
+                };
+            };
+        };
+    };
     hr: {
         parameters: {
             query?: {
@@ -13452,6 +13571,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HrDashboard"];
+                };
+            };
+        };
+    };
+    dashboard_1: {
+        parameters: {
+            query?: {
+                legalEntityId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceDashboard"];
                 };
             };
         };

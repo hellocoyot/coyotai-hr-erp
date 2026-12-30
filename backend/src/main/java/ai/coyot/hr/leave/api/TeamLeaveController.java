@@ -2,6 +2,7 @@ package ai.coyot.hr.leave.api;
 
 import ai.coyot.hr.leave.application.MyLeaveService;
 import ai.coyot.hr.leave.application.LeaveCalendar;
+import ai.coyot.hr.leave.application.LeaveDashboard;
 import ai.coyot.hr.leave.application.TeamLeaveService;
 import ai.coyot.hr.leave.domain.LeaveRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -82,8 +83,10 @@ class TeamLeaveController {
     private final TeamLeaveService leave;
 
     private final LeaveCalendar calendar;
+    private final LeaveDashboard dashboard;
 
-    TeamLeaveController(TeamLeaveService leave, LeaveCalendar calendar) {
+    TeamLeaveController(TeamLeaveService leave, LeaveCalendar calendar, LeaveDashboard dashboard) {
+        this.dashboard = dashboard;
         this.calendar = calendar;
         this.leave = leave;
     }
@@ -183,6 +186,11 @@ class TeamLeaveController {
     }
 
     /** Who is away in a month. {@code month}: any day of it; empty: this month. */
+    @GetMapping("/dashboard/leave")
+    LeaveDashboard.Dashboard dashboard(@RequestParam(required = false) UUID legalEntityId, @RequestParam(required = false) UUID branchId) {
+        return dashboard.onLeaveToday(legalEntityId, branchId);
+    }
+
     @GetMapping("/leave-calendar")
     LeaveCalendar.Month calendar(@RequestParam(required = false) LocalDate month, @RequestParam(required = false) UUID branch,
             @RequestParam(required = false) UUID department, @RequestParam(defaultValue = "false") boolean team) {

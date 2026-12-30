@@ -38,6 +38,8 @@ final class ModulePaths {
             Map.entry("/api/platform", ALWAYS),
 
             Map.entry("/api/v1/dashboard", all("dashboard")),
+            Map.entry("/api/v1/dashboard/attendance", all("dashboard", "attendance")),
+            Map.entry("/api/v1/dashboard/leave", all("dashboard", "leave")),
             Map.entry("/api/v1/reports", all("reports")),
 
             Map.entry("/api/v1/attendance", all("attendance")),

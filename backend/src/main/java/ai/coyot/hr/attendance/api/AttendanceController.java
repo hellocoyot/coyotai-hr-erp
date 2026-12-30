@@ -1,5 +1,6 @@
 package ai.coyot.hr.attendance.api;
 
+import ai.coyot.hr.attendance.application.AttendanceDashboard;
 import ai.coyot.hr.attendance.application.AttendanceDays;
 import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.attendance.application.AttendanceRules;
@@ -57,8 +58,11 @@ class AttendanceController {
     private final AttendanceRules rules;
     private final AttendanceLocks locks;
     private final SetupCheck setup;
+    private final AttendanceDashboard dashboard;
 
-    AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks, SetupCheck setup) {
+    AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks, SetupCheck setup,
+            AttendanceDashboard dashboard) {
+        this.dashboard = dashboard;
         this.setup = setup;
         this.days = days;
         this.rules = rules;
@@ -68,6 +72,12 @@ class AttendanceController {
     @GetMapping("/me/attendance")
     List<AttendanceDays.View> mine(@RequestParam LocalDate from, @RequestParam LocalDate to) {
         return days.mine(from, to);
+    }
+
+    @GetMapping("/dashboard/attendance")
+    AttendanceDashboard.Dashboard dashboard(@RequestParam(required = false) UUID legalEntityId,
+            @RequestParam(required = false) UUID branchId) {
+        return dashboard.get(legalEntityId, branchId);
     }
 
     @GetMapping("/attendance/days")

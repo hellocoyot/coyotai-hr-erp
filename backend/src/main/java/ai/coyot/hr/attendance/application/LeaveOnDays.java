@@ -24,6 +24,9 @@ public interface LeaveOnDays {
     /** The approved leave of a person that takes days, by date. */
     Map<LocalDate, DayLeave> approved(UUID employeeId, LocalDate from, LocalDate to);
 
+    /** Days of leave that were asked for and are not decided yet. */
+    List<Waiting> undecided(LocalDate from, LocalDate to);
+
     /** Leave requests, and wishes to cancel leave, that are not decided yet. */
     List<Waiting> waiting(LocalDate from, LocalDate to);
 

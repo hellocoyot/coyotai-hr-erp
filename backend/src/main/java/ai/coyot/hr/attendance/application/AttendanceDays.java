@@ -410,7 +410,7 @@ public class AttendanceDays {
         return out;
     }
 
-    private static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows, List<ExtraShift> extras) {
+    static Totals total(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows, List<ExtraShift> extras) {
         int present = 0, half = 0, absentHalves = 0, off = 0, holiday = 0, missing = 0, noShift = 0, late = 0, early = 0,
                 worked = 0, otApproved = 0, otPending = 0, overLimit = 0, longDuty = 0, extraOvertime = 0, extraPending = 0, extraPay = 0;
         var extraShifts = 0.0;
