@@ -485,6 +485,8 @@ Spec: `docs/specs/2.6c-planned-extra-work.md`. The manager asks before the work,
 - **Before payroll (Phase 3), with a labour-law consultant:** overtime inside long shifts (after 8 hours a day or a weekly limit), the overtime rate, limits per state, and extra time nobody asked for.
 
 #### 2.7 Employee Self-Service, part 2 — module 20
+Spec: `docs/specs/2.7-employee-self-service-part-2.md` (draft 2026-12-30). The pages below were built in steps 2.1 to 2.6; what is left is small.
+
 View attendance · Request attendance corrections · Apply for leave · View leave balance · View company holidays · **(added)** punch in/out · **(added)** team calendar and approvals for managers
 
 #### 2.8 HR Dashboard, part 2 — module 1
