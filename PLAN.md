@@ -490,6 +490,8 @@ Spec: `docs/specs/2.7-employee-self-service-part-2.md` (built 2026-12-30; the ow
 View attendance · Request attendance corrections · Apply for leave · View leave balance · View company holidays · **(added)** punch in/out · **(added)** team calendar and approvals for managers
 
 #### 2.8 HR Dashboard, part 2 — module 1
+Spec: `docs/specs/2.8-hr-dashboard-part-2.md` (draft 2026-12-30, 5 questions for the owner).
+
 Employees on leave · Employees absent today · Employees with late arrivals · Employees with missing punch records · Monthly attendance summary
 
 #### 2.9 Reports, part 2 — modules 5, 6, 19
