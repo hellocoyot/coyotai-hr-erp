@@ -339,7 +339,8 @@ public class ShiftService {
             row.setShiftId(shiftId);
             row.touch(scope.userId(), clock.instant());
             defaults.saveAndFlush(row);
-            people.allEmployeeIds().forEach(id -> daily.calendarChangedFrom(id, from));
+            // Only days at this branch from this date on can change.
+            people.atBranchSince(locationId, from).forEach(id -> daily.calendarChangedFrom(id, from));
         });
     }
 

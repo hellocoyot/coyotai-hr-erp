@@ -19,6 +19,13 @@ public interface EmployeeJobRepository extends JpaRepository<EmployeeJob, UUID> 
             """)
     List<EmployeeJob> applying(Collection<UUID> employeeIds, LocalDate day);
 
+    /** Everyone with a job at this branch on {@code day} or later, also when they have moved or left since. */
+    @Query("""
+            select distinct j.employeeId from EmployeeJob j
+            where j.locationId = :locationId and (j.validTo is null or j.validTo >= :day)
+            """)
+    List<UUID> atBranchSince(UUID locationId, LocalDate day);
+
     /** People whose job on {@code day} names this manager. */
     @Query("""
             select j from EmployeeJob j

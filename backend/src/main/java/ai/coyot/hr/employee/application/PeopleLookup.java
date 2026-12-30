@@ -216,6 +216,14 @@ public class PeopleLookup {
         return employees.findAll().stream().map(Employee::getId).toList();
     }
 
+    /**
+     * Everyone who works at this branch on {@code day} or later, also when they have moved or left since. For jobs that
+     * work through the people of a branch; no permission check.
+     */
+    public List<UUID> atBranchSince(UUID locationId, LocalDate day) {
+        return jobs.atBranchSince(locationId, day);
+    }
+
     /** Name and employee number of each of these people (those of another company are left out). */
     public Map<UUID, Label> labels(Collection<UUID> employeeIds) {
         var out = new java.util.HashMap<UUID, Label>();
