@@ -3,7 +3,7 @@
 > **Claude: read this first in every session, and update it before the session ends.**
 > Full plan: `PLAN.md` · Rules: `CLAUDE.md`
 
-**Last updated:** 29 Dec 2026
+**Last updated:** 30 Dec 2026
 
 ## Right now
 
@@ -476,3 +476,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-29 | Reviewed attendance with the owner (code, 634 server tests passing, Indian law, other HR systems) and wrote the draft [spec 2.6c](docs/specs/2.6c-planned-extra-work.md): planned overtime, extra shifts and work on days off, with 3 questions (item 63). PLAN.md has the new step 2.6c. Documents only: no code or database changed |
 | 2026-12-29 | Step 2.6c, parts 1 and 2. **Stuck requests** (shown by a failing test first): overtime, extra shift and day-off requests can only be approved or rejected, not withdrawn or sent back; days already stuck go to HR. **"Does not need to punch"** removed from server, screens and database. New database files `V202612291000__free_stuck_approvals.sql` and `V202612291010__no_punch_removed.sql`, not yet applied to the owner's local database: the running backend needs a restart. The attendance, approval and comp off tests pass; the whole suite runs when step 2.6c is finished |
 | 2026-12-29 | Step 2.6c, parts 3 to 6. New pages **Extra work** and **My extra work**, list of **people without a shift**, own benefit for weekly offs and holidays, late time kept apart from overtime, all as dated company settings. New database file `V202612291100__planned_extra_work.sql`, not yet applied to the owner's local database: the running backend needs a restart. Tests: 653 server, 342 screen, all passing. In the browser, on a copy of the sample data: the new extra work test (clock seven days ahead), sign-in, corrections, punching, time, leave and company set-up pass; the other browser tests were not re-run |
+| 2026-12-30 | Four more tests for step 2.6c, asked by the owner: agreed extra work on a half Saturday, beside half a day of leave, on a holiday, and an extra shift on both. The app gave the right result in all of them; no app code changed. The attendance and comp off tests pass (the whole suite was not re-run) |

@@ -365,6 +365,92 @@ class PlannedWorkTest extends WorkingHoursSupport {
         assertThat(JsonPath.<List<?>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items")).isEmpty();
     }
 
+    /** Saturday is a half day off: the usual half is the person's own work, and only what was asked for beyond it is extra. */
+    @Test
+    void aHalfSaturdayHasItsOwnHalfAndThePlannedOvertime() throws Exception {
+        offices(480);
+        ownOffs(admin, ashaId, "[{\"dayOfWeek\":6,\"weeks\":[1,2,3,4,5],\"halfDay\":true}]", LATER).andExpect(status().is2xxSuccessful());
+        var saturday = DAY.plusDays(5);
+        refused(send(mgr, post(EXTRAS), body(ashaId, "DAY_OFF", saturday, "14:00", "18:00", "Stock taking")), "extra.not-day-off");
+        accepted(overtime(saturday, "14:00", "18:00"));
+        accepted(overtime(saturday.plusWeeks(1), "18:00", "20:00"));
+        accepted(overtime(saturday.plusWeeks(2), "14:00", "18:00"));
+        at(saturday.plusWeeks(3).plusDays(1), "12:00");
+        for (var row : List.of(List.of("0", "09:00", "18:00"), List.of("1", "09:00", "13:00"), List.of("1", "18:00", "20:00"),
+                List.of("2", "09:00", "13:00"), List.of("3", "09:00", "18:00"))) {
+            hrPunch(ashaId, "IN", saturday.plusWeeks(Integer.parseInt(row.get(0))), row.get(1));
+            hrPunch(ashaId, "OUT", saturday.plusWeeks(Integer.parseInt(row.get(0))), row.get(2));
+        }
+        own(saturday, "PRESENT", 240, 0);
+        extraIs(saturday, 0, "WORKED", "NONE", 240, 240, "PENDING");
+        own(saturday.plusWeeks(1), "PRESENT", 240, 0);
+        extraIs(saturday.plusWeeks(1), 0, "WORKED", "NONE", 120, 120, "PENDING");
+        own(saturday.plusWeeks(2), "PRESENT", 240, 0);
+        extraIs(saturday.plusWeeks(2), 0, "NOT_WORKED", "NONE", 0, 0, "NONE");
+        own(saturday.plusWeeks(3), "PRESENT", 480, 0); // stayed without being asked: the hours only
+    }
+
+    @Test
+    void anExtraShiftOnAHalfSaturdayAndOnAHoliday() throws Exception {
+        var shifts = hospital("morning");
+        var saturday = DAY.plusDays(5);
+        var holiday = DAY.plusDays(1);
+        ownOffs(admin, ashaId, "[{\"dayOfWeek\":6,\"weeks\":[1,2,3,4,5],\"halfDay\":true}]", LATER).andExpect(status().is2xxSuccessful());
+        holidays(holiday);
+        added(saturday, shifts.get("evening"));
+        added(holiday, shifts.get("evening"));
+        at(saturday.plusDays(2), "12:00");
+        hrPunch(ashaId, "IN", saturday, "06:00");
+        hrPunch(ashaId, "OUT", saturday, "10:00");
+        for (var date : List.of(saturday, holiday)) {
+            hrPunch(ashaId, "IN", date, "14:00");
+            hrPunch(ashaId, "OUT", date, "22:00");
+        }
+        own(saturday, "PRESENT", 240, 0);
+        extraIs(saturday, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        own(holiday, "HOLIDAY", 0, 0);
+        extraIs(holiday, 0, "WORKED", "FULL", 480, 480, "PENDING");
+        assertThat(JsonPath.<Boolean>read(day(ashaId, holiday), "$.workedOnOffDay")).as("the extra shift counts, not also the holiday").isFalse();
+    }
+
+    @Test
+    void agreedWorkOnAHolidayHasTheHolidaysBenefit() throws Exception {
+        offices(480);
+        var first = DAY.plusDays(1);
+        holidays(first, first.plusDays(1), first.plusDays(2));
+        rules(",\"weeklyOffBenefit\":\"COMP_OFF\",\"holidayBenefit\":\"EXTRA_PAY\"", LATER.plusDays(3));
+        refused(overtimeAsk(mgr, first, "18:00", "20:00"), "extra.is-day-off");
+        accepted(dayOff(first, "09:00", "18:00"));
+        accepted(dayOff(first.plusDays(1), "09:00", "13:00"));
+        at(first.plusDays(4), "12:00");
+        for (var i = 0; i < 3; i++) { // the third holiday was not asked for
+            hrPunch(ashaId, "IN", first.plusDays(i), "09:00");
+            hrPunch(ashaId, "OUT", first.plusDays(i), i == 1 ? "13:00" : "18:00");
+        }
+        assertThat(JsonPath.<Integer>read(totals(first, first.plusDays(2)), "$[0].dayOffExtraPayMinutes")).as("not confirmed yet").isZero();
+        var inbox = JsonPath.<List<String>>read(read(mgr, "/api/v1/approvals/inbox"), "$.items[*].id");
+        assertThat(inbox).hasSize(2);
+        for (var request : inbox) {
+            approve(mgr, request, "{}").andExpect(status().is2xxSuccessful());
+        }
+        own(first, "HOLIDAY", 0, 0); // the agreed hours are kept with the extra work, and once in the month's total
+        assertThat(JsonPath.<Integer>read(day(ashaId, first), "$.extraWork[0].countedMinutes")).isEqualTo(480);
+        assertThat(JsonPath.<Integer>read(totals(first, first.plusDays(2)), "$[0].workedMinutes")).isEqualTo(480 + 240 + 480);
+        own(first.plusDays(2), "HOLIDAY", 480, 0);
+        assertThat(JsonPath.<Integer>read(totals(first, first.plusDays(2)), "$[0].dayOffExtraPayMinutes")).isEqualTo(480 + 240);
+        assertThat(asCompany(() -> daysOffWorked.between(UUID.fromString(ashaId), first, first.plusDays(2)))).as("no comp off").isEmpty();
+    }
+
+    /** Public holidays of 2027 in Asha's branch. */
+    private void holidays(LocalDate... dates) throws Exception {
+        var branch = JsonPath.<String>read(read(admin, ORG + "/branches"), "$.items[0].id");
+        var calendar = created("/api/v1/holiday-calendars", "{\"name\":\"Kochi\",\"year\":2027,\"optionalLimit\":0}");
+        send(admin, put("/api/v1/holiday-calendars/" + calendar + "/branches"), "{\"branchIds\":[\"" + branch + "\"]}").andExpect(status().isNoContent());
+        for (var date : dates) {
+            created("/api/v1/holiday-calendars/" + calendar + "/holidays", "{\"date\":\"" + date + "\",\"name\":\"Founders day\",\"optional\":false}");
+        }
+    }
+
     // ----- people without a sign-in, and who may see what -----
 
     @Test

@@ -68,6 +68,25 @@ class CompOffApiTest extends LeaveApiSupport {
         assertThat(earned().getFirst()).containsEntry("used", 0.5).containsEntry("left", 0.5).containsEntry("expired", true);
     }
 
+    /** Half a day of leave, the other half worked, and overtime that was asked for after it. */
+    @Test
+    void halfADayOfLeaveAndPlannedOvertimeEachCountOnce() throws Exception {
+        var date = LocalDate.of(2027, 1, 7);
+        takes(half(casual, date.toString(), "FIRST"));
+        var made = send(mgr, post("/api/v1/attendance/extra-work"), "{\"employeeId\":\"" + ashaId + "\",\"kind\":\"OVERTIME\",\"date\":\"" + date
+                + "\",\"startTime\":\"18:00\",\"endTime\":\"20:00\",\"reason\":\"Year end\"}").andExpect(status().isCreated()).andReturn();
+        var id = JsonPath.<String>read(made.getResponse().getContentAsString(), "$.id");
+        send(asha, post("/api/v1/attendance/extra-work/" + id + "/answer"), "{\"accept\":true}").andExpect(status().isNoContent());
+        at(date.plusDays(1), 12);
+        punches(date.toString(), "13:30", "20:00");
+        var day = day(ashaId, date);
+        assertThat(JsonPath.<String>read(day, "$.status")).as(day).isEqualTo("PRESENT");
+        assertThat(JsonPath.<Double>read(day, "$.paidLeaveDays")).isEqualTo(0.5);
+        assertThat(JsonPath.<Integer>read(day, "$.lateMinutes")).isZero();
+        assertThat(JsonPath.<Integer>read(day, "$.workedMinutes")).isEqualTo(240);
+        assertThat(JsonPath.<Integer>read(day, "$.extraWork[0].overtimeMinutes")).isEqualTo(120);
+    }
+
     @Test
     void theHoursOfTheShiftDecide() throws Exception {
         work(SUNDAY, "09:00", "12:59"); // 3:59
