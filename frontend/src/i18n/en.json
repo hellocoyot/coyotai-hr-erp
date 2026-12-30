@@ -2156,6 +2156,7 @@
     "summary": {
       "title": "For you",
       "pages": "Your pages",
+      "extraWork": "Extra work is waiting for your answer",
       "requests_zero": "You have no open requests",
       "requests_one": "{{count}} request of yours is open",
       "requests_other": "{{count}} requests of yours are open",

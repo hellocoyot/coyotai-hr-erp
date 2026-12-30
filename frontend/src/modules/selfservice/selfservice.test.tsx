@@ -145,6 +145,64 @@ test('the home summary points to unread announcements', async () => {
   expect(screen.getByRole('link', { name: 'You have no open requests' }).getAttribute('href')).toBe('/me/requests')
 })
 
+const ME = { '/api/v1/employees/me': { id: 'e1', name: 'Asha Nair' }, '/api/v1/company/settings': { dateFormat: 'DAY_MONTH_YEAR', timeFormat: 'H24' } }
+const NOTHING = { employeeId: 'e1', name: 'Asha Nair', openRequests: 0, expiringDocuments: [], documentsWaiting: 0, documentsRejected: 0, unreadAnnouncements: 0, recentLetters: [] }
+const modulesOn = (...modules: string[]) => ({ '/api/v1/companies/mine': { ...EVERYTHING_ON, modules } })
+const extra = (id: string, status: string, date: string, over = {}) => ({ id, status, kind: 'OVERTIME', date, startsAt: `${date}T18:00:00`, endsAt: `${date}T20:00:00`, ...over })
+const shortcuts = async () => within(await screen.findByRole('navigation', { name: 'Your pages' })).getAllByRole('link').map((a) => a.getAttribute('href'))
+const pathsAsked = () => vi.mocked(fetch).mock.calls.map(([request]) => new URL((request as Request).url).pathname)
+
+test('home has shortcuts to my pages, punching first', async () => {
+  show(<MySummary />, { ...ME, ...modulesOn('self_service', 'attendance', 'leave', 'documents', 'letters', 'policies'), '/api/v1/me/summary': NOTHING, '/api/v1/me/attendance/extra-work': [] })
+  expect(await shortcuts()).toEqual(['/me/punch', '/me/attendance', '/me/leave', '/me/time', '/me/profile', '/me/documents', '/me/letters', '/me/policies', '/me/announcements', '/me/requests'])
+})
+
+test.each([
+  ['attendance', ['self_service', 'leave'], ['/me/leave', '/me/time', '/me/profile', '/me/announcements', '/me/requests']],
+  ['leave', ['self_service', 'attendance'], ['/me/punch', '/me/attendance', '/me/time', '/me/profile', '/me/announcements', '/me/requests']],
+  ['self-service', ['attendance', 'leave'], ['/me/punch', '/me/requests']],
+])('without %s its shortcuts are gone', async (_, on, left) => {
+  show(<MySummary />, { ...ME, ...modulesOn(...on), '/api/v1/me/summary': NOTHING, '/api/v1/me/attendance/extra-work': [] })
+  expect(await shortcuts()).toEqual(left)
+})
+
+test('extra work that waits for my answer is on home, the next one to come first, and opens the request', async () => {
+  show(<MySummary />, {
+    ...ME, ...modulesOn('self_service', 'attendance'), '/api/v1/me/summary': NOTHING,
+    '/api/v1/me/attendance/extra-work': [
+      extra('x4', 'WAITING', '2027-01-08', { kind: 'EXTRA_SHIFT', shiftName: 'Night', startsAt: '2027-01-08T21:00:00', endsAt: '2027-01-09T06:00:00' }),
+      extra('x3', 'ACCEPTED', '2027-01-06'), extra('x2', 'WAITING', '2027-01-04'), extra('x1', 'NO_ANSWER', '2027-01-01'),
+    ],
+  })
+  const lines = await screen.findAllByRole('link', { name: /^Extra work is waiting for your answer/ })
+  expect(lines.map((a) => a.getAttribute('href'))).toEqual(['/me/extra-work?open=x2', '/me/extra-work?open=x4'])
+  await waitFor(() => expect(lines[0].textContent).toContain('Overtime, Mon 04/01/2027 · 18:00 to 20:00'))
+  expect(lines[1].textContent).toContain('Extra shift Night, Fri 08/01/2027 · 21:00 to 06:00 (next day)')
+})
+
+test('the extra work line shows without self-service too, but not when nothing waits', async () => {
+  show(<MySummary />, { ...ME, ...modulesOn('attendance'), '/api/v1/me/attendance/extra-work': [extra('x2', 'WAITING', '2027-01-04')] })
+  const box = await screen.findByTestId('my-summary')
+  expect(within(box).getAllByRole('link')).toHaveLength(1)
+  expect(pathsAsked()).not.toContain('/api/v1/me/summary')
+  cleanup()
+  show(<MySummary />, { ...ME, ...modulesOn('attendance'), '/api/v1/me/attendance/extra-work': [extra('x3', 'ACCEPTED', '2027-01-06')] })
+  await shortcuts()
+  expect(screen.queryByTestId('my-summary')).toBeNull()
+})
+
+test('without attendance nothing is asked about extra work', async () => {
+  show(<MySummary />, { ...ME, ...modulesOn('self_service', 'leave'), '/api/v1/me/summary': NOTHING })
+  await shortcuts()
+  expect(pathsAsked()).not.toContain('/api/v1/me/attendance/extra-work')
+})
+
+test('the shortcuts stay when the summary cannot be read', async () => {
+  show(<MySummary />, { ...ME, ...modulesOn('self_service', 'attendance') })
+  expect(await shortcuts()).toContain('/me/punch')
+  expect(screen.queryByTestId('my-summary')).toBeNull()
+})
+
 test('home shows the five latest sign-ins until the person asks for all', async () => {
   show(<HomePage name="Asha Nair" email="asha@example.test" />, {
     '/api/v1/auth/me/sign-ins': [1, 2, 3, 4, 5, 6, 7].map((day) => ({ at: `2026-12-0${day}T09:00:00Z`, outcome: 'SUCCESS' })),

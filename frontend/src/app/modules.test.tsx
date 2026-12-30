@@ -15,6 +15,9 @@ afterEach(() => {
 const ALL = ['dashboard', 'employees', 'attendance', 'leave', 'documents', 'policies', 'letters', 'reports', 'self_service']
 const PERMISSIONS = ['organization.view', 'employee.view', 'employee.documents_view', 'attendance.view', 'attendance.setup', 'leave.view', 'letters.generate', 'letters.templates_manage']
 
+/** The Home page has a second list of links, the shortcuts. */
+const MENU = 'Main menu'
+
 const without = (...off: string[]) => ALL.filter((code) => !off.includes(code))
 
 /** The whole app for someone with every permission used here and an employee record; the paths asked for are kept. */
@@ -47,7 +50,7 @@ function open(path: string, modules: string[], permissions = PERMISSIONS) {
 
 /** The addresses in the menu, once the parts that need the employee record are there. */
 async function menu() {
-  const nav = await screen.findByRole('navigation')
+  const nav = await screen.findByRole('navigation', { name: MENU })
   await within(nav).findByRole('link', { name: 'My requests' })
   return within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))
 }
@@ -72,7 +75,7 @@ test('with every module on, every screen is in the menu', async () => {
 test('the menu is in sections, in a fixed order', async () => {
   open('/', ALL)
   await menu()
-  const sections = Array.from(screen.getByRole('navigation').children).map((section) => [
+  const sections = Array.from(screen.getByRole('navigation', { name: MENU }).children).map((section) => [
     section.querySelector('p')?.textContent ?? '',
     ...within(section as HTMLElement).getAllByRole('link').map((a) => a.textContent),
   ])
@@ -96,7 +99,7 @@ test.each(SCREENS)('with %s off, only its screens leave the menu', async (module
 test.each([['/approvals/r1', 'Approvals'], ['/me/requests/r1', 'My requests'], ['/people/employees/e1', 'Employees']])('the menu keeps its mark while one thing is open (%s)', async (path, name) => {
   open(path, ALL)
   // An open request lies over the page and hides the menu from screen readers, so the search includes hidden parts.
-  const nav = await screen.findByRole('navigation', { hidden: true })
+  const nav = await screen.findByRole('navigation', { name: MENU, hidden: true })
   await waitFor(() => expect(within(nav).getByRole('link', { current: 'page', hidden: true }).textContent).toBe(name))
 })
 
