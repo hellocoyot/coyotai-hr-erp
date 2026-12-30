@@ -289,6 +289,14 @@ test('the calendar shows names on each day, and a day opens as a list', async ()
   expect(list.map((l) => l.textContent)).toEqual(['Asha NairCasual leave', 'Bela DasCasual leaveWaiting', 'Chitra RaoCasual leave · First half', 'Dev IyerOptional holiday'])
 })
 
+test('the list of days on a phone keeps a space between the date and the holiday', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00') })
+  const days = [{ date: '2027-01-26', holiday: 'Republic Day', weeklyOff: false, half: false, people: [] }]
+  show(<LeaveCalendarPage />, { 'GET /api/v1/leave-calendar': { month: '2027-01-01', hasTeam: true, days } })
+  vi.useRealTimers()
+  expect((await screen.findByText(/26\/01\/2027/, { selector: 'p' })).textContent).toBe('Tue 26/01/2027 Republic Day')
+})
+
 test('a month begins under its weekday', () => {
   const weeks = monthWeeks('2027-02', [{ date: '2027-02-01' }, { date: '2027-02-28' }])
   expect(weeks).toHaveLength(4)

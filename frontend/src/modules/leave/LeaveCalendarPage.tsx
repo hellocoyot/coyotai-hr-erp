@@ -143,7 +143,7 @@ export function LeaveCalendarPage() {
               {inList.map((d) => (
                 <li key={d.date} className="px-4 py-3 text-sm">
                   <p className="font-semibold tabular-nums">
-                    {full(d.date)}
+                    {full(d.date)}{' '}
                     <OffWord day={d} />
                   </p>
                   <People people={d.people} />
