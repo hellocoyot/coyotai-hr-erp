@@ -197,8 +197,32 @@ public class AttendanceDays {
         return totals(from, to, branch, department, employee, most);
     }
 
+    /** The saved days and agreed extra work of one person. */
+    record PersonDays(UUID id, PeopleLookup.Label label, List<AttendanceDay> rows, List<ExtraShift> extras) {
+
+        String name() {
+            return label == null ? "" : label.name();
+        }
+
+        String number() {
+            return label == null ? "" : label.number();
+        }
+    }
+
+    /** What the totals are made of, by name, for the other reports. Needs {@code attendance.view}. */
+    List<PersonDays> forReport(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee) {
+        TenantContext.require(Permission.ATTENDANCE_VIEW);
+        checkRange(from, to);
+        return byPerson(from, to, branch, department, employee);
+    }
+
     private List<Totals> totals(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee, int most) {
         checkRange(from, to);
+        var out = byPerson(from, to, branch, department, employee).stream().map(p -> total(p.id(), p.label(), p.rows(), p.extras())).toList();
+        return out.size() > most ? out.subList(0, most) : out;
+    }
+
+    private List<PersonDays> byPerson(LocalDate from, LocalDate to, UUID branch, UUID department, UUID employee) {
         var visible = punches.visible(branch, department, employee);
         return transaction.execute(tx -> {
             var rows = days.findAll(matching(from, to, visible), Sort.by("employeeId", "workDate"));
@@ -208,13 +232,13 @@ public class AttendanceDays {
             var extraByPerson = new HashMap<UUID, List<ExtraShift>>();
             extraRows.agreed(from, to)
                     .forEach(e -> extraByPerson.computeIfAbsent(e.getEmployeeId(), k -> new ArrayList<>()).add(e));
-            var out = new ArrayList<Totals>();
+            var out = new ArrayList<PersonDays>();
             for (var entry : byPerson.entrySet()) {
-                var label = labels.get(entry.getKey());
-                out.add(total(entry.getKey(), label, entry.getValue(), extraByPerson.getOrDefault(entry.getKey(), List.of())));
+                out.add(new PersonDays(entry.getKey(), labels.get(entry.getKey()), entry.getValue(),
+                        extraByPerson.getOrDefault(entry.getKey(), List.of())));
             }
-            out.sort(Comparator.comparing(Totals::employeeName, String.CASE_INSENSITIVE_ORDER));
-            return out.size() > most ? out.subList(0, most) : out;
+            out.sort(Comparator.comparing(PersonDays::name, String.CASE_INSENSITIVE_ORDER).thenComparing(PersonDays::number));
+            return out;
         });
     }
 
@@ -484,5 +508,24 @@ public class AttendanceDays {
                 offDaysPending.size(), extraShifts, extraOvertime, extraPending, overLimit, longDuty,
                 rows.stream().map(AttendanceDay::getPaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add),
                 rows.stream().map(AttendanceDay::getUnpaidLeaveDays).reduce(BigDecimal.ZERO, BigDecimal::add), extraPay);
+    }
+
+    /** The totals of several people, or of one person in several places, together. */
+    static Totals sum(java.util.Collection<Totals> all) {
+        return new Totals(null, null, null, add(all, Totals::present), add(all, Totals::halfDays), days(all, Totals::absent),
+                add(all, Totals::weeklyOffs), add(all, Totals::holidays), add(all, Totals::missingPunch), add(all, Totals::noShift),
+                add(all, Totals::lateDays), add(all, Totals::earlyDays), add(all, Totals::workedOffDays), add(all, Totals::workedMinutes),
+                add(all, Totals::overtimeApprovedMinutes), add(all, Totals::overtimePendingMinutes), add(all, Totals::workedOffPendingDays),
+                all.stream().mapToDouble(Totals::extraShiftsApproved).sum(), add(all, Totals::extraOvertimeApprovedMinutes),
+                add(all, Totals::extraShiftsPending), add(all, Totals::overLimitMinutes), add(all, Totals::longDutyDays),
+                days(all, Totals::paidLeaveDays), days(all, Totals::unpaidLeaveDays), add(all, Totals::dayOffExtraPayMinutes));
+    }
+
+    private static int add(java.util.Collection<Totals> all, java.util.function.ToIntFunction<Totals> number) {
+        return all.stream().mapToInt(number).sum();
+    }
+
+    private static BigDecimal days(java.util.Collection<Totals> all, java.util.function.Function<Totals, BigDecimal> number) {
+        return all.stream().map(number).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

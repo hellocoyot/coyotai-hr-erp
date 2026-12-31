@@ -138,11 +138,11 @@ class LeaveReport implements ReportDefinition {
         };
     }
 
-    private static LocalDate day(Map<String, String> filters, String name) {
+    static LocalDate day(Map<String, String> filters, String name) {
         return filters.containsKey(name) ? LocalDate.parse(filters.get(name)) : null;
     }
 
-    private static UUID id(Map<String, String> filters, String name) {
+    static UUID id(Map<String, String> filters, String name) {
         return filters.containsKey(name) ? UUID.fromString(filters.get(name)) : null;
     }
 }

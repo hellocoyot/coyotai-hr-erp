@@ -498,6 +498,7 @@ Spec: `docs/specs/2.8-hr-dashboard-part-2.md` (built 2026-12-30; the owner tries
 Employees on leave · Employees absent today · Employees with late arrivals · Employees with missing punch records · Monthly attendance summary
 
 #### 2.9 Reports, part 2 — modules 5, 6, 19
+Spec: `docs/specs/2.9-reports-part-2.md` (built 2026-12-31; the owner tries it next).
 Attendance report · Monthly attendance reports (month totals built 2026-12-25) · Branch-wise attendance reports · Leave report · Department-wise leave reports · Employee leave history · **(added)** late/early report, overtime report, attendance register
 
 #### 2.10 Getting ready for the pilot go-live — (added)

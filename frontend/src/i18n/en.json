@@ -1376,6 +1376,7 @@
     "group": {
       "people": "People",
       "attendance": "Attendance",
+      "leave": "Leave",
       "files": "Documents and letters",
       "access": "Access and security",
       "company": "Company setup"
@@ -1439,7 +1440,21 @@
       "branches": "Offices and sites, with address and time zone",
       "departments": "Teams and how they sit under each other",
       "job-titles": "The list of job titles",
-      "grades": "The list of grades"
+      "grades": "The list of grades",
+      "attendance-register": "One line for each person, one letter for each day of the month",
+      "attendance-branches": "The month totals of each branch",
+      "attendance-late": "Who came late or left early, how often and how long",
+      "overtime": "Overtime day by day: approved, waiting and rejected",
+      "leave-requests": "Every leave request, with its dates and status",
+      "leave-departments": "How many days of each kind of leave a department took",
+      "leave-history": "Every change of a person's leave balance, with the balance after it"
+    },
+    "note": {
+      "attendance-register": "P present · H half day · A absent · WO weekly off · HOL holiday · ? missing punch · – no shift · L leave · UL unpaid leave · … day not over · L/P half a day of leave, the other half worked · L/A half a day of leave, the other half absent",
+      "attendance-branches": "Each day counts for the branch where the person worked on that day.",
+      "attendance-late": "Days that were excused are not counted.",
+      "leave-departments": "Approved leave only. Each day counts for the department where the person worked on that day.",
+      "leave-history": "Unpaid leave has no balance, so its balance is empty."
     }
   },
   "employees": {

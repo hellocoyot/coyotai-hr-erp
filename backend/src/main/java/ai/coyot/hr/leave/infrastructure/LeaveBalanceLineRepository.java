@@ -17,5 +17,7 @@ public interface LeaveBalanceLineRepository extends JpaRepository<LeaveBalanceLi
 
     List<LeaveBalanceLine> findByEmployeeId(UUID employeeId);
 
+    List<LeaveBalanceLine> findByEmployeeIdIn(java.util.Collection<UUID> employeeIds);
+
     boolean existsByEmployeeIdAndYearStart(UUID employeeId, LocalDate yearStart);
 }

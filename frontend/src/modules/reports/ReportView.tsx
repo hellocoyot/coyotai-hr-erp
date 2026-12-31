@@ -133,6 +133,7 @@ export function ReportView({ info }: { info: Info }) {
         </Link>
         <PageHeader
           title={t(`reports.def.${info.code}`, info.label)}
+          description={t(`reports.note.${info.code}`, '')}
           action={
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">

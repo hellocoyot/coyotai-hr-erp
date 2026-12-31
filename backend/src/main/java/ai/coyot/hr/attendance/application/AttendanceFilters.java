@@ -29,6 +29,18 @@ final class AttendanceFilters {
                 new Filter("employee", "Person", FilterType.PERSON, List.of()));
     }
 
+    /** The first and last day chosen. */
+    record Range(LocalDate from, LocalDate to) {
+    }
+
+    /** The days chosen; without a first day the first of the month, without a last one the end of that month. */
+    static Range month(Map<String, String> filters, LocalDate today) {
+        var from = day(filters, "from");
+        var to = day(filters, "to");
+        var first = from != null ? from : (to == null ? today : to).withDayOfMonth(1);
+        return new Range(first, to != null ? to : java.time.YearMonth.from(first).atEndOfMonth());
+    }
+
     static LocalDate day(Map<String, String> filters, String name) {
         return filters.containsKey(name) ? LocalDate.parse(filters.get(name)) : null;
     }

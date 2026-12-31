@@ -158,6 +158,13 @@ class ModuleSwitchesApiTest extends IntegrationTest {
         ModuleControl.off(platform, a.company(), "attendance", "letters", "documents");
         assertThat(JsonPath.<List<String>>read(open(a, "/reports"), "$[*].code"))
                 .contains("employees").doesNotContain("punches", "attendance-days", "attendance-totals", "letters", "pending-documents");
+        for (var code : List.of("attendance-branches", "attendance-late", "attendance-register", "overtime")) {
+            refused(a, "/reports/" + code + "/run");
+        }
+        assertThat(JsonPath.<List<String>>read(open(a, "/reports"), "$[*].code")).contains("leave-requests", "leave-departments", "leave-history");
+        ModuleControl.off(platform, a.company(), "attendance", "letters", "documents", "leave");
+        refused(a, "/reports/leave-departments/run");
+        refused(a, "/reports/leave-history/run");
         refused(a, "/reports/punches/run");
         refused(a, "/reports/letters/export");
         refused(a, "/reports/pending-documents/saved");

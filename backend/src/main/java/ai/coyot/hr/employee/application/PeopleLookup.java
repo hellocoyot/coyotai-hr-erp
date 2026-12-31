@@ -117,6 +117,17 @@ public class PeopleLookup {
         return out;
     }
 
+    /** Where the person worked on each of these days (days without a job are left out). */
+    public Map<LocalDate, Placement> placementsOn(UUID employeeId, Collection<LocalDate> days) {
+        var out = new TreeMap<LocalDate, Placement>();
+        var rows = jobs.findByEmployeeIdOrderByValidFromAsc(employeeId);
+        for (var day : days) {
+            rows.stream().filter(j -> j.appliesOn(day)).reduce((a, b) -> b).ifPresent(j -> out.put(day, new Placement(j.getLocationId(),
+                    j.getDepartmentId(), j.getEmploymentStatus() == ai.coyot.hr.employee.domain.EmployeeJob.Status.EXITED)));
+        }
+        return out;
+    }
+
     /** The branch each person works at on {@code day} (people without a job are left out). */
     public Map<UUID, UUID> branchesOn(Collection<UUID> employeeIds, LocalDate day) {
         var out = new java.util.HashMap<UUID, UUID>();

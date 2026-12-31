@@ -94,3 +94,20 @@ test('a report about people can be narrowed to one person, also from a saved vie
   await waitFor(() => expect(box.value).toBe('Asha Nair (TST-1)'))
   expect(inFile()).toBe('e1')
 })
+
+test('the attendance and leave reports have groups of their own, and the register explains its letters', async () => {
+  const named = (code: string, label: string) => ({ ...info, code, label })
+  const register = named('attendance-register', 'Attendance register')
+  show({}, '/reports', [named('leave-history', 'Leave history'), named('overtime', 'Overtime'), register, named('leave-requests', 'Leave'), named('leave-departments', 'Leave by department'), named('attendance-late', 'Late and left early'), named('attendance-branches', 'Attendance by branch')], {
+    '/api/v1/reports/attendance-register/run': { columns, rows: [], total: 0, cutOff: false },
+    '/api/v1/reports/attendance-register/saved': [],
+  })
+  await screen.findByRole('link', { name: 'Overtime' })
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Attendance', 'Leave'])
+  expect(screen.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(
+    ['attendance-register', 'attendance-branches', 'attendance-late', 'overtime', 'leave-requests', 'leave-departments', 'leave-history'].map((code) => `/reports/${code}`),
+  )
+  expect(screen.getByText(/one letter for each day of the month/)).toBeDefined()
+  fireEvent.click(screen.getByRole('link', { name: 'Attendance register' }))
+  expect(await screen.findByText(/WO weekly off.*L\/A half a day of leave, the other half absent/)).toBeDefined()
+})

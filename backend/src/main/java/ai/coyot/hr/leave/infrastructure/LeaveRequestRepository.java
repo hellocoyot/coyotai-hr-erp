@@ -14,4 +14,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
     Optional<LeaveRequest> findByApprovalRequestId(UUID approvalRequestId);
 
     List<LeaveRequest> findByStatus(LeaveRequest.Status status);
+
+    boolean existsByLeaveTypeId(UUID leaveTypeId);
+
+    List<LeaveRequest> findByLeaveTypeIdInAndStatus(java.util.Collection<UUID> leaveTypeIds, LeaveRequest.Status status);
 }
