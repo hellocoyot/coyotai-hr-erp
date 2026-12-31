@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Leave requests, the way People → Leave lists them. The reason and the certificate are not in it. */
 @Component
@@ -24,11 +25,14 @@ class LeaveReport implements ReportDefinition {
     private final TeamLeaveService leave;
     private final LeaveTypeRepository types;
     private final OrganizationLookup organization;
+    private final TransactionTemplate transaction;
 
-    LeaveReport(TeamLeaveService leave, LeaveTypeRepository types, OrganizationLookup organization) {
+    LeaveReport(TeamLeaveService leave, LeaveTypeRepository types, OrganizationLookup organization,
+            TransactionTemplate transaction) {
         this.leave = leave;
         this.types = types;
         this.organization = organization;
+        this.transaction = transaction;
     }
 
     @Override
@@ -69,8 +73,9 @@ class LeaveReport implements ReportDefinition {
 
     @Override
     public List<Filter> filters() {
-        var kinds = types.findAllByOrderBySortOrderAscNameAscIdAsc().stream()
-                .map((LeaveType t) -> new Option(t.getId().toString(), t.getName())).toList();
+        // Outside a transaction no company is set for the database, and it shows no rows.
+        var kinds = transaction.execute(tx -> types.findAllByOrderBySortOrderAscNameAscIdAsc().stream()
+                .map((LeaveType t) -> new Option(t.getId().toString(), t.getName())).toList());
         var branches = organization.places().stream().map(b -> new Option(b.id().toString(), b.name())).toList();
         var departments = organization.departmentsByName().values().stream()
                 .sorted(Comparator.comparing(e -> e.name().toLowerCase()))

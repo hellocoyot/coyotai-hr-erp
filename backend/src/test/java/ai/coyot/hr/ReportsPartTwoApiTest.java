@@ -223,6 +223,21 @@ class ReportsPartTwoApiTest extends LeaveApiSupport {
         assertThat(some.get(0)).isEqualTo(own.get(0));
     }
 
+    /** The list was empty, and the Excel file of People → Leave failed when a kind was chosen. */
+    @Test
+    void theLeaveReportCanBeNarrowedToOneKindOfLeave() throws Exception {
+        twoWeeks();
+        var kinds = JsonPath.<List<String>>read(read(hr, "/api/v1/reports/leave-requests"), "$.filters[?(@.name=='type')].options[*].label");
+        assertThat(kinds).contains("Casual leave", "Loss of pay");
+        assertThat(report(hr, "leave-requests", "").rows()).hasSize(2);
+        assertThat(report(hr, "leave-requests", "f.type=" + casual).rows()).extracting(r -> r.get("leave")).containsExactly("Casual leave");
+        var file = mvc.perform(get("/api/v1/reports/leave-requests/export?format=xlsx&f.type=" + casual).cookie(hr.session()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var book = org.apache.poi.ss.usermodel.WorkbookFactory.create(new java.io.ByteArrayInputStream(file))) {
+            assertThat(book.getSheetAt(0).getLastRowNum()).isEqualTo(1);
+        }
+    }
+
     // ----- who may see what -----
 
     @Test
