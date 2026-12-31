@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { errorCode } from '../../api/client'
 import type { components } from '../../api/schema'
 import { type DateFormat, formatDate, type TimeFormat } from '../company/format'
 import { minutesText } from './attendanceValues'
 import { weekdayText } from './punchValues'
+import { Refused, refusedText } from './refusal'
 import { shiftClock } from './shiftValues'
 
 export type ExtraWork = components['schemas']['ExtraWorkView']
@@ -63,17 +63,11 @@ export function extraText(t: TFunction, work: ExtraWork): string {
   return t('time.extra.lineResult', { kind: kindText(t, work), result: resultOf(t, work), status })
 }
 
-/** A refusal of the server, with the values its text needs. */
-export class ExtraWorkRefused extends Error {
-  items: string[]
-  constructor(error: unknown) {
-    super(errorCode(error))
-    this.items = (error as { items?: string[] } | undefined)?.items ?? []
-  }
+export const refusal = (t: TFunction, error: Error | null, dateFormat: DateFormat) => {
+  if (!error) return ''
+  if (error.message === 'attendance.not-started') return refusedText(t, error, dateFormat)
+  return t(`error.${error.message}`, { minutes: error instanceof Refused ? error.items[0] : '', defaultValue: t('error.check') })
 }
-
-export const refusal = (t: TFunction, error: Error | null) =>
-  error ? t(`error.${error.message}`, { minutes: error instanceof ExtraWorkRefused ? error.items[0] : '', defaultValue: t('error.check') }) : ''
 
 /** After a change: the lists, the opened request, the days and my own pages. */
 export function useExtraWorkChanged() {

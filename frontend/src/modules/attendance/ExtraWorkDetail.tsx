@@ -11,7 +11,8 @@ import { Field, SelectField } from '../../components/Form'
 import { formatDate } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { minutesText } from './attendanceValues'
-import { ExtraWorkRefused, kindText, planOf, refusal, resultOf, statusLooks, useExtraWorkChanged } from './extraWork'
+import { kindText, planOf, refusal, resultOf, statusLooks, useExtraWorkChanged } from './extraWork'
+import { Refused } from './refusal'
 import { ExtraWorkForm } from './ExtraWorkForm'
 import { clockText } from './punchValues'
 
@@ -27,7 +28,7 @@ export function ExtraWorkDetail({ id, mine, close }: { id: string; mine?: boolea
     queryKey: ['extra-work', id],
     queryFn: async () => {
       const { data, error } = await api.GET('/api/v1/attendance/extra-work/{id}', { params: { path: { id } } })
-      if (!data) throw new ExtraWorkRefused(error)
+      if (!data) throw new Refused(error)
       return data
     },
   })
@@ -69,7 +70,7 @@ function Opened({ detail, mine, close }: { detail: Detail; mine?: boolean; close
           : what.path === 'cancel'
             ? await api.POST('/api/v1/attendance/extra-work/{id}/cancel', { params, body: { reason: what.reason } })
             : await api.POST('/api/v1/attendance/extra-work/{id}/decide', { params, body: { approve: what.approve, reason: what.reason } })
-      if (!response.ok) throw new ExtraWorkRefused(error)
+      if (!response.ok) throw new Refused(error)
     },
     onSuccess: async (_, what) => {
       toast.success(t(what.path === 'answer' ? (what.accept ? 'time.extra.accepted' : 'time.extra.declined') : what.path === 'cancel' ? 'time.extra.cancelled' : 'time.attendance.hr.saved'))
@@ -79,7 +80,7 @@ function Opened({ detail, mine, close }: { detail: Detail; mine?: boolean; close
       await changed()
     },
     onError: async (error) => {
-      setProblem(refusal(t, error))
+      setProblem(refusal(t, error, dateFormat))
       await changed() // somebody else may have changed it in the meantime
     },
   })

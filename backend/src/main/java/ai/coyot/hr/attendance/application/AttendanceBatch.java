@@ -57,8 +57,9 @@ public class AttendanceBatch {
     AttendanceBatch(PeopleLookup people, DailyAttendance daily, AttendanceDayRepository days, PunchRepository punches,
             AttendanceAlertSentRepository sent, WorkCalendar calendar, AttendanceRules rules,
             OrganizationLookup organization, Notifications notifications, TransactionTemplate transaction, Clock clock,
-            ObjectProvider<LeaveOnDays> leave) {
+            ObjectProvider<LeaveOnDays> leave, AttendanceStarts starts) {
         this.leave = leave;
+        this.starts = starts;
         this.people = people;
         this.daily = daily;
         this.days = days;
@@ -71,6 +72,8 @@ public class AttendanceBatch {
         this.transaction = transaction;
         this.clock = clock;
     }
+
+    private final AttendanceStarts starts;
 
     /** How far back a day may still have been open when it was last calculated: a night shift ends on the next day. */
     private static final int DAYS_STILL_ENDING = 2;
@@ -146,8 +149,12 @@ public class AttendanceBatch {
         var employed = people.employedDays(employeeId, from, to);
         var all = calendar.days(employeeId, from.minusDays(1), to.plusDays(1));
         var onLeave = leave.stream().findFirst().map(l -> l.approved(employeeId, from, to)).orElse(Map.of());
+        var startDates = starts.dates();
         for (var i = 1; i < all.size() - 1; i++) {
             var day = all.get(i);
+            if (startDates.isBefore(day.locationId(), day.date())) {
+                continue;
+            }
             var extra = Duty.last(Duty.extras(day));
             var shift = day.shift();
             // On a weekly off or holiday only the punch-out reminder applies, and only to someone who punched in.

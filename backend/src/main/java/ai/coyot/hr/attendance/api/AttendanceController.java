@@ -4,6 +4,7 @@ import ai.coyot.hr.attendance.application.AttendanceDashboard;
 import ai.coyot.hr.attendance.application.AttendanceDays;
 import ai.coyot.hr.attendance.application.AttendanceLocks;
 import ai.coyot.hr.attendance.application.AttendanceRules;
+import ai.coyot.hr.attendance.application.AttendanceStartSetup;
 import ai.coyot.hr.attendance.application.SetupCheck;
 import ai.coyot.hr.attendance.domain.ExtraShift;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -48,6 +49,9 @@ class AttendanceController {
     record DayDecision(@NotNull UUID employeeId, @NotNull LocalDate date, boolean approve, String reason) {
     }
 
+    record StartRequest(@NotNull UUID legalEntityId, LocalDate startsOn, @NotNull Long version) {
+    }
+
     record LockRequest(@NotNull UUID legalEntityId, @NotNull LocalDate month) {
     }
 
@@ -59,9 +63,11 @@ class AttendanceController {
     private final AttendanceLocks locks;
     private final SetupCheck setup;
     private final AttendanceDashboard dashboard;
+    private final AttendanceStartSetup starts;
 
     AttendanceController(AttendanceDays days, AttendanceRules rules, AttendanceLocks locks, SetupCheck setup,
-            AttendanceDashboard dashboard) {
+            AttendanceDashboard dashboard, AttendanceStartSetup starts) {
+        this.starts = starts;
         this.dashboard = dashboard;
         this.setup = setup;
         this.days = days;
@@ -137,6 +143,22 @@ class AttendanceController {
                 body.correctionMonthlyLimit(), body.dayOffNeedsApproval(), body.rulesFrom(), body.extraShifts(),
                 body.extraShiftCounts(), body.extraShiftLimited(), body.longDutyMinutes(), body.extraWorkAnswer(),
                 body.overtimeLateFirst(), body.weeklyOffBenefit(), body.holidayBenefit()));
+    }
+
+    @GetMapping("/attendance/starts")
+    List<AttendanceStartSetup.View> starts() {
+        return starts.list();
+    }
+
+    @GetMapping("/attendance/starts/preview")
+    AttendanceStartSetup.Preview previewStart(@RequestParam UUID legalEntityId, @RequestParam(required = false) LocalDate startsOn) {
+        return starts.preview(legalEntityId, startsOn);
+    }
+
+    @PutMapping("/attendance/starts")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void saveStart(@RequestBody StartRequest body) {
+        starts.save(body.legalEntityId(), body.startsOn(), body.version());
     }
 
     @GetMapping("/attendance/months")

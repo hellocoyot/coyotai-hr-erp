@@ -70,6 +70,7 @@ public class DailyAttendance {
     private final ModuleLookup modules;
     private final JdbcTemplate jdbc;
     private final PunchDating dating;
+    private final AttendanceStarts starts;
     private final ExtraShiftRepository extraShifts;
     private final ExtraWorkEventRepository history;
     private final org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave;
@@ -79,7 +80,7 @@ public class DailyAttendance {
             AttendanceRules rules, AttendanceLocks locks, PeopleLookup people, OrganizationLookup organization,
             Approvals approvals, Clock clock, ai.coyot.hr.attendance.infrastructure.AttendanceCorrectionRepository corrections,
             CorrectionPayload payload, ModuleLookup modules, JdbcTemplate jdbc,
-            PunchDating dating, ExtraShiftRepository extraShifts, ExtraWorkEventRepository history,
+            PunchDating dating, AttendanceStarts starts, ExtraShiftRepository extraShifts, ExtraWorkEventRepository history,
             org.springframework.beans.factory.ObjectProvider<LeaveOnDays> leave,
             org.springframework.context.ApplicationEventPublisher events) {
         this.events = events;
@@ -87,6 +88,7 @@ public class DailyAttendance {
         this.extraShifts = extraShifts;
         this.history = history;
         this.dating = dating;
+        this.starts = starts;
         this.jdbc = jdbc;
         this.modules = modules;
         this.calendar = calendar;
@@ -104,7 +106,7 @@ public class DailyAttendance {
 
     /**
      * Calculates (again) the days of one person from {@code from} to {@code to}. Days in the future and days in a locked
-     * month are left alone. A day on which Attendance was switched off stays empty, unless it has a punch or an approved
+     * month are left alone. A day before the company's "Attendance starts on" date is empty. A day on which Attendance was switched off stays empty, unless it has a punch or an approved
      * correction. Returns how many days were written. No permission check: callers do that.
      */
     @Transactional
@@ -138,6 +140,7 @@ public class DailyAttendance {
         var around = new Around(employeeId, worked, byDay, extraRows.keySet());
         var longest = longestDuties(around, from, to, zones);
         var onLeave = leave.stream().findFirst().map(l -> l.approved(employeeId, from, to)).orElse(Map.of());
+        var startDates = starts.dates();
         var breaks = modules.breaksOf(TenantContext.current().tenantId(), "attendance");
         for (var day : worked) {
             var dayRules = rulesByDay.apply(day.date());
@@ -161,6 +164,16 @@ public class DailyAttendance {
             var today = now.atZone(zone).toLocalDate();
             if (day.date().isAfter(today) || locks.isLockedFor(employeeId, day.date())
                     || (existing != null && locks.isLockedAt(existing.getLocationId(), day.date()))) {
+                continue;
+            }
+            if (startDates.isBefore(location, day.date())) {
+                forget(extraRows.get(day.date()));
+                requests.stream().filter(c -> c.getWorkDate().equals(day.date()) && c.getStatus() == AttendanceCorrection.Status.OPEN
+                        && c.getApprovalRequestId() != null).forEach(c -> approvals.cancelBySystem(c.getApprovalRequestId()));
+                if (existing != null) {
+                    remove(existing);
+                    written++;
+                }
                 continue;
             }
             var entries = new ArrayList<Entry>();
@@ -191,13 +204,7 @@ public class DailyAttendance {
                     continue;
                 }
                 if (day.kind() == WorkCalendar.Kind.WORKING) {
-                    cancelPending(existing.getOvertimeStatus(), existing.getOvertimeRequestId());
-                    cancelPending(existing.getDayOffStatus(), existing.getDayOffRequestId());
-                    days.delete(existing);
-                    if (existing.isWorkedOnOffDay()) {
-                        days.flush();
-                        dayOffWorkChanged(existing);
-                    }
+                    remove(existing);
                     written++;
                     continue;
                 }
@@ -231,6 +238,17 @@ public class DailyAttendance {
         requests.stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.OPEN && c.getApprovalRequestId() != null)
                 .forEach(c -> approvals.refresh(c.getApprovalRequestId(), payload.of(c)));
         return written;
+    }
+
+    /** Takes the result of a day away, with what still waited for a decision. */
+    private void remove(AttendanceDay row) {
+        cancelPending(row.getOvertimeStatus(), row.getOvertimeRequestId());
+        cancelPending(row.getDayOffStatus(), row.getDayOffRequestId());
+        days.delete(row);
+        days.flush();
+        if (row.isWorkedOnOffDay()) {
+            dayOffWorkChanged(row);
+        }
     }
 
     /** One task at a time for one person, until the transaction ends. For the leave module, which takes the same turn. */
@@ -347,17 +365,31 @@ public class DailyAttendance {
         days.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employeeId, from, to).forEach(d -> chosen.add(d.getWorkDate()));
         punches.findFirstByEmployeeIdAndCancelledFalseOrderByBusinessDateAscPunchedAtAsc(employeeId).map(Punch::getBusinessDate)
                 .ifPresent(first -> (first.isBefore(from) ? from : first).datesUntil(to.plusDays(1)).forEach(chosen::add));
+        // A punch may also have left or joined a day just outside the stretch.
+        return recalculateDays(employeeId, chosen);
+    }
+
+    /** These days and no others; days in a row go together. */
+    @Transactional
+    public int recalculateDays(UUID employeeId, java.util.SortedSet<LocalDate> chosen) {
+        var left = new java.util.TreeSet<>(chosen);
         var count = 0;
-        // Days in a row go together. A punch may also have left or joined a day just outside the stretch.
-        while (!chosen.isEmpty()) {
-            var start = chosen.pollFirst();
+        while (!left.isEmpty()) {
+            var start = left.pollFirst();
             var end = start;
-            while (!start.isBefore(from) && end.isBefore(to) && chosen.remove(end.plusDays(1))) {
+            while (end.isBefore(start.plusDays(MOST_DAYS)) && left.remove(end.plusDays(1))) {
                 end = end.plusDays(1);
             }
             count += recalculate(employeeId, start, end);
         }
         return count;
+    }
+
+    /** The company has no start date any more: the days up to {@code to} count again from the person's first punch on. */
+    @Transactional
+    public void startRemoved(UUID employeeId, LocalDate to) {
+        var last = to.isAfter(lastDay()) ? lastDay() : to;
+        again(employeeId, last.minusDays(MOST_DAYS), last, false);
     }
 
     private java.util.Optional<LocalDate> stretch(UUID employeeId, LocalDate from) {

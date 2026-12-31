@@ -12,6 +12,7 @@ import { MonthGrid } from '../../components/MonthGrid'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, type TimeFormat } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { blockedText, Refused, refusedText } from './refusal'
 import { addDays, byDay, clockText, newestFirst, nextKind, punchSpan, weekdayText, whereAmI, type Place, type PunchView } from './punchValues'
 
 /** Me → Punch in and out: the time now at my branch, the button for the next punch, and my latest punches. */
@@ -60,7 +61,7 @@ export function PunchPage() {
         }
       }
       const { data, error, response } = await api.POST('/api/v1/me/punches', { body: { kind, ...place } })
-      if (!data) throw new Error(errorCode(error) === 'unknown' ? String(response.status) : errorCode(error))
+      if (!data) throw errorCode(error) === 'unknown' ? new Error(String(response.status)) : new Refused(error)
       return data
     },
     onSuccess: (result) => {
@@ -74,7 +75,7 @@ export function PunchPage() {
     },
     onError: (error) => {
       const code = error.message
-      setNote({ text: code.startsWith('time.punch.gps.') ? t(code) : t(`error.${code}`, t('error.unknown')), warning: true })
+      setNote({ text: code.startsWith('time.punch.gps.') ? t(code) : refusedText(t, error, dateFormat), warning: true })
     },
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['punch'] }), queryClient.invalidateQueries({ queryKey: ['me'] })]),
   })
@@ -152,7 +153,7 @@ export function PunchPage() {
               {data.blocked && (
                 <Card className="gap-1 border-warning/25 bg-warning-soft p-5 text-warning" role="alert">
                   <h2 className="text-[1.0625rem] leading-snug font-semibold">{t('time.punch.blockedTitle')}</h2>
-                  <p className="text-sm">{t(`error.${data.blocked}`, t('error.unknown'))}</p>
+                  <p className="text-sm">{blockedText(t, data.blocked, data.startsOn, dateFormat)}</p>
                 </Card>
               )}
             </div>

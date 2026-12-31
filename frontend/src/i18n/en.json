@@ -401,7 +401,8 @@
     "attendance": {
       "range": "Choose at most 62 days, with the first day before the last.",
       "no-record": "You have no employee record, so there is no attendance to show.",
-      "no-day": "That day has not been calculated."
+      "no-day": "That day has not been calculated.",
+      "not-started": "Attendance starts on {{date}}."
     },
     "correction": {
       "fields": "Fill in the day and each time.",
@@ -553,6 +554,11 @@
       "too-late": "An optional holiday can be changed until the day before. Ask HR.",
       "weekly-off": "That day is a weekly off already.",
       "limit": "All optional holidays for the year are picked. Undo one first."
+    },
+    "start": {
+      "date": "Choose a date after 1999 and at most one year from today.",
+      "locked": "This would change days in a locked month. A Company admin can unlock it first:",
+      "approved": "These people have approved overtime, a comp off or planned extra work before this date. Choose an earlier date, or cancel that work first:"
     }
   },
   "company": {
@@ -2647,7 +2653,18 @@
       "longDuty": "Long duty: {{time}}",
       "halfLeave": "Half day of leave",
       "halfUnpaidLeave": "Half day of unpaid leave",
-      "workedOnLeave": "Worked on leave"
+      "workedOnLeave": "Worked on leave",
+      "start": {
+        "title": "Attendance starts on",
+        "about": "Days before this date stay empty.",
+        "date": "First day",
+        "save": "Save the date",
+        "saved": "Saved.",
+        "empties": "Saved days that become empty: {{days}} (people: {{people}}). Their punches stay saved, but do not count. Correction and approval requests that still wait for these days are closed.",
+        "fills": "The days from {{from}} on count now. A working day without a punch becomes Absent.",
+        "removed": "There is no start date any more. The days before {{date}} count again, from the first punch of each person on.",
+        "agree": "Yes, save the date"
+      }
     },
     "correction": {
       "title": "Ask for a correction",

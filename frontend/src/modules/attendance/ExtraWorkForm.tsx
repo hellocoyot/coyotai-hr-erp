@@ -9,7 +9,8 @@ import { Field, SelectField } from '../../components/Form'
 import { useSettled } from '../../components/useSettled'
 import { useCompanySettings } from '../company/useCompanySettings'
 import { PersonSearch } from '../employee/PersonSearch'
-import { type ExtraWork, type ExtraWorkKind, ExtraWorkRefused, planOf, refusal, useExtraWorkChanged } from './extraWork'
+import { type ExtraWork, type ExtraWorkKind, planOf, refusal, useExtraWorkChanged } from './extraWork'
+import { Refused } from './refusal'
 import { todayText } from './punchValues'
 import { clock, shiftClock } from './shiftValues'
 
@@ -25,6 +26,7 @@ export function ExtraWorkForm({ work, extraShifts, shifts, close, done }: { work
   const { t } = useTranslation()
   const settings = useCompanySettings().data
   const timeFormat = settings?.timeFormat ?? 'H24'
+  const dateFormat = settings?.dateFormat ?? 'DAY_MONTH_YEAR'
   const changed = useExtraWorkChanged()
   const [person, setPerson] = useState({ id: work?.employeeId ?? '', label: '' })
   const [date, setDate] = useState(() => work?.date ?? todayText(new Date()))
@@ -42,7 +44,7 @@ export function ExtraWorkForm({ work, extraShifts, shifts, close, done }: { work
     retry: false,
     queryFn: async () => {
       const { data, error } = await api.GET('/api/v1/attendance/extra-work/day', { params: { query: { employeeId: person.id, date } } })
-      if (!data) throw new ExtraWorkRefused(error)
+      if (!data) throw new Refused(error)
       return data
     },
   })
@@ -63,7 +65,7 @@ export function ExtraWorkForm({ work, extraShifts, shifts, close, done }: { work
     retry: false,
     queryFn: async () => {
       const { data, error } = await api.POST('/api/v1/attendance/extra-work/check', { body: JSON.parse(settled) as Body })
-      if (!data) throw new ExtraWorkRefused(error)
+      if (!data) throw new Refused(error)
       return data
     },
   })
@@ -72,24 +74,24 @@ export function ExtraWorkForm({ work, extraShifts, shifts, close, done }: { work
       const { error, response } = work
         ? await api.PUT('/api/v1/attendance/extra-work/{id}', { params: { path: { id: work.id } }, body })
         : await api.POST('/api/v1/attendance/extra-work', { body })
-      if (!response.ok) throw new ExtraWorkRefused(error)
+      if (!response.ok) throw new Refused(error)
     },
     onSuccess: async () => {
       toast.success(t(work ? 'time.extra.changed' : 'time.extra.sent'))
       await changed()
       done()
     },
-    onError: (error) => setProblem(refusal(t, error)),
+    onError: (error) => setProblem(refusal(t, error, dateFormat)),
   })
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     const missing = !person.id ? 'person' : !date ? 'date' : isShift && !shiftId ? 'shift' : !wanted ? 'times' : reason.trim().length < 3 ? 'reason' : ''
-    setProblem(day.isError ? refusal(t, day.error) : missing ? t(`error.extra.${missing}`) : '')
+    setProblem(day.isError ? refusal(t, day.error, dateFormat) : missing ? t(`error.extra.${missing}`) : '')
     if (!missing && wanted && !day.isError) send.mutate({ ...wanted, reason: reason.trim() })
   }
   // The answer belongs to what is typed now, not to what was typed a moment ago.
   const current = complete && settled === JSON.stringify(wanted)
-  const refused = problem || (day.isError ? refusal(t, day.error) : current && check.isError ? refusal(t, check.error) : '')
+  const refused = problem || (day.isError ? refusal(t, day.error, dateFormat) : current && check.isError ? refusal(t, check.error, dateFormat) : '')
   const found = current ? check.data : undefined
   const touched = () => setProblem('')
   return (

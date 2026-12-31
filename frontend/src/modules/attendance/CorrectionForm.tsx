@@ -8,6 +8,7 @@ import { api, errorCode } from '../../api/client'
 import { Field, SelectField, TextareaField } from '../../components/Form'
 import { formatDate, formatTime } from '../company/format'
 import { useCompanySettings } from '../company/useCompanySettings'
+import { blockedText, Refused, refusedText } from './refusal'
 import { blankCorrection, correctionBody, correctionProblem, dateOfTime, type CorrectionDay, type CorrectionValues, type Effect } from './correctionValues'
 
 /** Ask for a day to be put right: change its punches, or keep them and ask that the day not count against you. */
@@ -61,14 +62,15 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
     toast.success(t(message))
     close()
   }
-  const fail = (error: Error) => setProblem(t(`error.${error.message}`, t('error.unknown')))
+  const dateFormat = settings.data?.dateFormat ?? 'DAY_MONTH_YEAR'
+  const fail = (error: Error) => setProblem(refusedText(t, error, dateFormat))
   const send = useMutation({
     mutationFn: async () => {
       const body = correctionBody(values)
       const { error, response } = open
         ? await api.PUT('/api/v1/me/corrections/{id}', { params: { path: { id: open.id } }, body })
         : await api.POST('/api/v1/me/corrections', { body })
-      if (!response.ok) throw new Error(errorCode(error))
+      if (!response.ok) throw new Refused(error)
     },
     onSuccess: () => done('time.correction.sent'),
     onError: fail,
@@ -76,7 +78,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
   const withdraw = useMutation({
     mutationFn: async () => {
       const { error, response } = await api.POST('/api/v1/me/corrections/{id}/withdraw', { params: { path: { id: open!.id } } })
-      if (!response.ok) throw new Error(errorCode(error))
+      if (!response.ok) throw new Refused(error)
     },
     onSuccess: () => done('time.correction.withdrawn'),
     onError: fail,
@@ -99,7 +101,7 @@ function DayForm({ day, close }: { day: CorrectionDay; close: () => void }) {
           {day.punches.length === 0 ? t('time.correction.noPunches') : newest.map(punchText).join(' · ')}
         </p>
       )}
-      {day.blocked && <p role="alert">{t(`error.${day.blocked}`, t('error.unknown'))}</p>}
+      {day.blocked && <p role="alert">{blockedText(t, day.blocked, day.startsOn, dateFormat)}</p>}
       {open && <p className="text-sm">{t(`time.correction.status.${open.status}`)}</p>}
       {editable && (
         <>

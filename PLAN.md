@@ -443,7 +443,7 @@ On their **own** record everyone except a Company admin acts as an ordinary empl
 - **(added)** Month-end attendance lock before payroll
 
 #### 2.3b "Attendance starts on" date — (added, owner's request 2026-12-31; not in the requirements)
-Spec: `docs/specs/2.3b-attendance-start-date.md` (draft, 6 questions for the owner; not built). Days before the date stay empty, and the month can still be locked.
+Spec: `docs/specs/2.3b-attendance-start-date.md` (built 2026-12-31; the owner tries it next). One date for each legal company, in Setup → Attendance rules. Days before the date stay empty, and the month can still be locked.
 
 #### 2.4 Corrections — module 5
 Attendance regularization · Attendance correction requests (through the approval engine; optional monthly limits)

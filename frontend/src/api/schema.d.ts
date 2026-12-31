@@ -724,6 +724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/starts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["starts"];
+        put: operations["saveStart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/rules": {
         parameters: {
             query?: never;
@@ -3700,6 +3716,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/starts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/setup-check": {
         parameters: {
             query?: never;
@@ -4517,6 +4549,14 @@ export interface components {
             employeeIdDigits?: number;
             /** Format: int64 */
             version?: number;
+        };
+        StartRequest: {
+            /** Format: uuid */
+            legalEntityId: string;
+            /** Format: date */
+            startsOn?: string;
+            /** Format: int64 */
+            version: number;
         };
         RulesRequest: {
             /** Format: int32 */
@@ -5569,6 +5609,8 @@ export interface components {
             timeZone?: string;
             branchName?: string;
             blocked?: string;
+            /** Format: date */
+            startsOn?: string;
             gpsRequired: boolean;
             /** Format: int32 */
             radiusMetres: number;
@@ -5746,6 +5788,8 @@ export interface components {
             date: string;
             punches: components["schemas"]["CorrectionPunch"][];
             blocked?: string;
+            /** Format: date */
+            startsOn?: string;
             canRegularize: boolean;
             hasMarks: boolean;
             nextMorningUntil?: string;
@@ -6653,6 +6697,22 @@ export interface components {
             unpaidLeaveDays: number;
             /** Format: int32 */
             dayOffExtraPayMinutes: number;
+        };
+        AttendanceStartView: {
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** Format: date */
+            startsOn?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AttendanceStartPreview: {
+            /** Format: int32 */
+            emptiedDays: number;
+            /** Format: int32 */
+            emptiedPeople: number;
+            fills: boolean;
         };
         AttendanceSetupProblem: {
             /** @enum {string} */
@@ -8356,6 +8416,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    starts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceStartView"][];
+                };
+            };
+        };
+    };
+    saveStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRequest"];
             };
         };
         responses: {
@@ -13746,6 +13848,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttendanceTotals"][];
+                };
+            };
+        };
+    };
+    previewStart: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+                startsOn?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceStartPreview"];
                 };
             };
         };

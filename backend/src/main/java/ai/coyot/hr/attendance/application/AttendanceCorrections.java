@@ -91,6 +91,8 @@ public class AttendanceCorrections {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PunchLine> punches,
             /** Why nothing can be asked for this day, when so. */
             String blocked,
+            /** With "attendance.not-started": the day attendance starts. */
+            LocalDate startsOn,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canRegularize,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasMarks,
             /** Only when the day's shift runs past midnight: a punch-in up to this time (HH:mm) is on the next date. */
@@ -111,6 +113,7 @@ public class AttendanceCorrections {
     private final DailyAttendance daily;
     private final WorkCalendar calendar;
     private final AttendanceLocks locks;
+    private final AttendanceStarts starts;
     private final AttendanceRules rules;
     private final CorrectionPayload payload;
     private final PeopleLookup people;
@@ -121,7 +124,7 @@ public class AttendanceCorrections {
 
     AttendanceCorrections(AttendanceCorrectionRepository requests, AttendanceCorrectionLineRepository lines,
             AttendanceDayRepository days, PunchRepository punches, PunchDating dating, DailyAttendance daily,
-            WorkCalendar calendar, AttendanceLocks locks, AttendanceRules rules, CorrectionPayload payload,
+            WorkCalendar calendar, AttendanceLocks locks, AttendanceStarts starts, AttendanceRules rules, CorrectionPayload payload,
             PeopleLookup people, OrganizationLookup organization, Approvals approvals, TransactionTemplate transaction,
             Clock clock) {
         this.requests = requests;
@@ -132,6 +135,7 @@ public class AttendanceCorrections {
         this.daily = daily;
         this.calendar = calendar;
         this.locks = locks;
+        this.starts = starts;
         this.rules = rules;
         this.payload = payload;
         this.people = people;
@@ -158,7 +162,8 @@ public class AttendanceCorrections {
             throw new AttendanceException("attendance.range");
         }
         return transaction.execute(tx -> {
-            var blocked = blocked(me, date);
+            var startsOn = starts.after(me, date).orElse(null);
+            var blocked = startsOn != null ? AttendanceStarts.NOT_STARTED : blocked(me, date);
             var row = days.findByEmployeeIdAndWorkDate(me, date).orElse(null);
             var list = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(me, date, date).stream()
                     .filter(p -> !p.isCancelled()).map(p -> {
@@ -170,7 +175,7 @@ public class AttendanceCorrections {
                     .stream().filter(c -> c.getStatus() == AttendanceCorrection.Status.OPEN).toList())
                     .stream().findFirst().orElse(null);
             var times = times(me, date);
-            return new Day(date, list, blocked, blocked == null && canRegularize(me, date),
+            return new Day(date, list, blocked, startsOn, blocked == null && canRegularize(me, date),
                     row != null && (row.getLateMinutes() > 0 || row.getEarlyMinutes() > 0),
                     text(times.inUntil()), text(times.outUntil()), text(times.inFrom()),
                     row == null ? null : row.getStatus().name(), open);
@@ -183,6 +188,7 @@ public class AttendanceCorrections {
         return transaction.execute(tx -> {
             var date = ask.date();
             require(blocked(me, date));
+            starts.requireStarted(me, date);
             if (!requests.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAscCreatedAtAsc(me, date, date).stream()
                     .filter(c -> c.getStatus() == AttendanceCorrection.Status.OPEN).toList().isEmpty()) {
                 throw new AttendanceException("correction.open");
@@ -214,6 +220,7 @@ public class AttendanceCorrections {
                 throw new AttendanceException("correction.not-sent-back");
             }
             require(blocked(me, request.getWorkDate()));
+            starts.requireStarted(me, request.getWorkDate());
             lines.deleteAll(lines.findByCorrectionIdOrderByLocalAtAsc(id));
             lines.flush();
             var saved = fill(request, ask, reason, me);

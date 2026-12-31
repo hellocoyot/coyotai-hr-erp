@@ -65,13 +65,14 @@ public class NoShift {
     private final AttendanceDayRepository days;
     private final ExtraShiftRepository extras;
     private final AttendanceLocks locks;
+    private final AttendanceStarts starts;
     private final RoleLookup roles;
     private final Notifications notifications;
     private final Clock clock;
 
     NoShift(PeopleLookup people, OrganizationLookup organization, EmployeeShiftRepository employeeShifts,
             LocationDefaultShiftRepository defaults, AttendanceDayRepository days, ExtraShiftRepository extras, AttendanceLocks locks,
-            RoleLookup roles, Notifications notifications, Clock clock) {
+            AttendanceStarts starts, RoleLookup roles, Notifications notifications, Clock clock) {
         this.people = people;
         this.organization = organization;
         this.employeeShifts = employeeShifts;
@@ -79,6 +80,7 @@ public class NoShift {
         this.days = days;
         this.extras = extras;
         this.locks = locks;
+        this.starts = starts;
         this.roles = roles;
         this.notifications = notifications;
         this.clock = clock;
@@ -151,7 +153,7 @@ public class NoShift {
         return out;
     }
 
-    /** The people who work today and have neither a shift of their own nor a branch default. */
+    /** The people who work today and have neither a shift of their own nor a branch default. Before attendance starts nobody needs one. */
     List<UUID> withoutShift(LocalDate today) {
         var own = new HashMap<UUID, EmployeeShift>();
         employeeShifts.findAll().stream().filter(s -> !s.getValidFrom().isAfter(today))
@@ -159,7 +161,9 @@ public class NoShift {
         var usual = new HashMap<UUID, LocationDefaultShift>();
         defaults.findAll().stream().filter(d -> !d.getValidFrom().isAfter(today))
                 .sorted(Comparator.comparing(LocationDefaultShift::getValidFrom)).forEach(d -> usual.put(d.getLocationId(), d));
-        return people.termsOn(today).entrySet().stream().filter(e -> e.getValue().branchId() != null).filter(e -> {
+        var startDates = starts.dates();
+        return people.termsOn(today).entrySet().stream().filter(e -> e.getValue().branchId() != null
+                && !startDates.isBefore(e.getValue().branchId(), today)).filter(e -> {
             var mine = own.get(e.getKey());
             var branch = usual.get(e.getValue().branchId());
             return (mine == null || mine.getShiftId() == null) && (branch == null || branch.getShiftId() == null);

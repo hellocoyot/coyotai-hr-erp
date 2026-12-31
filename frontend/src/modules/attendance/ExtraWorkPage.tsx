@@ -12,7 +12,8 @@ import { EmptyState } from '../../components/EmptyState'
 import { Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { Pager } from '../../components/Pager'
-import { type ExtraWorkKind, ExtraWorkRefused, type ExtraWorkStatus, KINDS, refusal, STATUSES } from './extraWork'
+import { type ExtraWorkKind, type ExtraWorkStatus, KINDS, refusal, STATUSES } from './extraWork'
+import { Refused } from './refusal'
 import { ExtraWorkDetail } from './ExtraWorkDetail'
 import { ExtraWorkForm } from './ExtraWorkForm'
 import { ExtraWorkLines } from './ExtraWorkLines'
@@ -43,7 +44,7 @@ export function ExtraWorkPage() {
           },
         },
       })
-      if (!data) throw new ExtraWorkRefused(error)
+      if (!data) throw new Refused(error)
       return data
     },
   })
@@ -92,7 +93,7 @@ export function ExtraWorkPage() {
           <Skeleton className="h-32 w-full" />
         </div>
       )}
-      {list.isError && <p role="alert">{refusal(t, list.error)}</p>}
+      {list.isError && <p role="alert">{refusal(t, list.error, 'DAY_MONTH_YEAR')}</p>}
       {list.data?.items.length === 0 && <EmptyState icon={AlarmClockPlus}>{t('time.extra.none')}</EmptyState>}
       {!!list.data?.items.length && (
         <Card className="gap-0 overflow-hidden py-0">

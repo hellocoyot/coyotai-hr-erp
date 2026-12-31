@@ -101,6 +101,8 @@ public class PunchService {
             String branchName,
             /** Why punching is not possible now (a code the screen translates); empty when it is. */
             String blocked,
+            /** With "attendance.not-started": the day attendance starts. */
+            LocalDate startsOn,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean gpsRequired,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int radiusMetres,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<View> punches) {
@@ -122,11 +124,12 @@ public class PunchService {
     private final JdbcTemplate jdbc;
     private final DailyAttendance daily;
     private final AttendanceLocks locks;
+    private final AttendanceStarts starts;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     PunchService(PunchRepository punches, PunchRuleService rules, PeopleLookup people, OrganizationLookup organization,
-            PunchDating dating, JdbcTemplate jdbc, DailyAttendance daily, AttendanceLocks locks, TransactionTemplate transaction,
+            PunchDating dating, JdbcTemplate jdbc, DailyAttendance daily, AttendanceLocks locks, AttendanceStarts starts, TransactionTemplate transaction,
             Clock clock) {
         this.punches = punches;
         this.rules = rules;
@@ -136,6 +139,7 @@ public class PunchService {
         this.jdbc = jdbc;
         this.daily = daily;
         this.locks = locks;
+        this.starts = starts;
         this.transaction = transaction;
         this.clock = clock;
     }
@@ -149,16 +153,17 @@ public class PunchService {
         return transaction.execute(tx -> {
             var found = whereIWork(me, now, null);
             if (found.blocked() != null) {
-                return new MyDay(now, LocalDate.now(clock), null, null, found.blocked(), false, 0, List.of());
+                return new MyDay(now, LocalDate.now(clock), null, null, found.blocked(), null, false, 0, List.of());
             }
             var zone = found.zone();
             var local = now.atZone(zone);
             var rule = rules.ruleOf(found.place().id());
             var gps = rule.gpsRequired() && !rules.isExempt(me);
-            var blocked = deviceBlock(rule, device);
             var businessDate = dating.dayOf(me, next(me, local.toLocalDateTime()), local.toLocalDateTime());
+            var startsOn = starts.after(me, businessDate).orElse(null);
+            var blocked = startsOn != null ? AttendanceStarts.NOT_STARTED : deviceBlock(rule, device);
             var mine = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(me, businessDate, businessDate);
-            return new MyDay(now, local.toLocalDate(), zone.getId(), found.place().name(), blocked, gps,
+            return new MyDay(now, local.toLocalDate(), zone.getId(), found.place().name(), blocked, startsOn, gps,
                     found.place().radiusMetres(), views(mine));
         });
     }
@@ -186,6 +191,7 @@ public class PunchService {
             var distance = checkPlace(rule.gpsRequired() && !rules.isExempt(me), branch, place);
             var local = now.atZone(found.zone());
             var businessDate = dating.dayOf(me, kind, local.toLocalDateTime());
+            starts.requireStarted(me, businessDate);
             var earlier = punches.findByEmployeeIdAndBusinessDateBetweenOrderByPunchedAtAscIdAsc(me, businessDate, businessDate)
                     .stream().filter(p -> !p.isCancelled()).reduce((a, b) -> b);
             var punch = new Punch(me, branch.id(), kind, now, businessDate,
@@ -315,7 +321,7 @@ public class PunchService {
                     dating.dayOf(employeeId, kind, at.toLocalDateTime()), Punch.Source.HR);
             punch.setReason(why);
             punch.touch(scope.userId(), now);
-            locks.requireOpen(employeeId, punch.getBusinessDate());
+            locks.requireOpenAndStarted(employeeId, punch.getBusinessDate());
             var id = punches.saveAndFlush(punch).getId();
             daily.punchesChanged(employeeId, punch.getBusinessDate());
             return id;

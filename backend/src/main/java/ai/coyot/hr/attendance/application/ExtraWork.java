@@ -255,7 +255,7 @@ public class ExtraWork {
         if (day.locationId() == null || !people.employedDays(id, date, date).contains(date)) {
             throw new AttendanceException("extra.not-employed");
         }
-        locks.requireOpen(id, date);
+        locks.requireOpenAndStarted(id, date);
         var rule = rules.byDay().apply(date);
         ExtraShift.Benefit benefit = null;
         LocalDateTime start;
@@ -463,7 +463,7 @@ public class ExtraWork {
 
     /** The day may have changed since it was asked: another shift, no longer a day off, a locked month. */
     private void accept(ExtraShift row, ExtraShift.Benefit benefit) {
-        locks.requireOpen(row.getEmployeeId(), row.getWorkDate());
+        locks.requireOpenAndStarted(row.getEmployeeId(), row.getWorkDate());
         if (calendar.with(calendar.day(row.getEmployeeId(), row.getWorkDate()), row, row.getId()).isEmpty()) {
             throw new AttendanceException("extra.day-changed");
         }

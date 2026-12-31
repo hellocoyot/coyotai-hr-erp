@@ -5,12 +5,15 @@ import { toast } from 'sonner'
 import { api, errorCode } from '../../api/client'
 import { Button, Field, TextareaField } from '../../components/Form'
 import { PersonSearch } from '../employee/PersonSearch'
+import { useCompanySettings } from '../company/useCompanySettings'
+import { Refused, refusedText } from './refusal'
 import { addProblem, blankAdd, cancelProblem, type AddValues, type PunchView } from './punchValues'
 
 /** HR adds a punch for someone: who, in or out, the day and the time on the branch's clock, and why. */
 export function AddPunchForm({ day, close }: { day: string; close: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const dateFormat = useCompanySettings().data?.dateFormat ?? 'DAY_MONTH_YEAR'
   const [values, setValues] = useState<AddValues>(blankAdd(day))
   const [label, setLabel] = useState('')
   const [problem, setProblem] = useState('')
@@ -18,14 +21,14 @@ export function AddPunchForm({ day, close }: { day: string; close: () => void })
   const save = useMutation({
     mutationFn: async () => {
       const { error, response } = await api.POST('/api/v1/punches', { body: { ...values, reason: values.reason.trim() } })
-      if (!response.ok) throw new Error(errorCode(error))
+      if (!response.ok) throw new Refused(error)
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['punches'] })
       toast.success(t('time.punch.hr.added'))
       close()
     },
-    onError: (error) => setProblem(t(`error.${error.message}`, t('error.unknown'))),
+    onError: (error) => setProblem(refusedText(t, error, dateFormat)),
   })
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

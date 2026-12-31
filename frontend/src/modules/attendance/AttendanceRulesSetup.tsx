@@ -14,6 +14,7 @@ import { CheckField, Field, SelectField } from '../../components/Form'
 import { PageHeader } from '../../components/PageHeader'
 import { SaveBar, SectionCard } from '../../components/SectionCard'
 import { useCan } from '../tenancy/useCompanies'
+import { AttendanceStart } from './AttendanceStart'
 import { minutesOfHours } from './shiftValues'
 
 type Rules = components['schemas']['AttendanceRulesView']
@@ -34,6 +35,7 @@ export function AttendanceRulesSetup() {
   return (
     <>
       <PageHeader title={t('setup.tabs.attendance-rules')} description={t('time.attendance.rules.about')} />
+      <AttendanceStart />
       {rules.isPending && (
         <div role="status" aria-label={t('app.loading')}>
           <Skeleton className="h-24 w-full" />

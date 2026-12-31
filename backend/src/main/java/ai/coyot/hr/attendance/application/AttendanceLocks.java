@@ -51,6 +51,7 @@ public class AttendanceLocks {
     }
 
     private final AttendanceLockRepository locks;
+    private final AttendanceStarts starts;
     private final PeopleLookup people;
     private final OrganizationLookup organization;
     private final AuditLog audit;
@@ -63,11 +64,12 @@ public class AttendanceLocks {
     private final ObjectProvider<DailyAttendance> daily;
     private final ObjectProvider<LeaveOnDays> leave;
 
-    AttendanceLocks(AttendanceLockRepository locks, PeopleLookup people, OrganizationLookup organization,
+    AttendanceLocks(AttendanceLockRepository locks, AttendanceStarts starts, PeopleLookup people, OrganizationLookup organization,
             AuditLog audit, TransactionTemplate transaction, Clock clock, AttendanceDayRepository days,
             AttendanceCorrectionRepository corrections, ObjectProvider<DailyAttendance> daily,
             ExtraShiftRepository extraShifts, ObjectProvider<LeaveOnDays> leave) {
         this.leave = leave;
+        this.starts = starts;
         this.extraShifts = extraShifts;
         this.days = days;
         this.corrections = corrections;
@@ -128,6 +130,12 @@ public class AttendanceLocks {
         if (isLockedFor(employeeId, day)) {
             throw new AttendanceException("month.locked");
         }
+    }
+
+    /** Refuses new punches and extra work on a locked day, and on a day before attendance starts. */
+    void requireOpenAndStarted(UUID employeeId, LocalDate day) {
+        requireOpen(employeeId, day);
+        starts.requireStarted(employeeId, day);
     }
 
     // ----- Setup → Attendance rules -----
