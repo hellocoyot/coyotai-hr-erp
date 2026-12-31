@@ -63,6 +63,12 @@ test('an employee asks for a correction and it is approved', async ({ page, requ
   await page.getByLabel('Employment type *').selectOption({ label: 'Permanent' })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('main').getByText('Active', { exact: true })).toBeVisible()
+  // A day shift, whatever the branch has: on a night shift 09:00 belongs to the next morning, which may still be to come.
+  await page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Shift', exact: true }) }).getByRole('button', { name: 'Change' }).click()
+  await page.getByRole('dialog').getByLabel('Shift').selectOption({ label: 'Day shift (09:00–18:00)' })
+  await page.getByRole('dialog').getByLabel('Starts on *').fill(yesterday())
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/^Day shift · 09:00–18:00$/)).toBeVisible()
   await page.getByRole('tab', { name: 'Access' }).click()
   await page.getByRole('button', { name: 'Invite to sign in' }).click()
   await expect(page.getByText(`Invitation sent to ${email}`, { exact: true })).toBeVisible()
