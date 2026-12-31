@@ -318,21 +318,46 @@ public class DailyAttendance {
         var ids = new java.util.LinkedHashSet<>(days.employeesWithShiftSince(shiftId, from));
         extraShifts.agreedWithShift(shiftId, from).forEach(e -> ids.add(e.getEmployeeId()));
         for (var id : ids) {
-            count += calendarChanged(id, start, to);
+            count += again(id, start, to, true);
         }
         return count;
     }
 
-    /** One person from a date up to today (at most the last 400 days), when they have any calculated days. */
+    /**
+     * One person from a date up to today (at most the last 400 days), when they have any calculated days. The empty days
+     * before their first punch stay empty.
+     */
     @Transactional
     public void recalculateFrom(UUID employeeId, LocalDate from) {
-        stretch(employeeId, from).ifPresent(start -> recalculate(employeeId, start, lastDay()));
+        stretch(employeeId, from).ifPresent(start -> again(employeeId, start, lastDay(), false));
     }
 
     /** The same after a change of shift, branch or weekly offs: the punches may count for other days now. */
     @Transactional
     public void calendarChangedFrom(UUID employeeId, LocalDate from) {
-        stretch(employeeId, from).ifPresent(start -> calendarChanged(employeeId, start, lastDay()));
+        stretch(employeeId, from).ifPresent(start -> again(employeeId, start, lastDay(), true));
+    }
+
+    /**
+     * After a change of a setting: every day from the person's first punch on, and of the days before it only those that
+     * are there already. A setting must not make up absences from before someone's attendance began.
+     */
+    private int again(UUID employeeId, LocalDate from, LocalDate to, boolean settle) {
+        var chosen = settle ? dating.settle(employeeId, from, to) : new java.util.TreeSet<LocalDate>();
+        days.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employeeId, from, to).forEach(d -> chosen.add(d.getWorkDate()));
+        punches.findFirstByEmployeeIdAndCancelledFalseOrderByBusinessDateAscPunchedAtAsc(employeeId).map(Punch::getBusinessDate)
+                .ifPresent(first -> (first.isBefore(from) ? from : first).datesUntil(to.plusDays(1)).forEach(chosen::add));
+        var count = 0;
+        // Days in a row go together. A punch may also have left or joined a day just outside the stretch.
+        while (!chosen.isEmpty()) {
+            var start = chosen.pollFirst();
+            var end = start;
+            while (!start.isBefore(from) && end.isBefore(to) && chosen.remove(end.plusDays(1))) {
+                end = end.plusDays(1);
+            }
+            count += recalculate(employeeId, start, end);
+        }
+        return count;
     }
 
     private java.util.Optional<LocalDate> stretch(UUID employeeId, LocalDate from) {

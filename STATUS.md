@@ -3,7 +3,7 @@
 > **Claude: read this first in every session, and update it before the session ends.**
 > Full plan: `PLAN.md` · Rules: `CLAUDE.md`
 
-**Last updated:** 30 Dec 2026
+**Last updated:** 31 Dec 2026
 
 ## Right now
 
@@ -296,6 +296,7 @@ Newest at the bottom. Never delete a row — when something changes, add a new r
 | 2026-12-29 | **Coming late is separate from planned overtime** (step 2.6c): it counts in full unless the company chooses to make up the late time first. Replaces "late minutes are made up first" (2026-12-25) from the same day | Owner |
 | 2026-12-29 | Technical: overtime, extra shifts and work on days off share one table (`extra_shifts`) and one path through the calculation, so no minute counts twice. The new rules start on 2026-12-30; earlier days keep the old ones | Claude |
 | 2026-12-30 | **HR dashboard, part 2** (step 2.8): absent today = no punch when the company's reminder time after the shift start is over (30 minutes unless changed); missing punches of the last 30 days without locked months; the month up to yesterday for everybody; waiting leave is not leave yet and is noted in Absent; a picked optional holiday is a holiday | Owner accepted all five suggestions |
+| 2026-12-31 | **A change of a setting never makes up days before a person's first punch**: a branch's default shift, a person's own shift, weekly offs, a job change, shift hours and attendance rules work out the days from the first punch on, and of earlier days only those already saved. Saved days stay | Owner; the hourly job already began at the first punch (step 2.3) |
 
 ## Development machine (checked 2026-12-16)
 
@@ -323,7 +324,7 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 - These screens still use the UTC date, which can be a day off for a few hours: dashboard, job changes, documents, letters, announcements. None of them changes working hours or pay days by itself.
 - Attendance days calculated before 2026-12-25 may lack overtime from punches made in the app. "Calculate again" (unlocked months) or locking the month corrects them; months already locked do not change.
 - Days before 2026-12-25 keep the old rule for which day a punch belongs to: a punch-out after midnight on a day or evening shift there still shows Missing punch. HR corrects such a day by hand.
-- A branch's default shift that counts from long ago takes about 3 seconds for each person of that branch (27.8 seconds for 10 people over 13 months, measured 2026-12-30), and it fills in their old empty days, mostly as Absent. A branch's first default without a date counts from the beginning, so it does this for people who already have attendance days. Older behaviour, found while fixing the step for other branches; not changed, the owner decides.
+- Days before a person's first punch that were filled in as Absent before 2026-12-31 (by a change of shift, weekly offs, job or attendance rules) are saved days and stay. "Calculate again" by HR and locking a month still work out every day of the chosen stretch, also before the first punch.
 - Locking a month calculates everyone again: 4.3 seconds for 200 people when measured; not measured for thousands.
 - Sample sign-in accounts for trying each role (local only, Sample Clinic; made 2026-12-22 through the API): Company admin `admin@example.test` (also Platform admin) and `meera@example.test`; HR manager `anjali.menon@sample-clinic.example.test`; HR executive `nisha.george@sample-clinic.example.test`; Payroll admin `arun@example.test`; Finance `fathima@example.test`; Manager (no role, 3 direct reports) `divya.pillai@sample-clinic.example.test`; Employee `arjun.nambiar@sample-clinic.example.test`; Platform support `support@example.test`. All except the admin share one test password that the owner was told in chat (not written here); anyone can reset any of them with "Forgot password" and the mail catcher at http://localhost:8025.
 - Sample data: sample employee Demo Employee (TST-00029) can sign in, with sample policies, documents and two letters.
@@ -491,3 +492,4 @@ Run commands: see `CLAUDE.md` → Commands or `README.md`.
 | 2026-12-30 | Draft [spec 2.8](docs/specs/2.8-hr-dashboard-part-2.md) (HR dashboard: on leave, absent, late, missing punches, month summary) with 5 questions, after checking what the app knows while a day is still running. No code. The owner said to continue with 2.8; step 2.7 (item 66) is still open to try |
 | 2026-12-30 | Step 2.8 built with all five suggestions: four Today cards and the month summary on the HR dashboard. No database change. All 673 server tests, 359 screen tests, lint and build pass, and the dashboard browser tests (phone and wide) on a copy of the sample data. Found, not changed: a branch's first default shift takes about 42 seconds to save (Known issues) |
 | 2026-12-30 | Fix, agreed by the owner: a new default shift of a branch works out only the people who work or worked at that branch from that date on, no longer the whole company. On the sample data the first default of a new branch went from 39.8 seconds to under 0.1. It also no longer fills in old empty days for people of other branches. New `BranchDefaultShiftApiTest`: working out everybody afterwards changes nothing (people who moved, left, came back or have their own shift; night shifts too). All 676 server tests pass; no screen changed |
+| 2026-12-31 | Fix, agreed by the owner: empty days before a person's first punch are no longer filled in as Absent when a setting changes. On a copy of the sample data a change back to December 2025 for 10 people went from 27.8 to 3.0 seconds; all 933 saved days stayed. 10 more tests in `BranchDefaultShiftApiTest`; all 686 server tests pass (the health test needs the local test mailbox running). No screen changed |
