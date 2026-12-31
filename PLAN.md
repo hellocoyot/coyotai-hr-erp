@@ -442,6 +442,9 @@ On their **own** record everyone except a Company admin acts as an ordinary empl
   - **Owner's decision 2026-12-29:** overtime counts only when it was asked for before the work; replaces the automatic overtime for days from 2026-12-30 (step 2.6c, built).
 - **(added)** Month-end attendance lock before payroll
 
+#### 2.3b "Attendance starts on" date — (added, owner's request 2026-12-31; not in the requirements)
+Spec: `docs/specs/2.3b-attendance-start-date.md` (draft, 6 questions for the owner; not built). Days before the date stay empty, and the month can still be locked.
+
 #### 2.4 Corrections — module 5
 Attendance regularization · Attendance correction requests (through the approval engine; optional monthly limits)
 - **(added, owner 2026-12-24)** Fixes to 2.3 days-off gaps: missing punch and punch-out reminder, recalculation after holiday or weekly-off changes, locked months protected, short work marked, days-off count in the month list
